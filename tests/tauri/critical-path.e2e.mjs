@@ -135,11 +135,38 @@ describe('real Tauri critical path', () => {
     const redone = await waitForState('Redo did not update Rust revision', (state) => state.documentRevision > undone.documentRevision);
     assert.match(await editorText(), /first!/u);
 
+    await browser.keys([Key.Ctrl, Key.Shift, 'b']);
+    await $('[role="dialog"][aria-label="メニュー"]').waitForDisplayed();
+    await browser.execute(() => {
+      const toggle = document.querySelector('input[aria-label="プレビュー表示形式を切り替え"]');
+      if (toggle instanceof HTMLInputElement && !toggle.checked) toggle.click();
+    });
+    await browser.keys([Key.Escape]);
+    await waitForDom('A4 preview missing PlantUML SVG before adding a parameter', () =>
+      document.querySelectorAll('.markdown-body--a4 .kmark-plantuml-block svg').length === 2);
+
+    await insertAtEndOfLine(9, '<!--k w:page_fit_contain-->');
+    const fitted = await waitForState('PlantUML parameter edit did not reach Rust', (state) =>
+      state.documentRevision > redone.documentRevision);
+    await waitForDom('Width-only page_fit_contain hid the PlantUML SVG in A4 preview', () => {
+      const preview = document.querySelector('.preview-section__body--a4[data-kmark-a4-pagination-ready="true"]');
+      const svg = preview?.querySelector('.kmark-plantuml-block[data-kmark-generated-svg-page-fit="contain"] svg');
+      const body = svg?.closest('.markdown-body--a4');
+      if (!svg || !body || !svg.textContent?.includes('second')) return false;
+      const bounds = svg.getBoundingClientRect();
+      const available = body.getBoundingClientRect();
+      return svg.style.getPropertyValue('--kmark-page-fit-contain-width') !== ''
+        && bounds.width > 5 && bounds.height > 5
+        && bounds.left >= available.left - 1 && bounds.right <= available.right + 1
+        && bounds.top >= available.top - 1 && bounds.bottom <= available.bottom + 1;
+    });
+
     await browser.keys([Key.Ctrl, 's']);
-    await waitForState('Save did not clear Rust dirty state', (state) => state.documentRevision >= redone.documentRevision && state.dirty === false);
+    await waitForState('Save did not clear Rust dirty state', (state) => state.documentRevision >= fitted.documentRevision && state.dirty === false);
     const savedContent = readFileSync(documentPath, 'utf8');
     assert.match(savedContent, /Diagram fixture!/u);
     assert.match(savedContent, /first!/u);
+    assert.match(savedContent, /<!--k w:page_fit_contain-->/u);
     assert.equal(await $('[role="status"]').getAttribute('data-visible'), 'false');
 
     let observedDraft = null;
