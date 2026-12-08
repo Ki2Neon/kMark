@@ -79,6 +79,31 @@ impl RecentFiles {
     pub fn files(&self) -> &[RecentFile] {
         &self.files
     }
+
+    pub fn replace_path(&self, previous_path: &str, replacement: RecentFile) -> Option<Self> {
+        if !self
+            .files
+            .iter()
+            .any(|file| file.file_path == previous_path)
+        {
+            return None;
+        }
+
+        let files = self
+            .files
+            .iter()
+            .filter_map(|file| {
+                if file.file_path == previous_path {
+                    Some(replacement.clone())
+                } else if file.file_path == replacement.file_path {
+                    None
+                } else {
+                    Some(file.clone())
+                }
+            })
+            .collect();
+        Some(Self { files })
+    }
 }
 
 fn normalize_file_path(value: &str) -> Option<String> {
@@ -154,5 +179,21 @@ mod tests {
 
         assert_eq!(recent_files.files().len(), MAX_RECENT_FILES);
         assert_eq!(recent_files.files()[0].file_name(), "0.md");
+    }
+
+    #[test]
+    fn reassociates_a_renamed_file_without_promoting_it_or_adding_an_unopened_file() {
+        let first = RecentFile::new("first.md", r"C:\docs\first.md").unwrap();
+        let previous = RecentFile::new("old.md", r"C:\docs\old.md").unwrap();
+        let renamed = RecentFile::new("new.md", r"C:\docs\new.md").unwrap();
+        let files = RecentFiles::new([renamed.clone(), first.clone(), previous.clone()]);
+
+        let moved = files
+            .replace_path(previous.file_path(), renamed.clone())
+            .unwrap();
+        assert_eq!(moved.files(), &[first, renamed.clone()]);
+        assert!(files
+            .replace_path(r"C:\docs\unopened.md", renamed)
+            .is_none());
     }
 }

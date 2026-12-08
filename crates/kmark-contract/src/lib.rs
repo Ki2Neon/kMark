@@ -149,6 +149,26 @@ pub struct MarkdownDocumentPayload {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+pub struct MemoFilePayload {
+    pub file_name: String,
+    pub file_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct SaveMemoDocumentRequestPayload {
+    pub session_id: String,
+    pub expected_revision: u64,
+    pub expected_disk_version: Option<String>,
+    pub overwrite_expected_version: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
 pub struct SavedMarkdownDocumentPayload {
     pub file_name: String,
     pub file_path: String,
@@ -592,7 +612,15 @@ pub struct EditorPreferencesPayload {
     pub line_wrapping_enabled: bool,
     pub show_line_numbers: bool,
     pub startup_edit_mode: String,
+    #[serde(default = "default_startup_document_mode")]
+    pub startup_document_mode: String,
+    #[serde(default)]
+    pub memo_directory: Option<String>,
     pub windows_startup_tray_resident_enabled: bool,
+}
+
+fn default_startup_document_mode() -> String {
+    "untitled".to_owned()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1022,6 +1050,10 @@ impl From<EditorPreferencesPayload> for EditorPreferences {
             Some(&value.startup_edit_mode),
             Some(value.windows_startup_tray_resident_enabled),
         )
+        .with_memo_preferences(
+            Some(&value.startup_document_mode),
+            value.memo_directory.as_deref(),
+        )
     }
 }
 
@@ -1036,6 +1068,8 @@ impl From<&EditorPreferences> for EditorPreferencesPayload {
             line_wrapping_enabled: value.line_wrapping_enabled(),
             show_line_numbers: value.show_line_numbers(),
             startup_edit_mode: value.startup_edit_mode().as_str().to_owned(),
+            startup_document_mode: value.startup_document_mode().as_str().to_owned(),
+            memo_directory: value.memo_directory().map(str::to_owned),
             windows_startup_tray_resident_enabled: value.windows_startup_tray_resident_enabled(),
         }
     }

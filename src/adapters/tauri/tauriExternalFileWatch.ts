@@ -1,4 +1,4 @@
-import { invokeTauriCommand, listenTauriEvent } from "./tauriCommand";
+import { invokeTauriCommand, listenTauriEvent } from "../../infra/tauriCommand";
 
 export type WatchedMarkdownDocument = {
   readonly path: string;

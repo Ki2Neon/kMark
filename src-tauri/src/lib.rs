@@ -21,7 +21,7 @@ use tauri::{
     Emitter, Manager, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
-use tokio::sync::Mutex as AsyncMutex;
+use tokio::sync::{watch, Mutex as AsyncMutex};
 
 use infra::{
     load_desktop_layout_preferences, load_editor_draft, load_editor_preferences,
@@ -34,8 +34,8 @@ use infra::{
 };
 use kmark_application::{ApplicationEvent, ApplicationService, RegisteredRoot};
 use kmark_core::{
-    DesktopLayoutPreferences, EditorPreferences, PreviewPreferences, RecentFiles, StoredEdit,
-    ThemePreferences,
+    DesktopLayoutPreferences, EditorPreferences, PreviewPreferences, RecentFiles,
+    StartupDocumentMode, StoredEdit, ThemePreferences,
 };
 use usecase::{collect_markdown_file_paths, enqueue_markdown_open_requests, AppExitCoordinator};
 
@@ -98,6 +98,7 @@ pub(crate) struct AppState {
     pub(crate) theme_preferences: Mutex<ThemePreferences>,
     pub(crate) desktop_layout_preferences: Mutex<DesktopLayoutPreferences>,
     pub(crate) editor_preferences: Mutex<EditorPreferences>,
+    pub(crate) startup_memo: watch::Sender<Option<commands::memo::StartupMemoResult>>,
     pub(crate) editor_draft: Mutex<Option<StoredEdit>>,
     pub(crate) preview_preferences: Mutex<PreviewPreferences>,
     pub(crate) recent_files: Mutex<RecentFiles>,
@@ -131,6 +132,7 @@ impl AppState {
             theme_preferences: Mutex::new(ThemePreferences::default()),
             desktop_layout_preferences: Mutex::new(DesktopLayoutPreferences::default()),
             editor_preferences: Mutex::new(EditorPreferences::default()),
+            startup_memo: watch::channel(None).0,
             editor_draft: Mutex::new(None),
             preview_preferences: Mutex::new(PreviewPreferences::default()),
             recent_files: Mutex::new(RecentFiles::default()),
@@ -153,11 +155,18 @@ fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 }
 
 fn focus_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    if keep_e2e_window_hidden() {
+        return;
+    }
     show_main_window(app);
 
     if let Some(main_window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         let _ = main_window.set_focus();
     }
+}
+
+fn keep_e2e_window_hidden() -> bool {
+    cfg!(feature = "e2e") && env::var_os("KMARK_E2E_KEEP_WINDOW_HIDDEN").is_some()
 }
 
 fn should_start_hidden() -> bool {
@@ -286,9 +295,23 @@ fn queue_markdown_open_requests<R: tauri::Runtime>(
     focus_main_window(app);
 }
 
-fn handle_startup_markdown_open_requests<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+fn handle_startup_document<R: tauri::Runtime>(app: &tauri::AppHandle<R>, start_hidden: bool) {
     let current_dir = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let file_paths = collect_markdown_file_paths(env::args_os(), &current_dir);
+    let state = app.state::<AppState>();
+
+    let preferences = state.editor_preferences.lock();
+    let memo_preferences = preferences.as_ref().ok().filter(|preferences| {
+        !start_hidden
+            && file_paths.is_empty()
+            && preferences.startup_document_mode() == StartupDocumentMode::Memo
+    });
+    commands::memo::prepare_startup_memo(
+        state.startup_memo.clone(),
+        memo_preferences.and_then(|preferences| preferences.memo_directory()),
+        memo_preferences.is_some(),
+    );
+    drop(preferences);
 
     queue_markdown_open_requests(app, file_paths);
 }
@@ -586,7 +609,10 @@ pub fn run() {
                 create_main_window(&app_handle)?;
             }
 
-            if let Some(main_window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+            if let Some(main_window) = app
+                .get_webview_window(MAIN_WINDOW_LABEL)
+                .filter(|_| !keep_e2e_window_hidden())
+            {
                 if let Err(error) = restore_window_state(&app_handle, &main_window) {
                     eprintln!("failed to restore main window state: {error}");
                 }
@@ -744,11 +770,13 @@ pub fn run() {
             }
 
             #[cfg(desktop)]
-            start_tray_coordinator(&app_handle)?;
+            if !keep_e2e_window_hidden() {
+                start_tray_coordinator(&app_handle)?;
+            }
 
             start_sub_window_registry_worker(&app_handle);
 
-            handle_startup_markdown_open_requests(&app_handle);
+            handle_startup_document(&app_handle, start_hidden);
 
             if !start_hidden {
                 focus_main_window(&app_handle);
@@ -801,6 +829,12 @@ pub fn run() {
             commands::file_open::open_markdown_document_folder,
             commands::markdown_render::render_markdown_preview,
             commands::markdown_render::render_editor_session_preview,
+            commands::memo::choose_memo_directory,
+            commands::memo::get_default_memo_directory,
+            commands::memo::get_startup_memo,
+            commands::memo::is_managed_memo_path,
+            commands::memo::save_memo_document,
+            commands::memo::search_saved_memos,
             commands::preview_preferences::get_preview_preferences,
             commands::preview_preferences::set_preview_preferences,
             commands::print::show_print_dialog,

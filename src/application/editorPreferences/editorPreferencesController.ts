@@ -4,6 +4,7 @@ import {
   type EditFontSizePx,
   type EditorPreferences,
   type MultiCursorModifier,
+  type StartupDocumentMode,
   type StartupEditMode,
   type SystemFontSizePx,
 } from "../../domain/editorPreferences";
@@ -36,6 +37,18 @@ export class EditorPreferencesController {
 
   canControlWindowsStartupTrayResident(syncWindowsStartupTrayResident: boolean): boolean {
     return syncWindowsStartupTrayResident && this.#windowsStartupTrayResidentGateway.supportsToggle();
+  }
+
+  supportsMemoSettings(): boolean {
+    return this.#preferencesGateway.supportsMemoSettings();
+  }
+
+  loadDefaultMemoDirectory(): Promise<string> {
+    return this.#preferencesGateway.loadDefaultMemoDirectory();
+  }
+
+  chooseMemoDirectory(): Promise<string | null> {
+    return this.#preferencesGateway.chooseMemoDirectory();
   }
 
   async persist(editorPreferences: EditorPreferences): Promise<EditorPreferences> {
@@ -153,6 +166,25 @@ export class EditorPreferencesController {
       ...currentPreferences,
       startupEditMode,
     });
+  }
+
+  changeStartupDocumentMode(
+    currentPreferences: EditorPreferences,
+    startupDocumentMode: StartupDocumentMode,
+  ): EditorPreferences {
+    if (currentPreferences.startupDocumentMode === startupDocumentMode) {
+      return currentPreferences;
+    }
+
+    return this.#preferencesGateway.normalize({ ...currentPreferences, startupDocumentMode });
+  }
+
+  changeMemoDirectory(currentPreferences: EditorPreferences, memoDirectory: string | null): EditorPreferences {
+    if (currentPreferences.memoDirectory === memoDirectory) {
+      return currentPreferences;
+    }
+
+    return this.#preferencesGateway.normalize({ ...currentPreferences, memoDirectory });
   }
 
   changeWindowsStartupTrayResident(

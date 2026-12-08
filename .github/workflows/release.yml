@@ -78,6 +78,21 @@ jobs:
           node-version: lts/*
           cache: pnpm
 
+      - name: Read categorized release notes
+        id: changelog
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && ! -f tools/release-changelog.mjs ]]; then
+            NOTES="See the assets below to download and install this version."
+          else
+            NOTES="$(node tools/release-changelog.mjs "$RELEASE_TAG")"
+          fi
+          DELIMITER="$(node -p 'crypto.randomUUID()')"
+          printf 'body<<%s\n%s\n%s\n' "$DELIMITER" "$NOTES" "$DELIMITER" >> "$GITHUB_OUTPUT"
+
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -147,7 +162,7 @@ jobs:
         with:
           tagName: ${{ steps.version.outputs.tag }}
           releaseName: "kmark ${{ steps.version.outputs.tag }}"
-          releaseBody: "See the assets below to download and install this version."
+          releaseBody: ${{ steps.changelog.outputs.body }}
           releaseDraft: false
           prerelease: false
           tauriScript: pnpm tauri

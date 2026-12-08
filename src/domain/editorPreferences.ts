@@ -2,6 +2,8 @@ export type MultiCursorModifier = "alt" | "ctrlCmd";
 
 export type StartupEditMode = "start-page" | "blank";
 
+export type StartupDocumentMode = "untitled" | "memo";
+
 export type AppFontId = string;
 
 export type EditFontId = string;
@@ -37,7 +39,9 @@ export type EditorPreferences = {
   readonly editFontSizePx: EditFontSizePx;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly lineWrappingEnabled: boolean;
+  readonly memoDirectory: string | null;
   readonly showLineNumbers: boolean;
+  readonly startupDocumentMode: StartupDocumentMode;
   readonly startupEditMode: StartupEditMode;
   readonly windowsStartupTrayResidentEnabled: boolean;
 };

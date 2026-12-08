@@ -1,8 +1,11 @@
 import { type EditorPreferencesGateway } from "../../application/editorPreferences/editorPreferencesPorts";
 import {
+  chooseMemoDirectory,
   listenForEditorPreferencesChanged,
+  loadDefaultMemoDirectory,
   loadEditorPreferences,
   persistEditorPreferences,
+  supportsMemoSettings,
 } from "../../infra/editorPreferences";
 import {
   createDefaultEditorPreferences,
@@ -11,6 +14,9 @@ import {
 
 export function createBrowserEditorPreferencesGateway(): EditorPreferencesGateway {
   return {
+    supportsMemoSettings,
+    loadDefaultMemoDirectory,
+    chooseMemoDirectory,
     createDefault() {
       return createDefaultEditorPreferences();
     },

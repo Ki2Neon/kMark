@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
 };
 
@@ -46,6 +46,15 @@ pub struct ApplicationService {
     state: Mutex<ApplicationState>,
     file_repository: Arc<dyn DocumentFileRepository>,
     event_sink: Arc<dyn ApplicationEventSink>,
+}
+
+enum FrontendSaveRevision<'a> {
+    Current,
+    Expected(u64),
+    PersistedSnapshot {
+        previous_path: &'a Path,
+        snapshot: &'a EditorDocumentPersistenceSnapshot,
+    },
 }
 
 impl ApplicationService {
@@ -251,9 +260,13 @@ impl ApplicationService {
         file_name: String,
         file_path: Option<String>,
     ) -> Result<DocumentSnapshot, ApplicationError> {
-        self.mark_frontend_session_saved_inner(session_id, None, file_name, file_path, |session| {
-            session.snapshot(&self.instance_id)
-        })
+        self.mark_frontend_session_saved_inner(
+            session_id,
+            FrontendSaveRevision::Current,
+            file_name,
+            file_path,
+            |session| session.snapshot(&self.instance_id),
+        )
     }
 
     pub fn mark_frontend_session_saved_at_revision(
@@ -265,9 +278,49 @@ impl ApplicationService {
     ) -> Result<(), ApplicationError> {
         self.mark_frontend_session_saved_inner(
             session_id,
-            Some(expected_revision),
+            FrontendSaveRevision::Expected(expected_revision),
             file_name,
             file_path,
+            |_| (),
+        )
+    }
+
+    pub fn frontend_file_persistence_snapshot(
+        &self,
+        session_id: &str,
+        expected_revision: u64,
+    ) -> Result<(PathBuf, EditorDocumentPersistenceSnapshot), ApplicationError> {
+        let state = self.lock_state();
+        let session = state
+            .sessions
+            .get(session_id)
+            .ok_or_else(session_not_found)?;
+        ensure_revision(session.document.revision(), expected_revision)?;
+        let path = session.file_path.clone().ok_or_else(|| {
+            ApplicationError::new(
+                ApplicationErrorCode::InvalidState,
+                "document has no file path",
+            )
+        })?;
+        Ok((path, session.document.persistence_snapshot()))
+    }
+
+    pub fn mark_frontend_file_snapshot_persisted(
+        &self,
+        session_id: &str,
+        previous_path: &Path,
+        snapshot: &EditorDocumentPersistenceSnapshot,
+        file_name: String,
+        file_path: String,
+    ) -> Result<(), ApplicationError> {
+        self.mark_frontend_session_saved_inner(
+            session_id,
+            FrontendSaveRevision::PersistedSnapshot {
+                previous_path,
+                snapshot,
+            },
+            file_name,
+            Some(file_path),
             |_| (),
         )
     }
@@ -275,7 +328,7 @@ impl ApplicationService {
     fn mark_frontend_session_saved_inner<T, F>(
         &self,
         session_id: &str,
-        expected_revision: Option<u64>,
+        save_revision: FrontendSaveRevision<'_>,
         file_name: String,
         file_path: Option<String>,
         project: F,
@@ -302,8 +355,24 @@ impl ApplicationService {
             .sessions
             .get_mut(session_id)
             .ok_or_else(session_not_found)?;
-        if let Some(expected_revision) = expected_revision {
-            ensure_revision(session.document.revision(), expected_revision)?;
+        match save_revision {
+            FrontendSaveRevision::Current => session.document.mark_saved(),
+            FrontendSaveRevision::Expected(expected_revision) => {
+                ensure_revision(session.document.revision(), expected_revision)?;
+                session.document.mark_saved();
+            }
+            FrontendSaveRevision::PersistedSnapshot {
+                previous_path,
+                snapshot,
+            } => {
+                if session.file_path.as_deref() != Some(previous_path) {
+                    return Err(ApplicationError::new(
+                        ApplicationErrorCode::InvalidState,
+                        "document path changed during saving",
+                    ));
+                }
+                session.document.mark_persistence_snapshot_saved(snapshot);
+            }
         }
         let (root_id, relative_path) = resolved_location
             .map(|(root_id, relative_path)| (Some(root_id), Some(relative_path)))
@@ -314,7 +383,6 @@ impl ApplicationService {
         session.relative_path = relative_path;
         session.externally_visible = root_id.is_some() || session.externally_visible;
         session.persisted_fingerprint = persisted_fingerprint;
-        session.document.mark_saved();
         Ok(project(session))
     }
 
@@ -1678,6 +1746,57 @@ mod tests {
         assert_eq!(current.revision, 2);
         assert!(current.is_dirty);
         assert_eq!(current.file_name, "note.md");
+    }
+
+    #[test]
+    fn memo_save_keeps_a_concurrent_edit_dirty_and_moves_the_session_to_the_saved_path() {
+        let service = service();
+        let session = service
+            .register_frontend_session(
+                "main".to_owned(),
+                "memo.md".to_owned(),
+                Some("memo.md".to_owned()),
+                "# heading".to_owned(),
+                true,
+            )
+            .unwrap();
+        let (old_path, saved_snapshot) = service
+            .frontend_file_persistence_snapshot(&session.session_id, 1)
+            .unwrap();
+        service
+            .apply_editor_mutation_batch(
+                &session.session_id,
+                &EditorMutationBatch {
+                    client_id: "view".to_owned(),
+                    batch_id: 1,
+                    expected_revision: 1,
+                    transactions: vec![EditorTransaction {
+                        before_length_utf16: 9,
+                        changes: vec![EditorTextChange {
+                            from_utf16: 9,
+                            to_utf16: 9,
+                            insert: "!".to_owned(),
+                        }],
+                    }],
+                },
+            )
+            .unwrap();
+
+        service
+            .mark_frontend_file_snapshot_persisted(
+                &session.session_id,
+                &old_path,
+                &saved_snapshot,
+                "memo_heading.md".to_owned(),
+                "memo_heading.md".to_owned(),
+            )
+            .unwrap();
+        let current = service.session_for_ui(&session.session_id).unwrap();
+        assert_eq!(current.file_path.as_deref(), Some("memo_heading.md"));
+        assert_eq!(current.file_name, "memo_heading.md");
+        assert_eq!(current.content, "# heading!");
+        assert_eq!(current.revision, 2);
+        assert!(current.is_dirty);
     }
 
     #[test]

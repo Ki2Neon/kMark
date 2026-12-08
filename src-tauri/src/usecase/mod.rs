@@ -20,7 +20,7 @@ pub use list_markdown_path_suggestions::{
     MarkdownPathSuggestionFilter,
 };
 pub use pending_markdown_open_requests::{
-    clear_pending_markdown_open_requests, take_pending_markdown_documents,
+    clear_pending_markdown_open_requests, take_pending_markdown_open_path,
 };
 pub use prepare_markdown_model_assets::prepare_markdown_model_assets;
 pub use read_markdown_document::read_markdown_document;

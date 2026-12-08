@@ -12,14 +12,14 @@ use kmark_core::{is_supported_markdown_path, normalize_editor_text, MarkdownDocu
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, State, Window};
-use tauri_plugin_dialog::{DialogExt, FilePath};
+use tauri_plugin_dialog::{DialogExt, FilePath, MessageDialogButtons, MessageDialogKind};
 
 use super::error::CommandErrorPayload;
 use crate::{
     infra::FileSystemMarkdownDocumentRepository,
     usecase::{
         clear_pending_markdown_open_requests as clear_pending_markdown_open_requests_usecase,
-        read_markdown_document, take_pending_markdown_documents, write_editor_document_snapshot,
+        read_markdown_document, take_pending_markdown_open_path, write_editor_document_snapshot,
         write_markdown_document as write_markdown_document_usecase,
     },
     AppState,
@@ -56,7 +56,7 @@ pub struct MarkdownDocumentExternalChangePayload {
     version: String,
 }
 
-fn disk_version(content: &str) -> String {
+pub(crate) fn disk_version(content: &str) -> String {
     format!("{:x}", Sha256::digest(content.as_bytes()))
 }
 
@@ -83,7 +83,7 @@ fn read_disk_content(path: &Path) -> Result<String, CommandErrorPayload> {
     })
 }
 
-fn check_disk_version(
+pub(crate) fn check_disk_version(
     path: &Path,
     expected_disk_version: Option<&str>,
     overwrite_expected_version: Option<&str>,
@@ -118,6 +118,24 @@ fn lock_watches(
 pub(crate) fn remove_markdown_document_watch(state: &AppState, window_label: &str) {
     if let Ok(mut watches) = state.markdown_document_watches.lock() {
         watches.remove(window_label);
+    }
+}
+
+pub(crate) fn update_markdown_document_watch_after_save(
+    state: &AppState,
+    window_label: &str,
+    previous_path: &Path,
+    saved_path: &Path,
+    disk_version: &str,
+) {
+    if let Ok(mut watches) = state.markdown_document_watches.lock() {
+        if let Some(watch) = watches
+            .get_mut(window_label)
+            .filter(|watch| watch.path == previous_path)
+        {
+            watch.path = saved_path.to_path_buf();
+            watch.version = disk_version.to_owned();
+        }
     }
 }
 
@@ -210,7 +228,11 @@ pub fn watch_markdown_document(
             let version = first_version;
             let should_emit = match watches.lock() {
                 Ok(mut guard) => match guard.get_mut(&window_label) {
-                    Some(watch) if watch.generation == generation && watch.version != version => {
+                    Some(watch)
+                        if watch.generation == generation
+                            && watch.path == current.path
+                            && watch.version != version =>
+                    {
                         watch.version = version.clone();
                         true
                     }
@@ -276,7 +298,7 @@ fn markdown_document_payload(document: MarkdownDocument) -> MarkdownDocumentPayl
     }
 }
 
-fn resolve_dialog_path(file_path: FilePath) -> Result<PathBuf, CommandErrorPayload> {
+pub(crate) fn resolve_dialog_path(file_path: FilePath) -> Result<PathBuf, CommandErrorPayload> {
     file_path.into_path().map_err(|error| {
         CommandErrorPayload::with_detail(
             "invalid_dialog_file_path",
@@ -286,7 +308,7 @@ fn resolve_dialog_path(file_path: FilePath) -> Result<PathBuf, CommandErrorPaylo
     })
 }
 
-fn saved_markdown_document_payload(
+pub(crate) fn saved_markdown_document_payload(
     path: &std::path::Path,
     version: String,
 ) -> SavedMarkdownDocumentPayload {
@@ -377,21 +399,57 @@ async fn persist_editor_session_snapshot(
     })?
 }
 
+async fn open_markdown_path(
+    window: Window,
+    repository: FileSystemMarkdownDocumentRepository,
+    path: PathBuf,
+) -> Result<Option<MarkdownDocumentPayload>, CommandErrorPayload> {
+    tauri::async_runtime::spawn_blocking(move || {
+        read_markdown_document(&repository, &path, |byte_len| {
+            let file_name = path
+                .file_name()
+                .unwrap_or(path.as_os_str())
+                .to_string_lossy();
+            let size_mib = byte_len as f64 / (1024.0 * 1024.0);
+            let message = format!(
+                "「{file_name}」は {size_mib:.2} MiB（{byte_len} バイト）です。\n読み込みに時間がかかる場合があります。開きますか？"
+            );
+            let dialog = window
+                .dialog()
+                .message(message)
+                .title("大容量ファイルを開く")
+                .kind(MessageDialogKind::Warning)
+                .buttons(MessageDialogButtons::OkCancelCustom(
+                    "開く".to_owned(),
+                    "キャンセル".to_owned(),
+                ));
+            #[cfg(desktop)]
+            let dialog = dialog.parent(&window);
+            dialog.blocking_show()
+        })
+        .map(|document| document.map(markdown_document_payload))
+        .map_err(CommandErrorPayload::from)
+    })
+    .await
+    .map_err(|error| {
+        CommandErrorPayload::with_detail(
+            "markdown_open_task_failed",
+            "failed to open markdown document",
+            error.to_string(),
+        )
+    })?
+}
+
 #[tauri::command]
-pub fn take_pending_markdown_open_requests(
+pub async fn take_pending_markdown_open_requests(
+    window: Window,
     state: State<'_, AppState>,
 ) -> Result<Vec<MarkdownDocumentPayload>, CommandErrorPayload> {
-    take_pending_markdown_documents(
-        &state.open_request_queue,
-        &state.markdown_document_repository,
-    )
-    .map(|documents| {
-        documents
-            .into_iter()
-            .map(markdown_document_payload)
-            .collect()
-    })
-    .map_err(CommandErrorPayload::from)
+    let Some(path) = take_pending_markdown_open_path(&state.open_request_queue)? else {
+        return Ok(Vec::new());
+    };
+    let document = open_markdown_path(window, state.markdown_document_repository, path).await?;
+    Ok(document.into_iter().collect())
 }
 
 #[tauri::command]
@@ -405,6 +463,7 @@ pub fn clear_pending_markdown_open_requests(
 #[tauri::command]
 pub async fn open_markdown_document_dialog(
     app: AppHandle,
+    window: Window,
     state: State<'_, AppState>,
 ) -> Result<Option<MarkdownDocumentPayload>, CommandErrorPayload> {
     let app_handle = app.clone();
@@ -433,22 +492,18 @@ pub async fn open_markdown_document_dialog(
 
     let file_path = resolve_dialog_path(selected_file)?;
 
-    read_markdown_document(&state.markdown_document_repository, &file_path)
-        .map(markdown_document_payload)
-        .map(Some)
-        .map_err(CommandErrorPayload::from)
+    open_markdown_path(window, state.markdown_document_repository, file_path).await
 }
 
 #[tauri::command]
-pub fn read_markdown_document_at_path(
+pub async fn read_markdown_document_at_path(
+    window: Window,
     state: State<'_, AppState>,
     path: String,
-) -> Result<MarkdownDocumentPayload, CommandErrorPayload> {
+) -> Result<Option<MarkdownDocumentPayload>, CommandErrorPayload> {
     let file_path = PathBuf::from(path.trim());
 
-    read_markdown_document(&state.markdown_document_repository, &file_path)
-        .map(markdown_document_payload)
-        .map_err(CommandErrorPayload::from)
+    open_markdown_path(window, state.markdown_document_repository, file_path).await
 }
 
 #[tauri::command]

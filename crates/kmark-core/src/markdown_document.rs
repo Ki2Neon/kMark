@@ -1,5 +1,8 @@
 use std::path::{Path, PathBuf};
 
+/// Inclusive byte threshold for warning before opening a Markdown file in the editor.
+pub const LARGE_MARKDOWN_OPEN_WARNING_BYTES: u32 = 1024 * 1024;
+
 const DEFAULT_FILE_NAME: &str = "untitled.md";
 const SUPPORTED_MARKDOWN_EXTENSIONS: [&str; 5] = ["md", "markdown", "mdown", "mkd", "txt"];
 

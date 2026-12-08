@@ -28,6 +28,7 @@ import { ExternalFileConflictDialog } from "../components/ExternalFileConflictDi
 import { useConfirmSaveOnExit } from "../hooks/useConfirmSaveOnExit";
 import { useDesktopMenuVisibility } from "../hooks/useDesktopMenuVisibility";
 import { useDesktopWorkspaceSplit } from "../hooks/useDesktopWorkspaceSplit";
+import { type MemoSettings } from "../hooks/useEditorPreferences";
 import { useExternalMarkdownRequests } from "../hooks/useExternalMarkdownRequests";
 import { type EditorSearchMode, type InitialEditorDocumentMode, useMarkdownEditor } from "../hooks/useMarkdownEditor";
 import { useMarkdownEditorShortcuts } from "../hooks/useMarkdownEditorShortcuts";
@@ -71,6 +72,7 @@ type MarkdownEditorScreenProps = {
   readonly initialDocumentMode: InitialEditorDocumentMode;
   readonly initialExternalSessionId: string | null;
   readonly lineWrappingEnabled: boolean;
+  readonly memoSettings?: MemoSettings | null;
   readonly systemFontSizePx: SystemFontSizePx;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
@@ -121,6 +123,7 @@ export function MarkdownEditorScreen({
   initialDocumentMode,
   initialExternalSessionId,
   lineWrappingEnabled,
+  memoSettings,
   systemFontSizePx,
   multiCursorModifier,
   showLineNumbers,
@@ -158,19 +161,23 @@ export function MarkdownEditorScreen({
     externalFileError,
     externalSession,
     fileName,
+    flushBeforeDocumentChange,
     flushEditorSession,
     isDirty,
     isExternalFileBusy,
+    isManagedMemo,
     isReady: isEditorReady,
     previewHtml,
     previewSectionHtmls,
     recentFiles,
+    savedMemosRevision,
     handleClearPendingExternalDocuments,
     previewPages,
     renderedPreviewMode,
     defaultPreviewPageStyle,
     defaultPreviewTextStyle,
     confirmDiscard,
+    endManagedMemo,
     getContentSnapshot,
     openEditorSearch,
     handleEditorHandleChange,
@@ -389,10 +396,12 @@ export function MarkdownEditorScreen({
   const confirmSaveOnExit = useConfirmSaveOnExit({
     enabled: isEditorReady,
     isDirty,
+    onAutoSaveBeforeExit: isManagedMemo ? flushBeforeDocumentChange : undefined,
     onBeforeExit: flushEditorSession,
     onDiscardConfirmed: (request) => {
+      endManagedMemo();
       if (request === "window-close") {
-        handleResetDocument();
+        handleResetDocument(true);
       }
     },
     onErrorRaise: handleErrorRaise,
@@ -802,6 +811,7 @@ export function MarkdownEditorScreen({
     isPreviewVisible,
     layoutMode,
     lineWrappingEnabled,
+    memoSettings,
     multiCursorModifier,
     onAppFontChange,
     onAppThemeChange,
@@ -835,6 +845,7 @@ export function MarkdownEditorScreen({
     previewDisplayMode,
     plantumlHttpsHosts,
     recentFiles,
+    savedMemosRevision: memoSettings == null ? undefined : savedMemosRevision,
     previewUsesAppThemeColors,
     showLineNumbers,
     startupEditMode,
