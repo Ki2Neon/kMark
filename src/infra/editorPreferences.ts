@@ -10,6 +10,18 @@ const EDITOR_PREFERENCES_UPDATED_EVENT = "editor-preferences-updated";
 const EDITOR_PREFERENCES_FILE_NAME = "editor-preferences.json";
 const EDITOR_PREFERENCES_STORAGE_KEY = "kmark:state:editor-preferences:v2";
 
+export function supportsMemoSettings(): boolean {
+  return isTauri();
+}
+
+export function loadDefaultMemoDirectory(): Promise<string> {
+  return invokeTauriCommand("get_default_memo_directory", {}, "既定のメモ保存先を確認できませんでした。");
+}
+
+export function chooseMemoDirectory(): Promise<string | null> {
+  return invokeTauriCommand("choose_memo_directory", {}, "メモ保存先を選択できませんでした。");
+}
+
 const editorPreferencesStore = createWebJsonStateStore<EditorPreferences>({
   fileName: EDITOR_PREFERENCES_FILE_NAME,
   storageKey: EDITOR_PREFERENCES_STORAGE_KEY,

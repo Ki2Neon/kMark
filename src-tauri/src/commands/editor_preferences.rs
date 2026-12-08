@@ -35,11 +35,10 @@ pub fn set_editor_preferences<R: Runtime>(
             .editor_preferences
             .lock()
             .map_err(|_| CommandErrorPayload::state_poisoned("editor preferences"))?;
+        persist_editor_preferences(&app, &next_editor_preferences)
+            .map_err(CommandErrorPayload::from)?;
         *current_editor_preferences = next_editor_preferences.clone();
     }
-
-    persist_editor_preferences(&app, &next_editor_preferences)
-        .map_err(CommandErrorPayload::from)?;
 
     let payload = EditorPreferencesPayload::from(&next_editor_preferences);
     app.emit(EDITOR_PREFERENCES_UPDATED_EVENT, &payload)

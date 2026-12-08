@@ -1,6 +1,6 @@
 import { type MarkdownDocumentPrinter } from "../../application/editorSession/editorSessionPorts";
 import { createKmarkModelViewerScope, renderKmarkModelViewerNow } from "./browserModelRenderer";
-import { printMarkdownDocument } from "../../infra/printDocument";
+import { printMarkdownDocument, type PrepareA4PrintPreview } from "../../infra/printDocument";
 import { resolveDocumentFileStem } from "./browserRustCore";
 
 const PRINT_MODEL_RENDER_TIMEOUT_MS = 10000;
@@ -13,16 +13,18 @@ const PRINT_MODEL_CANVAS_ROOT_SELECTOR = ".kmark-model-canvas";
 const PRINT_MODEL_CANVAS_SELECTOR = ".kmark-model-canvas > canvas";
 
 type BrowserMarkdownDocumentPrinterOptions = {
+  readonly prepareA4Preview: PrepareA4PrintPreview;
   readonly printWindow?: (printWindow: Window) => Promise<void>;
 };
 
 export function createBrowserMarkdownDocumentPrinter(
-  options: BrowserMarkdownDocumentPrinterOptions = {},
+  options: BrowserMarkdownDocumentPrinterOptions,
 ): MarkdownDocumentPrinter {
   return {
     async print(request) {
       const title = resolveDocumentFileStem(request.sourceFileName);
       const runtimeOptions = {
+        prepareA4Preview: options.prepareA4Preview,
         preparePrintWindow: preparePrintWindowModelViewers,
         printWindow: options.printWindow,
       };
@@ -40,6 +42,7 @@ export function createBrowserMarkdownDocumentPrinter(
         displayMode: "standard",
         title,
         html: request.html,
+        textStyle: request.textStyle,
       }, runtimeOptions);
     },
   };

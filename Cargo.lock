@@ -2161,6 +2161,7 @@ name = "kmark"
 version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
+ "chrono",
  "fs2",
  "kmark-application",
  "kmark-contract",
@@ -2177,6 +2178,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-wdio",
  "tauri-plugin-wdio-webdriver",
+ "tempfile",
  "thiserror 2.0.20",
  "tokio",
  "trash",

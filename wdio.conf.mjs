@@ -7,17 +7,19 @@ const artifactRoot = join(projectRoot, 'artifacts', 'tauri');
 const fixture = join(projectRoot, 'tests', 'fixtures', 'documents', 'plantuml.md');
 const runRoot = process.env.KMARK_E2E_RUN_ROOT ?? mkdtempSync(join(tmpdir(), 'kmark-e2e-'));
 process.env.KMARK_E2E_RUN_ROOT = runRoot;
-const outputDir = join(artifactRoot, '_service', basename(runRoot));
+const memoPhase = process.env.KMARK_E2E_MEMO_PHASE;
+const outputDir = join(artifactRoot, '_service', basename(runRoot), ...(memoPhase ? [memoPhase] : []));
 const workspaceDir = join(runRoot, 'workspace');
 mkdirSync(workspaceDir, { recursive: true });
-const appConfigDir = join(runRoot, 'app-config');
-const webviewDataDir = join(runRoot, 'webview2');
+const appConfigDir = join(runRoot, memoPhase ? 'memo-app-config' : 'app-config');
+const webviewDataDir = join(runRoot, memoPhase ? 'memo-webview2' : 'webview2');
 mkdirSync(appConfigDir, { recursive: true });
 mkdirSync(webviewDataDir, { recursive: true });
 const documentPath = join(workspaceDir, 'document.md');
 if (!existsSync(documentPath)) {
   copyFileSync(fixture, documentPath);
 }
+const appArgs = memoPhase ? [] : [documentPath];
 const binary = resolve(process.env.KMARK_E2E_APP_BINARY ?? join(projectRoot, 'target', 'debug', process.platform === 'win32' ? 'kmark.exe' : 'kmark'));
 let startedWorkers = 0;
 
@@ -78,14 +80,15 @@ async function writeFailureArtifact(test, error) {
     frontendErrorCount,
     backendErrors,
   }, null, 2), 'utf8');
-  if (existsSync(documentPath)) {
+  if (!memoPhase && existsSync(documentPath)) {
     copyFileSync(documentPath, join(folder, 'document.md'));
   }
 }
 
 export const config = {
   runner: 'local',
-  specs: ['./tests/tauri/*.e2e.mjs'],
+  specs: memoPhase ? ['./tests/tauri/memo.e2e.mjs'] : ['./tests/tauri/*.e2e.mjs'],
+  exclude: memoPhase ? [] : ['./tests/tauri/memo.e2e.mjs'],
   suites: { smoke: ['./tests/tauri/critical-path.e2e.mjs'] },
   maxInstances: 1,
   logLevel: 'info',
@@ -98,10 +101,11 @@ export const config = {
   reporters: ['spec'],
   services: [['@wdio/tauri-service', {
     appBinaryPath: binary,
-    appArgs: [documentPath],
+    appArgs,
     env: {
       KMARK_E2E_DATA_DIR: appConfigDir,
       WEBVIEW2_USER_DATA_FOLDER: webviewDataDir,
+      ...(memoPhase ? { KMARK_E2E_KEEP_WINDOW_HIDDEN: '1' } : {}),
     },
     driverProvider: 'embedded',
     autoDownloadEdgeDriver: true,
@@ -113,7 +117,7 @@ export const config = {
   }]],
   capabilities: [{
     browserName: 'tauri',
-    'tauri:options': { application: binary, args: [documentPath] },
+    'tauri:options': { application: binary, args: appArgs },
   }],
   onWorkerStart() {
     startedWorkers += 1;

@@ -1919,6 +1919,14 @@ fn starts_standalone_html_comment_block(line: &str) -> bool {
     trimmed.starts_with(PAGE_BREAK_TOKEN_OPEN) && !trimmed.contains(PAGE_BREAK_TOKEN_CLOSE)
 }
 
+pub(crate) fn first_markdown_heading_text(content: &str) -> Option<String> {
+    collect_kmark_heading_document(content)
+        .headings
+        .into_iter()
+        .next()
+        .map(|heading| heading.text)
+}
+
 fn collect_kmark_heading_document(content: &str) -> KmarkHeadingDocument {
     let preprocessed = preprocess_markdown_comments(content, 0);
     let events = collect_preprocessed_markdown_events(&preprocessed);

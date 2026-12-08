@@ -349,6 +349,15 @@ impl EditorDocument {
         self.is_dirty = false;
     }
 
+    /// Records the version written to disk while preserving amendments made during the write.
+    pub fn mark_persistence_snapshot_saved(
+        &mut self,
+        snapshot: &EditorDocumentPersistenceSnapshot,
+    ) {
+        self.is_dirty = self.text != snapshot.text || self.line_ending != snapshot.line_ending;
+        self.saved_text = Some(snapshot.text.clone());
+    }
+
     pub fn replace_canonical_text(
         &mut self,
         text: String,

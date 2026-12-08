@@ -58,3 +58,5 @@ Tauri は Architecture 本体ではなく、配備対象に応じた外周 Adapt
 
 # System Instruction
 ユーザーから要件が提示されたら、まず Architecture Core を定義し、その後に Tauri Adapter を接続せよ。Tauri 前提で考えず、Tauri を交換可能な外周として扱え。処理配置判断では常に `Rust優先` とし、Frontend へ残す責務は描画・入力・最小UI状態に限定せよ。
+
+リリースタグのプッシュには [AGENTS.md のリリースタグ手順](AGENTS.md#リリースタグ)を適用する。

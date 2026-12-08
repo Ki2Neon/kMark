@@ -10,6 +10,7 @@ import { createEditorDocumentGateway } from "../../adapters/editor/createEditorD
 import { EditorMutationQueue } from "../../adapters/editor/editorMutationQueue";
 import { createTauriExternalDocumentSessionGateway } from "../../adapters/tauri/tauriExternalDocumentSessionGateway";
 import { createTauriMarkdownDocumentPrinter } from "../../adapters/tauri/tauriMarkdownDocumentPrinter";
+import { getStartupMemo, isManagedMemoPath } from "../../adapters/tauri/tauriMemoGateway";
 import {
   type EditorDocumentSessionSnapshot,
   type EditorTransaction,
@@ -21,6 +22,7 @@ import {
 } from "../../application/editorSession/editorSessionController";
 import {
   type ExternalDocumentSession,
+  type LoadedMarkdownDocument,
   type MarkdownAssetDataFile,
   type MarkdownDocumentSaveSource,
 } from "../../application/editorSession/editorSessionPorts";
@@ -40,14 +42,15 @@ import {
   unwatchMarkdownDocument,
   watchMarkdownDocument,
   type ExternalMarkdownFileChange,
-} from "../../infra/externalFileWatch";
-import { isTauri } from "../../runtime/runtime";
+} from "../../adapters/tauri/tauriExternalFileWatch";
 import { type MarkdownEditorHandle } from "../components/DesktopMarkdownInput";
+import { prepareA4PrintPreview } from "../components/prepareA4PrintPreview";
 
 export type InitialEditorDocumentMode = "stored" | "new-untitled";
 export type EditorSearchMode = "find" | "replace";
 
 const EMPTY_PLANTUML_HTTPS_HOSTS: readonly string[] = [];
+const MEMO_AUTOSAVE_DELAY_MS = 400;
 
 type UseMarkdownEditorOptions = {
   readonly initialExternalSessionId?: string | null;
@@ -77,10 +80,13 @@ export function useMarkdownEditor(
   const rulesRef = useRef<ReturnType<typeof createBrowserEditorStateRules> | null>(null);
   const controllerRef = useRef<EditorSessionController | null>(null);
   const externalSessionGatewayRef = useRef(createTauriExternalDocumentSessionGateway());
+  const isDesktopRuntime = externalSessionGatewayRef.current.isSupported();
   const externalSessionRef = useRef<ExternalDocumentSession | null>(null);
   const editorDocumentGatewayRef = useRef<ReturnType<typeof createEditorDocumentGateway> | null>(null);
   const mutationQueueRef = useRef<EditorMutationQueue | null>(null);
   const activeDocumentSessionRef = useRef<EditorDocumentSessionSnapshot | null>(null);
+  const managedMemoSessionIdRef = useRef<string | null>(null);
+  const saveTaskRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const editorHandleRef = useRef<MarkdownEditorHandle | null>(null);
   const pendingSearchModeRef = useRef<EditorSearchMode | null>(null);
   const documentBindingRef = useRef<{ key: string; content: string } | null>(null);
@@ -115,7 +121,9 @@ export function useMarkdownEditor(
       },
       draftStore: createBrowserDraftStore(),
       documentGateway: createBrowserMarkdownDocumentGateway(),
-      printer: isTauri() ? createTauriMarkdownDocumentPrinter() : createBrowserMarkdownDocumentPrinter(),
+      printer: isDesktopRuntime
+        ? createTauriMarkdownDocumentPrinter(prepareA4PrintPreview)
+        : createBrowserMarkdownDocumentPrinter({ prepareA4Preview: prepareA4PrintPreview }),
       recentFileStore: createBrowserRecentFileStore(),
       renderer: createBrowserMarkdownRenderer(),
       rules: rulesRef.current,
@@ -134,6 +142,8 @@ export function useMarkdownEditor(
   const initialBootstrap = initialBootstrapRef.current;
   const reducer = useMemo(() => createEditorSessionReducer(rulesRef.current!), []);
   const [isReady, setIsReady] = useState(false);
+  const [isManagedMemo, setIsManagedMemo] = useState(false);
+  const [savedMemosRevision, refreshSavedMemos] = useReducer((revision: number) => revision + 1, 0);
   const [recentFiles, setRecentFiles] = useState<readonly RecentFile[]>([]);
   const [plantumlRenderEpoch, reloadPlantUml] = useReducer((epoch: number) => epoch + 1, 0);
   const [contentEpoch, markContentChanged] = useReducer((epoch: number) => epoch + 1, 0);
@@ -210,6 +220,7 @@ export function useMarkdownEditor(
   const installAuthoritativeSession = useCallback((
     session: EditorDocumentSessionSnapshot,
     external: ExternalDocumentSession | null = null,
+    managedMemo = managedMemoSessionIdRef.current === session.sessionId,
   ) => {
     documentKeySequenceRef.current += 1;
     documentBindingRef.current = {
@@ -217,6 +228,8 @@ export function useMarkdownEditor(
       content: session.content,
     };
     activeDocumentSessionRef.current = session;
+    managedMemoSessionIdRef.current = managedMemo ? session.sessionId : null;
+    setIsManagedMemo(managedMemo);
     savedFileContentRef.current = session.filePath !== null && !session.isDirty
       ? { path: session.filePath, content: session.content }
       : null;
@@ -342,45 +355,51 @@ export function useMarkdownEditor(
     setRecentFiles(nextRecentFiles);
   }, []);
 
+  const [initialStartupEditMode] = useState(startupEditMode);
   useEffect(() => {
     let isDisposed = false;
     const bootstrapPromise = initialDocumentMode === "new-untitled"
-      ? controller.bootstrapNewUntitled(startupEditMode)
-      : controller.bootstrap(startupEditMode);
+      ? controller.bootstrapNewUntitled(initialStartupEditMode)
+      : controller.bootstrap(initialStartupEditMode);
+    const memoPromise = isDesktopRuntime && initialDocumentMode === "stored" && initialExternalSessionId === null
+      ? getStartupMemo().then(
+        (memo) => ({ memo, error: null }),
+        (error: unknown) => ({ memo: null, error: toEditorSessionErrorMessage(error) }),
+      )
+      : Promise.resolve({ memo: null, error: null });
 
-    void bootstrapPromise.then(async (bootstrap) => {
+    void Promise.all([bootstrapPromise, memoPromise]).then(async ([bootstrap, { memo, error }]) => {
       if (isDisposed) {
         return;
       }
 
       shouldSkipInitialEditPersistRef.current = bootstrap.shouldSkipInitialPersist;
+      const initialDocument = {
+        fileName: memo?.fileName ?? bootstrap.initialState.fileName,
+        filePath: memo?.filePath ?? bootstrap.initialState.filePath,
+        content: memo === null ? bootstrap.content : "",
+        isDirty: memo === null && bootstrap.initialState.isDirty,
+      };
       const externalGateway = externalSessionGatewayRef.current;
       if (externalGateway.isSupported()) {
         const external = initialExternalSessionId === null
-          ? await externalGateway.register({
-            fileName: bootstrap.initialState.fileName,
-            filePath: bootstrap.initialState.filePath,
-            content: bootstrap.content,
-            isDirty: bootstrap.initialState.isDirty,
-          })
+          ? await externalGateway.register(initialDocument)
           : await externalGateway.attach(initialExternalSessionId);
         if (isDisposed) {
           return;
         }
-        installAuthoritativeSession(toEditorDocumentSessionSnapshot(external), external);
+        installAuthoritativeSession(toEditorDocumentSessionSnapshot(external), external, memo !== null);
       } else {
         const session = initialExternalSessionId === null
-          ? await editorDocumentGatewayRef.current!.bootstrap({
-            fileName: bootstrap.initialState.fileName,
-            filePath: bootstrap.initialState.filePath,
-            content: bootstrap.content,
-            isDirty: bootstrap.initialState.isDirty,
-          })
+          ? await editorDocumentGatewayRef.current!.bootstrap(initialDocument)
           : await editorDocumentGatewayRef.current!.attach(initialExternalSessionId);
         if (isDisposed) {
           return;
         }
-        installAuthoritativeSession(session);
+        installAuthoritativeSession(session, null, memo !== null);
+      }
+      if (error !== null) {
+        controller.raiseError(store, error);
       }
       setIsReady(true);
     }).catch((error) => {
@@ -395,7 +414,7 @@ export function useMarkdownEditor(
     return () => {
       isDisposed = true;
     };
-  }, [controller, initialDocumentMode, initialExternalSessionId, installAuthoritativeSession, startupEditMode, store]);
+  }, [controller, initialDocumentMode, initialExternalSessionId, initialStartupEditMode, installAuthoritativeSession, isDesktopRuntime, store]);
 
   useEffect(() => {
     let isDisposed = false;
@@ -415,7 +434,7 @@ export function useMarkdownEditor(
   }, [applyRecentFilesRequest, controller, store]);
 
   useEffect(() => {
-    if (!isReady) {
+    if (!isReady || isManagedMemo) {
       return;
     }
 
@@ -441,7 +460,7 @@ export function useMarkdownEditor(
     }, 400);
 
     return () => window.clearTimeout(timeoutId);
-  }, [contentEpoch, controller, isReady, state.fileName, state.filePath, state.lastSavedAt, store]);
+  }, [contentEpoch, controller, isManagedMemo, isReady, state.fileName, state.filePath, state.lastSavedAt, store]);
 
   useEffect(() => {
     if (!isReady) {
@@ -557,14 +576,16 @@ export function useMarkdownEditor(
     readonly filePath: string | null;
     readonly content: string;
   }, isDirty = false) => {
+    const managedMemo = isDesktopRuntime && loadedDocument.filePath !== null
+      && await isManagedMemoPath(loadedDocument.filePath);
     const session = await editorDocumentGatewayRef.current!.bootstrap({
       fileName: loadedDocument.fileName,
       filePath: loadedDocument.filePath,
       content: loadedDocument.content,
       isDirty,
     });
-    installAuthoritativeSession(session);
-  }, [installAuthoritativeSession]);
+    installAuthoritativeSession(session, null, managedMemo);
+  }, [installAuthoritativeSession, isDesktopRuntime]);
 
   const flushEditorMutations = useCallback(async () => {
     await mutationQueueRef.current?.flush();
@@ -732,7 +753,7 @@ export function useMarkdownEditor(
   }, [applyExternalFileChange, controller, store]);
 
   useEffect(() => {
-    if (!isReady || currentDocumentFilePath === null || !isTauri()) {
+    if (!isReady || currentDocumentFilePath === null || !isDesktopRuntime) {
       return;
     }
 
@@ -788,24 +809,7 @@ export function useMarkdownEditor(
         controller.raiseError(store, toEditorSessionErrorMessage(error));
       });
     };
-  }, [controller, currentDocumentFilePath, currentDocumentKey, isReady, queueExternalFileChange, store]);
-
-  const handleOpenDocumentFromPicker = useCallback(async () => {
-    await executeWithErrorHandling(async () => {
-      await flushEditorSession();
-      const loadedDocument = await controller.openDocumentFromPicker(store);
-
-      if (loadedDocument !== null) {
-        await installLoadedDocument(loadedDocument);
-        reloadPlantUml();
-        if (loadedDocument.filePath !== null) {
-          await applyRecentFilesRequest(() => (
-            controller.recordRecentFile(loadedDocument.fileName, loadedDocument.filePath)
-          ));
-        }
-      }
-    });
-  }, [applyRecentFilesRequest, controller, executeWithErrorHandling, flushEditorSession, installLoadedDocument, store]);
+  }, [controller, currentDocumentFilePath, currentDocumentKey, isDesktopRuntime, isReady, queueExternalFileChange, store]);
 
   const handleOpenCurrentDocumentFolder = useCallback(async () => {
     await executeWithErrorHandling(async () => {
@@ -814,41 +818,10 @@ export function useMarkdownEditor(
     });
   }, [controller, executeWithErrorHandling, flushEditorSession, store]);
 
-  const handlePickedFile = useCallback(async (file: File | null) => {
-    if (file === null) {
-      return;
-    }
-
-    await executeWithErrorHandling(async () => {
-      await flushEditorSession();
-      const loadedDocument = await controller.openDocumentFromFile(store, file);
-      await installLoadedDocument(loadedDocument);
-      reloadPlantUml();
-
-      if (loadedDocument.filePath !== null) {
-        await applyRecentFilesRequest(() => (
-          controller.recordRecentFile(loadedDocument.fileName, loadedDocument.filePath)
-        ));
-      }
-    });
-  }, [applyRecentFilesRequest, controller, executeWithErrorHandling, flushEditorSession, installLoadedDocument, store]);
-
-  const handleOpenRecentFile = useCallback(async (recentFile: RecentFile) => {
-    await executeWithErrorHandling(async () => {
-      await flushEditorSession();
-      const loadedDocument = await controller.openDocumentFromRecentFile(store, recentFile);
-      await installLoadedDocument(loadedDocument);
-      reloadPlantUml();
-
-      if (loadedDocument.filePath !== null) {
-        await applyRecentFilesRequest(() => (
-          controller.recordRecentFile(loadedDocument.fileName, loadedDocument.filePath)
-        ));
-      }
-    });
-  }, [applyRecentFilesRequest, controller, executeWithErrorHandling, flushEditorSession, installLoadedDocument, store]);
-
-  const saveCurrentDocument = useCallback(async (overwriteExpectedVersion?: string) => {
+  const performCurrentDocumentSave = useCallback(async (
+    overwriteExpectedVersion?: string,
+    onlyDirtyMemo = false,
+  ) => {
     try {
       await externalFileChangeTaskRef.current;
       await flushEditorSession();
@@ -856,8 +829,12 @@ export function useMarkdownEditor(
       if (active === null) {
         throw new Error("保存対象のEditor Sessionがありません。");
       }
+      const isMemo = managedMemoSessionIdRef.current === active.sessionId;
+      if (onlyDirtyMemo && (!isMemo || !active.isDirty)) {
+        return true;
+      }
       let expectedDiskVersion: string | undefined;
-      if (isTauri() && active.filePath !== null) {
+      if (isDesktopRuntime && active.filePath !== null) {
         await externalFileWatchLifecycleRef.current;
         if (externalFileConflictRef.current?.path === active.filePath && overwriteExpectedVersion === undefined) {
           setIsExternalFileConflictOpen(true);
@@ -877,12 +854,19 @@ export function useMarkdownEditor(
         }
         expectedDiskVersion = watched.version;
       }
+
+      await flushEditorMutations();
+      const snapshot = activeDocumentSessionRef.current;
+      if (snapshot === null || snapshot.sessionId !== active.sessionId || snapshot.filePath !== active.filePath) {
+        return false;
+      }
       const content = getCurrentEditorContent(editorHandleRef.current, documentBindingRef.current);
       const source: MarkdownDocumentSaveSource = {
-        sessionId: active.sessionId,
-        revision: active.revision,
-        lineEnding: active.lineEnding,
+        sessionId: snapshot.sessionId,
+        revision: snapshot.revision,
+        lineEnding: snapshot.lineEnding,
         readCanonicalContent: () => content,
+        isManagedMemo: isMemo,
         expectedDiskVersion,
         overwriteExpectedVersion,
       };
@@ -897,6 +881,14 @@ export function useMarkdownEditor(
         setExternalFileConflict(null);
         setIsExternalFileConflictOpen(false);
         setExternalFileError(null);
+        if (isMemo) {
+          refreshSavedMemos();
+          if (result.filePath !== snapshot.filePath) {
+            void applyRecentFilesRequest(() => controller.loadRecentFiles()).catch((error) => {
+              controller.raiseError(store, toEditorSessionErrorMessage(error));
+            });
+          }
+        }
       }
       return result !== null;
     } catch (error) {
@@ -913,7 +905,84 @@ export function useMarkdownEditor(
       }
       return false;
     }
-  }, [applyRustSessionSave, controller, flushEditorSession, markActiveSessionSaved, queueExternalFileChange, store]);
+  }, [applyRecentFilesRequest, applyRustSessionSave, controller, flushEditorMutations, flushEditorSession, isDesktopRuntime, markActiveSessionSaved, queueExternalFileChange, store]);
+
+  const saveCurrentDocument = useCallback((
+    overwriteExpectedVersion?: string,
+    onlyDirtyMemo = false,
+  ) => {
+    const sessionId = activeDocumentSessionRef.current?.sessionId;
+    const task = saveTaskRef.current.then(() => (
+      activeDocumentSessionRef.current?.sessionId === sessionId
+        ? performCurrentDocumentSave(overwriteExpectedVersion, onlyDirtyMemo)
+        : onlyDirtyMemo
+    ));
+    saveTaskRef.current = task;
+    return task;
+  }, [performCurrentDocumentSave]);
+
+  const flushBeforeDocumentChange = useCallback(async () => {
+    const memoSessionId = managedMemoSessionIdRef.current;
+    if (memoSessionId === null) {
+      await flushEditorSession();
+      return true;
+    }
+
+    do {
+      if (!await saveCurrentDocument(undefined, true)) {
+        return false;
+      }
+    } while (
+      activeDocumentSessionRef.current?.sessionId === memoSessionId
+      && (activeDocumentSessionRef.current.isDirty || mutationQueueRef.current?.hasPendingTransactions)
+    );
+    return true;
+  }, [flushEditorSession, saveCurrentDocument]);
+
+  const openDocument = useCallback(async (
+    load: () => Promise<LoadedMarkdownDocument | null>,
+  ) => {
+    await executeWithErrorHandling(async () => {
+      if (!await flushBeforeDocumentChange()) {
+        return;
+      }
+      const loadedDocument = await load();
+      if (loadedDocument === null) {
+        return;
+      }
+      await installLoadedDocument(loadedDocument);
+      if (loadedDocument.filePath !== null) {
+        await applyRecentFilesRequest(() => (
+          controller.recordRecentFile(loadedDocument.fileName, loadedDocument.filePath)
+        ));
+      }
+    });
+  }, [applyRecentFilesRequest, controller, executeWithErrorHandling, flushBeforeDocumentChange, installLoadedDocument]);
+
+  const handleOpenDocumentFromPicker = useCallback(
+    () => openDocument(() => controller.openDocumentFromPicker(store)),
+    [controller, openDocument, store],
+  );
+
+  const handlePickedFile = useCallback(
+    (file: File | null) => file === null ? Promise.resolve() : openDocument(() => controller.openDocumentFromFile(store, file)),
+    [controller, openDocument, store],
+  );
+
+  const handleOpenRecentFile = useCallback(
+    (recentFile: RecentFile) => openDocument(() => controller.openDocumentFromRecentFile(store, recentFile)),
+    [controller, openDocument, store],
+  );
+
+  useEffect(() => {
+    if (!isReady || !isManagedMemo) {
+      return;
+    }
+    const timeoutId = window.setTimeout(() => {
+      void saveCurrentDocument(undefined, true);
+    }, MEMO_AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timeoutId);
+  }, [contentEpoch, isManagedMemo, isReady, saveCurrentDocument]);
 
   const handleOverwriteSaveDocument = useCallback(() => saveCurrentDocument(), [saveCurrentDocument]);
 
@@ -959,11 +1028,18 @@ export function useMarkdownEditor(
     setIsExternalFileConflictOpen(false);
   }, []);
 
+  const endManagedMemo = useCallback(() => {
+    managedMemoSessionIdRef.current = null;
+    setIsManagedMemo(false);
+  }, []);
+
   const handleSaveDocumentAs = useCallback(async () => {
     let didSave = false;
 
     await executeWithErrorHandling(async () => {
-      await flushEditorSession();
+      if (!await flushBeforeDocumentChange()) {
+        return;
+      }
       const active = activeDocumentSessionRef.current;
       if (active === null) {
         throw new Error("保存対象のEditor Sessionがありません。");
@@ -978,6 +1054,7 @@ export function useMarkdownEditor(
       const result = await controller.saveDocumentAs(store, source);
       didSave = result !== null;
       if (result !== null) {
+        endManagedMemo();
         if (result.sessionRevision === null) {
           await markActiveSessionSaved(source, result.fileName, result.filePath);
         } else {
@@ -987,18 +1064,20 @@ export function useMarkdownEditor(
     });
 
     return didSave;
-  }, [applyRustSessionSave, controller, executeWithErrorHandling, flushEditorSession, markActiveSessionSaved, store]);
+  }, [applyRustSessionSave, controller, endManagedMemo, executeWithErrorHandling, flushBeforeDocumentChange, markActiveSessionSaved, store]);
 
   const handleLoadExternalDocument = useCallback((document: ExternalMarkdownDocument) => {
     void executeWithErrorHandling(async () => {
-      await flushEditorSession();
+      if (!await flushBeforeDocumentChange()) {
+        return;
+      }
       const loadedDocument = controller.loadExternalDocument(store, document);
       await installLoadedDocument(loadedDocument);
       await applyRecentFilesRequest(() => (
         controller.recordRecentFile(loadedDocument.fileName, loadedDocument.filePath)
       ));
     });
-  }, [applyRecentFilesRequest, controller, executeWithErrorHandling, flushEditorSession, installLoadedDocument, store]);
+  }, [applyRecentFilesRequest, controller, executeWithErrorHandling, flushBeforeDocumentChange, installLoadedDocument, store]);
 
   const handleTakePendingExternalDocuments = useCallback(async () => {
     try {
@@ -1057,14 +1136,19 @@ export function useMarkdownEditor(
     }
   }, [controller, store]);
 
-  const handleResetDocument = useCallback(() => {
+  const handleResetDocument = useCallback((discardMemo = false) => {
     void executeWithErrorHandling(async () => {
-      await flushEditorSession();
+      if (discardMemo) {
+        endManagedMemo();
+        await flushEditorSession();
+      } else if (!await flushBeforeDocumentChange()) {
+        return;
+      }
       controller.resetDocument(store);
       const reset = controller.createInitialState("start-page");
       await installLoadedDocument({ ...reset.initialState, content: reset.content });
     });
-  }, [controller, executeWithErrorHandling, flushEditorSession, installLoadedDocument, store]);
+  }, [controller, endManagedMemo, executeWithErrorHandling, flushBeforeDocumentChange, flushEditorSession, installLoadedDocument, store]);
 
   const handleReloadPlantUml = useCallback(() => {
     reloadPlantUml();
@@ -1113,7 +1197,7 @@ export function useMarkdownEditor(
   }, []);
 
   const confirmDiscard = useCallback(() => {
-    if (!state.isDirty) {
+    if (!state.isDirty || managedMemoSessionIdRef.current !== null) {
       return true;
     }
 
@@ -1129,11 +1213,14 @@ export function useMarkdownEditor(
     externalFileError,
     externalSession,
     fileName: state.fileName,
+    flushBeforeDocumentChange,
     flushEditorSession,
     isDirty: state.isDirty,
+    isManagedMemo,
     isExternalFileBusy,
     isReady,
     recentFiles,
+    savedMemosRevision,
     previewHtml: renderedPreview.mode === "standard" ? renderedPreview.html : "",
     previewSectionHtmls: renderedPreview.mode === "standard" ? renderedPreview.sectionHtmls : undefined,
     previewPages: renderedPreview.mode === "a4" ? renderedPreview.pages : [],
@@ -1141,6 +1228,7 @@ export function useMarkdownEditor(
     defaultPreviewPageStyle: renderedPreview.defaultPageStyle,
     defaultPreviewTextStyle: renderedPreview.defaultTextStyle,
     confirmDiscard,
+    endManagedMemo,
     handleClearPendingExternalDocuments,
     getContentSnapshot,
     openEditorSearch,
