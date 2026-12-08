@@ -581,6 +581,40 @@ mod tests {
     }
 
     #[test]
+    fn reloading_editor_preferences_sees_memo_changes_written_after_startup() {
+        use crate::dto::EditorPreferencesPayload;
+        use kmark_core::{EditorPreferences, StartupDocumentMode};
+
+        let directory = TestDirectory::new("tray-editor-preferences");
+        let paths = directory.paths();
+        let mut preferences = EditorPreferencesPayload::from(&EditorPreferences::default());
+        let load_preferences = || {
+            let payload =
+                load_json_state_from_paths::<EditorPreferencesPayload>(TEST_SCOPE, &paths)
+                    .expect("read shared editor preferences")
+                    .expect("preferences exist");
+            EditorPreferences::from(payload)
+        };
+
+        persist_json_state_to_paths(TEST_SCOPE, &paths, &preferences)
+            .expect("save initial settings");
+        let resident = load_preferences();
+        assert_eq!(
+            resident.startup_document_mode(),
+            StartupDocumentMode::Untitled
+        );
+
+        let memo_directory = directory.0.join("memos").to_string_lossy().into_owned();
+        preferences.startup_document_mode = "memo".to_owned();
+        preferences.memo_directory = Some(memo_directory.clone());
+        persist_json_state_to_paths(TEST_SCOPE, &paths, &preferences)
+            .expect("save updated settings");
+        let reloaded = load_preferences();
+        assert_eq!(reloaded.startup_document_mode(), StartupDocumentMode::Memo);
+        assert_eq!(reloaded.memo_directory(), Some(memo_directory.as_str()));
+    }
+
+    #[test]
     fn truncated_newest_slot_falls_back_and_is_quarantined() {
         let directory = TestDirectory::new("truncated");
         let paths = directory.paths();
