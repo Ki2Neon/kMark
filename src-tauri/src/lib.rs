@@ -21,7 +21,7 @@ use tauri::{
     Emitter, Manager, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
-use tokio::sync::{watch, Mutex as AsyncMutex};
+use tokio::sync::Mutex as AsyncMutex;
 
 use infra::{
     load_desktop_layout_preferences, load_editor_draft, load_editor_preferences,
@@ -34,8 +34,8 @@ use infra::{
 };
 use kmark_application::{ApplicationEvent, ApplicationService, RegisteredRoot};
 use kmark_core::{
-    DesktopLayoutPreferences, EditorPreferences, PreviewPreferences, RecentFiles,
-    StartupDocumentMode, StoredEdit, ThemePreferences,
+    DesktopLayoutPreferences, EditorPreferences, PreviewPreferences, RecentFiles, StoredEdit,
+    ThemePreferences,
 };
 use usecase::{collect_markdown_file_paths, enqueue_markdown_open_requests, AppExitCoordinator};
 
@@ -44,7 +44,6 @@ const TRAY_ICON_ID: &str = "main-tray";
 const TRAY_QUIT_MENU_ITEM_ID: &str = "tray-quit";
 pub(crate) const TRAY_UNTITLED_WINDOW_LABEL_PREFIX: &str = "tray-untitled";
 pub(crate) const SUB_WINDOW_LABEL_PREFIX: &str = "subwindow-";
-const TRAY_UNTITLED_WINDOW_URL: &str = "index.html?kmarkInitialDocument=new-untitled";
 const AUTOSTART_HIDDEN_ARG: &str = "--autostart-hidden";
 const WINDOW_CLOSE_REQUESTED_EVENT: &str = "window-close-requested";
 
@@ -98,7 +97,7 @@ pub(crate) struct AppState {
     pub(crate) theme_preferences: Mutex<ThemePreferences>,
     pub(crate) desktop_layout_preferences: Mutex<DesktopLayoutPreferences>,
     pub(crate) editor_preferences: Mutex<EditorPreferences>,
-    pub(crate) startup_memo: watch::Sender<Option<commands::memo::StartupMemoResult>>,
+    pub(crate) startup_memos: commands::memo::StartupMemos,
     pub(crate) editor_draft: Mutex<Option<StoredEdit>>,
     pub(crate) preview_preferences: Mutex<PreviewPreferences>,
     pub(crate) recent_files: Mutex<RecentFiles>,
@@ -132,7 +131,7 @@ impl AppState {
             theme_preferences: Mutex::new(ThemePreferences::default()),
             desktop_layout_preferences: Mutex::new(DesktopLayoutPreferences::default()),
             editor_preferences: Mutex::new(EditorPreferences::default()),
-            startup_memo: watch::channel(None).0,
+            startup_memos: commands::memo::StartupMemos::default(),
             editor_draft: Mutex::new(None),
             preview_preferences: Mutex::new(PreviewPreferences::default()),
             recent_files: Mutex::new(RecentFiles::default()),
@@ -186,18 +185,43 @@ fn create_main_window<R: tauri::Runtime>(
         .build()
 }
 
-fn create_new_untitled_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<()> {
+fn create_tray_editor_window<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> Result<(), commands::CommandErrorPayload> {
+    let state = app.state::<AppState>();
+    let preferences = commands::editor_preferences::reload_editor_preferences(app, &state);
+    if commands::app_exit::is_app_exit_in_progress(app) {
+        return Ok(());
+    }
     let label = next_untitled_window_label(app);
-    let window =
-        WebviewWindowBuilder::new(app, label, WebviewUrl::App(TRAY_UNTITLED_WINDOW_URL.into()))
-            .title("untitled")
-            .inner_size(1280.0, 860.0)
-            .min_inner_size(50.0, 50.0)
-            .visible(true)
-            .focused(true)
-            .build()?;
+    let startup_memo = state.startup_memos.register(&label)?;
+    let visible = !keep_e2e_window_hidden();
+    let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
+        .title("untitled")
+        .inner_size(1280.0, 860.0)
+        .min_inner_size(50.0, 50.0)
+        .visible(visible)
+        .focused(visible)
+        .build()
+        .map_err(|error| {
+            state.startup_memos.remove(&label);
+            commands::CommandErrorPayload::with_detail(
+                "tray_editor_window_failed",
+                "トレイから編集画面を開けませんでした。",
+                error.to_string(),
+            )
+        })?;
 
-    let _ = window.set_focus();
+    match preferences {
+        Ok(preferences) => commands::memo::prepare_startup_memo(startup_memo, Some(&preferences)),
+        Err(error) => {
+            startup_memo.send_replace(Some(Err(error)));
+        }
+    }
+
+    if visible {
+        let _ = window.set_focus();
+    }
 
     Ok(())
 }
@@ -228,7 +252,7 @@ fn next_untitled_window_label<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> S
     format!("{TRAY_UNTITLED_WINDOW_LABEL_PREFIX}-{next_sequence}")
 }
 
-fn request_new_untitled_window<R: tauri::Runtime + 'static>(app: &tauri::AppHandle<R>) {
+fn request_tray_editor_window<R: tauri::Runtime + 'static>(app: &tauri::AppHandle<R>) {
     if commands::app_exit::is_app_exit_in_progress(app) {
         return;
     }
@@ -236,8 +260,8 @@ fn request_new_untitled_window<R: tauri::Runtime + 'static>(app: &tauri::AppHand
     let app_handle = app.clone();
 
     std::thread::spawn(move || {
-        if let Err(error) = create_new_untitled_window(&app_handle) {
-            eprintln!("failed to create tray untitled window: {error}");
+        if let Err(error) = create_tray_editor_window(&app_handle) {
+            eprintln!("failed to create tray editor window: {error:?}");
         }
     });
 }
@@ -270,7 +294,7 @@ fn create_tray<R: tauri::Runtime + 'static>(app: &tauri::AppHandle<R>) -> tauri:
                 ..
             } = event
             {
-                request_new_untitled_window(tray.app_handle());
+                request_tray_editor_window(tray.app_handle());
             }
         })
         .build(app)?;
@@ -301,16 +325,13 @@ fn handle_startup_document<R: tauri::Runtime>(app: &tauri::AppHandle<R>, start_h
     let state = app.state::<AppState>();
 
     let preferences = state.editor_preferences.lock();
-    let memo_preferences = preferences.as_ref().ok().filter(|preferences| {
-        !start_hidden
-            && file_paths.is_empty()
-            && preferences.startup_document_mode() == StartupDocumentMode::Memo
-    });
-    commands::memo::prepare_startup_memo(
-        state.startup_memo.clone(),
-        memo_preferences.and_then(|preferences| preferences.memo_directory()),
-        memo_preferences.is_some(),
-    );
+    let memo_preferences = preferences
+        .as_deref()
+        .ok()
+        .filter(|_| !start_hidden && file_paths.is_empty());
+    if let Ok(Some(sender)) = state.startup_memos.get(MAIN_WINDOW_LABEL) {
+        commands::memo::prepare_startup_memo(sender, memo_preferences);
+    }
     drop(preferences);
 
     queue_markdown_open_requests(app, file_paths);
@@ -525,6 +546,11 @@ pub fn run() {
                 }
             }
             tauri::WindowEvent::Destroyed => {
+                window
+                    .app_handle()
+                    .state::<AppState>()
+                    .startup_memos
+                    .remove(window.label());
                 commands::file_open::remove_markdown_document_watch(
                     &window.app_handle().state::<AppState>(),
                     window.label(),

@@ -1,12 +1,15 @@
 use std::{
+    collections::HashMap,
     io,
     path::{Path, PathBuf},
+    sync::Mutex,
 };
 
 use chrono::Local;
 use kmark_contract::{
     MemoFilePayload, SaveMemoDocumentRequestPayload, SavedMarkdownDocumentPayload,
 };
+use kmark_core::{EditorPreferences, StartupDocumentMode};
 use tauri::{AppHandle, Manager, State, Window};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::watch;
@@ -21,18 +24,82 @@ use super::{
 };
 use crate::{infra::memo_files, AppState, MAIN_WINDOW_LABEL};
 
-pub(crate) type StartupMemoResult = Result<Option<MemoFilePayload>, CommandErrorPayload>;
+type StartupMemoResult = Result<Option<MemoFilePayload>, CommandErrorPayload>;
+type StartupMemoSender = watch::Sender<Option<StartupMemoResult>>;
+
+/// Each editor launch owns its startup result, including repeated calls from its WebView.
+pub(crate) struct StartupMemos {
+    entries: Mutex<HashMap<String, StartupMemoSender>>,
+}
+
+impl Default for StartupMemos {
+    fn default() -> Self {
+        Self {
+            entries: Mutex::new(HashMap::from([(
+                MAIN_WINDOW_LABEL.to_owned(),
+                watch::channel(None).0,
+            )])),
+        }
+    }
+}
+
+impl StartupMemos {
+    pub(crate) fn register(
+        &self,
+        window_label: &str,
+    ) -> Result<StartupMemoSender, CommandErrorPayload> {
+        let mut entries = self
+            .entries
+            .lock()
+            .map_err(|_| CommandErrorPayload::state_poisoned("startup memos"))?;
+        Ok(entries
+            .entry(window_label.to_owned())
+            .or_insert_with(|| watch::channel(None).0)
+            .clone())
+    }
+
+    pub(crate) fn get(
+        &self,
+        window_label: &str,
+    ) -> Result<Option<StartupMemoSender>, CommandErrorPayload> {
+        let entries = self
+            .entries
+            .lock()
+            .map_err(|_| CommandErrorPayload::state_poisoned("startup memos"))?;
+        Ok(entries.get(window_label).cloned())
+    }
+
+    pub(crate) fn remove(&self, window_label: &str) {
+        if let Ok(mut entries) = self.entries.lock() {
+            entries.remove(window_label);
+        }
+    }
+
+    async fn result_for(&self, window_label: &str) -> StartupMemoResult {
+        let Some(mut receiver) = self.get(window_label)?.map(|sender| sender.subscribe()) else {
+            return Ok(None);
+        };
+        let result = receiver.wait_for(Option::is_some).await.map_err(|_| {
+            CommandErrorPayload::new(
+                "memo_startup_failed",
+                "起動時のメモを取得できませんでした。",
+            )
+        })?;
+        result.as_ref().cloned().unwrap_or(Ok(None))
+    }
+}
 
 pub(crate) fn prepare_startup_memo(
-    sender: watch::Sender<Option<StartupMemoResult>>,
-    memo_directory: Option<&str>,
-    enabled: bool,
+    sender: StartupMemoSender,
+    preferences: Option<&EditorPreferences>,
 ) {
-    if !enabled {
+    let Some(preferences) = preferences
+        .filter(|preferences| preferences.startup_document_mode() == StartupDocumentMode::Memo)
+    else {
         sender.send_replace(Some(Ok(None)));
         return;
-    }
-    let configured = memo_directory.map(str::to_owned);
+    };
+    let configured = preferences.memo_directory().map(str::to_owned);
     tauri::async_runtime::spawn_blocking(move || {
         let result =
             memo_files::resolve_memo_directory(configured.as_deref()).and_then(|directory| {
@@ -56,17 +123,7 @@ pub(crate) fn prepare_startup_memo(
 
 #[tauri::command]
 pub async fn get_startup_memo(window: Window, state: State<'_, AppState>) -> StartupMemoResult {
-    if window.label() != MAIN_WINDOW_LABEL {
-        return Ok(None);
-    }
-    let mut receiver = state.startup_memo.subscribe();
-    let result = receiver.wait_for(Option::is_some).await.map_err(|_| {
-        CommandErrorPayload::new(
-            "memo_startup_failed",
-            "起動時のメモを取得できませんでした。",
-        )
-    })?;
-    result.as_ref().cloned().unwrap_or(Ok(None))
+    state.startup_memos.result_for(window.label()).await
 }
 
 #[tauri::command]
@@ -275,4 +332,70 @@ fn memo_save_io_error(error: io::Error) -> CommandErrorPayload {
 
 fn memo_io_error(code: &str, message: &str, error: io::Error) -> CommandErrorPayload {
     CommandErrorPayload::with_detail(code, format!("{message} {error}"), error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dto::EditorPreferencesPayload;
+    use std::{fs, time::Duration};
+
+    async fn wait_for_startup(memos: &StartupMemos, label: &str) -> Option<MemoFilePayload> {
+        tokio::time::timeout(Duration::from_secs(5), memos.result_for(label))
+            .await
+            .expect("startup result completed")
+            .expect("startup document loaded")
+    }
+
+    #[tokio::test]
+    async fn tray_editor_startup_memos_are_cached_per_window() {
+        let memos = StartupMemos::default();
+        let directory = tempfile::tempdir().expect("create test memo directory");
+        let tray_label = "tray-untitled-1";
+        let untitled_label = "tray-untitled-2";
+        let external_label = "tray-untitled-3";
+        let untitled = EditorPreferences::default();
+        let memo = EditorPreferences::from(EditorPreferencesPayload {
+            startup_document_mode: "memo".to_owned(),
+            memo_directory: Some(directory.path().to_string_lossy().into_owned()),
+            ..EditorPreferencesPayload::from(&untitled)
+        });
+
+        prepare_startup_memo(
+            memos.register(tray_label).expect("register tray memo"),
+            Some(&memo),
+        );
+        prepare_startup_memo(
+            memos
+                .register(untitled_label)
+                .expect("register untitled window"),
+            Some(&untitled),
+        );
+
+        let memo = wait_for_startup(&memos, tray_label)
+            .await
+            .expect("tray memo exists");
+        let repeated = wait_for_startup(&memos, tray_label)
+            .await
+            .expect("tray memo exists");
+        assert_eq!(repeated.file_path, memo.file_path);
+        assert_eq!(fs::read_to_string(&memo.file_path).expect("read memo"), "");
+        assert_eq!(
+            memo_files::search_memos(directory.path(), "")
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(wait_for_startup(&memos, untitled_label).await.is_none());
+        assert!(wait_for_startup(&memos, external_label).await.is_none());
+        assert!(memos
+            .get(MAIN_WINDOW_LABEL)
+            .unwrap()
+            .unwrap()
+            .borrow()
+            .is_none());
+
+        memos.remove(tray_label);
+        assert!(wait_for_startup(&memos, tray_label).await.is_none());
+    }
 }

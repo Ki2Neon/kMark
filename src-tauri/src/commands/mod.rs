@@ -7,6 +7,7 @@ pub mod editor_draft;
 pub mod editor_preferences;
 pub mod editor_session;
 mod error;
+pub(crate) use error::CommandErrorPayload;
 pub mod external_api;
 pub mod external_link;
 pub mod file_open;
