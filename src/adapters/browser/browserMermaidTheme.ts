@@ -1,4 +1,4 @@
-export type KmarkMermaidPreviewSurface = "standard" | "paper";
+export type KmarkMermaidPreviewSurface = "standard" | "paper" | "portable-light" | "portable-dark";
 export type KmarkMermaidThemeValue = string | number | boolean | KmarkMermaidThemeVariables;
 export interface KmarkMermaidThemeVariables {
   [key: string]: KmarkMermaidThemeValue;
@@ -57,7 +57,8 @@ const CONTRAST_SEARCH_STEPS = 255;
 const BLACK = "#000000";
 const WHITE = "#ffffff";
 
-export function shouldUsePaperMermaidColors(_surface: KmarkMermaidPreviewSurface = "standard"): boolean {
+export function shouldUsePaperMermaidColors(surface: KmarkMermaidPreviewSurface = "standard"): boolean {
+  if (surface === "portable-light" || surface === "portable-dark") return surface === "portable-light";
   return typeof document === "undefined" || document.documentElement.dataset.previewColors !== "app";
 }
 
@@ -68,6 +69,16 @@ export function resolveKmarkMermaidThemeVariables(
 }
 
 function resolveKmarkMermaidThemeTokens(surface: KmarkMermaidPreviewSurface): KmarkMermaidThemeTokens {
+  if (surface === "portable-dark") {
+    return {
+      surface: "#161b22",
+      text: "#e6edf3",
+      textSoft: "#aebbc8",
+      border: "#455567",
+      focus: "#7db7ff",
+      danger: "#ff938b",
+    };
+  }
   if (shouldUsePaperMermaidColors(surface) || typeof document === "undefined") {
     return PAPER_MERMAID_THEME_TOKENS;
   }

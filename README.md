@@ -8,6 +8,7 @@ kMark はローカルの Markdown 文書を編集しながらプレビューで�
 - [画面とファイル操作](#画面とファイル操作)
 - [Markdown と kmark 拡張](#markdown-と-kmark-拡張)
 - [プレビューと印刷](#プレビューと印刷)
+- [ポータブルHTMLを書き出す](#ポータブルhtmlを書き出す)
 - [設定と外部連携](#設定と外部連携)
 - [開発](#開発)
 - [困ったとき](#困ったとき)
@@ -171,6 +172,12 @@ Mermaid の例は[最初の文書](#最初の文書)に記載。Graphviz の図�
 
 PlantUML の再描画が必要ならメニューの **PlantUMLを再生成** を使用する。外部 HTTPS リソースを図で参照する場合は **PlantUML HTTPS Host** に許可するホストを設定する。図の描画はローカル実行が基本で、参照先の取得にはネットワーク接続が必要。
 
+## ポータブルHTMLを書き出す
+
+デスクトップ版の **ファイル → ポータブルHTMLを書き出す** で、編集中の文書、画像、動画、3Dモデル、図、表示用のコードを1つの `.html` にまとめる。受け手はファイルをPCのブラウザで開くと、オフラインで動画を再生し、3Dモデルの視点を操作できる。
+
+保存前に同梱一覧を確認する。本文から直接リンクしたローカルファイルも、文書フォルダー外を含めてダウンロード用の添付になる。素材が揃わない場合は理由を確認し、中止するか **代替表示付きで保存** を選ぶ。[書き出し例と素材の扱い](Manual/kmark-user-manual.md#ポータブルhtml)
+
 ## 設定と外部連携
 
 メニューからプレビューの配色、行番号、長い行の折り返し、編集とアプリのフォント・サイズ、アプリテーマ、追加カーソルの修飾キーを変更できる。**起動時の表示** は「スタートページ」または「無地」。Windows では **Windows 起動時の常駐** も設定できる。
@@ -223,6 +230,7 @@ pnpm tauri build         # WASM と MCP sidecar を含むデスクトップ配�
 ```powershell
 pnpm test                 # Rust Core / Application + TypeScript Unit
 pnpm test:browser         # WASM を再生成してブラウザ統合テスト
+pnpm exec vitest run --config tests/portable-export/vitest.config.ts  # デスクトップ版の書き出しとオフライン閲覧
 pnpm test:tauri:smoke     # 実 Tauri / WebView2 の主要経路（Windows）
 pnpm typecheck
 pnpm lint

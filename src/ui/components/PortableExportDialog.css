@@ -1,0 +1,114 @@
+.portable-export {
+  width: min(700px, 94vw);
+  max-height: 90dvh;
+  padding: 20px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 42px rgb(0 0 0 / 28%);
+  font-size: 0.9em;
+}
+
+.portable-export[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.portable-export::backdrop {
+  background: var(--overlay);
+}
+
+.portable-export h2,
+.portable-export p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.portable-export h2 {
+  font-size: 1rem;
+}
+
+.portable-export__sizes,
+.portable-export__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.portable-export__inventory {
+  min-height: 90px;
+  overflow: auto;
+  border: 1px solid var(--border);
+}
+
+.portable-export table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.portable-export th,
+.portable-export td {
+  padding: 7px 10px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.portable-export th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-muted);
+}
+
+.portable-export tr + tr td {
+  border-top: 1px solid var(--border);
+}
+
+.portable-export :is(th, td):last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.portable-export :is(th, td):first-child {
+  white-space: nowrap;
+}
+
+.portable-export small {
+  display: block;
+  color: var(--text-soft);
+  font-size: 0.92em;
+}
+
+.portable-export__issue {
+  display: block;
+  color: var(--danger);
+}
+
+.portable-export__actions {
+  justify-content: flex-end;
+}
+
+.portable-export__actions button {
+  min-width: 6em;
+  padding: 0.48em 0.9em;
+}
+
+.portable-export__actions button + button {
+  border-color: var(--focus);
+  background: var(--selection);
+}
+
+.portable-export__actions button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.editor-shell .editor-shell__toast--export {
+  bottom: 12px;
+  color: var(--text);
+  background: var(--surface);
+  cursor: default;
+}

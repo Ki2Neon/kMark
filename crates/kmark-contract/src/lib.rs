@@ -10,6 +10,63 @@ use serde::{Deserialize, Serialize};
 pub const STATE_SCHEMA_VERSION: u32 = 1;
 pub const MAX_JAVASCRIPT_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
+/// An inert reference in the rendered document. Only the desktop adapter opens its source.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct PortableExportReference {
+    pub id: String,
+    pub kind: String,
+    pub source: String,
+    pub model_params: Option<String>,
+    pub location: Option<String>,
+    pub issue: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct PortableExportRequest {
+    pub title: String,
+    pub file_path: Option<String>,
+    pub html: String,
+    pub css: String,
+    pub runtime: String,
+    pub resources: Vec<PortableExportReference>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct PortableExportEntry {
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    pub origin: String,
+    #[cfg_attr(feature = "bindings", ts(type = "number | null"))]
+    pub size: Option<u64>,
+    pub issue: Option<String>,
+    pub location: Option<String>,
+}
+
+/// Confirmation applies to the exact staged bytes identified by this window's job.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct PortableExportReview {
+    pub job_id: String,
+    pub entries: Vec<PortableExportEntry>,
+    #[cfg_attr(feature = "bindings", ts(type = "number"))]
+    pub total_bytes: u64,
+    #[cfg_attr(feature = "bindings", ts(type = "number"))]
+    pub estimated_html_bytes: u64,
+    pub large: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]

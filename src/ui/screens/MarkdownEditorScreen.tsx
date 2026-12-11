@@ -22,6 +22,7 @@ import { MarkdownInput } from "../components/MarkdownInput";
 import { DirtyIndicator } from "../components/DirtyIndicator";
 import { MarkdownPreview } from "../components/MarkdownPreview";
 import { PreviewContextMenu } from "../components/PreviewContextMenu";
+import { PortableExportDialog } from "../components/PortableExportDialog";
 import { UnsavedExitDialog } from "../components/UnsavedExitDialog";
 import { ExternalProposalReviewDialog } from "../components/ExternalProposalReviewDialog";
 import { ExternalFileConflictDialog } from "../components/ExternalFileConflictDialog";
@@ -32,6 +33,7 @@ import { type MemoSettings } from "../hooks/useEditorPreferences";
 import { useExternalMarkdownRequests } from "../hooks/useExternalMarkdownRequests";
 import { type EditorSearchMode, type InitialEditorDocumentMode, useMarkdownEditor } from "../hooks/useMarkdownEditor";
 import { useMarkdownEditorShortcuts } from "../hooks/useMarkdownEditorShortcuts";
+import { usePortableExport } from "../hooks/usePortableExport";
 import { type MobileSectionId, useMobileSectionNavigation } from "../hooks/useMobileSectionNavigation";
 import { MAX_PREVIEW_ZOOM_SCALE, MIN_PREVIEW_ZOOM_SCALE, usePreviewInteraction } from "../hooks/usePreviewInteraction";
 import { usePreviewPreferences } from "../hooks/usePreviewPreferences";
@@ -163,6 +165,7 @@ export function MarkdownEditorScreen({
     fileName,
     flushBeforeDocumentChange,
     flushEditorSession,
+    isDesktopRuntime,
     isDirty,
     isExternalFileBusy,
     isManagedMemo,
@@ -179,6 +182,7 @@ export function MarkdownEditorScreen({
     confirmDiscard,
     endManagedMemo,
     getContentSnapshot,
+    getPortableExportSource,
     openEditorSearch,
     handleEditorHandleChange,
     handleEditorTransaction,
@@ -455,6 +459,18 @@ export function MarkdownEditorScreen({
     closeDesktopMenu();
     void handlePrintDocument(previewDisplayMode);
   }, [closeDesktopMenu, handlePrintDocument, previewDisplayMode]);
+
+  const {
+    dialog: exportDialog,
+    start: startExport,
+    save: saveExport,
+    cancel: cancelExport,
+    saved: exportSaved,
+  } = usePortableExport();
+  const handleRequestPortableExport = useCallback(() => {
+    closeDesktopMenu();
+    void startExport(() => getPortableExportSource(documentFileStem));
+  }, [closeDesktopMenu, documentFileStem, getPortableExportSource, startExport]);
 
   useEffect(() => {
     if (!isEditorReady) {
@@ -776,7 +792,7 @@ export function MarkdownEditorScreen({
   }, [closeDesktopMenu, layoutMode, openEditorSearch, requestMobileSection]);
 
   useMarkdownEditorShortcuts({
-    enabled: isEditorReady && !confirmSaveOnExit.isOpen,
+    enabled: isEditorReady && !confirmSaveOnExit.isOpen && exportDialog === null,
     onDismissMenu: handleShortcutDismissMenu,
     onFindDocument: () => handleShortcutSearch("find"),
     onMenuToggle: handleShortcutMenuToggle,
@@ -830,6 +846,7 @@ export function MarkdownEditorScreen({
     onOpenSubWindow: handleRequestOpenSubWindow,
     onOpenRecentFile: handleRequestOpenRecentFile,
     onOverwriteSaveDocument: handleRequestOverwriteSave,
+    onPortableExport: isDesktopRuntime ? handleRequestPortableExport : undefined,
     onPlantUmlHttpsHostsChange,
     onReloadPlantUml: handleReloadPlantUml,
     onPreviewDisplayModeChange,
@@ -1054,6 +1071,15 @@ export function MarkdownEditorScreen({
           style={previewContextMenuStyle}
         />
       ) : null}
+
+      {exportDialog !== null && !confirmSaveOnExit.isOpen && (
+        <PortableExportDialog state={exportDialog} onCancel={cancelExport} onSave={saveExport} />
+      )}
+      {exportSaved && errorMessage === null && (
+        <aside className="editor-shell__toast editor-shell__toast--export" role="status">
+          ポータブルHTMLを保存しました。
+        </aside>
+      )}
 
       {confirmSaveOnExit.isOpen ? (
         <UnsavedExitDialog

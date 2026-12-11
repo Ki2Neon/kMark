@@ -240,6 +240,23 @@ impl ApplicationService {
         Ok(ack)
     }
 
+    /// Take one canonical revision for export. Rendering and I/O run after the lock is released.
+    pub fn portable_document_text(
+        &self,
+        window_label: &str,
+        session_id: &str,
+        expected_revision: u64,
+    ) -> Result<String, ApplicationError> {
+        let state = self.lock_state();
+        let session = state
+            .sessions
+            .get(session_id)
+            .filter(|session| session.attached_window_label.as_deref() == Some(window_label))
+            .ok_or_else(session_not_found)?;
+        ensure_revision(session.document.revision(), expected_revision)?;
+        Ok(session.document.canonical_text())
+    }
+
     pub fn editor_document_persistence_snapshot(
         &self,
         session_id: &str,
@@ -1905,6 +1922,26 @@ mod tests {
         assert!(!service
             .session_has_attached_window(&session.session_id)
             .expect("query detached session"));
+    }
+
+    #[test]
+    fn portable_export_uses_the_calling_windows_exact_unsaved_revision() {
+        let service = service();
+        let draft = service
+            .register_frontend_session(
+                "main".into(),
+                "draft.md".into(),
+                None,
+                "未保存\r\n本文".into(),
+                true,
+            )
+            .unwrap();
+        let export =
+            |window, revision| service.portable_document_text(window, &draft.session_id, revision);
+        assert_eq!(export("main", draft.revision).unwrap(), "未保存\n本文");
+        assert!(export("other", draft.revision).is_err());
+        assert!(export("main", draft.revision - 1).is_err());
+        assert!(service.session_for_window("main").unwrap().is_dirty);
     }
 
     #[test]

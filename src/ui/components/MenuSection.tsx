@@ -82,6 +82,7 @@ type MenuSectionProps = {
   readonly onOpenRecentFile: (recentFile: RecentFile) => void;
   readonly onOpenSubWindow: () => void;
   readonly onOverwriteSaveDocument: () => void;
+  readonly onPortableExport?: () => void;
   readonly onPrintDocument: () => void;
   readonly onPreviewDisplayModeChange: (previewDisplayMode: PreviewDisplayMode) => void;
   readonly onPlantUmlHttpsHostsChange: (plantumlHttpsHosts: readonly string[]) => void;
@@ -168,6 +169,7 @@ function MenuSectionComponent({
   onOpenRecentFile,
   onOpenSubWindow,
   onOverwriteSaveDocument,
+  onPortableExport,
   onPrintDocument,
   onPreviewDisplayModeChange,
   onPlantUmlHttpsHostsChange,
@@ -209,6 +211,7 @@ function MenuSectionComponent({
     "作成",
     "保存",
     "印刷",
+    ...(onPortableExport ? ["ポータブルHTMLを書き出す", "portable HTML", "エクスポート"] : []),
     "開く",
     "最近開いたファイル",
     ...(savedMemosRevision === undefined ? [] : ["保存したメモ", "memo"]),
@@ -799,6 +802,12 @@ function MenuSectionComponent({
               <MenuIcon name="print" />
               <span>印刷</span>
             </button>
+            {onPortableExport ? (
+              <button type="button" onClick={onPortableExport} title="ポータブルHTMLを書き出す">
+                <MenuIcon name="source" />
+                <span>ポータブルHTMLを書き出す</span>
+              </button>
+            ) : null}
             <button type="button" className="menu-section__action-spaced" onClick={handleRecentFilesOpen}>
               <MenuIcon name="history" />
               <span>最近開いたファイル</span>

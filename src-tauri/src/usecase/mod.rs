@@ -4,7 +4,7 @@ mod enqueue_markdown_open_requests;
 mod import_markdown_assets;
 mod list_markdown_path_suggestions;
 mod pending_markdown_open_requests;
-mod prepare_markdown_model_assets;
+pub(crate) mod prepare_markdown_model_assets;
 mod read_markdown_document;
 mod write_markdown_document;
 

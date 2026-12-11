@@ -6,6 +6,7 @@ import {
   type ModelViewerScope,
 } from "../../adapters/browser/browserModelRenderer";
 import { syncA4PageLayout } from "../../adapters/browser/browserPageLayout";
+import { prepareKmarkVideoPosterFrame } from "../../adapters/browser/browserVideoPosterFrame";
 import { paginateA4RenderedPage } from "../../adapters/browser/browserA4Pagination";
 import {
   A4_PAGE_WIDTH_MM,
@@ -1563,74 +1564,6 @@ const PreviewHtmlSurface = memo(function PreviewHtmlSurface({
 
   return <article ref={handleSurfaceRef} className={className} style={style} />;
 });
-
-function parseKmarkVideoPosterTime(video: HTMLVideoElement): number | null {
-  const value = Number(video.dataset.kmarkVideoPosterTime);
-
-  return Number.isFinite(value) && value >= 0 ? value : null;
-}
-
-function clampVideoTime(video: HTMLVideoElement, seconds: number): number {
-  if (Number.isFinite(video.duration) && video.duration > 0) {
-    return clamp(seconds, 0, video.duration);
-  }
-
-  return seconds;
-}
-
-function prepareKmarkVideoPosterFrame(video: HTMLVideoElement): () => void {
-  const posterTime = parseKmarkVideoPosterTime(video);
-
-  if (posterTime === null) {
-    return () => {};
-  }
-
-  const seekPosterFrame = () => {
-    if (video.dataset.kmarkVideoPosterPlaybackStarted === "true") {
-      return;
-    }
-
-    const posterFrameTime = clampVideoTime(video, posterTime);
-
-    if (Math.abs(video.currentTime - posterFrameTime) > 0.05) {
-      try {
-        video.currentTime = posterFrameTime;
-      } catch {
-        return;
-      }
-    }
-
-    video.dataset.kmarkVideoPosterFrameReady = "true";
-  };
-  const handlePlay = () => {
-    if (video.dataset.kmarkVideoPosterPlaybackStarted === "true") {
-      return;
-    }
-
-    video.dataset.kmarkVideoPosterPlaybackStarted = "true";
-
-    if (video.dataset.kmarkVideoPosterFrameReady === "true" && posterTime > 0) {
-      try {
-        video.currentTime = 0;
-      } catch {
-        // Playback can continue from the browser-selected position if seeking is unavailable.
-      }
-    }
-  };
-
-  if (video.readyState >= VIDEO_HAVE_METADATA_READY_STATE) {
-    seekPosterFrame();
-  } else {
-    video.addEventListener("loadedmetadata", seekPosterFrame);
-  }
-
-  video.addEventListener("play", handlePlay);
-
-  return () => {
-    video.removeEventListener("loadedmetadata", seekPosterFrame);
-    video.removeEventListener("play", handlePlay);
-  };
-}
 
 function resolveKmarkVideoPosterImage(frame: HTMLElement): HTMLImageElement | null {
   const posterImage = frame.querySelector(`img.${KMARK_VIDEO_POSTER_IMAGE_CLASS_NAME}`);

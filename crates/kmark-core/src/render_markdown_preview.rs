@@ -145,9 +145,16 @@ struct MarkdownPageSegments {
     source_section_page_ranges: Vec<Range<usize>>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RenderTarget {
+    Preview,
+    Portable,
+}
+
 /// Document-wide render inputs shared by every source section. These must be refreshed
 /// whenever an edit changes cross-section Markdown semantics.
 struct PreviewDocumentContext {
+    target: RenderTarget,
     headings: KmarkHeadingDocument,
     heading_numbers: KmarkHeadingNumberDocument,
     page_config: DocumentPageConfig,
@@ -161,8 +168,9 @@ struct PreviewRenderParts {
 }
 
 impl PreviewDocumentContext {
-    fn collect(content: &str) -> Self {
+    fn collect(content: &str, target: RenderTarget) -> Self {
         Self {
+            target,
             headings: collect_kmark_heading_document(content),
             heading_numbers: collect_kmark_heading_number_document(content),
             page_config: DocumentPageConfig::default_config(),
@@ -237,7 +245,7 @@ impl PreviewRenderCache {
         content: String,
         model_assets: HashMap<String, KmarkModelAssetResolution>,
     ) -> (Self, RenderedMarkdownPreview) {
-        let parts = render_preview_parts(&content, file_path, &model_assets);
+        let parts = render_preview_parts(&content, file_path, &model_assets, RenderTarget::Preview);
         let preview = parts.preview.clone();
         (
             Self {
@@ -1114,6 +1122,7 @@ enum KmarkComment {
 }
 
 struct HtmlEmitter<'a> {
+    target: RenderTarget,
     content: &'a str,
     line_offset: usize,
     source_line_by_clean_line: &'a [usize],
@@ -1254,15 +1263,28 @@ pub fn render_markdown_preview_with_file_path_and_model_assets(
     markdown_file_path: Option<&str>,
     model_assets: &HashMap<String, KmarkModelAssetResolution>,
 ) -> RenderedMarkdownPreview {
-    render_preview_parts(content, markdown_file_path, model_assets).preview
+    render_preview_parts(
+        content,
+        markdown_file_path,
+        model_assets,
+        RenderTarget::Preview,
+    )
+    .preview
+}
+
+/// Produces inert attachment markers and original model references for the
+/// exporter's asset collector. Never install this intermediate HTML as a preview.
+pub fn render_portable_markdown_preview(content: &str) -> RenderedMarkdownPreview {
+    render_preview_parts(content, None, &HashMap::new(), RenderTarget::Portable).preview
 }
 
 fn render_preview_parts(
     content: &str,
     markdown_file_path: Option<&str>,
     model_assets: &HashMap<String, KmarkModelAssetResolution>,
+    target: RenderTarget,
 ) -> PreviewRenderParts {
-    let context = PreviewDocumentContext::collect(content);
+    let context = PreviewDocumentContext::collect(content, target);
     let markdown_pages = split_markdown_pages(content);
     let mut next_mermaid_block_index = 1usize;
     let mut mermaid_start_indices = Vec::with_capacity(markdown_pages.segments.len());
@@ -1319,8 +1341,7 @@ fn render_page_segment(
         segment.line_offset,
         markdown_file_path,
         model_assets,
-        &context.headings,
-        &context.heading_numbers,
+        context,
         next_mermaid_block_index,
     );
     (
@@ -1340,8 +1361,7 @@ fn render_markdown_page(
     line_offset: usize,
     markdown_file_path: Option<&str>,
     model_assets: &HashMap<String, KmarkModelAssetResolution>,
-    heading_document: &KmarkHeadingDocument,
-    heading_number_document: &KmarkHeadingNumberDocument,
+    context: &PreviewDocumentContext,
     next_mermaid_block_index: usize,
 ) -> HtmlRenderOutput {
     let preprocessed = preprocess_markdown_comments(content, line_offset);
@@ -1352,8 +1372,7 @@ fn render_markdown_page(
         &preprocessed.source_line_by_clean_line,
         markdown_file_path,
         model_assets,
-        heading_document,
-        heading_number_document,
+        context,
         next_mermaid_block_index,
     );
     emitter.prepare_footnotes(&events);
@@ -2898,8 +2917,7 @@ impl<'a> HtmlEmitter<'a> {
         source_line_by_clean_line: &'a [usize],
         markdown_file_path: Option<&'a str>,
         model_assets: &'a HashMap<String, KmarkModelAssetResolution>,
-        heading_document: &'a KmarkHeadingDocument,
-        heading_number_document: &'a KmarkHeadingNumberDocument,
+        context: &'a PreviewDocumentContext,
         next_mermaid_block_index: usize,
     ) -> Self {
         Self {
@@ -2908,8 +2926,9 @@ impl<'a> HtmlEmitter<'a> {
             source_line_by_clean_line,
             markdown_file_path,
             model_assets,
-            heading_document,
-            heading_number_document,
+            target: context.target,
+            heading_document: &context.headings,
+            heading_number_document: &context.heading_numbers,
             line_starts: collect_line_starts(content),
             html: String::new(),
             blockquote_stack: Vec::new(),
@@ -3339,7 +3358,10 @@ impl<'a> HtmlEmitter<'a> {
                 title,
                 ..
             } => {
-                if !is_safe_url(&dest_url) {
+                let attachment = self.target == RenderTarget::Portable
+                    && link_type != LinkType::Email
+                    && is_local_attachment(&dest_url);
+                if !attachment && !is_safe_url(&dest_url) {
                     self.suppressed_link_depth += 1;
                     return;
                 }
@@ -3348,7 +3370,13 @@ impl<'a> HtmlEmitter<'a> {
                     LinkType::Email => format!("mailto:{dest_url}"),
                     _ => dest_url.to_string(),
                 };
-                let mut html = if href.starts_with('#') {
+                let mut html = if attachment {
+                    format!(
+                        "<a data-kmark-attachment-source=\"{}\"{}",
+                        escape_html(&href),
+                        self.source_line_attributes(range),
+                    )
+                } else if href.starts_with('#') {
                     format!("<a href=\"{}\"", escape_html(&href))
                 } else {
                     format!(
@@ -3778,7 +3806,8 @@ impl<'a> HtmlEmitter<'a> {
     }
 
     fn push_model(&mut self, image_context: &ImageContext, source_url: &str) {
-        if image_context.model.convert.as_deref() == Some("never")
+        if self.target == RenderTarget::Preview
+            && image_context.model.convert.as_deref() == Some("never")
             && !is_glb_model_destination_url(&image_context.raw_destination_url)
         {
             self.push_model_error(
@@ -3799,19 +3828,22 @@ impl<'a> HtmlEmitter<'a> {
             }
         }
 
-        let display_url = self
-            .model_assets
-            .get(image_context.raw_destination_url.trim())
-            .and_then(|resolution| resolution.display_destination_url.as_deref())
-            .and_then(|display_destination_url| {
-                resolve_image_destination_url(display_destination_url, self.markdown_file_path)
-            })
-            .or_else(|| {
-                resolve_model_display_destination_url(
-                    &image_context.raw_destination_url,
-                    self.markdown_file_path,
-                )
-            });
+        let display_url = if self.target == RenderTarget::Portable {
+            Some(source_url.to_owned())
+        } else {
+            self.model_assets
+                .get(image_context.raw_destination_url.trim())
+                .and_then(|resolution| resolution.display_destination_url.as_deref())
+                .and_then(|display_destination_url| {
+                    resolve_image_destination_url(display_destination_url, self.markdown_file_path)
+                })
+                .or_else(|| {
+                    resolve_model_display_destination_url(
+                        &image_context.raw_destination_url,
+                        self.markdown_file_path,
+                    )
+                })
+        };
 
         let Some(display_url) = display_url else {
             self.push_model_error(
@@ -9306,6 +9338,15 @@ fn contains_pending_kmark_break_gap(text: &str) -> bool {
     contains_blank_line(text) || text.contains('\n') || text.contains('\r')
 }
 
+fn is_local_attachment(url: &str) -> bool {
+    let path = url.trim();
+    !path.is_empty()
+        && !path.starts_with(['#', '?'])
+        && !path.starts_with("//")
+        && (is_windows_absolute_path(path)
+            || matches!(url_scheme(path).as_deref(), None | Some("file")))
+}
+
 fn is_safe_url(url: &str) -> bool {
     let normalized = url.trim().to_ascii_lowercase();
 
@@ -12400,6 +12441,34 @@ mod tests {
         assert!(rendered_preview
             .html
             .contains("<span class=\"kmark-callout__title-text\">備考</span>"));
+    }
+
+    #[test]
+    fn portable_links_preserve_local_destinations_only_as_inert_markers() {
+        let source = "[doc](../資料.pdf) [absolute](file:///docs/a.md) [ref][id] [web](https://example.org) [here](#abc) [js](javascript:alert) [email](mailto:me@local) <me@example.com>\n\n[id]: C:/temp/report.txt";
+        let html = super::render_portable_markdown_preview(source).html;
+        assert!(html.contains(r#"data-kmark-attachment-source="../資料.pdf""#));
+        assert!(html.contains(r#"data-kmark-attachment-source="file:///docs/a.md""#));
+        assert!(html.contains(r#"data-kmark-attachment-source="C:/temp/report.txt""#));
+        assert_eq!(html.matches("data-kmark-attachment-source").count(), 3);
+        assert!(html.contains(r#"href="https://example.org""#));
+        assert!(html.contains(r##"href="#abc""##));
+        assert!(!html.contains("javascript:"));
+        assert!(!html.contains("mailto:"));
+        assert!(!render_markdown_preview(source)
+            .html
+            .contains("attachment-source"));
+    }
+
+    #[test]
+    fn portable_models_retain_their_source_even_before_conversion() {
+        let html = super::render_portable_markdown_preview(
+            "![gear](https://example.org/gear.obj)\n\n![body](file:///docs/body.stl)",
+        )
+        .html;
+        assert!(html.contains(r#"data-kmark-model-source="https://example.org/gear.obj""#));
+        assert!(html.contains(r#"data-kmark-model-source="file:///docs/body.stl""#));
+        assert!(!html.contains("_converted.glb"));
     }
 
     #[test]
