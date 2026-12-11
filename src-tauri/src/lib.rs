@@ -1,6 +1,7 @@
 mod commands;
 mod dto;
 mod infra;
+mod portable_export;
 mod ports;
 mod usecase;
 
@@ -470,7 +471,9 @@ pub fn run() {
             .build(),
     );
 
-    let builder = builder.plugin(tauri_plugin_dialog::init());
+    let builder = builder
+        .manage(portable_export::ExportJobs::default())
+        .plugin(tauri_plugin_dialog::init());
 
     let builder = builder
         .on_window_event(|window, event| match event {
@@ -546,6 +549,9 @@ pub fn run() {
                 }
             }
             tauri::WindowEvent::Destroyed => {
+                window
+                    .state::<portable_export::ExportJobs>()
+                    .remove_window(window.label());
                 window
                     .app_handle()
                     .state::<AppState>()
@@ -855,6 +861,10 @@ pub fn run() {
             commands::file_open::open_markdown_document_folder,
             commands::markdown_render::render_markdown_preview,
             commands::markdown_render::render_editor_session_preview,
+            commands::markdown_render::render_portable_markdown,
+            portable_export::prepare_portable_export,
+            portable_export::save_portable_export,
+            portable_export::discard_portable_export,
             commands::memo::choose_memo_directory,
             commands::memo::get_default_memo_directory,
             commands::memo::get_startup_memo,

@@ -97,7 +97,8 @@ test("canceling a large fallback file selection keeps the full app document open
 
   try {
     root.render(createElement(App));
-    await vi.waitFor(() => expect(host.querySelector(".cm-content")).not.toBeNull());
+    // The first full-app mount loads the desktop editor chunk and bootstraps a WASM session.
+    await vi.waitFor(() => expect(host.querySelector(".cm-content")).not.toBeNull(), { timeout: 10_000 });
     const input = host.querySelector<HTMLInputElement>("input[type=file]")!;
     selectFile(input, new File(["# Retain this document"], "existing.md"));
     await vi.waitFor(() => expect(host.querySelector(".cm-content")?.textContent).toContain("Retain this document"));

@@ -556,11 +556,17 @@ function mountKmarkModelViewer(
   setModelStatus(status, "3Dモデルを読み込み中");
 
   const scene = new THREE.Scene();
-  const renderer = new THREE.WebGLRenderer({
-    alpha: true,
-    antialias: true,
-    preserveDrawingBuffer: options.preserveDrawingBuffer === true,
-  });
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      preserveDrawingBuffer: options.preserveDrawingBuffer === true,
+    });
+  } catch {
+    showModelError(viewer, status, "WebGLを初期化できないため3Dモデルを表示できません");
+    return () => {};
+  }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   canvasRoot.replaceChildren(renderer.domElement);
 
@@ -819,6 +825,11 @@ function prepareModelDepthOcclusion(model: THREE.Object3D): void {
 }
 
 function isEffectivelyOpaqueMaterial(material: THREE.Material): boolean {
+  // GLTFLoader keeps per-pixel transparency in the texture, even at opacity 1.
+  if (material.transparent && (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial)
+    && (material.map || material.alphaMap)) {
+    return false;
+  }
   return material.opacity >= 0.995 && material.alphaTest <= 0;
 }
 

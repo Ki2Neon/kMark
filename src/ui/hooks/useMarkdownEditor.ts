@@ -9,6 +9,7 @@ import { createBrowserRecentFileStore } from "../../adapters/browser/browserRece
 import { createEditorDocumentGateway } from "../../adapters/editor/createEditorDocumentGateway";
 import { EditorMutationQueue } from "../../adapters/editor/editorMutationQueue";
 import { createTauriExternalDocumentSessionGateway } from "../../adapters/tauri/tauriExternalDocumentSessionGateway";
+import type { PortableExportSource } from "../../adapters/tauri/portableExport";
 import { createTauriMarkdownDocumentPrinter } from "../../adapters/tauri/tauriMarkdownDocumentPrinter";
 import { getStartupMemo, isManagedMemoPath } from "../../adapters/tauri/tauriMemoGateway";
 import {
@@ -1192,6 +1193,19 @@ export function useMarkdownEditor(
     getCurrentEditorContent(editorHandleRef.current, documentBindingRef.current)
   ), []);
 
+  const getPortableExportSource = useCallback(async (title: string): Promise<PortableExportSource> => {
+    const sessionId = activeDocumentSessionRef.current?.sessionId;
+    await flushEditorSession();
+    const active = activeDocumentSessionRef.current;
+    if (sessionId !== active?.sessionId) {
+      throw new Error("編集中の文書が切り替わりました。もう一度書き出してください。");
+    }
+    const source = { title, plantumlHttpsHosts };
+    return active === null
+      ? { ...source, filePath: stateRef.current.filePath, content: getContentSnapshot() }
+      : { ...source, filePath: active.filePath, sessionId: active.sessionId, revision: active.revision };
+  }, [flushEditorSession, getContentSnapshot, plantumlHttpsHosts]);
+
   const replaceEditorContent = useCallback((content: string) => {
     editorHandleRef.current?.replaceContent(content);
   }, []);
@@ -1206,6 +1220,7 @@ export function useMarkdownEditor(
 
   return {
     canOpenDocumentWithNativePicker: controller.supportsNativeOpenPicker(),
+    isDesktopRuntime,
     document: documentBindingRef.current,
     currentDocumentFilePath,
     errorMessage: state.errorMessage,
@@ -1231,6 +1246,7 @@ export function useMarkdownEditor(
     endManagedMemo,
     handleClearPendingExternalDocuments,
     getContentSnapshot,
+    getPortableExportSource,
     openEditorSearch,
     handleEditorHandleChange,
     handleEditorTransaction,

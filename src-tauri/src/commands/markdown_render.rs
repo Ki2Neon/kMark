@@ -40,6 +40,46 @@ pub async fn render_markdown_preview(
 }
 
 #[tauri::command]
+pub async fn render_portable_markdown(
+    state: State<'_, AppState>,
+    window: tauri::Window,
+    session_id: Option<String>,
+    revision: Option<u64>,
+    content: Option<String>,
+) -> Result<RenderedPreviewPayload, CommandErrorPayload> {
+    let application = state.application.clone();
+    let label = window.label().to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        let content = match (session_id, revision, content) {
+            (Some(id), Some(revision), None) => {
+                eprintln!(
+                    "[kmark:ipc] command=render_portable_markdown session={id} op=export-{revision} rev={revision}"
+                );
+                application.portable_document_text(&label, &id, revision)?
+            }
+            (None, None, Some(content)) => content,
+            _ => return Err(CommandErrorPayload::new(
+                "invalid_export_snapshot",
+                "書き出す文書を特定できませんでした。",
+            )),
+        };
+        let preview = kmark_core::render_portable_markdown_preview(&content);
+        Ok(RenderedPreviewPayload::from_pages(
+            PreviewDisplayMode::Standard,
+            preview.pages,
+            preview.default_page_style,
+            preview.default_text_style,
+        ))
+    })
+    .await
+    .map_err(|error| CommandErrorPayload::with_detail(
+        "portable_render_failed",
+        "HTML用の本文を生成できませんでした。",
+        error.to_string(),
+    ))?
+}
+
+#[tauri::command]
 pub async fn render_editor_session_preview(
     state: State<'_, AppState>,
     session_id: String,

@@ -2,7 +2,7 @@ use std::{
     collections::{HashMap, HashSet},
     ffi::OsStr,
     fs,
-    io::{self, Read, Write},
+    io::{self, Read},
     path::{Path, PathBuf},
     process::Command,
     time::SystemTime,
@@ -10,6 +10,10 @@ use std::{
 
 use kmark_core::{KmarkModelAssetError, KmarkModelAssetResolution};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+mod obj_material;
+use obj_material::{MaterialLibrary, TextureSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ModelFormat {
@@ -59,6 +63,12 @@ struct MeshData {
     normals: Vec<[f32; 3]>,
     texcoords: Option<Vec<[f32; 2]>>,
     indices: Vec<u32>,
+}
+
+#[derive(Default)]
+struct MaterialGroup {
+    first_index: usize,
+    name: String,
 }
 
 pub fn prepare_markdown_model_assets(
@@ -123,7 +133,8 @@ fn prepare_one_model_asset(
         );
     }
 
-    let converted_path = converted_model_path(markdown_root, &source_path);
+    let converted_path =
+        converted_model_path(markdown_root, &source_path, format, &reference.options);
     let display_destination = converted_path
         .file_name()
         .map(|file_name| file_name.to_string_lossy().into_owned())
@@ -139,7 +150,7 @@ fn prepare_one_model_asset(
         };
     }
 
-    match convert_model_to_glb(&source_path, &converted_path, format, &reference.options) {
+    match convert_preview_model(&source_path, &converted_path, format, &reference.options) {
         Ok(()) => KmarkModelAssetResolution {
             display_destination_url: Some(display_destination),
             error: None,
@@ -387,12 +398,15 @@ fn is_model_destination(destination: &str) -> bool {
 
 fn model_format_for_destination(destination: &str) -> Option<ModelFormat> {
     let (path, _) = split_resource_path_and_suffix(destination.trim());
-    let extension = Path::new(path)
-        .extension()
-        .and_then(OsStr::to_str)?
-        .to_ascii_lowercase();
+    model_format_for_extension(Path::new(path).extension()?.to_str()?)
+}
 
-    match extension.as_str() {
+fn model_format_for_extension(extension: &str) -> Option<ModelFormat> {
+    match extension
+        .trim_start_matches('.')
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "glb" => Some(ModelFormat::Glb),
         "gltf" => Some(ModelFormat::Gltf),
         "obj" => Some(ModelFormat::Obj),
@@ -447,13 +461,29 @@ fn is_windows_absolute_path(path: &str) -> bool {
         && matches!(bytes[2], b'\\' | b'/')
 }
 
-fn converted_model_path(markdown_root: &Path, source_path: &Path) -> PathBuf {
+fn converted_model_path(
+    markdown_root: &Path,
+    source_path: &Path,
+    format: ModelFormat,
+    options: &ModelConvertOptions,
+) -> PathBuf {
     let stem = source_path
         .file_stem()
         .and_then(OsStr::to_str)
         .filter(|stem| !stem.is_empty())
         .unwrap_or("model");
 
+    if format == ModelFormat::Obj {
+        // Old OBJ caches contained only a gray material. Isolate new conversions
+        // by source and transform as two differently located OBJs may share a stem.
+        let mut hash = Sha256::new();
+        hash.update(b"obj-mtl-v1");
+        hash.update(source_path.as_os_str().as_encoded_bytes());
+        hash.update(options.scale.to_le_bytes());
+        hash.update([options.up as u8, u8::from(options.center)]);
+        let id = format!("{:x}", hash.finalize());
+        return markdown_root.join(format!("{stem}_{}_converted.glb", &id[..16]));
+    }
     markdown_root.join(format!("{stem}_converted.glb"))
 }
 
@@ -481,8 +511,7 @@ fn is_conversion_cache_fresh(
 
     std::iter::once(source_path)
         .chain(related_paths.iter().map(PathBuf::as_path))
-        .filter_map(|path| file_modified_at(path).ok())
-        .all(|modified| modified <= converted_modified)
+        .all(|path| file_modified_at(path).is_ok_and(|modified| modified <= converted_modified))
 }
 
 fn file_modified_at(path: &Path) -> io::Result<SystemTime> {
@@ -500,6 +529,47 @@ fn is_valid_glb(path: &Path) -> bool {
     }
 
     &header[0..4] == b"glTF" && u32::from_le_bytes(header[4..8].try_into().unwrap()) == 2
+}
+
+pub(crate) fn model_conversion_disabled(params: Option<&str>) -> bool {
+    params.is_some_and(|body| parse_model_convert_params(body).convert == ModelConvertMode::Never)
+}
+
+/// Conversion of a staged model. References inside the staged source must
+/// already resolve to local files; the converter itself has no network access.
+pub(crate) fn convert_portable_model(
+    source: &Path,
+    destination: &Path,
+    format: &str,
+    params: Option<&str>,
+) -> Result<(), String> {
+    let format = model_format_for_extension(format)
+        .ok_or_else(|| "3Dモデルの形式を判別できません".to_owned())?;
+    let params = params.map(parse_model_convert_params).unwrap_or_default();
+    if format == ModelFormat::Glb {
+        return Err("GLBには変換が不要です".to_owned());
+    }
+    if params.convert == ModelConvertMode::Never {
+        return Err("この形式はGLB変換なしでは表示できません".to_owned());
+    }
+    convert_model_to_glb(source, destination, format, &params.options)
+}
+
+fn convert_preview_model(
+    source: &Path,
+    destination: &Path,
+    format: ModelFormat,
+    options: &ModelConvertOptions,
+) -> Result<(), String> {
+    let staging = tempfile::Builder::new()
+        .suffix(".glb")
+        .tempfile_in(destination.parent().unwrap_or_else(|| Path::new(".")))
+        .map_err(|error| error.to_string())?
+        .into_temp_path();
+    convert_model_to_glb(source, &staging, format, options)?;
+    staging
+        .persist(destination)
+        .map_err(|error| error.to_string())
 }
 
 fn convert_model_to_glb(
@@ -538,7 +608,12 @@ fn convert_stl_to_glb(
     let mut mesh = parse_stl_mesh(&bytes)?;
 
     apply_model_transform(&mut mesh, options);
-    write_mesh_glb(destination_path, &mesh, [0.8, 0.8, 0.8, 1.0])
+    write_mesh_glb(
+        destination_path,
+        &mesh,
+        &[MaterialGroup::default()],
+        &MaterialLibrary::default(),
+    )
 }
 
 fn convert_obj_to_glb(
@@ -547,10 +622,17 @@ fn convert_obj_to_glb(
     options: &ModelConvertOptions,
 ) -> Result<(), String> {
     let content = fs::read_to_string(source_path).map_err(|error| error.to_string())?;
-    let mut mesh = parse_obj_mesh(&content)?;
+    let (mut mesh, mut groups) = parse_obj_mesh(&content)?;
+    let paths = obj_material_paths(source_path, &content);
+    // Some geometry-only exporters emit usemtl without any material library.
+    // Keep their original neutral preview instead of failing on a label.
+    if paths.is_empty() {
+        groups = vec![MaterialGroup::default()];
+    }
+    let library = obj_material::load_libraries(&paths)?;
 
     apply_model_transform(&mut mesh, options);
-    write_mesh_glb(destination_path, &mesh, [0.8, 0.8, 0.8, 1.0])
+    write_mesh_glb(destination_path, &mesh, &groups, &library)
 }
 
 fn convert_gltf_to_glb(source_path: &Path, destination_path: &Path) -> Result<(), String> {
@@ -840,7 +922,7 @@ fn parse_ascii_stl_mesh(text: &str) -> Result<MeshData, String> {
     })
 }
 
-fn parse_obj_mesh(content: &str) -> Result<MeshData, String> {
+fn parse_obj_mesh(content: &str) -> Result<(MeshData, Vec<MaterialGroup>), String> {
     let mut source_positions = Vec::new();
     let mut source_normals = Vec::new();
     let mut source_texcoords = Vec::new();
@@ -849,17 +931,22 @@ fn parse_obj_mesh(content: &str) -> Result<MeshData, String> {
     let mut texcoords = Vec::new();
     let mut uses_texcoords = false;
     let mut indices = Vec::new();
+    let mut groups: Vec<MaterialGroup> = Vec::new();
+    let mut material = "";
 
     for line in content.lines() {
-        let trimmed = line.trim();
+        let trimmed = obj_material::clean_line(line).trim_start();
 
-        if trimmed.is_empty() || trimmed.starts_with('#') {
+        if trimmed.is_empty() {
             continue;
         }
 
         let parts = trimmed.split_whitespace().collect::<Vec<_>>();
 
         match parts.as_slice() {
+            ["usemtl", ..] => {
+                material = trim_kmark_quotes(trimmed["usemtl".len()..].trim());
+            }
             ["v", x, y, z, ..] => source_positions.push([
                 parse_f32(x, "OBJ vertex")?,
                 parse_f32(y, "OBJ vertex")?,
@@ -875,6 +962,12 @@ fn parse_obj_mesh(content: &str) -> Result<MeshData, String> {
                 1.0 - parse_f32(v, "OBJ texcoord")?,
             ]),
             ["f", vertices @ ..] if vertices.len() >= 3 => {
+                if groups.last().is_none_or(|group| group.name != material) {
+                    groups.push(MaterialGroup {
+                        first_index: indices.len(),
+                        name: material.to_owned(),
+                    });
+                }
                 let face = vertices
                     .iter()
                     .map(|token| {
@@ -912,12 +1005,13 @@ fn parse_obj_mesh(content: &str) -> Result<MeshData, String> {
         return Err("OBJ meshが空です".to_owned());
     }
 
-    Ok(MeshData {
+    let mesh = MeshData {
         positions,
         normals,
         texcoords: uses_texcoords.then_some(texcoords),
         indices,
-    })
+    };
+    Ok((mesh, groups))
 }
 
 #[derive(Debug, Clone)]
@@ -1065,7 +1159,8 @@ fn position_bounds(positions: &[[f32; 3]]) -> ([f32; 3], [f32; 3]) {
 fn write_mesh_glb(
     destination_path: &Path,
     mesh: &MeshData,
-    base_color: [f32; 4],
+    groups: &[MaterialGroup],
+    library: &MaterialLibrary,
 ) -> Result<(), String> {
     if mesh.positions.is_empty() || mesh.indices.is_empty() {
         return Err("meshが空です".to_owned());
@@ -1087,13 +1182,6 @@ fn write_mesh_glb(
     ];
     let mut accessors = vec![
         json!({
-            "bufferView": 0,
-            "byteOffset": 0,
-            "componentType": 5125,
-            "count": mesh.indices.len(),
-            "type": "SCALAR",
-        }),
-        json!({
             "bufferView": 1,
             "byteOffset": 0,
             "componentType": 5126,
@@ -1111,8 +1199,8 @@ fn write_mesh_glb(
         }),
     ];
     let mut attributes = json!({
-        "POSITION": 1,
-        "NORMAL": 2,
+        "POSITION": 0,
+        "NORMAL": 1,
     });
 
     if let Some(texcoords_view) = texcoords_view {
@@ -1129,31 +1217,51 @@ fn write_mesh_glb(
         attributes["TEXCOORD_0"] = json!(accessor_index);
     }
 
+    let mut material_indices = HashMap::new();
+    let mut materials = Vec::new();
+    let mut textures = TextureSet::default();
+    let mut primitives = Vec::with_capacity(groups.len());
+    for (index, group) in groups.iter().enumerate() {
+        let material_index = match material_indices.get(&group.name) {
+            Some(&existing) => existing,
+            None => {
+                let material = library.material(&group.name, &mut textures)?;
+                let material_index = materials.len();
+                materials.push(material);
+                material_indices.insert(&group.name, material_index);
+                material_index
+            }
+        };
+        let last = groups
+            .get(index + 1)
+            .map_or(mesh.indices.len(), |group| group.first_index);
+        primitives.push(json!({
+            "attributes": attributes,
+            "indices": accessors.len(),
+            "material": material_index,
+            "mode": 4,
+        }));
+        accessors.push(json!({
+            "bufferView": 0,
+            "byteOffset": group.first_index * size_of::<u32>(),
+            "componentType": 5125,
+            "count": last - group.first_index,
+            "type": "SCALAR",
+        }));
+    }
     let mut document = json!({
         "asset": { "version": "2.0", "generator": "kMark" },
         "buffers": [{ "byteLength": bin.len() }],
         "bufferViews": buffer_views,
         "accessors": accessors,
-        "materials": [{
-            "pbrMetallicRoughness": {
-                "baseColorFactor": base_color,
-                "metallicFactor": 0.0,
-                "roughnessFactor": 0.6
-            }
-        }],
-        "meshes": [{
-            "primitives": [{
-                "attributes": attributes,
-                "indices": 0,
-                "material": 0,
-                "mode": 4
-            }]
-        }],
+        "materials": materials,
+        "meshes": [{ "primitives": primitives }],
         "nodes": [{ "mesh": 0 }],
         "scenes": [{ "nodes": [0] }],
         "scene": 0,
     });
 
+    textures.append_to(&mut document, &mut bin)?;
     write_glb(destination_path, &mut document, &bin)
 }
 
@@ -1223,30 +1331,47 @@ fn buffer_view_json(info: BufferViewInfo) -> Value {
 }
 
 fn write_glb(destination_path: &Path, document: &mut Value, bin: &[u8]) -> Result<(), String> {
-    document["buffers"] = json!([{ "byteLength": bin.len() }]);
+    let bytes = encode_glb(document, bin)?;
+    fs::write(destination_path, bytes).map_err(|error| error.to_string())
+}
+
+/// Serialize a glTF document whose buffer views already address a single
+/// merged buffer. A GLB with only a JSON chunk is also valid.
+pub(crate) fn encode_glb(document: &mut Value, bin: &[u8]) -> Result<Vec<u8>, String> {
+    let object = document.as_object_mut().ok_or("glTFのJSONが不正です")?;
+    if bin.is_empty() {
+        object.remove("buffers");
+    } else {
+        let mut buffer = object
+            .get("buffers")
+            .and_then(Value::as_array)
+            .filter(|buffers| buffers.len() == 1)
+            .and_then(|buffers| buffers[0].as_object())
+            .cloned()
+            .unwrap_or_default();
+        buffer.remove("uri");
+        buffer.insert("byteLength".to_owned(), json!(bin.len()));
+        object.insert("buffers".to_owned(), json!([buffer]));
+    }
     let mut json_chunk = serde_json::to_vec(document).map_err(|error| error.to_string())?;
     align_bytes(&mut json_chunk, 4, b' ');
-    let mut bin_chunk = bin.to_vec();
-    align_bytes(&mut bin_chunk, 4, 0);
-    let total_len = 12 + 8 + json_chunk.len() + 8 + bin_chunk.len();
-    let mut file = fs::File::create(destination_path).map_err(|error| error.to_string())?;
-
-    file.write_all(b"glTF").map_err(|error| error.to_string())?;
-    file.write_all(&2_u32.to_le_bytes())
-        .map_err(|error| error.to_string())?;
-    file.write_all(&(total_len as u32).to_le_bytes())
-        .map_err(|error| error.to_string())?;
-    file.write_all(&(json_chunk.len() as u32).to_le_bytes())
-        .map_err(|error| error.to_string())?;
-    file.write_all(b"JSON").map_err(|error| error.to_string())?;
-    file.write_all(&json_chunk)
-        .map_err(|error| error.to_string())?;
-    file.write_all(&(bin_chunk.len() as u32).to_le_bytes())
-        .map_err(|error| error.to_string())?;
-    file.write_all(b"BIN\0")
-        .map_err(|error| error.to_string())?;
-    file.write_all(&bin_chunk)
-        .map_err(|error| error.to_string())
+    let bin_len = (bin.len() as u64).next_multiple_of(4);
+    let total_len = 20 + json_chunk.len() as u64 + if bin.is_empty() { 0 } else { 8 + bin_len };
+    let total_len = u32::try_from(total_len).map_err(|_| "GLBサイズが上限を超えました")?;
+    let mut output = Vec::with_capacity(total_len as usize);
+    output.extend_from_slice(b"glTF");
+    output.extend_from_slice(&2_u32.to_le_bytes());
+    output.extend_from_slice(&total_len.to_le_bytes());
+    output.extend_from_slice(&(json_chunk.len() as u32).to_le_bytes());
+    output.extend_from_slice(b"JSON");
+    output.extend_from_slice(&json_chunk);
+    if !bin.is_empty() {
+        output.extend_from_slice(&(bin_len as u32).to_le_bytes());
+        output.extend_from_slice(b"BIN\0");
+        output.extend_from_slice(bin);
+        align_bytes(&mut output, 4, 0);
+    }
+    Ok(output)
 }
 
 fn align_bytes(bytes: &mut Vec<u8>, alignment: usize, pad: u8) {
@@ -1259,54 +1384,55 @@ fn collect_obj_related_paths(source_path: &Path) -> Vec<PathBuf> {
     let Ok(content) = fs::read_to_string(source_path) else {
         return Vec::new();
     };
-    let source_directory = source_path.parent().unwrap_or_else(|| Path::new("."));
     let mut paths = Vec::new();
-    let mut seen = HashSet::new();
-
-    for line in content.lines() {
-        let trimmed = line.trim();
-        let Some(rest) = trimmed.strip_prefix("mtllib ") else {
-            continue;
-        };
-
-        for mtl in rest.split_whitespace() {
-            let mtl_path = source_directory.join(mtl);
-            push_unique_existing_path(&mut paths, &mut seen, mtl_path.clone());
-            for texture in collect_mtl_texture_paths(&mtl_path) {
-                push_unique_existing_path(&mut paths, &mut seen, texture);
-            }
+    for library in obj_material_paths(source_path, &content) {
+        if let Ok(textures) = obj_material::texture_paths(&library) {
+            paths.extend(textures);
         }
+        // Keep missing paths: deleting a used MTL or texture invalidates
+        // the existing cache just as modifying it does.
+        paths.push(library);
     }
-
     paths
 }
 
-fn collect_mtl_texture_paths(mtl_path: &Path) -> Vec<PathBuf> {
-    let Ok(content) = fs::read_to_string(mtl_path) else {
+fn obj_material_paths(source_path: &Path, content: &str) -> Vec<PathBuf> {
+    let directory = source_path.parent().unwrap_or_else(|| Path::new("."));
+    content
+        .lines()
+        .flat_map(obj_material_library_names)
+        .map(|name| directory.join(name.replace('\\', "/")))
+        .collect()
+}
+
+/// One mtllib declaration can refer to several material libraries. Preserve
+/// quoted filenames and the common unquoted "name with spaces.mtl" form.
+pub(crate) fn obj_material_library_names(line: &str) -> Vec<String> {
+    let line = line.trim_start_matches('\u{feff}').trim_start();
+    let Some(("mtllib", names)) = line.split_once(char::is_whitespace) else {
         return Vec::new();
     };
-    let mtl_directory = mtl_path.parent().unwrap_or_else(|| Path::new("."));
-    let mut paths = Vec::new();
-
-    for line in content.lines() {
-        let parts = line.split_whitespace().collect::<Vec<_>>();
-        let Some(keyword) = parts.first() else {
-            continue;
-        };
-
-        if !matches!(
-            *keyword,
-            "map_Kd" | "map_Ks" | "map_Bump" | "bump" | "map_d" | "disp" | "decal"
-        ) {
-            continue;
+    let mut libraries = Vec::new();
+    let mut pending = Vec::new();
+    for token in split_kmark_tokens(names) {
+        if token.starts_with('#') {
+            break;
         }
-
-        if let Some(texture) = parts.last() {
-            paths.push(mtl_directory.join(texture));
+        let name = trim_kmark_quotes(&token);
+        if name != token || name.to_ascii_lowercase().ends_with(".mtl") {
+            pending.push(name.to_owned());
+            libraries.push(pending.join(" "));
+            pending.clear();
+        } else {
+            pending.push(token);
         }
     }
+    libraries.extend(pending);
+    libraries
+}
 
-    paths
+pub(crate) fn mtl_texture_reference(line: &str) -> Option<(String, String)> {
+    obj_material::mtl_texture_reference(line)
 }
 
 fn collect_gltf_related_paths(source_path: &Path) -> Vec<PathBuf> {
@@ -1405,6 +1531,111 @@ mod tests {
     };
 
     use super::prepare_markdown_model_assets;
+
+    fn glb_document(bytes: &[u8]) -> serde_json::Value {
+        let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        assert_eq!(
+            u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize,
+            bytes.len()
+        );
+        serde_json::from_slice(&bytes[20..20 + length]).unwrap()
+    }
+
+    #[test]
+    fn obj_material_groups_share_geometry_and_use_the_same_conversion_for_export() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("model.obj");
+        let note = dir.path().join("note.md");
+        fs::write(
+            &source,
+            concat!(
+                "mtllib \"paint set.mtl\" glass.mtl\n",
+                "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n",
+                "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n",
+                "usemtl red paint\nf 1/1 2/2 3/3 4/4\n",
+                "usemtl glass\nf 1/1 2/2 3/3\n",
+                "usemtl red paint\nf -4/-4 -2/-2 -1/-1 # indexed\n",
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("paint set.mtl"),
+            "newmtl red paint\nKd 1 0 0\nKs 1 1 1\nNs 300\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("glass.mtl"),
+            "newmtl glass\nKd 0 0 1\nd 0.5\n",
+        )
+        .unwrap();
+        // Legacy single-material output must never win over the new conversion.
+        fs::write(
+            dir.path().join("model_converted.glb"),
+            b"glTF\x02\0\0\0\x0c\0\0\0",
+        )
+        .unwrap();
+        let preview = prepare_markdown_model_assets(
+            note.to_str(),
+            "<!-- kmark 3d_convert_scale:2 -->\n![](model.obj)",
+        );
+        let output = preview["model.obj"]
+            .display_destination_url
+            .as_ref()
+            .unwrap();
+        let bytes = fs::read(dir.path().join(output)).unwrap();
+        let document = glb_document(&bytes);
+        assert_eq!(document["materials"].as_array().unwrap().len(), 2);
+        assert_eq!(document["materials"][1]["alphaMode"], "BLEND");
+        let primitives = document["meshes"][0]["primitives"].as_array().unwrap();
+        assert_eq!(primitives.len(), 3);
+        for (index, (material, offset, count)) in
+            [(0, 0, 6), (1, 24, 3), (0, 36, 3)].into_iter().enumerate()
+        {
+            let primitive = &primitives[index];
+            assert_eq!(primitive["material"], material);
+            let accessor = &document["accessors"][primitive["indices"].as_u64().unwrap() as usize];
+            assert_eq!(accessor["byteOffset"], offset);
+            assert_eq!(accessor["count"], count);
+            assert_eq!(primitive["attributes"]["TEXCOORD_0"], 2);
+        }
+        let target = dir.path().join("portable.glb");
+        super::convert_portable_model(&source, &target, "obj", Some("3d_convert_scale:2")).unwrap();
+        assert_eq!(bytes, fs::read(&target).unwrap());
+        fs::remove_file(dir.path().join("glass.mtl")).unwrap();
+        let stale = prepare_markdown_model_assets(
+            note.to_str(),
+            "<!-- kmark 3d_convert_scale:2 -->\n![](model.obj)",
+        );
+        assert!(stale["model.obj"].error.is_some());
+        assert_eq!(bytes, fs::read(dir.path().join(output)).unwrap());
+    }
+
+    #[test]
+    fn obj_sources_with_the_same_stem_have_independent_caches() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["a", "b"] {
+            fs::create_dir(dir.path().join(name)).unwrap();
+            fs::write(
+                dir.path().join(name).join("same.obj"),
+                "v 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl Default\nf 1 2 3\n",
+            )
+            .unwrap();
+        }
+        let preview = prepare_markdown_model_assets(
+            dir.path().join("note.md").to_str(),
+            "![](a/same.obj)\n![](b/same.obj)",
+        );
+        assert_ne!(
+            preview["a/same.obj"]
+                .display_destination_url
+                .as_ref()
+                .unwrap(),
+            preview["b/same.obj"]
+                .display_destination_url
+                .as_ref()
+                .unwrap()
+        );
+    }
 
     #[test]
     fn converts_ascii_stl_next_to_markdown() {

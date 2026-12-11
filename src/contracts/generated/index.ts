@@ -39,6 +39,10 @@ export type { PageChromeRegionConfigPayload } from "./PageChromeRegionConfigPayl
 export type { PageNumberConfigPayload } from "./PageNumberConfigPayload";
 export type { PageStylePayload } from "./PageStylePayload";
 export type { PendingExternalProposalsPayload } from "./PendingExternalProposalsPayload";
+export type { PortableExportEntry } from "./PortableExportEntry";
+export type { PortableExportReference } from "./PortableExportReference";
+export type { PortableExportRequest } from "./PortableExportRequest";
+export type { PortableExportReview } from "./PortableExportReview";
 export type { PreviewPreferencesPayload } from "./PreviewPreferencesPayload";
 export type { PreviewTextStylePayload } from "./PreviewTextStylePayload";
 export type { RecentFilePayload } from "./RecentFilePayload";

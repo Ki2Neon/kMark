@@ -24,6 +24,11 @@ tauri-build = { version = "=2.7.6", features = [] }
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 fs2.workspace = true
+cssparser = "=0.37.0"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tga", "tiff"] }
+percent-encoding = "2.3"
+quick-xml = "=0.41.0"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "native-tls"] }
 kmark-core = { path = "../crates/kmark-core" }
 kmark-contract = { path = "../crates/kmark-contract" }
 kmark-application = { path = "../crates/kmark-application" }

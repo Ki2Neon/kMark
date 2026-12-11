@@ -5,11 +5,12 @@ import { normalizeMermaidLineBreakTags } from "./browserMermaidSource";
 import {
   resolveKmarkMermaidThemeVariables,
   shouldUsePaperMermaidColors,
+  type KmarkMermaidPreviewSurface,
   type KmarkMermaidThemeVariables as MermaidThemeVariables,
 } from "./browserMermaidTheme";
 
 export type MermaidPreviewTheme = "base" | "default" | "dark" | "neutral";
-export type MermaidPreviewSurface = "standard" | "paper";
+export type MermaidPreviewSurface = KmarkMermaidPreviewSurface;
 type MermaidInitMergeMode = "merge" | "replace" | "user-first" | "kmark-first";
 
 export type RenderMermaidHtmlOptions = {

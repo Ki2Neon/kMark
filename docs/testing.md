@@ -26,6 +26,8 @@ No real Tauri E2E test may mock IPC, desktop Rust, or filesystem. Browser tests 
 | `pnpm test:browser` | Fresh WASM build, then Vitest Browser functional suite |
 | `pnpm test:tauri` | E2E-feature Tauri build, then real desktop critical path |
 | `pnpm test:tauri --memo` | Real WebView2 memo setup and restart with the native window hidden |
+| `pnpm test:tauri --portable` | Hidden WebView2 export through the file menu, cancel, confirm missing assets and save to an isolated destination |
+| `pnpm exec vitest run --config tests/portable-export/vitest.config.ts` | Render and save with the Rust exporter, move the HTML, then check offline media, diagrams, 3D controls and attachment bytes in a new browser context |
 | `pnpm test:perf` | Fresh WASM build, then Node and headless Browser performance measurements |
 | `pnpm test:perf:tauri` | E2E-feature desktop build, then WebView2/IPC performance measurements |
 | `pnpm test:ci` | Typecheck, lint, Rust fmt/Clippy, unit, Browser, Tauri smoke |
