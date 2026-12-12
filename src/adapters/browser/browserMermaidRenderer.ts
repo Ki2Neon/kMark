@@ -1,5 +1,7 @@
+import { t } from "../../i18n";
 import mermaid, { type MermaidConfig } from "mermaid";
 import { finalizeGeneratedSvg } from "./browserGeneratedSvgFinalizer";
+import { parseMermaidFontSizeNumber } from "./browserMermaidFontSize";
 import { tightenMermaidSequenceMessageSpacing } from "./browserMermaidSequence";
 import { normalizeMermaidLineBreakTags } from "./browserMermaidSource";
 import {
@@ -69,8 +71,6 @@ const MERMAID_BLOCK_SELECTOR = ".kmark-mermaid-block";
 const MERMAID_RENDERED_SELECTOR = ".kmark-mermaid-rendered";
 const MERMAID_SOURCE_SELECTOR = ".kmark-mermaid-source";
 const MERMAID_SOURCE_CODE_SELECTOR = ".kmark-mermaid-source code";
-const MERMAID_EMPTY_ERROR_MESSAGE = "Mermaid diagram is empty";
-const MERMAID_RENDER_ERROR_TITLE = "Mermaid render error";
 const SAFE_MERMAID_THEMES = new Set<MermaidPreviewTheme>(["base", "default", "dark", "neutral"]);
 const UNSAFE_SVG_ELEMENT_NAMES = new Set(["script", "iframe", "object", "embed", "audio", "video", "canvas"]);
 const SVG_LINK_ATTRIBUTE_NAMES = new Set(["href", "xlink:href"]);
@@ -105,7 +105,6 @@ const INIT_DIRECTIVE_PATTERN = /%%\{\s*(?:init|initialize)\b[\s\S]*?\}%%/giu;
 const INIT_DIRECTIVE_CONFIG_PATTERN = /%%\{\s*(?:init|initialize)\s*:([\s\S]*?)\}%%/giu;
 const JSON_LIKE_UNQUOTED_KEY_PATTERN = /([{,]\s*)([A-Za-z_$][\w$-]*)(\s*:)/gu;
 const JSON_LIKE_TRAILING_COMMA_PATTERN = /,\s*([}\]])/gu;
-const PX_FONT_SIZE_PATTERN = /^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/iu;
 const NUMBER_PATTERN = /^\s*(\d+(?:\.\d+)?)\s*$/u;
 const CSS_UNSAFE_VALUE_PATTERN = /(?:javascript:|vbscript:|data:|@import|expression\s*\(|[;{}<>])/iu;
 const GANTT_POST_STYLE_ATTRIBUTE = "data-kmark-mermaid-post-style";
@@ -225,26 +224,6 @@ function isMermaidGanttSource(source: string): boolean {
   return stripMermaidInitDirectives(source).trimStart().toLowerCase().startsWith("gantt");
 }
 
-function parseMermaidFontSizeNumber(value: unknown): number | undefined {
-  if (typeof value === "number") {
-    return Number.isFinite(value) && value > 0 ? value : undefined;
-  }
-
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  const match = value.match(PX_FONT_SIZE_PATTERN);
-
-  if (match === undefined || match === null) {
-    return undefined;
-  }
-
-  const fontSize = Number(match[1]);
-
-  return Number.isFinite(fontSize) && fontSize > 0 ? fontSize : undefined;
-}
-
 function parsePositiveNumber(value: unknown): number | undefined {
   if (typeof value === "number") {
     return Number.isFinite(value) && value > 0 ? value : undefined;
@@ -315,29 +294,12 @@ function createKmarkMermaidParamConfig(params: KmarkMermaidBlockParams, expectsG
     config.themeVariables = createFontSizeThemeVariables(params.fontSize);
   }
 
-  const ganttFontSize = params.ganttFontSize ?? params.fontSize;
-  const ganttFontSizeNumber = parseMermaidFontSizeNumber(ganttFontSize);
-  const ganttSectionFontSizeNumber = parseMermaidFontSizeNumber(params.ganttSectionFontSize);
   const ganttBarHeight = isAutoValue(params.ganttBarHeight) ? undefined : parsePositiveNumber(params.ganttBarHeight);
   const ganttBarGap = isAutoValue(params.ganttBarGap) ? undefined : parseNonNegativeNumber(params.ganttBarGap);
 
-  if (
-    expectsGantt
-    && (
-      ganttFontSizeNumber !== undefined
-      || ganttSectionFontSizeNumber !== undefined
-      || ganttBarHeight !== undefined
-      || ganttBarGap !== undefined
-    )
-  ) {
+  if (expectsGantt && (ganttBarHeight !== undefined || ganttBarGap !== undefined)) {
     config.gantt = {};
 
-    if (ganttFontSizeNumber !== undefined) {
-      config.gantt.fontSize = ganttFontSizeNumber;
-    }
-    if (ganttSectionFontSizeNumber !== undefined) {
-      config.gantt.sectionFontSize = ganttSectionFontSizeNumber;
-    }
     if (ganttBarHeight !== undefined) {
       config.gantt.barHeight = ganttBarHeight;
     }
@@ -363,34 +325,24 @@ function createKmarkMermaidPresetConfig(params: KmarkMermaidBlockParams, expects
   return undefined;
 }
 
-function resolveMermaidGanttFontSizePx(
+function resolveGanttFonts(
+  block: HTMLElement,
   params: KmarkMermaidBlockParams,
   config: MermaidConfig,
   userInitConfig: MermaidConfig | undefined,
-): number {
-  return parseMermaidFontSizeNumber(params.ganttFontSize)
-    ?? parseMermaidFontSizeNumber(params.fontSize)
-    ?? parseMermaidFontSizeNumber(userInitConfig?.gantt?.fontSize)
-    ?? parseMermaidFontSizeNumber(userInitConfig?.themeVariables?.fontSize)
-    ?? parseMermaidFontSizeNumber(config.gantt?.fontSize)
-    ?? parseMermaidFontSizeNumber(config.themeVariables?.fontSize)
-    ?? DEFAULT_GANTT_FONT_SIZE;
-}
-
-function resolveMermaidGanttSectionFontSizePx(
-  params: KmarkMermaidBlockParams,
-  config: MermaidConfig,
-  userInitConfig: MermaidConfig | undefined,
-  fontSizePx: number,
-): number {
-  return parseMermaidFontSizeNumber(params.ganttSectionFontSize)
-    ?? parseMermaidFontSizeNumber(params.ganttFontSize)
-    ?? parseMermaidFontSizeNumber(params.fontSize)
-    ?? parseMermaidFontSizeNumber(userInitConfig?.gantt?.sectionFontSize)
-    ?? parseMermaidFontSizeNumber(userInitConfig?.gantt?.fontSize)
-    ?? parseMermaidFontSizeNumber(userInitConfig?.themeVariables?.fontSize)
-    ?? parseMermaidFontSizeNumber(config.gantt?.sectionFontSize)
-    ?? fontSizePx;
+) {
+  // Derive both layout and SVG text from the same source order. A preset
+  // section size must not hide an explicit font on the diagram.
+  const px = (raw: unknown) => parseMermaidFontSizeNumber(raw, block);
+  const kmark = px(params.ganttFontSize) ?? px(params.fontSize);
+  const init = px(userInitConfig?.gantt?.fontSize) ?? px(userInitConfig?.themeVariables?.fontSize);
+  const prefer = (field?: number, diagram?: number) =>
+    params.initMerge === "kmark-first" ? field ?? diagram : diagram ?? field;
+  const fontSizePx = prefer(kmark, init)
+    ?? px(config.gantt?.fontSize) ?? px(config.themeVariables?.fontSize) ?? DEFAULT_GANTT_FONT_SIZE;
+  const sectionFontSizePx = prefer(px(params.ganttSectionFontSize) ?? kmark, px(userInitConfig?.gantt?.sectionFontSize) ?? init)
+    ?? px(config.gantt?.sectionFontSize) ?? fontSizePx;
+  return { fontSizePx, sectionFontSizePx };
 }
 
 function hasExplicitGanttBarHeight(params: KmarkMermaidBlockParams, userInitConfig: MermaidConfig | undefined): boolean {
@@ -421,6 +373,7 @@ function warnSmallGanttBarHeight(fontSize: number, barHeight: number, recommende
 }
 
 function completeGanttSizeConfig(
+  block: HTMLElement,
   config: MermaidConfig,
   expectsGantt: boolean,
   params: KmarkMermaidBlockParams,
@@ -430,8 +383,7 @@ function completeGanttSizeConfig(
     return { config };
   }
 
-  const fontSizePx = resolveMermaidGanttFontSizePx(params, config, userInitConfig);
-  const sectionFontSizePx = resolveMermaidGanttSectionFontSizePx(params, config, userInitConfig, fontSizePx);
+  const { fontSizePx, sectionFontSizePx } = resolveGanttFonts(block, params, config, userInitConfig);
   const lineHeight = parsePositiveNumber(params.ganttTextLineHeight) ?? DEFAULT_GANTT_TEXT_LINE_HEIGHT;
   const paddingY = parseNonNegativeNumber(params.ganttBarPaddingY) ?? DEFAULT_GANTT_BAR_PADDING_Y;
   const minimumBarHeight = parsePositiveNumber(params.ganttMinBarHeight) ?? DEFAULT_GANTT_MIN_BAR_HEIGHT;
@@ -571,7 +523,9 @@ function prepareMermaidRender(
     : initMerge === "kmark-first"
       ? mergeMermaidConfigs(BASE_MERMAID_CONFIG, surfaceConfig, presetConfig, userInitConfig, kmarkParamConfig)
       : mergeMermaidConfigs(BASE_MERMAID_CONFIG, surfaceConfig, presetConfig, kmarkParamConfig, userInitConfig);
-  const completedGanttConfig = completeGanttSizeConfig(config, expectsGantt, params, userInitConfig);
+  const completedGanttConfig = completeGanttSizeConfig(
+    block, config, expectsGantt, initMerge === "replace" ? {} : params, userInitConfig,
+  );
   const background = resolveMermaidBlockBackground(params, expectsGantt, surface);
 
   return {
@@ -1202,7 +1156,7 @@ function parseSafeMermaidSvg(
   const svgElement = parsedDocument.documentElement;
 
   if (svgElement.localName.toLowerCase() !== "svg" || svgElement.querySelector("parsererror") !== null) {
-    throw new Error("Mermaid returned invalid SVG");
+    throw new Error(t("Mermaid の SVG が不正です"));
   }
 
   sanitizeSvgElement(svgElement);
@@ -1216,7 +1170,7 @@ function parseSafeMermaidSvg(
   forceMermaidGanttBarTextColor(importedSvg, config);
   normalizeMermaidSvgSize(importedSvg);
   importedSvg.setAttribute("role", "img");
-  importedSvg.setAttribute("aria-label", "Mermaid diagram");
+  importedSvg.setAttribute("aria-label", t("Mermaid 図"));
 
   return importedSvg;
 }
@@ -1247,7 +1201,7 @@ function toMermaidErrorMessage(error: unknown): string {
     return error.message;
   }
 
-  return String(error).trim().length > 0 ? String(error) : "Unknown Mermaid render error";
+  return String(error).trim().length > 0 ? String(error) : t("Mermaid 描画中の不明なエラー");
 }
 
 function findMermaidSource(block: Element): string {
@@ -1271,7 +1225,7 @@ function renderMermaidError(
   const ownerDocument = block.ownerDocument;
   const title = ownerDocument.createElement("div");
   title.className = "kmark-mermaid-error-title";
-  title.textContent = MERMAID_RENDER_ERROR_TITLE;
+  title.textContent = t("Mermaid 描画エラー");
 
   const errorMessage = ownerDocument.createElement("pre");
   errorMessage.className = "kmark-mermaid-error-message";
@@ -1322,7 +1276,7 @@ async function renderMermaidBlock(
   hideMermaidSource(sourceDetails);
 
   if (source.trim().length === 0) {
-    renderMermaidError(block, renderedContainer, sourceDetails, MERMAID_EMPTY_ERROR_MESSAGE);
+    renderMermaidError(block, renderedContainer, sourceDetails, t("Mermaid 図が空です"));
     return;
   }
 
@@ -1355,7 +1309,7 @@ async function renderMermaidBlock(
     const finalizedDocument = new DOMParser().parseFromString(finalized.svg, "image/svg+xml");
     const finalizedSvg = finalizedDocument.documentElement;
     if (finalizedSvg.localName.toLowerCase() !== "svg" || finalizedSvg.querySelector("parsererror") !== null) {
-      throw new Error("Rust SVG finalizer returned invalid SVG");
+      throw new Error(t("処理後の SVG が不正です"));
     }
     const importedFinalizedSvg = block.ownerDocument.importNode(finalizedSvg, true) as unknown as SVGElement;
     block.classList.toggle("kmark-mermaid-block--gantt", prepared.expectsGantt || isMermaidGanttSvg(importedFinalizedSvg));
@@ -1389,7 +1343,7 @@ export async function renderMermaidBlocks(
       options.signal,
     );
     if (options.strict === true && block.dataset.kmarkMermaidState === "error") {
-      throw new Error(block.querySelector<HTMLElement>(".kmark-mermaid-error-message")?.textContent ?? "Mermaid render failed");
+      throw new Error(block.querySelector<HTMLElement>(".kmark-mermaid-error-message")?.textContent ?? t("Mermaid 描画エラー"));
     }
   }
 }

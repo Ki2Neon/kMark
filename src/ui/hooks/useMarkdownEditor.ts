@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { startTransition, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createBrowserDraftStore } from "../../adapters/browser/browserDraftStore";
 import { createBrowserEditorStateRules } from "../../adapters/browser/browserEditorStateRules";
@@ -148,6 +149,7 @@ export function useMarkdownEditor(
   const [recentFiles, setRecentFiles] = useState<readonly RecentFile[]>([]);
   const [plantumlRenderEpoch, reloadPlantUml] = useReducer((epoch: number) => epoch + 1, 0);
   const [contentEpoch, markContentChanged] = useReducer((epoch: number) => epoch + 1, 0);
+  const [previewEpoch, setPreviewEpoch] = useState(-1);
   const [state, dispatch] = useReducer(reducer, initialBootstrap.initialState);
   const [externalSession, setExternalSession] = useState<ExternalDocumentSession | null>(null);
   const stateRef = useRef(state);
@@ -478,6 +480,7 @@ export function useMarkdownEditor(
       }
       startTransition(() => {
         setRenderedPreview(nextRenderedPreview);
+        setPreviewEpoch(contentEpoch);
       });
     };
 
@@ -642,7 +645,7 @@ export function useMarkdownEditor(
   ) => {
     const active = activeDocumentSessionRef.current;
     if (active === null || active.sessionId !== source.sessionId) {
-      throw new Error("保存対象のEditor Sessionがありません。");
+      throw new Error(t("保存対象のEditor Sessionがありません。"));
     }
     if (active.revision !== source.revision || mutationQueueRef.current?.hasPendingTransactions) {
       applyActiveSessionSaved({ ...active, fileName, filePath, isDirty: true }, true);
@@ -655,7 +658,7 @@ export function useMarkdownEditor(
     );
     const current = activeDocumentSessionRef.current;
     if (current === null || current.sessionId !== source.sessionId) {
-      throw new Error("保存対象のEditor Sessionが切り替わりました。");
+      throw new Error(t("保存対象のEditor Sessionが切り替わりました。"));
     }
     if (current.revision !== source.revision || mutationQueueRef.current?.hasPendingTransactions) {
       applyActiveSessionSaved({ ...current, fileName, filePath, isDirty: true }, true);
@@ -672,7 +675,7 @@ export function useMarkdownEditor(
   ) => {
     const active = activeDocumentSessionRef.current;
     if (active === null || active.sessionId !== source.sessionId) {
-      throw new Error("保存対象のEditor Sessionが切り替わりました。");
+      throw new Error(t("保存対象のEditor Sessionが切り替わりました。"));
     }
     const isDirty = active.revision !== source.revision
       ? active.isDirty || (mutationQueueRef.current?.hasPendingTransactions ?? false)
@@ -828,7 +831,7 @@ export function useMarkdownEditor(
       await flushEditorSession();
       const active = activeDocumentSessionRef.current;
       if (active === null) {
-        throw new Error("保存対象のEditor Sessionがありません。");
+        throw new Error(t("保存対象のEditor Sessionがありません。"));
       }
       const isMemo = managedMemoSessionIdRef.current === active.sessionId;
       if (onlyDirtyMemo && (!isMemo || !active.isDirty)) {
@@ -1018,7 +1021,7 @@ export function useMarkdownEditor(
     try {
       const saved = await saveCurrentDocument(conflict.version);
       if (!saved && externalFileConflictRef.current?.version === conflict.version) {
-        setExternalFileError("上書きできませんでした。ファイルの状態を確認してください。");
+        setExternalFileError(t("上書きできませんでした。ファイルの状態を確認してください。"));
       }
     } finally {
       setIsExternalFileBusy(false);
@@ -1043,7 +1046,7 @@ export function useMarkdownEditor(
       }
       const active = activeDocumentSessionRef.current;
       if (active === null) {
-        throw new Error("保存対象のEditor Sessionがありません。");
+        throw new Error(t("保存対象のEditor Sessionがありません。"));
       }
       const content = getCurrentEditorContent(editorHandleRef.current, documentBindingRef.current);
       const source: MarkdownDocumentSaveSource = {
@@ -1198,7 +1201,7 @@ export function useMarkdownEditor(
     await flushEditorSession();
     const active = activeDocumentSessionRef.current;
     if (sessionId !== active?.sessionId) {
-      throw new Error("編集中の文書が切り替わりました。もう一度書き出してください。");
+      throw new Error(t("編集中の文書が切り替わりました。もう一度書き出してください。"));
     }
     const source = { title, plantumlHttpsHosts };
     return active === null
@@ -1206,16 +1209,32 @@ export function useMarkdownEditor(
       : { ...source, filePath: active.filePath, sessionId: active.sessionId, revision: active.revision };
   }, [flushEditorSession, getContentSnapshot, plantumlHttpsHosts]);
 
-  const replaceEditorContent = useCallback((content: string) => {
-    editorHandleRef.current?.replaceContent(content);
+
+  const insertHelpExample = useCallback((key: string, text: string) => {
+    if (key !== documentBindingRef.current?.key) return false;
+    return editorHandleRef.current?.insertHelpExample(text) ?? false;
   }, []);
+
+  // Preview line numbers belong only to the revision that produced them.
+  const applyPreviewEdit = useCallback((
+    edit: (source: string) => readonly { from: number; to: number; insert: string }[] | null,
+  ): boolean => {
+    const editor = editorHandleRef.current;
+    if (editor === null || previewEpoch !== contentEpoch || mutationQueueRef.current?.hasPendingTransactions) {
+      return false;
+    }
+    const changes = edit(editor.getSnapshot());
+    if (changes === null) return false;
+    if (changes.length > 0) editor.applyFormatChanges(changes);
+    return true;
+  }, [contentEpoch, previewEpoch]);
 
   const confirmDiscard = useCallback(() => {
     if (!state.isDirty || managedMemoSessionIdRef.current !== null) {
       return true;
     }
 
-    return window.confirm("未保存の変更を破棄しますか？");
+    return window.confirm(t("未保存の変更を破棄しますか？"));
   }, [state.isDirty]);
 
   return {
@@ -1248,6 +1267,8 @@ export function useMarkdownEditor(
     getContentSnapshot,
     getPortableExportSource,
     openEditorSearch,
+    applyPreviewEdit,
+    insertHelpExample,
     handleEditorHandleChange,
     handleEditorTransaction,
     handleCancelStagedFileOperation,
@@ -1270,7 +1291,6 @@ export function useMarkdownEditor(
     handlePrintDocument,
     handleSaveDocumentAs,
     handleTakePendingExternalDocuments,
-    replaceEditorContent,
     subscribeToExternalDocumentRequests,
   };
 }

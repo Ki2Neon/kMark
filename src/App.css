@@ -933,7 +933,7 @@ input:focus-visible,
 
 .menu-section__actions button {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -954,7 +954,40 @@ input:focus-visible,
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.menu-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 0 14px;
+  font-size: .85em;
+  font-weight: 600;
+}
+
+.menu-language select {
+  min-width: 9em;
+  font: inherit;
+  background: var(--surface-muted);
+  color: var(--text);
+  padding: .35em .6em;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.menu-section__actions button kbd {
+  font: 0.86em/1.35 ui-monospace, monospace;
+  opacity: .78;
+  max-width: 10em;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.menu-section__actions.menu-quick {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--border);
 }
 
 .menu-section__actions button:hover {
@@ -1606,10 +1639,10 @@ input:focus-visible,
     var(--kmark-page-margin-right, 16mm)
     var(--kmark-page-margin-bottom, 18mm)
     var(--kmark-page-margin-left, 16mm);
-  border: 1px solid var(--preview-border);
   background: var(--preview-surface);
   overflow: hidden;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+  /* The sheet outline must not consume any of its printable area. */
+  box-shadow: 0 0 0 1px var(--preview-border), 0 10px 24px rgba(0, 0, 0, 0.12);
 }
 
 .preview-section__cursor-target {
@@ -1698,12 +1731,6 @@ input:focus-visible,
 .kmark-page-number {
   position: absolute;
   z-index: 1;
-  --kmark-page-number-content-top: var(--kmark-page-margin-top, 16mm);
-  --kmark-page-number-content-right: var(--kmark-page-margin-right, 16mm);
-  --kmark-page-number-content-bottom: var(--kmark-page-margin-bottom, 18mm);
-  --kmark-page-number-content-left: var(--kmark-page-margin-left, 16mm);
-  --kmark-page-number-top-row-bottom: calc(100% - var(--kmark-page-number-content-top));
-  --kmark-page-number-bottom-row-top: calc(100% - var(--kmark-page-number-content-bottom));
   color: var(--kmark-page-number-color, #666);
   font-size: var(--kmark-page-number-font-size, 10pt);
   line-height: 1;
@@ -1712,36 +1739,32 @@ input:focus-visible,
   white-space: nowrap;
 }
 
-.kmark-page-number--bottom-center {
-  left: 50%;
-  top: var(--kmark-page-number-bottom-row-top);
-  transform: translateX(-50%);
-}
-
-.kmark-page-number--bottom-right {
-  top: var(--kmark-page-number-bottom-row-top);
-  right: var(--kmark-page-number-content-right);
-}
-
+.kmark-page-number--bottom-center,
+.kmark-page-number--bottom-right,
 .kmark-page-number--bottom-left {
-  top: var(--kmark-page-number-bottom-row-top);
-  left: var(--kmark-page-number-content-left);
+  bottom: var(--kmark-page-number-margin-bottom, 8mm);
 }
 
+.kmark-page-number--top-center,
+.kmark-page-number--top-right,
+.kmark-page-number--top-left {
+  top: var(--kmark-page-number-margin-top, 8mm);
+}
+
+.kmark-page-number--bottom-center,
 .kmark-page-number--top-center {
   left: 50%;
-  bottom: var(--kmark-page-number-top-row-bottom);
   transform: translateX(-50%);
 }
 
+.kmark-page-number--bottom-right,
 .kmark-page-number--top-right {
-  right: var(--kmark-page-number-content-right);
-  bottom: var(--kmark-page-number-top-row-bottom);
+  right: var(--kmark-page-number-margin-right, 12mm);
 }
 
+.kmark-page-number--bottom-left,
 .kmark-page-number--top-left {
-  left: var(--kmark-page-number-content-left);
-  bottom: var(--kmark-page-number-top-row-bottom);
+  left: var(--kmark-page-number-margin-left, 12mm);
 }
 
 .markdown-body {
@@ -1787,7 +1810,6 @@ input:focus-visible,
 }
 
 .markdown-body h1 {
-  min-width: 100%;
   box-sizing: border-box;
   padding-bottom: 0.3em;
   border-bottom: 1px solid var(--markdown-body-border-muted);
@@ -1795,7 +1817,6 @@ input:focus-visible,
 }
 
 .markdown-body h2 {
-  min-width: 100%;
   box-sizing: border-box;
   padding-bottom: 0.3em;
   border-bottom: 1px solid var(--markdown-body-border-muted);
@@ -2022,7 +2043,7 @@ input:focus-visible,
   display: inline-block;
   box-sizing: border-box;
   max-width: 100%;
-  min-width: 220px;
+  width: 220px;
   height: 360px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--preview-text) 14%, transparent);
@@ -2443,6 +2464,7 @@ input:focus-visible,
   max-width: 100%;
   padding: 0;
   color: var(--preview-text);
+  line-height: 1.38;
   box-sizing: border-box;
 }
 
@@ -2469,7 +2491,6 @@ input:focus-visible,
 
 .markdown-body .kmark-toc__item {
   margin: 0;
-  line-height: 1.38;
 }
 
 .markdown-body .kmark-toc__header,
@@ -2507,6 +2528,7 @@ input:focus-visible,
 .markdown-body .kmark-toc__link,
 .markdown-body .kmark-toc__text {
   min-width: 0;
+  color: inherit;
   padding-left: var(--kmark-toc-row-indent, 0);
   box-sizing: border-box;
   overflow-wrap: anywhere;
@@ -2527,6 +2549,12 @@ input:focus-visible,
 .markdown-body .kmark-toc__heading {
   grid-column: 2;
   min-width: 0;
+}
+
+/* Preserve sibling numbering even when pagination flattens nested lists. */
+.markdown-body [data-kmark-toc-order]::before {
+  content: attr(data-kmark-toc-order) ". ";
+  font-variant-numeric: tabular-nums;
 }
 
 .markdown-body .kmark-toc__header-page,
@@ -2739,6 +2767,8 @@ input:focus-visible,
 }
 
 .markdown-body pre {
+  font-family: "Iosevka Term", "Cascadia Code", Consolas, monospace;
+  font-size: 0.85em;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -2772,6 +2802,8 @@ input:focus-visible,
 
 .markdown-body pre code {
   display: block;
+  font-family: inherit;
+  font-size: inherit;
   width: max-content;
   min-width: 100%;
   max-width: none;
@@ -2784,29 +2816,27 @@ input:focus-visible,
 }
 
 .markdown-body table {
-  --preview-table-font-scale: 1;
   --kmark-table-cell-padding-x: 0.75em;
-  --kmark-table-cell-padding-y: 0.65em;
+  --kmark-table-cell-padding-y: 0.4875em;
   --preview-table-cell-padding-x: var(--kmark-table-cell-padding-x);
   --preview-table-cell-padding-y: var(--kmark-table-cell-padding-y);
   width: 100%;
   border-collapse: collapse;
   border-spacing: 0;
-  font-size: calc(1em * var(--preview-table-font-scale));
+  font-size: inherit;
+  text-align: left;
 }
 
-.preview-section__standard-content.markdown-body table {
-  display: block;
-  width: max-content;
-  max-width: 100%;
-  overflow: auto;
+.markdown-body table[data-kmark-table-scaled] {
+  /* Shrink from the author's inline font-size without destroying it. */
+  font-size: var(--preview-table-font-size) !important;
 }
 
 .markdown-body th,
 .markdown-body td {
-  padding: calc(var(--preview-table-cell-padding-y) * 0.75) var(--preview-table-cell-padding-x);
+  padding: var(--preview-table-cell-padding-y) var(--preview-table-cell-padding-x);
   border: 1px solid var(--preview-border);
-  text-align: left;
+  text-align: inherit;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -2822,6 +2852,14 @@ input:focus-visible,
 .markdown-body th {
   font-weight: 600;
   background: var(--preview-code-bg);
+}
+
+.markdown-body table[style*="font-weight:"] th {
+  font-weight: inherit;
+}
+
+.markdown-body table[style*="background:"] :is(th, tr) {
+  background: transparent;
 }
 
 .markdown-body .footnote-reference {

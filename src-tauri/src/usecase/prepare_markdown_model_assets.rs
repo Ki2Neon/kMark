@@ -2,13 +2,16 @@ use std::{
     collections::{HashMap, HashSet},
     ffi::OsStr,
     fs,
-    io::{self, Read},
+    io::Read,
     path::{Path, PathBuf},
     process::Command,
-    time::SystemTime,
 };
 
-use kmark_core::{KmarkModelAssetError, KmarkModelAssetResolution};
+use kmark_core::{
+    KmarkModelAssetError, KmarkModelAssetResolution,
+    KmarkModelConvertOptions as ModelConvertOptions, KmarkModelReference as ModelReference,
+    KmarkModelUpAxis as ModelUpAxis,
+};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -25,39 +28,6 @@ enum ModelFormat {
 }
 
 #[derive(Debug, Clone)]
-struct ModelReference {
-    destination: String,
-    convert: ModelConvertMode,
-    options: ModelConvertOptions,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ModelConvertMode {
-    Auto,
-    Never,
-    Force,
-}
-
-#[derive(Debug, Clone)]
-struct ModelConvertOptions {
-    force: bool,
-    scale: f32,
-    up: ModelUpAxis,
-    center: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ModelUpAxis {
-    Auto,
-    X,
-    Y,
-    Z,
-    NegativeX,
-    NegativeY,
-    NegativeZ,
-}
-
-#[derive(Debug, Clone)]
 struct MeshData {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
@@ -71,27 +41,13 @@ struct MaterialGroup {
     name: String,
 }
 
-pub fn prepare_markdown_model_assets(
+/// Called by the Core renderer only for active image events requiring conversion.
+pub fn prepare_markdown_model_asset(
     markdown_file_path: Option<&str>,
-    content: &str,
-) -> HashMap<String, KmarkModelAssetResolution> {
-    let Some(markdown_file_path) = markdown_file_path else {
-        return HashMap::new();
-    };
-    let markdown_path = PathBuf::from(markdown_file_path);
-    let Some(markdown_root) = markdown_path.parent() else {
-        return HashMap::new();
-    };
-
-    collect_model_references(content)
-        .into_iter()
-        .map(|reference| {
-            let destination = reference.destination.clone();
-            let resolution = prepare_one_model_asset(markdown_root, &reference);
-
-            (destination, resolution)
-        })
-        .collect()
+    reference: &ModelReference,
+) -> Option<KmarkModelAssetResolution> {
+    let markdown_root = Path::new(markdown_file_path?).parent()?;
+    Some(prepare_one_model_asset(markdown_root, reference))
 }
 
 fn prepare_one_model_asset(
@@ -112,13 +68,6 @@ fn prepare_one_model_asset(
         };
     }
 
-    if reference.convert == ModelConvertMode::Never {
-        return model_error(
-            "この形式はGLB変換なしでは表示できません",
-            vec![format!("対象: {}", reference.destination)],
-        );
-    }
-
     let Some(source_path) = resolve_local_model_path(markdown_root, &reference.destination) else {
         return model_error(
             "3Dモデルを読み込めませんでした",
@@ -133,25 +82,8 @@ fn prepare_one_model_asset(
         );
     }
 
-    let converted_path =
-        converted_model_path(markdown_root, &source_path, format, &reference.options);
-    let display_destination = converted_path
-        .file_name()
-        .map(|file_name| file_name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| converted_path.to_string_lossy().into_owned());
-
-    let related_paths = collect_related_model_paths(&source_path, format);
-    let force = reference.convert == ModelConvertMode::Force || reference.options.force;
-
-    if !force && is_conversion_cache_fresh(&source_path, &related_paths, &converted_path) {
-        return KmarkModelAssetResolution {
-            display_destination_url: Some(display_destination),
-            error: None,
-        };
-    }
-
-    match convert_preview_model(&source_path, &converted_path, format, &reference.options) {
-        Ok(()) => KmarkModelAssetResolution {
+    match cached_model(markdown_root, &source_path, format, reference) {
+        Ok(display_destination) => KmarkModelAssetResolution {
             display_destination_url: Some(display_destination),
             error: None,
         },
@@ -174,226 +106,6 @@ fn model_error(title: impl Into<String>, details: Vec<String>) -> KmarkModelAsse
             details,
         }),
     }
-}
-
-fn collect_model_references(content: &str) -> Vec<ModelReference> {
-    let mut references = Vec::new();
-    let mut pending_kmark: Option<String> = None;
-
-    for line in content.lines() {
-        if let Some(kmark_body) = parse_kmark_comment_body(line) {
-            pending_kmark = Some(kmark_body.to_owned());
-            continue;
-        }
-
-        if let Some(destination) = extract_markdown_image_destination(line) {
-            if is_model_destination(&destination) {
-                let params = pending_kmark
-                    .as_deref()
-                    .map(parse_model_convert_params)
-                    .unwrap_or_default();
-                references.push(ModelReference {
-                    destination,
-                    convert: params.convert,
-                    options: params.options,
-                });
-            }
-            pending_kmark = None;
-            continue;
-        }
-
-        if !line.trim().is_empty() {
-            pending_kmark = None;
-        }
-    }
-
-    references
-}
-
-#[derive(Default)]
-struct ParsedModelConvertParams {
-    convert: ModelConvertMode,
-    options: ModelConvertOptions,
-}
-
-impl Default for ModelConvertMode {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
-impl Default for ModelConvertOptions {
-    fn default() -> Self {
-        Self {
-            force: false,
-            scale: 1.0,
-            up: ModelUpAxis::Z,
-            center: true,
-        }
-    }
-}
-
-fn parse_model_convert_params(input: &str) -> ParsedModelConvertParams {
-    let mut parsed = ParsedModelConvertParams::default();
-
-    for (key, value) in split_kmark_param_pairs(input) {
-        match key.as_str() {
-            "3d_convert" => match trim_kmark_quotes(&value).trim() {
-                "never" => parsed.convert = ModelConvertMode::Never,
-                "force" => parsed.convert = ModelConvertMode::Force,
-                "auto" => parsed.convert = ModelConvertMode::Auto,
-                _ => {}
-            },
-            "3d_convert_force" => {
-                if let Some(force) = parse_bool(&value) {
-                    parsed.options.force = force;
-                }
-            }
-            "3d_convert_scale" => {
-                if let Ok(scale) = trim_kmark_quotes(&value).trim().parse::<f32>() {
-                    if scale.is_finite() && scale > 0.0 {
-                        parsed.options.scale = scale;
-                    }
-                }
-            }
-            "3d_convert_up" => {
-                if let Some(up) = parse_model_up_axis(&value) {
-                    parsed.options.up = up;
-                }
-            }
-            "3d_convert_center" => {
-                if let Some(center) = parse_bool(&value) {
-                    parsed.options.center = center;
-                }
-            }
-            _ => {}
-        }
-    }
-
-    parsed
-}
-
-fn parse_kmark_comment_body(line: &str) -> Option<&str> {
-    let trimmed = line.trim();
-    let body = trimmed.strip_prefix("<!--")?.strip_suffix("-->")?.trim();
-
-    Some(body.strip_prefix("kmark")?.trim())
-}
-
-fn split_kmark_param_pairs(input: &str) -> Vec<(String, String)> {
-    let mut pairs = Vec::new();
-
-    for token in split_kmark_tokens(input) {
-        if token.chars().all(|character| character == '}') {
-            continue;
-        }
-
-        if let Some((key, value)) = token.split_once(':') {
-            pairs.push((key.to_owned(), value.to_owned()));
-            continue;
-        }
-
-        if let Some((_, value)) = pairs.last_mut() {
-            if !value.is_empty() {
-                value.push(' ');
-            }
-            value.push_str(&token);
-        }
-    }
-
-    pairs
-}
-
-fn split_kmark_tokens(input: &str) -> Vec<String> {
-    let mut tokens = Vec::new();
-    let mut current = String::new();
-    let mut quote: Option<char> = None;
-
-    for character in input.chars() {
-        match character {
-            '"' | '\'' if quote == Some(character) => {
-                current.push(character);
-                quote = None;
-            }
-            '"' | '\'' if quote.is_none() => {
-                current.push(character);
-                quote = Some(character);
-            }
-            character if character.is_whitespace() && quote.is_none() => {
-                if !current.is_empty() {
-                    tokens.push(std::mem::take(&mut current));
-                }
-            }
-            _ => current.push(character),
-        }
-    }
-
-    if !current.is_empty() {
-        tokens.push(current);
-    }
-
-    tokens
-}
-
-fn trim_kmark_quotes(value: &str) -> &str {
-    let trimmed = value.trim();
-
-    if trimmed.len() < 2 {
-        return trimmed;
-    }
-
-    let first = trimmed.chars().next();
-    let last = trimmed.chars().last();
-
-    if matches!(first, Some('"') | Some('\'')) && first == last {
-        return &trimmed[1..trimmed.len() - 1];
-    }
-
-    trimmed
-}
-
-fn parse_bool(value: &str) -> Option<bool> {
-    match trim_kmark_quotes(value).trim() {
-        "true" => Some(true),
-        "false" => Some(false),
-        _ => None,
-    }
-}
-
-fn parse_model_up_axis(value: &str) -> Option<ModelUpAxis> {
-    match trim_kmark_quotes(value).trim() {
-        "auto" => Some(ModelUpAxis::Auto),
-        "x" => Some(ModelUpAxis::X),
-        "y" => Some(ModelUpAxis::Y),
-        "z" => Some(ModelUpAxis::Z),
-        "-x" => Some(ModelUpAxis::NegativeX),
-        "-y" => Some(ModelUpAxis::NegativeY),
-        "-z" => Some(ModelUpAxis::NegativeZ),
-        _ => None,
-    }
-}
-
-fn extract_markdown_image_destination(line: &str) -> Option<String> {
-    let image_start = line.find("![")?;
-    let after_alt = line[image_start + 2..].find("](")? + image_start + 4;
-    let destination = &line[after_alt..];
-    let trimmed = destination.trim_start();
-
-    if let Some(rest) = trimmed.strip_prefix('<') {
-        let end = rest.find('>')?;
-        return Some(rest[..end].trim().to_owned());
-    }
-
-    let end = trimmed
-        .find(|character: char| character == ')' || character.is_whitespace())
-        .unwrap_or(trimmed.len());
-    let value = trimmed[..end].trim();
-
-    (!value.is_empty()).then(|| value.to_owned())
-}
-
-fn is_model_destination(destination: &str) -> bool {
-    model_format_for_destination(destination).is_some()
 }
 
 fn model_format_for_destination(destination: &str) -> Option<ModelFormat> {
@@ -461,30 +173,72 @@ fn is_windows_absolute_path(path: &str) -> bool {
         && matches!(bytes[2], b'\\' | b'/')
 }
 
-fn converted_model_path(
-    markdown_root: &Path,
-    source_path: &Path,
+/// The cache key includes the canonical source, dependent files, their revisions,
+/// and the effective transform. An existing user `<stem>_converted.glb` is never touched.
+fn cached_model(
+    root: &Path,
+    source: &Path,
     format: ModelFormat,
-    options: &ModelConvertOptions,
-) -> PathBuf {
-    let stem = source_path
-        .file_stem()
-        .and_then(OsStr::to_str)
-        .filter(|stem| !stem.is_empty())
-        .unwrap_or("model");
-
-    if format == ModelFormat::Obj {
-        // Old OBJ caches contained only a gray material. Isolate new conversions
-        // by source and transform as two differently located OBJs may share a stem.
-        let mut hash = Sha256::new();
-        hash.update(b"obj-mtl-v1");
-        hash.update(source_path.as_os_str().as_encoded_bytes());
-        hash.update(options.scale.to_le_bytes());
-        hash.update([options.up as u8, u8::from(options.center)]);
-        let id = format!("{:x}", hash.finalize());
-        return markdown_root.join(format!("{stem}_{}_converted.glb", &id[..16]));
+    reference: &ModelReference,
+) -> Result<String, String> {
+    let mut hash = Sha256::new();
+    hash.update(b"kmark-model-v2-obj-mtl");
+    hash.update(extension_for_format(format));
+    hash.update(reference.options.scale.to_bits().to_le_bytes());
+    hash.update([reference.options.center as u8, reference.options.up as u8]);
+    let mut related = collect_related_model_paths(source, format);
+    related.sort();
+    for path in std::iter::once(source).chain(related.iter().map(PathBuf::as_path)) {
+        let canonical = path.canonicalize().map_err(|error| error.to_string())?;
+        let metadata = fs::metadata(&canonical).map_err(|error| error.to_string())?;
+        hash.update(canonical.as_os_str().as_encoded_bytes());
+        hash.update([0]);
+        hash.update(metadata.len().to_le_bytes());
+        let modified = metadata.modified().map_err(|error| error.to_string())?;
+        let revision = modified.duration_since(std::time::UNIX_EPOCH);
+        hash.update([revision.is_err() as u8]);
+        hash.update(
+            revision
+                .unwrap_or_else(|e| e.duration())
+                .as_nanos()
+                .to_le_bytes(),
+        );
     }
-    markdown_root.join(format!("{stem}_converted.glb"))
+    let name = format!("{:x}.glb", hash.finalize());
+    // A non-hidden path keeps the existing asset protocol scope on Unix.
+    const COMPONENTS: [&str; 2] = ["kmark-cache", "models"];
+    let relative = format!("{}/{name}", COMPONENTS.join("/"));
+    let destination = root.join(&relative);
+    let mut cache_dir = root.to_owned();
+    for component in COMPONENTS {
+        cache_dir.push(component);
+        if let Err(e) = fs::create_dir(&cache_dir) {
+            if e.kind() != std::io::ErrorKind::AlreadyExists {
+                return Err(e.to_string());
+            }
+            let metadata = fs::symlink_metadata(&cache_dir).map_err(|e| e.to_string())?;
+            if !metadata.is_dir() || metadata.is_symlink() {
+                return Err("変換先がキャッシュ用ディレクトリではありません".into());
+            }
+        }
+    }
+    let replace = match fs::symlink_metadata(&destination) {
+        Ok(metadata) => {
+            if !metadata.is_file() || !is_valid_glb(&destination) {
+                return Err("変換先に既存の別ファイルがあります".into());
+            }
+            if !reference.force {
+                return Ok(relative);
+            }
+            true
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e.to_string()),
+    };
+
+    // Concurrent render requests never observe partially written GLB files.
+    convert_preview_model(source, &destination, format, &reference.options, replace)?;
+    Ok(relative)
 }
 
 fn collect_related_model_paths(source_path: &Path, format: ModelFormat) -> Vec<PathBuf> {
@@ -496,43 +250,38 @@ fn collect_related_model_paths(source_path: &Path, format: ModelFormat) -> Vec<P
     }
 }
 
-fn is_conversion_cache_fresh(
-    source_path: &Path,
-    related_paths: &[PathBuf],
-    converted_path: &Path,
-) -> bool {
-    if !is_valid_glb(converted_path) {
-        return false;
-    }
-
-    let Ok(converted_modified) = file_modified_at(converted_path) else {
-        return false;
-    };
-
-    std::iter::once(source_path)
-        .chain(related_paths.iter().map(PathBuf::as_path))
-        .all(|path| file_modified_at(path).is_ok_and(|modified| modified <= converted_modified))
-}
-
-fn file_modified_at(path: &Path) -> io::Result<SystemTime> {
-    fs::metadata(path)?.modified()
-}
-
 fn is_valid_glb(path: &Path) -> bool {
     let Ok(mut file) = fs::File::open(path) else {
         return false;
     };
-    let mut header = [0_u8; 12];
+    let mut header = [0_u8; 20];
 
     if file.read_exact(&mut header).is_err() {
         return false;
     }
 
-    &header[0..4] == b"glTF" && u32::from_le_bytes(header[4..8].try_into().unwrap()) == 2
+    let declared = u32::from_le_bytes(header[8..12].try_into().unwrap());
+    let json_size = u32::from_le_bytes(header[12..16].try_into().unwrap());
+    &header[0..4] == b"glTF"
+        && u32::from_le_bytes(header[4..8].try_into().unwrap()) == 2
+        && &header[16..20] == b"JSON"
+        && json_size > 0
+        && json_size <= declared.saturating_sub(20)
+        && file
+            .metadata()
+            .is_ok_and(|m| m.len() == u64::from(declared))
 }
 
-pub(crate) fn model_conversion_disabled(params: Option<&str>) -> bool {
-    params.is_some_and(|body| parse_model_convert_params(body).convert == ModelConvertMode::Never)
+fn trim_kmark_quotes(value: &str) -> &str {
+    let trimmed = value.trim();
+    if trimmed.len() >= 2
+        && trimmed.starts_with(['"', '\''])
+        && trimmed.as_bytes().first() == trimmed.as_bytes().last()
+    {
+        &trimmed[1..trimmed.len() - 1]
+    } else {
+        trimmed
+    }
 }
 
 /// Conversion of a staged model. References inside the staged source must
@@ -541,18 +290,14 @@ pub(crate) fn convert_portable_model(
     source: &Path,
     destination: &Path,
     format: &str,
-    params: Option<&str>,
+    options: &ModelConvertOptions,
 ) -> Result<(), String> {
     let format = model_format_for_extension(format)
         .ok_or_else(|| "3Dモデルの形式を判別できません".to_owned())?;
-    let params = params.map(parse_model_convert_params).unwrap_or_default();
     if format == ModelFormat::Glb {
         return Err("GLBには変換が不要です".to_owned());
     }
-    if params.convert == ModelConvertMode::Never {
-        return Err("この形式はGLB変換なしでは表示できません".to_owned());
-    }
-    convert_model_to_glb(source, destination, format, &params.options)
+    convert_model_to_glb(source, destination, format, options)
 }
 
 fn convert_preview_model(
@@ -560,6 +305,7 @@ fn convert_preview_model(
     destination: &Path,
     format: ModelFormat,
     options: &ModelConvertOptions,
+    replace: bool,
 ) -> Result<(), String> {
     let staging = tempfile::Builder::new()
         .suffix(".glb")
@@ -567,6 +313,28 @@ fn convert_preview_model(
         .map_err(|error| error.to_string())?
         .into_temp_path();
     convert_model_to_glb(source, &staging, format, options)?;
+    // Never clobber a file that appeared while the converter was running.
+    // Another render may have populated this exact cache key first.
+    if !replace {
+        return match staging.persist_noclobber(destination) {
+            Ok(()) => Ok(()),
+            Err(error)
+                if error.error.kind() == std::io::ErrorKind::AlreadyExists
+                    && fs::symlink_metadata(destination).is_ok_and(|m| m.is_file())
+                    && is_valid_glb(destination) =>
+            {
+                Ok(())
+            }
+            Err(error) => Err(error.to_string()),
+        };
+    }
+    // Windows can deny a second simultaneous rename onto the same target.
+    // Only serialize the final publication of explicitly refreshed assets.
+    static REFRESH: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _refresh = REFRESH.lock().unwrap_or_else(|e| e.into_inner());
+    if !fs::symlink_metadata(destination).is_ok_and(|m| m.is_file()) || !is_valid_glb(destination) {
+        return Err("変換先に既存の別ファイルがあります".into());
+    }
     staging
         .persist(destination)
         .map_err(|error| error.to_string())
@@ -1107,7 +875,7 @@ fn transform_axis(value: [f32; 3], up: ModelUpAxis) -> [f32; 3] {
     let [x, y, z] = value;
 
     match up {
-        ModelUpAxis::Auto | ModelUpAxis::Z => [x, y, z],
+        ModelUpAxis::Z => [x, y, z],
         ModelUpAxis::NegativeZ => [x, -y, -z],
         ModelUpAxis::Y => [x, -z, y],
         ModelUpAxis::NegativeY => [x, z, -y],
@@ -1375,7 +1143,7 @@ pub(crate) fn encode_glb(document: &mut Value, bin: &[u8]) -> Result<Vec<u8>, St
 }
 
 fn align_bytes(bytes: &mut Vec<u8>, alignment: usize, pad: u8) {
-    while bytes.len() % alignment != 0 {
+    while !bytes.len().is_multiple_of(alignment) {
         bytes.push(pad);
     }
 }
@@ -1414,17 +1182,28 @@ pub(crate) fn obj_material_library_names(line: &str) -> Vec<String> {
     };
     let mut libraries = Vec::new();
     let mut pending = Vec::new();
-    for token in split_kmark_tokens(names) {
+    let mut quote = None;
+    let separator = |c: char| {
+        if matches!(c, '"' | '\'') {
+            if quote == Some(c) {
+                quote = None;
+            } else if quote.is_none() {
+                quote = Some(c);
+            }
+        }
+        quote.is_none() && c.is_whitespace()
+    };
+    for token in names.split(separator).filter(|s| !s.is_empty()) {
         if token.starts_with('#') {
             break;
         }
-        let name = trim_kmark_quotes(&token);
+        let name = trim_kmark_quotes(token);
         if name != token || name.to_ascii_lowercase().ends_with(".mtl") {
             pending.push(name.to_owned());
             libraries.push(pending.join(" "));
             pending.clear();
         } else {
-            pending.push(token);
+            pending.push(token.to_owned());
         }
     }
     libraries.extend(pending);
@@ -1525,12 +1304,64 @@ fn mime_type_for_path(path: &Path) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        fs,
-        time::{SystemTime, UNIX_EPOCH},
-    };
+    use std::fs;
 
-    use super::prepare_markdown_model_assets;
+    use super::prepare_markdown_model_asset;
+
+    fn render(source: &str, path: &std::path::Path) -> String {
+        let path = path.to_str();
+        kmark_core::render_markdown_preview_with_model_resolver(
+            source,
+            path,
+            prepare_markdown_model_asset,
+        )
+        .pages
+        .into_iter()
+        .map(|page| page.html)
+        .collect()
+    }
+
+    const STL: &str = "solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid a\n";
+
+    #[test]
+    fn skips_code_and_models_with_effective_never() {
+        let dir = create_temp_test_directory();
+        fs::write(dir.join("case.stl"), STL).unwrap();
+        let html = render(
+            "```md\n![](case.stl)\n```\n\n<!-- k define:no 3d_convert:never -->\n<!-- k { use:no -->\n![](case.stl)\n<!-- } -->\n\n<!-- k 3d_convert:never -->\n![](case.stl)",
+            &dir.join("note.md"),
+        );
+        assert_eq!(html.matches("kmark-model-error\"").count(), 2);
+        assert_eq!(
+            fs::read_dir(dir).unwrap().count(),
+            1,
+            "no conversion side effect"
+        );
+    }
+
+    #[test]
+    fn preserves_unrelated_files_and_distinguishes_source_and_transform() {
+        let dir = create_temp_test_directory();
+        fs::create_dir(dir.join("sub")).unwrap();
+        fs::write(dir.join("case.stl"), STL).unwrap();
+        fs::write(dir.join("sub/case.stl"), STL).unwrap();
+        let unrelated = dir.join("case_converted.glb");
+        fs::write(&unrelated, "unrelated").unwrap();
+        let html = render(
+            "<!-- k 3d_convert_scale:2 -->\n![](case.stl)\n\n![](case.stl)\n\n![](sub/case.stl)\n\n![](case.stl)",
+            &dir.join("note.md"),
+        );
+        assert_eq!(fs::read(unrelated).unwrap(), b"unrelated");
+        let urls: Vec<_> = html
+            .split("data-kmark-model-display-src=\"")
+            .skip(1)
+            .map(|attr| attr.split_once('"').unwrap().0)
+            .collect();
+        assert_eq!(urls.len(), 4);
+        assert_ne!(urls[0], urls[1]);
+        assert_ne!(urls[1], urls[2]);
+        assert_eq!(urls[1], urls[3]);
+    }
 
     fn glb_document(bytes: &[u8]) -> serde_json::Value {
         let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
@@ -1574,14 +1405,13 @@ mod tests {
             b"glTF\x02\0\0\0\x0c\0\0\0",
         )
         .unwrap();
-        let preview = prepare_markdown_model_assets(
-            note.to_str(),
-            "<!-- kmark 3d_convert_scale:2 -->\n![](model.obj)",
-        );
-        let output = preview["model.obj"]
-            .display_destination_url
-            .as_ref()
-            .unwrap();
+        let request =
+            super::ModelReference::from_conversion_parameters("model.obj", "3d_convert_scale:2")
+                .unwrap();
+        let preview = prepare_markdown_model_asset(note.to_str(), &request).unwrap();
+        let output = preview.display_destination_url.as_ref().unwrap();
+        let html = render("<!-- kmark 3d(convert(scale:2)) -->\n![](model.obj)", &note);
+        assert!(html.contains(output));
         let bytes = fs::read(dir.path().join(output)).unwrap();
         let document = glb_document(&bytes);
         assert_eq!(document["materials"].as_array().unwrap().len(), 2);
@@ -1599,14 +1429,11 @@ mod tests {
             assert_eq!(primitive["attributes"]["TEXCOORD_0"], 2);
         }
         let target = dir.path().join("portable.glb");
-        super::convert_portable_model(&source, &target, "obj", Some("3d_convert_scale:2")).unwrap();
+        super::convert_portable_model(&source, &target, "obj", &request.options).unwrap();
         assert_eq!(bytes, fs::read(&target).unwrap());
         fs::remove_file(dir.path().join("glass.mtl")).unwrap();
-        let stale = prepare_markdown_model_assets(
-            note.to_str(),
-            "<!-- kmark 3d_convert_scale:2 -->\n![](model.obj)",
-        );
-        assert!(stale["model.obj"].error.is_some());
+        let stale = prepare_markdown_model_asset(note.to_str(), &request).unwrap();
+        assert!(stale.error.is_some());
         assert_eq!(bytes, fs::read(dir.path().join(output)).unwrap());
     }
 
@@ -1621,20 +1448,17 @@ mod tests {
             )
             .unwrap();
         }
-        let preview = prepare_markdown_model_assets(
-            dir.path().join("note.md").to_str(),
+        let html = render(
             "![](a/same.obj)\n![](b/same.obj)",
+            &dir.path().join("note.md"),
         );
-        assert_ne!(
-            preview["a/same.obj"]
-                .display_destination_url
-                .as_ref()
-                .unwrap(),
-            preview["b/same.obj"]
-                .display_destination_url
-                .as_ref()
-                .unwrap()
-        );
+        let urls: Vec<_> = html
+            .split("data-kmark-model-display-src=\"")
+            .skip(1)
+            .map(|attr| attr.split_once('"').unwrap().0)
+            .collect();
+        assert_eq!(urls.len(), 2);
+        assert_ne!(urls[0], urls[1]);
     }
 
     #[test]
@@ -1649,17 +1473,78 @@ mod tests {
         )
         .expect("write stl");
 
-        let resolutions = prepare_markdown_model_assets(
-            Some(markdown.to_string_lossy().as_ref()),
-            "![](./case.stl)",
-        );
+        let html = render("![](./case.stl)", &markdown);
+        assert!(html.contains("kmark-cache/models/"));
+        let directory = sandbox.join("kmark-cache/models");
+        let file = fs::read_dir(directory)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert!(super::is_valid_glb(&file));
+        assert_eq!(render("![](./case.stl)", &markdown), html);
+    }
 
-        assert!(resolutions["./case.stl"].error.is_none());
-        assert_eq!(
-            resolutions["./case.stl"].display_destination_url.as_deref(),
-            Some("case_converted.glb")
-        );
-        assert!(sandbox.join("case_converted.glb").is_file());
+    #[test]
+    fn invalidates_changed_source_or_dependency_without_replacing_an_unrelated_file() {
+        let dir = create_temp_test_directory();
+        let markdown = dir.join("note.md");
+        let stl = dir.join("case.stl");
+        fs::write(&stl, STL).unwrap();
+        let original = render("![](case.stl)", &markdown);
+        let cache = dir.join("kmark-cache/models");
+        let file = fs::read_dir(&cache)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let invalid = b"glTF\x02\0\0\0\x20\0\0\0\x0c\0\0\0JSON";
+        fs::write(&file, invalid).unwrap();
+        let failed = render("<!-- k 3d_convert:force -->\n![](case.stl)", &markdown);
+        assert!(failed.contains("kmark-model-error"));
+        assert_eq!(fs::read(file).unwrap(), invalid);
+        fs::write(stl, STL.replace("vertex 1", "vertex 10")).unwrap();
+        let updated = render("![](case.stl)", &markdown);
+        assert!(updated.contains("kmark-model-viewer"));
+        assert_ne!(original, updated);
+
+        fs::write(
+            dir.join("mesh.gltf"),
+            r#"{"asset":{"version":"2.0"},"buffers":[{"uri":"mesh.bin","byteLength":4}]}"#,
+        )
+        .unwrap();
+        fs::write(dir.join("mesh.bin"), [0; 4]).unwrap();
+        let first = render("![](mesh.gltf)", &markdown);
+        fs::write(dir.join("mesh.bin"), [1; 8]).unwrap();
+        let second = render("![](mesh.gltf)", &markdown);
+        assert!(first.contains("kmark-model-viewer") && second.contains("kmark-model-viewer"));
+        assert_ne!(first, second);
+    }
+
+    #[test]
+    fn concurrent_conversions_only_publish_complete_files() {
+        let dir = create_temp_test_directory();
+        let markdown = dir.join("note.md");
+        fs::write(dir.join("case.stl"), STL).unwrap();
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..4)
+                .map(|_| {
+                    scope.spawn(|| render("<!-- k 3d_convert:force -->\n![](case.stl)", &markdown))
+                })
+                .collect();
+            for handle in handles {
+                let html = handle.join().unwrap();
+                assert!(html.contains("kmark-model-viewer"), "{html}");
+            }
+        });
+        let files: Vec<_> = fs::read_dir(dir.join("kmark-cache/models"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(files.len(), 1);
+        assert!(super::is_valid_glb(&files[0]));
     }
 
     #[test]
@@ -1701,10 +1586,7 @@ mod tests {
     }
 
     fn create_temp_test_directory() -> std::path::PathBuf {
-        let suffix = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system time before unix epoch")
-            .as_nanos();
+        let suffix = rand::random::<u128>();
         let directory = std::env::temp_dir().join(format!("kmark-model-asset-test-{suffix}"));
         fs::create_dir_all(&directory).expect("create temp directory");
         directory

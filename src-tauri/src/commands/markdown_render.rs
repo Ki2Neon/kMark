@@ -1,7 +1,7 @@
-use crate::usecase::prepare_markdown_model_assets;
+use crate::usecase::prepare_markdown_model_asset;
 use crate::{commands::error::CommandErrorPayload, AppState};
 use kmark_contract::{RenderedPreviewPayload, SessionPreviewPayload};
-use kmark_core::{render_markdown_preview_with_file_path_and_model_assets, PreviewDisplayMode};
+use kmark_core::{render_markdown_preview_with_model_resolver, PreviewDisplayMode};
 use tauri::State;
 
 fn render_markdown_preview_payload(
@@ -9,11 +9,10 @@ fn render_markdown_preview_payload(
     file_path: Option<String>,
     display_mode: PreviewDisplayMode,
 ) -> RenderedPreviewPayload {
-    let model_assets = prepare_markdown_model_assets(file_path.as_deref(), &content);
-    let rendered_preview = render_markdown_preview_with_file_path_and_model_assets(
+    let rendered_preview = render_markdown_preview_with_model_resolver(
         &content,
         file_path.as_deref(),
-        &model_assets,
+        prepare_markdown_model_asset,
     );
 
     RenderedPreviewPayload::from_pages(
@@ -106,7 +105,7 @@ pub async fn render_editor_session_preview(
                 &session_id,
                 revision,
                 base_revision,
-                prepare_markdown_model_assets,
+                prepare_markdown_model_asset,
             )
         })
         .await

@@ -10,10 +10,11 @@
       "capabilities": [
         "default",
         "preview-capture",
+        "help",
         {
           "identifier": "e2e",
           "description": "WebDriver access in dedicated e2e builds only",
-          "webviews": ["main"],
+          "webviews": ["main", "help-*"],
           "permissions": ["wdio:default", "wdio-webdriver:default"]
         }
       ]

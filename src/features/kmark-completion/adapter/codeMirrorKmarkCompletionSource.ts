@@ -1,5 +1,6 @@
 import {
   insertCompletionText,
+  pickedCompletion,
   snippetCompletion,
   startCompletion,
   type Completion,
@@ -8,23 +9,31 @@ import {
   type CompletionSection,
   type CompletionSource,
 } from "@codemirror/autocomplete";
+import { EditorSelection, type Text } from "@codemirror/state";
+import { type EditorView } from "@codemirror/view";
+import { markKmarkPair } from "../../../adapters/editor/codeMirrorKmarkInput";
+import { getUiLanguage, type UiLanguage } from "../../../i18n";
 import { createKmarkSuggestions, isKmarkFontFamilyParamName, isKmarkPathParamName } from "../core/createKmarkSuggestions";
+import { applicableParam, resolveKmarkSpec } from "../core/kmarkBindings";
 import { type KmarkCompletionItem, type KmarkCompletionSection, type KmarkPathCompletionEntry } from "../core/types";
+import { completionSections } from "../schema/completionLocale";
 import { loadLocalFontFamilies } from "./localFontFamilies";
 
-const CODE_MIRROR_COMPLETION_SECTIONS: Record<KmarkCompletionSection, CompletionSection> = {
-  image: { name: "Image", rank: 10 },
-  video: { name: "Video", rank: 15 },
-  model: { name: "Model", rank: 18 },
-  page: { name: "Page", rank: 20 },
-  scope: { name: "Scope", rank: 30 },
-  table: { name: "Table", rank: 40 },
-  text: { name: "Text", rank: 50 },
-  toc: { name: "TOC", rank: 60 },
-  style: { name: "Style", rank: 70 },
-  snippet: { name: "Snippet", rank: 80 },
-  general: { name: "General", rank: 90 },
+const sectionRanks: Record<KmarkCompletionSection, number> = {
+  image: 10, video: 15, model: 18, mermaid: 19, plantuml: 20, heading: 21,
+  scope: 30, table: 40, text: 50, toc: 60, page: 65, style: 70, snippet: 80, general: 90,
 };
+const sections = new Map<string, CompletionSection>();
+
+function sectionFor(key: KmarkCompletionSection, language: UiLanguage): CompletionSection {
+  const id = language + "." + key;
+  let section = sections.get(id);
+  if (!section) {
+    section = { name: completionSections[key][language], rank: sectionRanks[key] };
+    sections.set(id, section);
+  }
+  return section;
+}
 
 export type KmarkPathCompletionFilter =
   | { readonly kind: "all" }
@@ -43,23 +52,43 @@ export type KmarkPathCompletionProvider = (
 export type CodeMirrorKmarkCompletionSourceOptions = {
   readonly markdownFilePath?: string | null;
   readonly pathCompletionProvider?: KmarkPathCompletionProvider;
+  /** Markdown snippets are only a fallback for an explicit request outside kMark. */
+  readonly markdownFallback?: CompletionSource;
 };
 
 const IMAGE_PATH_COMPLETION_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"] as const;
 
-export function createCodeMirrorKmarkCompletionSource(
-  options: CodeMirrorKmarkCompletionSourceOptions = {},
-): CompletionSource {
-  return async (context: CompletionContext): Promise<CompletionResult | null> => {
+let source: { readonly doc: Text; readonly markdown: string } | undefined;
+
+/** Caret updates share CodeMirror's immutable buffer and the core directive index. */
+export function completionMarkdown(doc: Text): string {
+  if (source?.doc !== doc) source = { doc, markdown: doc.toString() };
+  return source.markdown;
+}
+
+export function createCodeMirrorKmarkCompletionSource(options: CodeMirrorKmarkCompletionSourceOptions = {}) {
+  return async (context: CompletionContext, explicit = context.explicit): Promise<CompletionResult | null> => {
+    if (context.aborted) return null;
+    const { doc } = context.state;
     const input = {
-      markdown: context.state.doc.toString(),
+      markdown: completionMarkdown(doc),
+      language: getUiLanguage(),
       cursorOffset: context.pos,
+      explicit,
     };
     const firstResult = createKmarkSuggestions(input);
-    const currentParamName = firstResult.context.mode === "parameter-value"
-      ? firstResult.context.currentParamName
-      : undefined;
+    if (!firstResult.context.active) {
+      return explicit && context.explicit ? options.markdownFallback?.(context) ?? null : null;
+    }
+    const { contexts, currentParamName, mode } = firstResult.context;
+    if (mode === "parameter-value" && currentParamName) {
+      const spec = resolveKmarkSpec(currentParamName, contexts);
+      if (!spec || !applicableParam(spec, contexts)) return null;
+    }
 
+    // An asynchronous file/font response may only complete the exact token
+    // that triggered it. A new keystroke must be able to start a fresh query.
+    context.addEventListener("abort", () => {}, { onDocChange: true });
     const fontFamilies = currentParamName !== undefined
       && isKmarkFontFamilyParamName(currentParamName)
       ? await loadLocalFontFamilies()
@@ -73,27 +102,31 @@ export function createCodeMirrorKmarkCompletionSource(
         filter: pathCompletionFilterForParam(currentParamName),
         input: firstResult.context.currentValuePrefix ?? "",
         markdownFilePath: options.markdownFilePath,
-      })
+      }).catch(() => [])
       : [];
+    if (input.language !== getUiLanguage() || context.aborted || (context.view && (context.view.state.doc !== doc
+        || !context.view.state.selection.eq(context.state.selection)))) return null;
     const resolvedResult = fontFamilies.length > 0 || pathCompletions.length > 0
       ? createKmarkSuggestions({ ...input, fontFamilies, pathCompletions })
       : firstResult;
 
-    if (!resolvedResult.context.active || resolvedResult.items.length === 0) {
+    if (!resolvedResult.items.length) {
       return null;
     }
 
     return {
       from: resolvedResult.context.replaceRange.start,
-      options: resolvedResult.items.map(toCodeMirrorCompletion),
+      options: resolvedResult.items.map(item => toCodeMirrorCompletion(item, input.language)),
       to: resolvedResult.context.replaceRange.end,
-      validFor: validForKmarkCompletion(resolvedResult.context.currentParamName),
+      // Matching is already alias-aware. CodeMirror filtering would hide the
+      // canonical name when entering a legacy prefix such as `bg`.
+      filter: false,
     };
   };
 }
 
 function pathCompletionFilterForParam(paramName: string): KmarkPathCompletionFilter {
-  if (paramName === "video_poster" || paramName === "3d_poster") {
+  if (paramName === "video_poster") {
     return {
       kind: "extensions",
       extensions: IMAGE_PATH_COMPLETION_EXTENSIONS,
@@ -103,24 +136,13 @@ function pathCompletionFilterForParam(paramName: string): KmarkPathCompletionFil
   return { kind: "all" };
 }
 
-function validForKmarkCompletion(currentParamName: string | undefined): RegExp {
-  if (currentParamName !== undefined && isKmarkFontFamilyParamName(currentParamName)) {
-    return /^[#%.,\-\w\s"'\u3000-\u30ff\u3400-\u9fff]*$/u;
-  }
-
-  if (currentParamName !== undefined && isKmarkPathParamName(currentParamName)) {
-    return /^[^\n]*$/u;
-  }
-
-  return /^[#%.\-\w]*$/u;
-}
-
-function toCodeMirrorCompletion(item: KmarkCompletionItem): Completion {
+function toCodeMirrorCompletion(item: KmarkCompletionItem, language: UiLanguage): Completion {
   const completion = {
     detail: item.detail,
     info: item.description,
     label: item.label,
-    section: item.section === undefined ? undefined : CODE_MIRROR_COMPLETION_SECTIONS[item.section],
+    displayLabel: item.displayLabel,
+    section: item.section === undefined ? undefined : sectionFor(item.section, language),
     sortText: item.sortText,
     type: toCodeMirrorCompletionType(item.kind),
   };
@@ -131,7 +153,7 @@ function toCodeMirrorCompletion(item: KmarkCompletionItem): Completion {
 
   return {
     ...completion,
-    apply: item.kind === "parameter"
+    apply: item.kind === "parameter" || item.kind === "group"
       ? applyParameterCompletion(item)
       : item.kind === "path"
         ? applyPathCompletion(item)
@@ -140,31 +162,45 @@ function toCodeMirrorCompletion(item: KmarkCompletionItem): Completion {
 }
 
 function applyParameterCompletion(item: KmarkCompletionItem): Completion["apply"] {
-  return (view, _completion, from, to) => {
-    view.dispatch(insertCompletionText(view.state, item.insertText, from, to));
-
-    window.setTimeout(() => {
-      startCompletion(view);
-    }, 0);
+  return (view, completion, from, to) => {
+    const insertion = insertCompletionText(view.state, item.insertText, from, to);
+    const cursorOffset = item.cursorOffset ?? (item.insertText.endsWith(':""') ? item.insertText.length - 1 : undefined);
+    const caret = cursorOffset === undefined ? undefined : from + cursorOffset;
+    view.dispatch({
+      ...insertion,
+      selection: caret === undefined ? insertion.selection : EditorSelection.cursor(caret),
+      effects: caret === undefined ? insertion.effects : markKmarkPair(caret - 1, caret),
+      annotations: pickedCompletion.of(completion),
+    });
+    if (caret !== undefined || item.insertText.endsWith(":")) continueCompletion(view);
   };
 }
 
 function applyPathCompletion(item: KmarkCompletionItem): Completion["apply"] {
-  return (view, _completion, from, to) => {
-    view.dispatch(insertCompletionText(view.state, item.insertText, from, to));
+  return (view, completion, from, to) => {
+    view.dispatch({
+      ...insertCompletionText(view.state, item.insertText, from, to),
+      annotations: pickedCompletion.of(completion),
+    });
 
     if (item.pathEntryKind !== "directory") {
       return;
     }
 
-    window.setTimeout(() => {
-      startCompletion(view);
-    }, 0);
+    continueCompletion(view);
   };
+}
+
+function continueCompletion(view: EditorView): void {
+  const { doc, selection } = view.state;
+  queueMicrotask(() => {
+    if (view.hasFocus && view.state.doc === doc && view.state.selection.eq(selection)) startCompletion(view);
+  });
 }
 
 function toCodeMirrorCompletionType(kind: KmarkCompletionItem["kind"]): Completion["type"] {
   switch (kind) {
+    case "group":
     case "parameter":
       return "property";
     case "value":

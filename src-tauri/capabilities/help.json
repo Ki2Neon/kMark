@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "help",
+  "description": "Receive local appearance and shortcut preference changes in the handbook",
+  "webviews": ["help-*"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

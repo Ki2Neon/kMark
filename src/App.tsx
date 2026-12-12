@@ -1,4 +1,8 @@
 import "./App.css";
+import { useEffect } from "react";
+import { t, useUiLanguage } from "./i18n";
+import { syncNativeLanguage } from "./adapters/tauri/nativeLanguage";
+import { ShortcutProvider } from "./ui/shortcuts";
 import { useEditorPreferences } from "./ui/hooks/useEditorPreferences";
 import { useAppTheme } from "./ui/hooks/useAppTheme";
 import { useAppShell } from "./ui/hooks/useAppShell";
@@ -31,6 +35,10 @@ function detectSubWindowTarget(): { readonly stateKey: string | null } | null {
 }
 
 function App() {
+  const language = useUiLanguage();
+  useEffect(() => {
+    if (detectSubWindowTarget() === null) void syncNativeLanguage(language).catch(console.error);
+  }, [language]);
   const fatalStateStorageError = useStateStorageIssues();
 
   const {
@@ -53,6 +61,8 @@ function App() {
     systemFontSizePx,
     windowsStartupTrayResidentEnabled,
     isReady: isEditorPreferencesReady,
+    shortcutOverrides,
+    onShortcutOverridesChange,
     onAppFontChange,
     onEditFontChange,
     onEditFontSizeChange,
@@ -76,7 +86,7 @@ function App() {
   if (fatalStateStorageError !== null) {
     return (
       <main className="state-storage-fatal" role="alert">
-        <h1>保存データ互換性エラー</h1>
+        <h1>{t("保存データ互換性エラー")}</h1>
         <p>{fatalStateStorageError}</p>
       </main>
     );
@@ -89,38 +99,42 @@ function App() {
   const subWindowTarget = detectSubWindowTarget();
 
   if (subWindowTarget !== null) {
-    return <SubWindowScreen stateKey={subWindowTarget.stateKey} />;
+    return <ShortcutProvider overrides={shortcutOverrides} subwindow>
+      <SubWindowScreen stateKey={subWindowTarget.stateKey} />
+    </ShortcutProvider>;
   }
 
   return (
-    <MarkdownEditorScreen
-      appFontId={appFontId}
-      appThemeId={appThemeId}
-      canControlWindowsStartupTrayResident={canControlWindowsStartupTrayResident}
-      editFontId={editFontId}
-      editFontSizePx={editFontSizePx}
-      initialDocumentMode={detectInitialEditorDocumentMode()}
-      initialExternalSessionId={detectInitialExternalSessionId()}
-      lineWrappingEnabled={lineWrappingEnabled}
-      memoSettings={memoSettings}
-      multiCursorModifier={multiCursorModifier}
-      showLineNumbers={showLineNumbers}
-      startupEditMode={startupEditMode}
-      systemFontSizePx={systemFontSizePx}
-      windowsStartupTrayResidentEnabled={windowsStartupTrayResidentEnabled}
-      onAppFontChange={onAppFontChange}
-      onAppThemeChange={onAppThemeChange}
-      onEditFontChange={onEditFontChange}
-      onEditFontSizeChange={onEditFontSizeChange}
-      onLineWrappingEnabledChange={onLineWrappingEnabledChange}
-      onMultiCursorModifierChange={onMultiCursorModifierChange}
-      onPreviewUsesAppThemeColorsChange={onPreviewUsesAppThemeColorsChange}
-      onShowLineNumbersChange={onShowLineNumbersChange}
-      onStartupEditModeChange={onStartupEditModeChange}
-      onSystemFontSizeChange={onSystemFontSizeChange}
-      onWindowsStartupTrayResidentChange={onWindowsStartupTrayResidentChange}
-      previewUsesAppThemeColors={previewUsesAppThemeColors}
-    />
+    <ShortcutProvider overrides={shortcutOverrides} onChange={onShortcutOverridesChange}>
+      <MarkdownEditorScreen
+        appFontId={appFontId}
+        appThemeId={appThemeId}
+        canControlWindowsStartupTrayResident={canControlWindowsStartupTrayResident}
+        editFontId={editFontId}
+        editFontSizePx={editFontSizePx}
+        initialDocumentMode={detectInitialEditorDocumentMode()}
+        initialExternalSessionId={detectInitialExternalSessionId()}
+        lineWrappingEnabled={lineWrappingEnabled}
+        memoSettings={memoSettings}
+        multiCursorModifier={multiCursorModifier}
+        showLineNumbers={showLineNumbers}
+        startupEditMode={startupEditMode}
+        systemFontSizePx={systemFontSizePx}
+        windowsStartupTrayResidentEnabled={windowsStartupTrayResidentEnabled}
+        onAppFontChange={onAppFontChange}
+        onAppThemeChange={onAppThemeChange}
+        onEditFontChange={onEditFontChange}
+        onEditFontSizeChange={onEditFontSizeChange}
+        onLineWrappingEnabledChange={onLineWrappingEnabledChange}
+        onMultiCursorModifierChange={onMultiCursorModifierChange}
+        onPreviewUsesAppThemeColorsChange={onPreviewUsesAppThemeColorsChange}
+        onShowLineNumbersChange={onShowLineNumbersChange}
+        onStartupEditModeChange={onStartupEditModeChange}
+        onSystemFontSizeChange={onSystemFontSizeChange}
+        onWindowsStartupTrayResidentChange={onWindowsStartupTrayResidentChange}
+        previewUsesAppThemeColors={previewUsesAppThemeColors}
+      />
+    </ShortcutProvider>
   );
 }
 

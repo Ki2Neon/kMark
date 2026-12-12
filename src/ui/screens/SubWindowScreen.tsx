@@ -1,3 +1,5 @@
+import { t, useUiLanguage } from "../../i18n";
+import { useShortcutCommands } from "../shortcuts";
 import {
   useCallback,
   useEffect,
@@ -63,17 +65,6 @@ function createSubWindowController(): SubWindowController {
     },
     gateway: createBrowserSubWindowGateway(),
   });
-}
-
-function isKeyboardEventFromEditableTarget(event: KeyboardEvent): boolean {
-  const target = event.target;
-
-  return target instanceof HTMLElement
-    && target.closest("input, textarea, select, button, [contenteditable='true']") !== null;
-}
-
-function isPlainKeyEvent(event: KeyboardEvent): boolean {
-  return !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 }
 
 function isFixedSourceMissing(selection: SubWindowSelection, sourcesSnapshot: SubWindowSourcesSnapshot): boolean {
@@ -433,7 +424,7 @@ function SubWindowBrowserOverlay({ fadeMs, onCloseComplete, url }: SubWindowBrow
     >
       <div
         ref={dialogRef}
-        aria-label="外部リンク"
+        aria-label={t("外部リンク")}
         aria-modal="true"
         className="subwindow-browser-dialog"
         data-native-browser={usesNativeBrowser ? "true" : "false"}
@@ -449,7 +440,7 @@ function SubWindowBrowserOverlay({ fadeMs, onCloseComplete, url }: SubWindowBrow
             referrerPolicy="no-referrer"
             sandbox={SUB_WINDOW_BROWSER_IFRAME_SANDBOX}
             src={url}
-            title="外部リンク"
+            title={t("外部リンク")}
             onLoad={() => {
               setIsBackgroundVisible(true);
               setIsLoaded(true);
@@ -463,6 +454,7 @@ function SubWindowBrowserOverlay({ fadeMs, onCloseComplete, url }: SubWindowBrow
 }
 
 export function SubWindowScreen({ stateKey: _stateKey }: SubWindowScreenProps) {
+  useUiLanguage();
   const controllerRef = useRef<SubWindowController | null>(null);
   const fullscreenCursorHideTimeoutRef = useRef<number | null>(null);
   const navigationRequestIdRef = useRef(0);
@@ -747,48 +739,17 @@ export function SubWindowScreen({ stateKey: _stateKey }: SubWindowScreenProps) {
     handlePreviewContextMenu(event.clientX, event.clientY, null);
   }, [handlePreviewContextMenu]);
 
-  useEffect(() => {
-    if (state === null) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (browserUrl !== null) {
-        return;
-      }
-
-      if (isKeyboardEventFromEditableTarget(event)) {
-        return;
-      }
-
-      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-        event.preventDefault();
-        requestPreviewNavigation(1);
-        return;
-      }
-
-      if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-        event.preventDefault();
-        requestPreviewNavigation(-1);
-        return;
-      }
-
-      if (isPlainKeyEvent(event) && event.key.toLocaleLowerCase("en-US") === "f") {
-        event.preventDefault();
-        handleFullscreenToggle();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [browserUrl, handleFullscreenToggle, requestPreviewNavigation, state]);
+  useShortcutCommands({
+    "subwindow.previous": () => requestPreviewNavigation(-1),
+    "subwindow.next": () => requestPreviewNavigation(1),
+    "subwindow.fullscreen": handleFullscreenToggle,
+    "preview.fit": handlePreviewZoomFit,
+    "preview.fitAll": handlePreviewZoomFullFit,
+  }, state !== null && browserUrl === null, id => id !== "preview.fitAll" || state?.preview.mode === "a4");
 
   const previewContextMenu = previewContextMenuState === null ? null : (
     <PreviewContextMenu
-      ariaLabel="サブウィンドウプレビューのコンテキストメニュー"
+      ariaLabel={t("サブウィンドウプレビューのコンテキストメニュー")}
       fullscreenLabel={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
       hasModelCameraTarget={hasModelCameraTarget}
       hasModelCameraTargets={hasModelCameraTargets}
@@ -821,7 +782,7 @@ export function SubWindowScreen({ stateKey: _stateKey }: SubWindowScreenProps) {
         onContextMenu={handleShellContextMenu}
       >
         <p className="subwindow-shell__empty">
-          {sourceLoadState.isLoaded ? "サブウィンドウデータなし" : "読込中"}
+          {sourceLoadState.isLoaded ? t("サブウィンドウデータなし") : t("読込中")}
         </p>
         {previewContextMenu}
         {browserOverlay}

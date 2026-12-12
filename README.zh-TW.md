@@ -1,0 +1,97 @@
+# kMark
+
+[日本語](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
+
+**用 Markdown 筆記製作附有圖表和頁碼的講義。**
+
+在 kMark 編輯原始碼時，旁邊就能看到列印版面。工具列設定的格式和頁面選項以註解保存在 `.md` 檔，可直接微調數值，也方便比對版本差異。
+
+[在瀏覽器試用](https://ki2neon.github.io/kMark/) · [下載桌面版](https://github.com/Ki2Neon/kMark/releases) · [簡體中文說明](https://ki2neon.github.io/kMark/help.html?lang=zh)
+
+![海邊觀察筆記的原始碼與預覽，包含行程表、流程圖和工作清單](docs/screenshots/editor.png)
+
+[第一份文件](#第一份文件) · [文字與段落](#文字與段落) · [表格與圖解](#表格與圖解) · [3D 與列印](#3d-與列印) · [快速鍵與說明](#快速鍵與說明) · [桌面版檔案管理](#桌面版檔案管理)
+
+## 第一份文件
+
+- **[下載桌面版](https://github.com/Ki2Neon/kMark/releases)** Windows x64（`.exe` 或 `.msi`，需要 WebView2）、macOS（Apple 晶片或 Intel 版 `.dmg`）、Linux x64（`.AppImage`、`.deb` 或 `.rpm`）。使用本機檔案相對路徑或整合 REST / MCP 時，請選桌面版。
+- **[在瀏覽器試用](https://ki2neon.github.io/kMark/)** 免安裝。若瀏覽器無法直接寫回原檔，儲存時會下載副本。
+
+本頁介紹目前原始碼的功能，已發布的版本可能有所不同。畫面擷取自日文介面。 從側邊欄的**語言**選項選擇簡體中文、日文、英文或韓文。
+
+將下例貼到編輯區，確認預覽出現藍色粗體和表格。按 `Ctrl+S`（macOS 為 `⌘+S`）另存 `.md` 檔。自動保留的草稿會分開儲存。
+
+```markdown
+# 出貨檢查表
+
+<!-- kmark font(size:14pt weight:bold) color:#1769aa -->
+封箱前核對內容物。
+
+| 作業 | 下一步 |
+| --- | --- |
+| 驗貨 | 包裝 |
+```
+
+將 `14pt` 改成 `18pt` 比較字級。註解要緊接在段落上方，中間留空行就會取消這次格式設定。
+
+`Ctrl+F` 可搜尋，`Ctrl+Shift+F` 可取代。用 `[前往驗貨](#驗貨)` 連到標題 `## 驗貨`。若標題可能更名，可指定 `## 驗貨 {#check}`，並用 `[前往](#check)` 連結。
+
+## 文字與段落
+
+| **設定選取文字的格式** | **直接修改原始碼** |
+| --- | --- |
+| ![選取文字後開啟工具列的文字色盤](docs/screenshots/toolbar.png) | ![在原始碼中顯示字型粗細選項](docs/screenshots/completion.png) |
+| 粗體與色彩會套用到選取的文字。未選取時，從接著輸入的文字開始生效。對齊以段落為單位。清除直接格式即可回復繼承的樣式。 | `font(size:14pt)` 與 `font_size:14pt` 意義相同。在值的中間按一下查看建議，按 `Tab` 確認。 |
+
+## 表格與圖解
+
+| **調整表格** | **以文字維護圖解** |
+| --- | --- |
+| ![陶藝課時間表與跨列、跨欄合併儲存格的語法](docs/screenshots/table.png) | ![從咖啡烘焙到出貨的 Mermaid 流程圖與檢查清單](docs/screenshots/diagrams.png) |
+| 按 `Tab` 移到下一個儲存格，按右鍵可新增列或欄。表格超出紙張寬度時，可試用 `table_fit:shrink`。 | 支援從程式碼區塊繪製 Mermaid、PlantUML 或 Graphviz（`dot`）。貼上下例，修改步驟名稱即可更新圖解。 |
+
+````markdown
+```mermaid
+flowchart LR
+  A[驗貨] --> B[包裝]
+```
+````
+
+## 3D 與列印
+
+| **檢視立體零件** | **配合紙張列印** |
+| --- | --- |
+| ![16 齒與 24 齒齒輪組合的 3D 模型](docs/screenshots/model.png) | ![含頁首和頁碼的橫向紙張預覽](docs/screenshots/paper.png) |
+| 使用桌面版時，將 `part.glb` 和 `.md` 放在同一資料夾。輸入 `![零件](part.glb)`，即可在預覽中旋轉模型。 | 切換到紙張預覽查看下例。將 `<!-- --- -->` 單獨放在一行即可分頁。按 `Ctrl+P` 列印，若系統支援也能另存為 PDF。 |
+
+```markdown
+<!-- kmark {
+  page(size:A4 direction:horizontal margin:15mm number:bottom-center)
+-->
+# 出貨檢查表
+
+封箱前核對內容物。
+<!-- kmark } -->
+```
+
+**離線分享。** 桌面版依序按 `F2`、`X`，將圖解、影片和互動式模型匯出成單一 HTML 檔。請先檢查清單，連結到的本機檔案即使在文件資料夾之外也會一併附上。以電腦瀏覽器開啟匯出的 `.html`。
+
+## 快速鍵與說明
+
+| **使用鍵盤** | **查找範例** |
+| --- | --- |
+| ![儲存、列印與匯出 HTML 的快速鍵設定](docs/screenshots/shortcuts.png) | ![含搜尋框與四種語言選項的說明入門頁](docs/screenshots/help.png) |
+| 按 `Ctrl+Shift+B` 開啟選單，`Ctrl+B` 切換粗體。依序按 `F2`、`K` 即可自訂快速鍵。macOS 以 `⌘` 取代 `Ctrl`。 | 按 `F1` 在新視窗或分頁開啟說明。說明同樣支援這四種語言，按 `Ctrl+K` 即可搜尋並複製範例。 |
+
+## 桌面版檔案管理
+
+- **啟動時新增備忘錄。** 在選單中將啟動文件設為備忘錄，指定儲存資料夾。下次正常啟動時會建立以日期時間命名的 `.md`。已儲存的備忘錄可依檔名或內文搜尋。
+- **處理外部變更。** 若沒有尚未儲存的編輯內容，檔案會自動重新載入。發生衝突時，可選擇載入外部版本、以目前編輯內容覆寫，或取消。
+
+## 參考資料
+
+以下詳細指南以日文撰寫，應用程式內另有簡體中文說明。
+
+[操作指南](docs/usage.md) · [使用手冊](Manual/kmark-user-manual.md) · [參數一覽](Manual/kmark-parameter-reference.md) · [舊語法移轉](Manual/kmark-parameter-reference.md#旧記法からの移行)
+
+[外部 API 與 MCP](docs/external-api-mcp.md) · [開發](docs/development.md) · [測試](docs/testing.md) · [MIT 授權條款](LICENSE) · [第三方授權聲明](THIRD-PARTY-NOTICES.md)

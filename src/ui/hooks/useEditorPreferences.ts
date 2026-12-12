@@ -12,6 +12,7 @@ import {
   type StartupEditMode,
   type SystemFontSizePx,
 } from "../../domain/editorPreferences";
+import { type ShortcutOverrides } from "../../domain/shortcuts";
 
 type UseEditorPreferencesOptions = {
   readonly syncWindowsStartupTrayResident?: boolean;
@@ -172,6 +173,10 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     void commitChange(change).catch(() => {});
   }, [commitChange]);
 
+  const handleShortcutOverridesChange = useCallback((shortcutOverrides: ShortcutOverrides) => {
+    return commitChange(current => controller.changeShortcutOverrides(current, shortcutOverrides));
+  }, [controller, commitChange]);
+
   const handleMultiCursorModifierChange = useCallback((multiCursorModifier: MultiCursorModifier) => {
     scheduleChange((current) => controller.changeMultiCursorModifier(current, multiCursorModifier));
   }, [controller, scheduleChange]);
@@ -274,6 +279,7 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     memoSettings,
     multiCursorModifier: editorPreferences.multiCursorModifier,
     showLineNumbers: editorPreferences.showLineNumbers,
+    shortcutOverrides: editorPreferences.shortcutOverrides,
     startupEditMode: editorPreferences.startupEditMode,
     systemFontSizePx: editorPreferences.systemFontSizePx,
     windowsStartupTrayResidentEnabled: editorPreferences.windowsStartupTrayResidentEnabled,
@@ -284,6 +290,7 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     onSystemFontSizeChange: handleSystemFontSizeChange,
     onMultiCursorModifierChange: handleMultiCursorModifierChange,
     onShowLineNumbersChange: handleShowLineNumbersChange,
+    onShortcutOverridesChange: handleShortcutOverridesChange,
     onStartupEditModeChange: handleStartupEditModeChange,
     onWindowsStartupTrayResidentChange: handleWindowsStartupTrayResidentChange,
   };

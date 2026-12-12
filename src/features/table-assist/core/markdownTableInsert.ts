@@ -1,8 +1,8 @@
-export function buildInsertedMarkdownTable(rowCount: number, columnCount: number): string {
+export function buildInsertedMarkdownTable(rowCount: number, columnCount: number, columnLabel = "列"): string {
   assertTableDimension("rowCount", rowCount);
   assertTableDimension("columnCount", columnCount);
 
-  const headerCells = Array.from({ length: columnCount }, (_, index) => `列${index + 1}`);
+  const headerCells = Array.from({ length: columnCount }, (_, index) => `${columnLabel}${index + 1}`);
   const separatorCells = Array.from({ length: columnCount }, () => "---");
   const bodyRow = buildMarkdownTableRow(Array.from({ length: columnCount }, () => ""));
   const lines = [

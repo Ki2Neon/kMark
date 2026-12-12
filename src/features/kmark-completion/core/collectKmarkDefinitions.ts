@@ -1,4 +1,4 @@
-import { collectKmarkDirectiveOccurrences, type KmarkDirectiveOccurrence } from "./scanKmarkDirectives";
+import { collectKmarkDirectiveOccurrences, parseKmarkParamTokens, visibleKmarkBody, type KmarkDirectiveOccurrence, type KmarkParamToken } from "../../../domain/kmarkScopeSyntax";
 
 export function collectKmarkDefinitions(markdown: string): readonly string[] {
   return collectKmarkDefinitionsFromOccurrences(collectKmarkDirectiveOccurrences(markdown));
@@ -8,32 +8,28 @@ export function collectKmarkDefinitionsFromOccurrences(
   occurrences: readonly KmarkDirectiveOccurrence[],
 ): readonly string[] {
   const definitions = new Set<string>();
-
   for (const occurrence of occurrences) {
-    for (const token of occurrence.directiveText.matchAll(/[^\s{}]+/gu)) {
-      const [name, value] = token[0].split(":", 2);
-
-      if (name !== "define" || value === undefined) {
-        continue;
-      }
-
-      const normalizedName = normalizeKmarkDefinitionName(value);
-
-      if (normalizedName !== null) {
-        definitions.add(normalizedName);
-      }
-    }
+    const name = kmarkDefinitionName(occurrence);
+    if (name !== null) definitions.add(name);
   }
-
   return [...definitions].sort((left, right) => left.localeCompare(right, "ja-JP"));
 }
 
-export function normalizeKmarkDefinitionName(value: string): string | null {
-  const normalized = value.trim().replace(/^["']|["']$/gu, "");
-
-  if (!/^[A-Za-z0-9_-]+$/u.test(normalized)) {
+export function kmarkDefinitionName(
+  occurrence: KmarkDirectiveOccurrence,
+  tokens?: readonly KmarkParamToken[],
+): string | null {
+  if (!occurrence.executable || !occurrence.closed || occurrence.inline || visibleKmarkBody(occurrence.directiveText).trimStart().startsWith("{")) {
     return null;
   }
+  let defined: string | null = null;
+  for (const token of tokens ?? parseKmarkParamTokens(occurrence.directiveText)) {
+    if (token.name === "define") defined = normalizeKmarkDefinitionName(token.value) ?? defined;
+  }
+  return defined;
+}
 
-  return normalized;
+export function normalizeKmarkDefinitionName(value: string): string | null {
+  const match = /^(?:"([\w-]+)"|'([\w-]+)'|([\w-]+))$/u.exec(value.trim());
+  return match?.[1] ?? match?.[2] ?? match?.[3] ?? null;
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import {
   type ImportedMarkdownAssetPayload as ContractImportedMarkdownAssetPayload,
   type MarkdownAssetDataPayload as ContractMarkdownAssetDataPayload,
@@ -19,7 +20,7 @@ export async function importMarkdownAssetFiles(
   droppedFilePaths: readonly string[],
 ): Promise<readonly ImportedMarkdownAssetPayload[]> {
   if (!isTauri()) {
-    throw new Error("Tauri 環境でのみアセットを取り込めます。");
+    throw new Error(t("Tauri 環境でのみアセットを取り込めます。"));
   }
 
   return invokeTauriCommand<ImportedMarkdownAssetPayload[]>(
@@ -37,7 +38,7 @@ export async function importMarkdownAssetData(
   files: readonly MarkdownAssetDataPayload[],
 ): Promise<readonly ImportedMarkdownAssetPayload[]> {
   if (!isTauri()) {
-    throw new Error("Tauri 環境でのみアセットを取り込めます。");
+    throw new Error(t("Tauri 環境でのみアセットを取り込めます。"));
   }
 
   return invokeTauriCommand<ImportedMarkdownAssetPayload[]>(

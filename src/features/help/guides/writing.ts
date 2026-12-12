@@ -1,0 +1,263 @@
+import type { HelpTopic } from "../types.ts";
+
+export const writingTopics: readonly HelpTopic[] = [
+  {
+    id: "writing",
+    title: { ja: "Markdownで文章を書く", en: "Write in Markdown", zh: "用 Markdown 写作", ko: "Markdown으로 글쓰기" },
+    body: {
+      ja: `## 見出しと段落
+行頭に \`# \` を置くと章、\`## \` で節になる。見出しの前後に空行を入れ、本文の段落も空行で分ける。見出しを順番に使うと [目次](#paper.toc) が作りやすい。
+
+文中では \`**太字**\`、\`*斜体*\`、\`~~取り消し線~~\` が使える。色や大きさは [書式設定](#formatting) で加える。入力中に \`Ctrl+Space\` で見出し、リスト、コード、リンク、表、改ページなどのひな形を探せる。
+
+## リストを続ける
+行頭の \`- \` は箇条書き、\`1. \` は番号付きリスト。\`- [ ] \` は未完了、\`- [x] \` は完了を表す。項目の末尾で \`Enter\` を押して続け、空の項目でもう一度押すと抜けられる。\`Tab\` と \`Shift+Tab\` で字下げを変える。`,
+      en: `## Headings and paragraphs
+Start a line with \`# \` for a chapter or \`## \` for a section. Leave a blank line around headings and between paragraphs. Consistent heading levels make it easy to [build a contents list](#paper.toc).
+
+Use \`**bold**\`, \`*italic*\` and \`~~strikethrough~~\` within text. Add size or color through [Formatting](#formatting). Press \`Ctrl+Space\` in ordinary text for snippets such as headings, lists, code fences, links, tables and page breaks.
+
+## Continue a list
+Begin with \`- \` for a bullet or \`1. \` for a numbered list. Mark a task with \`- [ ] \` and change it to \`- [x] \` when complete. Press \`Enter\` at the end of an item to continue. Press it again on an empty item to leave the list. Use \`Tab\` and \`Shift+Tab\` to indent and outdent.`,
+      zh: `## 标题和段落
+在行首输入 \`# \` 创建章标题，输入 \`## \` 创建节标题。标题前后和段落之间各留一空行。按层级使用标题，便于 [生成目录](#paper.toc)。
+
+在正文中使用 \`**粗体**\`、\`*斜体*\` 和 \`~~删除线~~\`。通过 [格式设置](#formatting) 调整字号或颜色。编辑普通文本时按 \`Ctrl+Space\`，可以查找标题、列表、代码块、链接、表格、分页符等模板。
+
+## 继续输入列表
+行首用 \`- \` 创建无序列表，用 \`1. \` 创建有序列表。\`- [ ] \` 表示未完成的任务，\`- [x] \` 表示已完成。在项目末尾按 \`Enter\` 添加下一项，在空白项目中再按一次即可退出列表。用 \`Tab\` 和 \`Shift+Tab\` 增加或减少缩进。`,
+      ko: `## 제목과 문단
+줄 맨 앞에 \`# \`를 입력하면 장 제목, \`## \`를 입력하면 절 제목이 된다. 제목 앞뒤와 문단 사이에는 한 줄을 비운다. 제목 단계를 순서대로 사용하면 [목차를 만들기](#paper.toc) 쉽다.
+
+본문에서 \`**굵게**\`, \`*기울임꼴*\`, \`~~취소선~~\`을 사용할 수 있다. 크기나 색상은 [서식 설정](#formatting)에서 바꾼다. 일반 텍스트를 입력하다가 \`Ctrl+Space\`를 누르면 제목, 목록, 코드 블록, 링크, 표, 페이지 나누기 등의 예시를 찾을 수 있다.
+
+## 목록 이어 쓰기
+줄 앞에 \`- \`를 쓰면 글머리 기호 목록, \`1. \`을 쓰면 번호 매기기 목록이 된다. 할 일은 \`- [ ] \`로 표시하고 완료하면 \`- [x] \`로 바꾼다. 항목 끝에서 \`Enter\`를 누르면 다음 항목이 생긴다. 빈 항목에서 한 번 더 누르면 목록을 끝낸다. \`Tab\`과 \`Shift+Tab\`으로 들여쓰기를 조절한다.`,
+    },
+    keywords: ["Markdown", "見出し", "リスト", "task", "checklist", "snippet", "箇条書き", "チェックボックス"],
+    related: ["writing.links", "writing.math", "writing.tables", "paper.toc"],
+    examples: [
+      {
+        code: `# Open studio
+
+## Guest list
+
+- [x] Confirm the **speaker**
+- [ ] Print *name tags*
+
+~~Room 2~~ Room 4`,
+        result: {
+          ja: "章と節の下に2件のタスクが並び、旧会場に取り消し線が付く。",
+          en: "Two tasks sit under a chapter and section. Room 2 is crossed out.",
+          zh: "章标题和节标题下方有两项任务，旧会场 Room 2 带有删除线。",
+          ko: "장과 절 제목 아래에 할 일 두 개가 표시되고 이전 장소인 Room 2에 취소선이 그어진다.",
+        },
+      },
+    ],
+  },
+  {
+    id: "writing.links",
+    parent: "writing",
+    title: { ja: "リンク・脚注・引用・注意書き", en: "Links, footnotes, quotes and callouts", zh: "链接、脚注、引用和提示框", ko: "링크, 각주, 인용 및 강조 상자" },
+    body: {
+      ja: `資料へのリンクは \`[表示名](URL)\` で書く。文書内の見出しへ移動する場合は、リンク先に \`#\` と見出し名を書く。\`## 検品 {#check}\` のように固定IDを付け、リンク先を \`#check\` にすれば、見出し名を変更してもリンクを保てる。
+
+脚注は本文中に \`[^1]\`、別の段落に \`[^1]: 説明\` のように同じ識別子を置く。
+
+引用行の先頭には \`> \` を付ける。補足を目立たせるには先頭に \`[!TIP]\` などを加え、本文を次の引用行に書く。\`NOTE\`、\`TIP\`、\`IMPORTANT\`、\`WARNING\`、\`CAUTION\` が使える。記号の後に見出しを書くと既定タイトルを置き換えられる。
+
+HTMLを直接貼り付けるとタグやリンクが抑制される場合がある。装飾はMarkdownとkMarkで指定する。`,
+      en: `Write a link as \`[label](URL)\`. To jump to a heading, use \`#\` followed by its name as the link target. Use a fixed ID such as \`## Inspection {#check}\` with the target \`#check\` to keep the link working if you rename the heading.
+
+For a footnote, put \`[^1]\` in the sentence and give its definition in a separate paragraph starting with \`[^1]: \`.
+
+Prefix a quote with \`> \`. To draw attention to an instruction, add a marker such as \`[!TIP]\` on the first quoted line, then write the message on the next. Choose \`NOTE\`, \`TIP\`, \`IMPORTANT\`, \`WARNING\` or \`CAUTION\`. A title after the marker replaces the default label.
+
+Some raw HTML and unsafe links are suppressed. Use Markdown and kMark for formatting.`,
+      zh: `链接的写法是 \`[显示文字](URL)\`。要跳转到文档内的标题，请用 \`#\` 加标题名作为链接目标。给标题添加固定标识符，如 \`## 检查 {#check}\`，再将目标设为 \`#check\`，即使修改标题文字也能保留链接。
+
+在正文中写 \`[^1]\`，另起一段写 \`[^1]: 说明\` 即可添加脚注。
+
+在引用行前加 \`> \`。如需突出提示，在第一行引用中加入 \`[!TIP]\` 等标记，在下一行引用中写正文。可用的标记有 \`NOTE\`、\`TIP\`、\`IMPORTANT\`、\`WARNING\` 和 \`CAUTION\`。在标记后写标题即可替换默认标题。
+
+部分原始 HTML 和不安全的链接会被过滤。请用 Markdown 和 kMark 设置格式。`,
+      ko: `링크는 \`[표시할 글자](URL)\`로 작성한다. 문서 안의 제목으로 이동하려면 링크 대상에 \`#\`와 제목을 쓴다. \`## 검사 {#check}\`처럼 제목에 고정 ID를 붙이고 링크 대상을 \`#check\`로 지정하면 제목을 바꿔도 링크가 유지된다.
+
+본문에 \`[^1]\`을 쓰고 별도 문단에 \`[^1]: 설명\`을 입력하면 각주가 생긴다.
+
+인용할 줄 앞에 \`> \`를 붙인다. 안내를 강조하려면 첫 인용 줄에 \`[!TIP]\` 같은 표시를 추가하고 다음 인용 줄에 내용을 쓴다. \`NOTE\`, \`TIP\`, \`IMPORTANT\`, \`WARNING\`, \`CAUTION\`을 사용할 수 있다. 표시 뒤에 제목을 적으면 기본 제목을 바꿀 수 있다.
+
+일부 HTML 태그와 안전하지 않은 링크는 차단된다. 서식에는 Markdown과 kMark를 사용한다.`,
+    },
+    keywords: ["hyperlinks", "footnote", "quotation", "NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION", "引用", "注釈", "callout", "脚注"],
+    related: ["formatting", "writing.math", "recipes.procedure"],
+    examples: [
+      {
+        code: `Read the [Markdown guide](https://commonmark.org/help/).[^1]
+
+> [!TIP] Check the title
+> Use one main heading for the document.
+
+[^1]: The guide covers basic Markdown syntax.`,
+        result: {
+          ja: "ガイドへのリンクと脚注番号が付き、ヒントのタイトルが「Check the title」になる。",
+          en: "The sentence has a link and a footnote. The tip is titled “Check the title”.",
+          zh: "句子中有指南链接和脚注编号，提示框的标题为“Check the title”。",
+          ko: "문장에 안내서 링크와 각주 번호가 붙고 팁 제목은 ‘Check the title’로 표시된다.",
+        },
+      },
+    ],
+  },
+  {
+    id: "writing.math",
+    parent: "writing",
+    title: { ja: "コードと数式を載せる", en: "Include code and equations", zh: "插入代码和数学公式", ko: "코드와 수식 넣기" },
+    body: {
+      ja: `行内のコードはバッククォートで、複数行のコードはバッククォート3個の行で囲む。開始行に \`js\` や \`text\` を付ける。kMark記法をそのまま紹介するときもコードの中に置く。
+
+行内の数式は \`$x^2$\`、独立した数式は \`$$\` で囲む。分数、根号、添字、行列などを組み合わせられる。表示が崩れたら、まず式だけの短い例で波括弧と区切り記号の対応を調べる。`,
+      en: `Surround inline code with backticks. For a block, place three backticks on separate opening and closing lines. Add a language such as \`js\` or \`text\` to the opening line. A code block also lets you show kMark syntax literally.
+
+Use \`$x^2$\` inside a sentence. Surround a display equation with \`$$\`. The math renderer supports fractions, roots, scripts and matrices. If an expression fails, isolate it and check that each brace and delimiter has a partner.`,
+      zh: `用反引号包围行内代码。多行代码块的首尾各用一行三个反引号，在起始行可标明 \`js\` 或 \`text\` 等语言。要原样展示 kMark 语法，也可以把它放入代码块中。
+
+行内公式写作 \`$x^2$\`，独立公式用 \`$$\` 包围。公式中可以使用分数、根号、上下标和矩阵。若公式显示异常，先单独测试该公式，检查花括号和分隔符是否成对。`,
+      ko: `문장 안의 코드는 백틱으로 감싼다. 여러 줄의 코드는 앞뒤에 백틱 세 개를 한 줄씩 입력해 감싼다. 첫 줄에는 \`js\`나 \`text\`와 같은 언어를 지정할 수 있다. kMark 문법을 그대로 보여 줄 때도 코드 블록에 넣는다.
+
+문장 안의 수식은 \`$x^2$\`처럼 쓰고 별도 줄의 수식은 \`$$\`로 감싼다. 분수, 근호, 위아래 첨자, 행렬을 조합할 수 있다. 수식이 제대로 표시되지 않으면 식만 따로 떼어 중괄호와 구분 기호가 짝을 이루는지 확인한다.`,
+    },
+    keywords: ["数式", "コード", "数学", "MathML", "LaTeX", "matrix", "fraction", "fenced", "code"],
+    related: ["writing", "media.diagrams"],
+    examples: [
+      {
+        code: `The mean of two readings is $m = \\frac{a+b}{2}$.
+
+$$
+\\sqrt{3^2 + 4^2} = 5
+$$
+
+\`\`\`js
+const mean = (a + b) / 2
+\`\`\``,
+        result: {
+          ja: "平均値の分数は文中に、平方根は独立した式として表示され、末尾にコードが並ぶ。",
+          en: "The mean appears as an inline fraction, the square root as a display equation, and the final line as code.",
+          zh: "平均值以行内分数显示，平方根单独成行，最后是代码块。",
+          ko: "평균값은 문장 안의 분수로, 제곱근은 별도 수식으로, 마지막 줄은 코드로 표시된다.",
+        },
+      },
+    ],
+  },
+  {
+    id: "writing.tables",
+    parent: "writing",
+    title: { ja: "表を作る・貼り付ける", en: "Create a table and paste spreadsheet data", zh: "创建表格和粘贴电子表格数据", ko: "표 만들기 및 스프레드시트 데이터 붙여넣기" },
+    body: {
+      ja: `## まず列を作る
+1. Editの表以外の場所で右クリックし、**表を追加** から行数と列数を選ぶ。または下の表を挿入する。
+2. 見出し行の下の区切りに \`:---\`、\`:---:\`、\`---:\` を書いて左・中央・右寄せを選ぶ。セル内に縦棒が必要なら \`\\|\` と書く。
+3. セル間の移動は \`Tab\` と \`Shift+Tab\`、下へ進むには \`Enter\` を使う。表の端には \`Ctrl\` と矢印キーで移動できる。
+
+## 表計算ソフトから取り込む
+貼り付け先の左上になるセルにカーソルを置き、タブ区切りの範囲または複数行のCSVを貼り付ける。必要な行・列は追加され、範囲内の既存値が置き換わる。位置がずれたらすぐに元に戻す。`,
+      en: `## Start with the columns
+1. Right-click outside a table in Edit, choose **Insert table** and select its dimensions. Or insert the sample.
+2. In the separator row below the headings use \`:---\`, \`:---:\` or \`---:\` for left, center or right alignment. Type \`\\|\` to include a literal pipe in a cell.
+3. Use \`Tab\` and \`Shift+Tab\` to move between cells, \`Enter\` to go down, and \`Ctrl\` with an arrow to jump to an edge.
+
+## Paste a spreadsheet range
+Place the caret in the top-left destination cell. Paste tab-separated cells or multiple lines of CSV. The table grows to fit and replaces existing values within the pasted area. Undo immediately if the range lands in the wrong place.`,
+      zh: `## 设置各列
+1. 在编辑区的表格外右键点击，选择 **插入表格** 并指定行数和列数。也可以插入下方示例。
+2. 在表头下方的分隔行中，分别用 \`:---\`、\`:---:\`、\`---:\` 表示左对齐、居中、右对齐。在单元格中写 \`\\|\` 可以显示竖线。
+3. 用 \`Tab\` 和 \`Shift+Tab\` 在单元格间移动，按 \`Enter\` 向下移动。按住 \`Ctrl\` 再按方向键可跳到表格边缘。
+
+## 粘贴电子表格中的区域
+将光标放到目标区域左上角的单元格中，粘贴以制表符分隔的单元格或多行 CSV 数据。表格会自动补齐所需的行和列，并覆盖粘贴区域中的原有内容。如果粘贴位置有误，请立即撤销。`,
+      ko: `## 열 설정하기
+1. 편집 영역에서 표 바깥을 마우스 오른쪽 버튼으로 클릭하고 **표 삽입**에서 행과 열 수를 고른다. 아래 예제를 삽입해도 된다.
+2. 머리글 아래 구분 행에 \`:---\`, \`:---:\`, \`---:\`를 입력하면 각각 왼쪽, 가운데, 오른쪽 정렬이 된다. 셀에 세로선을 표시하려면 \`\\|\`를 입력한다.
+3. \`Tab\`과 \`Shift+Tab\`으로 셀 사이를 이동하고 \`Enter\`로 아래로 이동한다. \`Ctrl\`과 방향키를 함께 누르면 표 가장자리로 이동한다.
+
+## 스프레드시트 범위 붙여넣기
+붙여 넣을 영역의 왼쪽 위 셀에 커서를 놓는다. 탭으로 구분된 셀이나 여러 줄의 CSV를 붙여 넣으면 필요한 행과 열이 추가되고 해당 영역의 기존 값이 바뀐다. 위치가 잘못되었다면 즉시 실행을 취소한다.`,
+    },
+    keywords: ["table", "spreadsheet", "Excel", "表の追加", "セル", "CSV", "TSV", "貼り付け", "align"],
+    related: ["writing.merge", "param.table_layout", "param.table_fit", "shortcuts"],
+    examples: [
+      {
+        code: `| Item | Zone | Qty |
+| :--- | :---: | ---: |
+| Labels | A | 120 |
+| Clips | B | 18 |`,
+        result: {
+          ja: "品目は左揃え、区画は中央、数量は右揃えの表になる。",
+          en: "Item names line up on the left, zones in the center, and quantities on the right.",
+          zh: "物品名称左对齐，区域居中，数量右对齐。",
+          ko: "품목은 왼쪽, 구역은 가운데, 수량은 오른쪽에 맞춰진다.",
+        },
+      },
+    ],
+  },
+  {
+    id: "writing.merge",
+    parent: "writing",
+    title: { ja: "表の行・列・セル結合・縮小", en: "Reshape tables, merge cells and fit the page", zh: "调整行列、合并单元格和缩放表格", ko: "행과 열 편집, 셀 병합 및 표 축소" },
+    body: {
+      ja: `## 行と列を編集する
+セル内の右クリックメニューから行・列の追加、移動、削除、列の配置を選ぶ。\`Ctrl+Enter\` は下、\`Ctrl+Shift+Enter\` は上に本文行を追加する。選択セルの中身だけ消すには \`Delete\` を使う。
+
+## セルをまとめる
+表の本文で長方形を選択し **セル結合** を実行する。左上に残す文字をまとめ、他のセルは空にしておく。見出し行は含められない。戻すときは結合したセルで **結合解除** を選ぶ。
+
+記法では \`<\` が左のセル、\`^\` が上のセルへの結合を表す。記号自体を表示する場合は \`\\<\` または \`\\^\` と書く。
+
+用紙に収まらない場合は **詳細** で \`table_cell_padding_x\` を小さくし、\`table_fit\` を \`shrink\` にして用紙プレビューで確認する。`,
+      en: `## Edit rows and columns
+Right-click a cell to add, move or remove rows and columns, or change alignment. \`Ctrl+Enter\` adds a body row below and \`Ctrl+Shift+Enter\` adds one above. Use \`Delete\` to clear just the selected cells.
+
+## Merge a rectangle
+Select a rectangle in the table body and choose **Merge cells**. Put the text you want to keep in the top-left cell and leave the others empty. Exclude the header row. Choose **Split cells** inside a merged region to undo the merge.
+
+In the source, \`<\` joins the cell to its left and \`^\` joins the cell above. Escape the symbols as \`\\<\` and \`\\^\` to display them literally.
+
+For a wide table, reduce \`table_cell_padding_x\` under **More** and set \`table_fit\` to \`shrink\`. Check the result in Paper view.`,
+      zh: `## 编辑行和列
+右键点击单元格，可以添加、移动或删除行列，也可以调整列对齐方式。\`Ctrl+Enter\` 在下方插入数据行，\`Ctrl+Shift+Enter\` 在上方插入数据行。按 \`Delete\` 只清空所选单元格的内容。
+
+## 合并单元格
+在表格数据区选中一个矩形区域，选择 **合并单元格**。将需保留的文字集中在左上角单元格中，其余单元格留空。不要选中表头。若要还原，请在已合并的单元格中选择 **取消合并单元格**。
+
+源码中的 \`<\` 表示与左侧单元格合并，\`^\` 表示与上方单元格合并。要显示符号本身，请写 \`\\<\` 或 \`\\^\`。
+
+如果表格过宽，在 **详细** 中减小 \`table_cell_padding_x\`，将 \`table_fit\` 设为 \`shrink\`，然后在纸张预览中检查结果。`,
+      ko: `## 행과 열 편집하기
+셀을 마우스 오른쪽 버튼으로 클릭해 행과 열을 추가, 이동, 삭제하거나 열 정렬을 바꾼다. \`Ctrl+Enter\`로 아래에, \`Ctrl+Shift+Enter\`로 위에 본문 행을 추가한다. 선택한 셀의 내용만 지우려면 \`Delete\`를 누른다.
+
+## 셀 병합하기
+표 본문에서 직사각형 범위를 선택하고 **셀 병합**을 누른다. 남길 내용은 왼쪽 위 셀에 모으고 나머지 셀은 비워 둔다. 머리글 행은 포함할 수 없다. 되돌리려면 병합된 셀에서 **셀 병합 해제**를 선택한다.
+
+원문에서 \`<\`는 왼쪽 셀과, \`^\`는 위쪽 셀과 병합한다. 기호 자체를 표시하려면 \`\\<\` 또는 \`\\^\`를 쓴다.
+
+표가 용지 너비를 넘으면 **상세**에서 \`table_cell_padding_x\`를 줄이고 \`table_fit\`을 \`shrink\`로 설정한 뒤 용지 미리보기에서 확인한다.`,
+    },
+    keywords: ["セル結合", "結合解除", "行", "列", "削除", "はみ出し", "rowspan", "colspan", "merge", "shrink"],
+    related: ["writing.tables", "paper.print", "param.table_cell_padding_x"],
+    examples: [
+      {
+        code: `<!-- kmark table(fit:shrink cell(padding:1mm 2mm)) -->
+| Time | Room A | Room B |
+| --- | --- | --- |
+| 09:00 | Welcome | < |
+| 10:00 | Workshop | Q&A |
+| 11:00 | ^ | Demo |`,
+        result: {
+          ja: "Welcome は2列、Workshop は2行にまたがる。",
+          en: "Welcome spans both rooms. Workshop spans the two later time slots.",
+          zh: "Welcome 横跨两列，Workshop 纵跨两行。",
+          ko: "Welcome은 두 열에 걸쳐 표시되고 Workshop은 두 행에 걸쳐 표시된다.",
+        },
+      },
+    ],
+  },
+];

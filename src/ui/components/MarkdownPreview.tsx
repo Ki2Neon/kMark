@@ -8,6 +8,8 @@ import {
 import { syncA4PageLayout } from "../../adapters/browser/browserPageLayout";
 import { prepareKmarkVideoPosterFrame } from "../../adapters/browser/browserVideoPosterFrame";
 import { paginateA4RenderedPage } from "../../adapters/browser/browserA4Pagination";
+import { prepareA4TocRows } from "../../adapters/browser/browserA4Toc";
+import { fitPreviewTables } from "../../adapters/browser/browserTableLayout";
 import {
   A4_PAGE_WIDTH_MM,
   CSS_MM_TO_PX,
@@ -45,19 +47,8 @@ const PREVIEW_INTERACTIVE_ELEMENT_SELECTOR = `a, button, input, textarea, select
 const KMARK_VIDEO_FAILED_STATE = "failed";
 const KMARK_VIDEO_POSTER_IMAGE_HIDDEN_STATE = "hidden";
 const VIDEO_HAVE_METADATA_READY_STATE = 1;
-const DEFAULT_TABLE_CELL_HORIZONTAL_PADDING_PX = 12;
-const DEFAULT_TABLE_CELL_VERTICAL_PADDING_PX = 10.4;
-const MIN_TABLE_CELL_HORIZONTAL_PADDING_PX = 4;
-const MIN_TABLE_CELL_VERTICAL_PADDING_PX = 4;
-const MIN_TABLE_FONT_SCALE = 0.74;
-const TABLE_FONT_SCALE_STEP = 0.02;
-const TABLE_OVERFLOW_TOLERANCE_PX = 1;
 const URL_SCHEME_PATTERN = /^([a-z][a-z0-9+.-]*):/iu;
-const A4_TOC_ITEM_HEADER_LABEL = "項目名";
-const A4_TOC_PAGE_HEADER_LABEL = "ページ番号";
-const A4_TOC_INDENT_STEP_EM = 1.25;
 
-type PreviewTableFitMode = "auto" | "off" | "shrink";
 type PreviewFitMode = "width" | "page";
 type ActiveSourceLineScrollMode = "center" | "none" | "page";
 
@@ -141,12 +132,6 @@ type NumberedRenderedPreviewPage = RenderedPreviewPage & {
 };
 
 type PreviewCssProperties = CSSProperties & Record<string, string | number | undefined>;
-
-type A4TocRowElements = {
-  readonly label: HTMLElement;
-  readonly page: HTMLElement;
-  readonly row: HTMLElement;
-};
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
@@ -532,156 +517,6 @@ function hardenPreviewSurfaceNavigation(surface: HTMLElement): void {
   }
 }
 
-function getTableAvailableWidth(table: HTMLTableElement): number {
-  return table.parentElement?.clientWidth ?? table.clientWidth;
-}
-
-function resolvePreviewTableFitMode(table: HTMLTableElement): PreviewTableFitMode {
-  const value = table.dataset.kmarkTableFit?.trim();
-
-  return value === "off" || value === "shrink" ? value : "auto";
-}
-
-function isPreviewTableOverflowing(table: HTMLTableElement): boolean {
-  const availableWidth = getTableAvailableWidth(table);
-
-  if (availableWidth <= 0) {
-    return false;
-  }
-
-  return table.scrollWidth - availableWidth > TABLE_OVERFLOW_TOLERANCE_PX;
-}
-
-function getPreviewTableCellPadding(
-  table: HTMLTableElement,
-): { horizontal: number; vertical: number } {
-  const previewTableCell = table.querySelector<HTMLElement>("th, td");
-
-  if (previewTableCell === null) {
-    return {
-      horizontal: DEFAULT_TABLE_CELL_HORIZONTAL_PADDING_PX,
-      vertical: DEFAULT_TABLE_CELL_VERTICAL_PADDING_PX,
-    };
-  }
-
-  const previewTableCellStyle = window.getComputedStyle(previewTableCell);
-  const horizontalPadding = Number.parseFloat(previewTableCellStyle.paddingLeft);
-  const verticalPadding = Number.parseFloat(previewTableCellStyle.paddingTop);
-
-  return {
-    horizontal: Number.isFinite(horizontalPadding) ? horizontalPadding : DEFAULT_TABLE_CELL_HORIZONTAL_PADDING_PX,
-    vertical: Number.isFinite(verticalPadding) ? verticalPadding : DEFAULT_TABLE_CELL_VERTICAL_PADDING_PX,
-  };
-}
-
-function resetPreviewTableFit(table: HTMLTableElement): void {
-  table.style.removeProperty("--preview-table-cell-padding-x");
-  table.style.removeProperty("--preview-table-cell-padding-y");
-  table.style.removeProperty("--preview-table-font-scale");
-}
-
-function setPreviewTablePadding(
-  table: HTMLTableElement,
-  horizontalPaddingPx: number,
-  verticalPaddingPx: number,
-): void {
-  table.style.setProperty("--preview-table-cell-padding-x", `${horizontalPaddingPx.toFixed(2)}px`);
-  table.style.setProperty("--preview-table-cell-padding-y", `${verticalPaddingPx.toFixed(2)}px`);
-}
-
-function setPreviewTableFontScale(table: HTMLTableElement, fontScale: number): void {
-  table.style.setProperty("--preview-table-font-scale", fontScale.toFixed(2));
-}
-
-function fitPreviewTable(table: HTMLTableElement): void {
-  resetPreviewTableFit(table);
-
-  const fitMode = resolvePreviewTableFitMode(table);
-
-  if (fitMode === "off") {
-    return;
-  }
-
-  const defaultPadding = getPreviewTableCellPadding(table);
-  const minimumHorizontalPadding = Math.min(
-    defaultPadding.horizontal,
-    MIN_TABLE_CELL_HORIZONTAL_PADDING_PX,
-  );
-  const minimumVerticalPadding = Math.min(
-    defaultPadding.vertical,
-    MIN_TABLE_CELL_VERTICAL_PADDING_PX,
-  );
-
-  if (fitMode === "shrink") {
-    setPreviewTablePadding(
-      table,
-      minimumHorizontalPadding,
-      minimumVerticalPadding,
-    );
-
-    if (!isPreviewTableOverflowing(table)) {
-      return;
-    }
-
-    for (let fontScale = 1 - TABLE_FONT_SCALE_STEP; fontScale >= MIN_TABLE_FONT_SCALE; fontScale -= TABLE_FONT_SCALE_STEP) {
-      setPreviewTableFontScale(table, fontScale);
-
-      if (!isPreviewTableOverflowing(table)) {
-        return;
-      }
-    }
-
-    setPreviewTableFontScale(table, MIN_TABLE_FONT_SCALE);
-    return;
-  }
-
-  if (!isPreviewTableOverflowing(table)) {
-    return;
-  }
-
-  for (
-    let nextHorizontalPadding = defaultPadding.horizontal - 1;
-    nextHorizontalPadding >= minimumHorizontalPadding;
-    nextHorizontalPadding -= 1
-  ) {
-    const paddingReductionRatio = defaultPadding.horizontal <= minimumHorizontalPadding
-      ? 1
-      : (nextHorizontalPadding - minimumHorizontalPadding)
-        / (defaultPadding.horizontal - minimumHorizontalPadding);
-    const nextVerticalPadding = Math.max(
-      minimumVerticalPadding,
-      minimumVerticalPadding
-        + ((defaultPadding.vertical - minimumVerticalPadding) * paddingReductionRatio),
-    );
-
-    setPreviewTablePadding(table, nextHorizontalPadding, nextVerticalPadding);
-
-    if (!isPreviewTableOverflowing(table)) {
-      return;
-    }
-  }
-
-  setPreviewTablePadding(
-    table,
-    minimumHorizontalPadding,
-    minimumVerticalPadding,
-  );
-
-  if (!isPreviewTableOverflowing(table)) {
-    return;
-  }
-
-  for (let fontScale = 1 - TABLE_FONT_SCALE_STEP; fontScale >= MIN_TABLE_FONT_SCALE; fontScale -= TABLE_FONT_SCALE_STEP) {
-    setPreviewTableFontScale(table, fontScale);
-
-    if (!isPreviewTableOverflowing(table)) {
-      return;
-    }
-  }
-
-  setPreviewTableFontScale(table, MIN_TABLE_FONT_SCALE);
-}
-
 function formatDecimalNumber(value: number): string {
   return String(value);
 }
@@ -825,223 +660,52 @@ type A4TocHtmlCacheEntry = {
 
 function collectA4HeadingPageNumbers(
   pages: readonly NumberedRenderedPreviewPage[],
-  headingIdsByHtml: Map<string, readonly string[]>,
+  headingKeysByHtml: Map<string, readonly string[]>,
 ): ReadonlyMap<string, string> {
-  const pageNumbersByHeadingId = new Map<string, string>();
+  const pageNumbersByHeading = new Map<string, string>();
 
   pages.forEach((page) => {
-    let headingIds = headingIdsByHtml.get(page.html);
-    if (headingIds !== undefined) {
-      headingIdsByHtml.delete(page.html);
-      headingIdsByHtml.set(page.html, headingIds);
+    let headingKeys = headingKeysByHtml.get(page.html);
+    if (headingKeys !== undefined) {
+      headingKeysByHtml.delete(page.html);
+      headingKeysByHtml.set(page.html, headingKeys);
     } else {
       if (!/<h[1-6](?=[\s>])/iu.test(page.html)) {
-        headingIds = [];
+        headingKeys = [];
       } else {
         const template = document.createElement("template");
         template.innerHTML = page.html;
-        headingIds = Array.from(
-          template.content.querySelectorAll<HTMLElement>("h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]"),
-          (heading) => heading.id,
-        );
+        headingKeys = Array.from(template.content.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"))
+          .flatMap((heading) => {
+            const keys: string[] = [];
+            if (heading.id) keys.push(`id:${heading.id}`);
+            const line = heading.dataset.sourceLineStart;
+            if (line !== undefined) keys.push(`line:${line}`);
+            return keys;
+          });
       }
-      if (headingIdsByHtml.size >= MAX_A4_HEADING_CACHE_ENTRIES) {
-        const oldestHtml = headingIdsByHtml.keys().next().value;
+      if (headingKeysByHtml.size >= MAX_A4_HEADING_CACHE_ENTRIES) {
+        const oldestHtml = headingKeysByHtml.keys().next().value;
         if (oldestHtml !== undefined) {
-          headingIdsByHtml.delete(oldestHtml);
+          headingKeysByHtml.delete(oldestHtml);
         }
       }
-      headingIdsByHtml.set(page.html, headingIds);
+      headingKeysByHtml.set(page.html, headingKeys);
     }
 
-    for (const headingId of headingIds) {
-      if (!pageNumbersByHeadingId.has(headingId)) {
-        pageNumbersByHeadingId.set(headingId, page.tocPageNumberText);
+    for (const headingId of headingKeys) {
+      if (!pageNumbersByHeading.has(headingId)) {
+        pageNumbersByHeading.set(headingId, page.tocPageNumberText);
       }
     }
   });
 
-  return pageNumbersByHeadingId;
-}
-
-function isA4TocLabelElement(element: Element): element is HTMLElement {
-  return element instanceof HTMLElement
-    && (element.classList.contains("kmark-toc__link") || element.classList.contains("kmark-toc__text"));
-}
-
-function getA4DirectTocLabelElement(element: HTMLElement): HTMLElement | null {
-  return Array.from(element.children).find(isA4TocLabelElement) ?? null;
-}
-
-function getA4DirectTocRowElement(item: HTMLElement): HTMLElement | null {
-  return Array.from(item.children).find((child): child is HTMLElement => (
-    child instanceof HTMLElement && child.classList.contains("kmark-toc__row")
-  )) ?? null;
-}
-
-function getA4DirectTocPageElement(row: HTMLElement): HTMLElement | null {
-  return Array.from(row.children).find((child): child is HTMLElement => (
-    child instanceof HTMLElement && child.classList.contains("kmark-toc__page")
-  )) ?? null;
-}
-
-function isA4TocListElement(node: Element): node is HTMLElement {
-  return node instanceof HTMLElement
-    && (node.tagName.toLowerCase() === "ol" || node.tagName.toLowerCase() === "ul");
-}
-
-function getA4DirectChildByClassName(element: HTMLElement, className: string): HTMLElement | null {
-  return Array.from(element.children).find((child): child is HTMLElement => (
-    child instanceof HTMLElement && child.classList.contains(className)
-  )) ?? null;
-}
-
-function createA4TocHeaderElement(): HTMLElement {
-  const header = document.createElement("div");
-  header.className = "kmark-toc__header";
-
-  const item = document.createElement("span");
-  item.className = "kmark-toc__header-item";
-  item.textContent = A4_TOC_ITEM_HEADER_LABEL;
-  header.append(item);
-
-  const page = document.createElement("span");
-  page.className = "kmark-toc__header-page";
-  page.textContent = A4_TOC_PAGE_HEADER_LABEL;
-  header.append(page);
-
-  return header;
-}
-
-function ensureA4TocHeader(toc: HTMLElement): void {
-  if (toc.classList.contains("kmark-toc--continuation")) {
-    return;
-  }
-
-  const list = Array.from(toc.children).find(isA4TocListElement);
-
-  if (list === undefined) {
-    return;
-  }
-
-  if (getA4DirectChildByClassName(toc, "kmark-toc__header") !== null) {
-    return;
-  }
-
-  const header = createA4TocHeaderElement();
-  const title = getA4DirectChildByClassName(toc, "kmark-toc__title");
-
-  if (title !== null) {
-    title.after(header);
-    return;
-  }
-
-  toc.insertBefore(header, list);
-}
-
-function parseA4TocNestDepth(value: string | undefined): number | null {
-  if (value === undefined || !/^\d+$/u.test(value)) {
-    return null;
-  }
-
-  return Number.parseInt(value, 10);
-}
-
-function getA4TocItemNestDepth(item: HTMLElement): number {
-  const savedDepth = parseA4TocNestDepth(item.dataset.tocNestDepth);
-
-  if (savedDepth !== null) {
-    return savedDepth;
-  }
-
-  let depth = 0;
-  let parent = item.parentElement;
-
-  while (parent !== null) {
-    if (parent.classList.contains("kmark-toc__list--nested")) {
-      depth += 1;
-    }
-
-    if (parent.classList.contains("kmark-toc")) {
-      break;
-    }
-
-    parent = parent.parentElement;
-  }
-
-  return depth;
-}
-
-function ensureA4TocItemRow(item: HTMLElement): A4TocRowElements | null {
-  const existingRow = getA4DirectTocRowElement(item);
-
-  if (existingRow !== null) {
-    const label = getA4DirectTocLabelElement(existingRow);
-
-    if (label === null) {
-      return null;
-    }
-
-    const existingPage = getA4DirectTocPageElement(existingRow);
-    if (existingPage !== null) {
-      return { label, page: existingPage, row: existingRow };
-    }
-
-    const page = document.createElement("span");
-    page.className = "kmark-toc__page";
-    existingRow.append(page);
-
-    return { label, page, row: existingRow };
-  }
-
-  const label = getA4DirectTocLabelElement(item);
-
-  if (label === null) {
-    return null;
-  }
-
-  const row = document.createElement("div");
-  row.className = "kmark-toc__row";
-  item.insertBefore(row, label);
-  row.append(label);
-
-  const page = document.createElement("span");
-  page.className = "kmark-toc__page";
-  row.append(page);
-
-  return { label, page, row };
-}
-
-function applyA4TocRowStripeClasses(root: ParentNode): void {
-  for (const toc of root.querySelectorAll<HTMLElement>(".kmark-toc")) {
-    Array.from(toc.querySelectorAll<HTMLElement>(".kmark-toc__row")).forEach((row, index) => {
-      const item = row.closest(".kmark-toc__item");
-      const nestDepth = item instanceof HTMLElement ? getA4TocItemNestDepth(item) : 0;
-
-      if (item instanceof HTMLElement) {
-        item.dataset.tocNestDepth = `${nestDepth}`;
-      }
-
-      row.classList.remove("kmark-toc__row--odd", "kmark-toc__row--even");
-      row.classList.add(index % 2 === 0 ? "kmark-toc__row--odd" : "kmark-toc__row--even");
-      row.style.setProperty("--kmark-toc-row-indent", `${(nestDepth * A4_TOC_INDENT_STEP_EM).toFixed(2)}em`);
-    });
-  }
-}
-
-function normalizeA4TocTargetId(link: HTMLAnchorElement): string | null {
-  const href = link.getAttribute("href");
-
-  if (href === null || !href.startsWith("#") || href.length <= 1) {
-    return null;
-  }
-
-  return href.slice(1);
+  return pageNumbersByHeading;
 }
 
 function resolveA4TocPageNumberHtml(
   html: string,
-  pageNumbersByHeadingId: ReadonlyMap<string, string>,
+  pageNumbersByHeading: ReadonlyMap<string, string>,
 ): string {
   if (!html.includes("kmark-toc")) {
     return html;
@@ -1050,43 +714,21 @@ function resolveA4TocPageNumberHtml(
   const template = document.createElement("template");
   template.innerHTML = html;
 
-  for (const toc of template.content.querySelectorAll<HTMLElement>(".kmark-toc")) {
-    ensureA4TocHeader(toc);
-  }
-
-  for (const item of template.content.querySelectorAll<HTMLElement>(".kmark-toc__item")) {
-    const rowElements = ensureA4TocItemRow(item);
-
-    if (rowElements === null) {
-      continue;
-    }
-
-    const targetId = rowElements.label instanceof HTMLAnchorElement ? normalizeA4TocTargetId(rowElements.label) : null;
-    const pageNumber = targetId === null ? null : pageNumbersByHeadingId.get(targetId);
-
-    if (pageNumber === undefined || pageNumber === null) {
-      continue;
-    }
-
-    rowElements.page.textContent = pageNumber;
-  }
-
-  applyA4TocRowStripeClasses(template.content);
-
+  prepareA4TocRows(template.content, pageNumbersByHeading);
   return template.innerHTML;
 }
 
 function resolveA4TocPageNumbers(
   pages: readonly NumberedRenderedPreviewPage[],
-  headingIdsByHtml: Map<string, readonly string[]>,
+  headingKeysByHtml: Map<string, readonly string[]>,
   tocHtmlBySource: Map<string, A4TocHtmlCacheEntry>,
 ): readonly NumberedRenderedPreviewPage[] {
   if (!pages.some((page) => page.html.includes("kmark-toc"))) {
     return pages;
   }
 
-  const pageNumbersByHeadingId = collectA4HeadingPageNumbers(pages, headingIdsByHtml);
-  const headingPageNumbersKey = JSON.stringify([...pageNumbersByHeadingId]);
+  const pageNumbersByHeading = collectA4HeadingPageNumbers(pages, headingKeysByHtml);
+  const headingPageNumbersKey = JSON.stringify([...pageNumbersByHeading]);
 
   return pages.map((page) => {
     if (!page.html.includes("kmark-toc")) {
@@ -1098,7 +740,7 @@ function resolveA4TocPageNumbers(
       tocHtmlBySource.set(page.html, cached);
       return { ...page, html: cached.html };
     }
-    const html = resolveA4TocPageNumberHtml(page.html, pageNumbersByHeadingId);
+    const html = resolveA4TocPageNumberHtml(page.html, pageNumbersByHeading);
     if (tocHtmlBySource.size >= MAX_A4_TOC_HTML_CACHE_ENTRIES) {
       const oldestHtml = tocHtmlBySource.keys().next().value;
       if (oldestHtml !== undefined) {
@@ -1695,7 +1337,7 @@ function MarkdownPreviewComponent({
   const [a4FitScale, setA4FitScale] = useState(1);
   const [activeA4PageIndex, setActiveA4PageIndex] = useState(0);
   const [isViewportPanning, setIsViewportPanning] = useState(false);
-  const headingIdsByHtmlRef = useRef(new Map<string, readonly string[]>());
+  const headingKeysByHtmlRef = useRef(new Map<string, readonly string[]>());
   const tocHtmlBySourceRef = useRef(new Map<string, A4TocHtmlCacheEntry>());
   const a4PaginationCacheRef = useRef(new Map<RenderedPreviewPage, readonly RenderedPreviewPage[]>());
   const previousSourcePagesRef = useRef<readonly RenderedPreviewPage[]>([]);
@@ -1744,7 +1386,7 @@ function MarkdownPreviewComponent({
   const numberedA4DisplayPages = useMemo(
     () => resolveA4TocPageNumbers(
       resolveNumberedPreviewPages(a4DisplayPages),
-      headingIdsByHtmlRef.current,
+      headingKeysByHtmlRef.current,
       tocHtmlBySourceRef.current,
     ),
     [a4DisplayPages],
@@ -2307,12 +1949,9 @@ function MarkdownPreviewComponent({
 
     let animationFrameId: number | null = null;
 
-    const fitPreviewTables = () => {
-      for (const previewTable of previewViewport.querySelectorAll<HTMLTableElement>("table")) {
-        fitPreviewTable(previewTable);
-      }
-    };
-
+    // A4 tables are measured as complete tables before splitting and retain
+    // those metrics in all continuation pages and the print document.
+    if (displayMode === "a4") return;
     const schedulePreviewTableFit = () => {
       if (animationFrameId !== null) {
         window.cancelAnimationFrame(animationFrameId);
@@ -2320,7 +1959,7 @@ function MarkdownPreviewComponent({
 
       animationFrameId = window.requestAnimationFrame(() => {
         animationFrameId = null;
-        fitPreviewTables();
+        fitPreviewTables(previewViewport);
       });
     };
 
@@ -2331,15 +1970,18 @@ function MarkdownPreviewComponent({
     });
 
     resizeObserver.observe(previewViewport);
+    document.fonts.addEventListener?.("loadingdone", schedulePreviewTableFit);
+    previewViewport.addEventListener("load", schedulePreviewTableFit, true);
 
     return () => {
       if (animationFrameId !== null) {
         window.cancelAnimationFrame(animationFrameId);
       }
-
+      document.fonts.removeEventListener?.("loadingdone", schedulePreviewTableFit);
+      previewViewport.removeEventListener("load", schedulePreviewTableFit, true);
       resizeObserver.disconnect();
     };
-  }, [currentDisplayScale, currentPreviewPageHtmls, html]);
+  }, [currentDisplayScale, currentPreviewPageHtmls, displayMode, html, sectionHtmls]);
 
   useLayoutEffect(() => {
     const previewViewport = previewViewportRef.current;

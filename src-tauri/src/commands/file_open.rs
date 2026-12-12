@@ -410,18 +410,16 @@ async fn open_markdown_path(
                 .file_name()
                 .unwrap_or(path.as_os_str())
                 .to_string_lossy();
-            let size_mib = byte_len as f64 / (1024.0 * 1024.0);
-            let message = format!(
-                "「{file_name}」は {size_mib:.2} MiB（{byte_len} バイト）です。\n読み込みに時間がかかる場合があります。開きますか？"
-            );
+            let language = super::ui_language::current(&window);
+            let labels = language.labels();
             let dialog = window
                 .dialog()
-                .message(message)
-                .title("大容量ファイルを開く")
+                .message(language.confirm_open(&file_name, byte_len))
+                .title(labels.large_file)
                 .kind(MessageDialogKind::Warning)
                 .buttons(MessageDialogButtons::OkCancelCustom(
-                    "開く".to_owned(),
-                    "キャンセル".to_owned(),
+                    labels.open.to_owned(),
+                    labels.cancel.to_owned(),
                 ));
             #[cfg(desktop)]
             let dialog = dialog.parent(&window);

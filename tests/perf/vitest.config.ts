@@ -6,6 +6,9 @@ import { plantUmlAssetsPlugin } from "../../tools/vite-plantuml-assets.mjs";
 
 export default defineConfig({
   cacheDir: "node_modules/.vite-kmark-perf-tests",
+  optimizeDeps: {
+    include: ["@codemirror/autocomplete", "@codemirror/commands", "@codemirror/state", "@codemirror/view"],
+  },
   plugins: [react(), plantUmlAssetsPlugin()],
   worker: { format: "es" },
   test: {

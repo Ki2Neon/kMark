@@ -5,7 +5,7 @@
 | Layer | Runner | Boundary and responsibility |
 | --- | --- | --- |
 | Rust Core | `cargo test` | `kmark-core` and `kmark-application`: documents, UTF-16 mutations, revision checks, dirty state, section patches, stale Preview rejection and error propagation. No WebView or Tauri dependency. |
-| Frontend Unit | Vitest in Node | Pure TypeScript state, mapping, policy and adapter helpers. No DOM assertions. |
+| Frontend Unit | Vitest in Node | TypeScript state, mapping, policy, adapter helpers and the Rust kMark parser. The command builds WASM from source and binds the parser before loading tests. No DOM assertions. |
 | Browser Integration | Vitest Browser with Playwright Chromium | React DOM, A4 physical pagination and print, layout, Worker, current-source WASM, Mermaid and local PlantUML renderer. No Tauri command mock is used as evidence of desktop integration. |
 | Performance | Separate Vitest Browser suite | Browser/WASM/renderer timings and node counts. Records measurements; no fixed-time functional pass criterion. |
 
@@ -14,6 +14,8 @@ The Rust Core owns canonical document and revision rules. The WASM and desktop c
 ## Tauri Adapter
 
 WebdriverIO with `@wdio/tauri-service` starts the actual Tauri binary and Windows WebView2. The E2E suite follows UI action → React → `invoke` → Rust command → Application/Core → filesystem → IPC result → React DOM. The build uses `target/e2e` to avoid locking an application started by `tauri dev`. The service uses a dedicated temporary workspace. The E2E build requires `KMARK_E2E_DATA_DIR` and stores application state there; WebView2 also uses a temporary data folder. The `e2e` Cargo feature exposes a read-only diagnostic snapshot only in that build. It must never expose a state mutation command.
+
+The Windows E2E build enables WebView2 focus emulation for the main window so that a background desktop session can run CodeMirror tests. DOM focus, selection and keyboard handling still run in WebView2. The embedded driver omits the click count, so the mid-value click uses a single-click mouse event at the rendered text coordinates. Chromium also tests native pointer input.
 
 No real Tauri E2E test may mock IPC, desktop Rust, or filesystem. Browser tests may stub their outer platform boundary when that boundary is unrelated to the behavior under test.
 
@@ -24,10 +26,12 @@ No real Tauri E2E test may mock IPC, desktop Rust, or filesystem. Browser tests 
 | `pnpm test` | Daily fast Rust Core + TypeScript Unit |
 | `pnpm test:unit` | `cargo test` for Core/Application, then Vitest Unit |
 | `pnpm test:browser` | Fresh WASM build, then Vitest Browser functional suite |
+| `pnpm check:docs` | README navigation, local screenshots, document links and generated parameter reference |
+| `pnpm test:handbook` | Build the app and test both pages together with external traffic blocked in Chromium |
 | `pnpm test:tauri` | E2E-feature Tauri build, then real desktop critical path |
 | `pnpm test:tauri --memo` | Real WebView2 memo setup and restart with the native window hidden |
 | `pnpm test:tauri --portable` | Hidden WebView2 export through the file menu, cancel, confirm missing assets and save to an isolated destination |
-| `pnpm exec vitest run --config tests/portable-export/vitest.config.ts` | Render and save with the Rust exporter, move the HTML, then check offline media, diagrams, 3D controls and attachment bytes in a new browser context |
+| `pnpm test:portable` | Render and save with the Rust exporter, move the HTML, then check offline media, diagrams, 3D controls and attachment bytes in a new browser context |
 | `pnpm test:perf` | Fresh WASM build, then Node and headless Browser performance measurements |
 | `pnpm test:perf:tauri` | E2E-feature desktop build, then WebView2/IPC performance measurements |
 | `pnpm test:ci` | Fresh WASM build, typecheck, lint, Rust fmt/Clippy, unit, Browser, Tauri smoke |

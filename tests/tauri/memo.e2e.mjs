@@ -65,7 +65,7 @@ async function clickMenuButton(text, filePath = null) {
   assert.equal(await browser.execute((selector, label, path) => {
     const buttons = Array.from(document.querySelector(selector).querySelectorAll('button'));
     const button = buttons.find((candidate) => path === null
-      ? candidate.textContent.trim() === label
+      ? (candidate.querySelector(':scope > span') ?? candidate).textContent.trim() === label
       : candidate.title === path);
     if (button === undefined) return false;
     button.click();

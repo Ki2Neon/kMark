@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 const PRINT_HOST_ID = "kmark-print-document";
 const PRINT_ROOT_ID = "kmark-print-root";
 const PRINT_ASSET_TIMEOUT_MS = 10_000;
@@ -147,12 +148,12 @@ async function waitForPrintAssets(host: HTMLElement): Promise<void> {
             await image.decode();
           } catch {
             // An already failed source image prints its existing alternative text.
-            if (!image.complete) throw new Error("印刷画像の準備に失敗しました。");
+            if (!image.complete) throw new Error(t("印刷画像の準備に失敗しました。"));
           }
         }),
       ]),
       new Promise<never>((_resolve, reject) => {
-        timeoutId = setTimeout(() => reject(new Error("印刷画像とフォントの準備がタイムアウトしました。")), PRINT_ASSET_TIMEOUT_MS);
+        timeoutId = setTimeout(() => reject(new Error(t("印刷画像とフォントの準備がタイムアウトしました。"))), PRINT_ASSET_TIMEOUT_MS);
       }),
     ]);
   } finally {
@@ -168,7 +169,7 @@ export function printPreparedDocumentInMainWindow(
   sourceWindow: Window,
   showPrintDialog: () => Promise<void>,
 ): Promise<void> {
-  if (printInProgress) return Promise.reject(new Error("印刷画面は既に開かれています。"));
+  if (printInProgress) return Promise.reject(new Error(t("印刷画面は既に開かれています。")));
   printInProgress = true;
 
   return new Promise<void>((resolve, reject) => {

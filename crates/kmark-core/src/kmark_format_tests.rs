@@ -1,0 +1,747 @@
+use super::*;
+
+#[test]
+fn index_excludes_code_and_maps_utf16() {
+    let doc = FormatDocument::new(
+        "前😀 **太字**\n\n`<!-- k color:red -->`\n\n<!-- k color:blue -->\n後".to_owned(),
+    );
+    assert_eq!(doc.markers.len(), 1);
+    assert_eq!(doc.byte(3).unwrap(), "前😀".len());
+    assert!(doc.byte(2).is_err());
+    assert_eq!(doc.utf16(doc.byte(4).unwrap()), 4);
+    assert_eq!(doc.markdown.len(), 1);
+}
+
+fn selected(s: &str, fragment: &str) -> FormatRange {
+    let i = s.find(fragment).unwrap();
+    FormatRange {
+        anchor: s[..i].encode_utf16().count(),
+        head: s[..i + fragment.len()].encode_utf16().count(),
+    }
+}
+
+fn apply(s: &str, edit: &FormatEdit) -> String {
+    let doc = FormatDocument::new(s.to_owned());
+    let mut result = s.to_owned();
+    for c in edit.changes.iter().rev() {
+        result.replace_range(
+            doc.byte(c.from).unwrap()..doc.byte(c.to).unwrap(),
+            &c.insert,
+        );
+    }
+    result
+}
+
+fn edit(
+    s: &str,
+    r: FormatRange,
+    action: FormatAction,
+    scope: FormatScope,
+    values: &[(&str, &str)],
+    keys: &[&str],
+) -> (String, FormatRange) {
+    let doc = FormatDocument::new(s.to_owned());
+    let output = doc
+        .edit(
+            &[r],
+            0,
+            action,
+            scope,
+            values
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+            keys.iter().map(|v| v.to_string()).collect(),
+        )
+        .unwrap();
+    (apply(s, &output), output.ranges[0])
+}
+
+#[test]
+fn markdown_mixed_override_and_clear_preserve_selection() {
+    let source = "**機器** ABC";
+    let doc = FormatDocument::new(source.to_owned());
+    let range = selected(source, "機器");
+    let state = doc.inspect(&[selected(source, "機器** ABC")], 0).unwrap();
+    assert!(state.params["font_weight"].mixed);
+    let (styled, r) = edit(
+        source,
+        range,
+        FormatAction::Toggle,
+        FormatScope::Auto,
+        &[],
+        &["font_weight"],
+    );
+    assert!(styled.contains("font_weight:normal"), "{styled}");
+    assert_eq!(r, selected(&styled, "機器"));
+    let (unwrapped, restored) = edit(&styled, r, FormatAction::Clear, FormatScope::Auto, &[], &[]);
+    assert_eq!((unwrapped, restored), (source.to_owned(), range));
+}
+
+#[test]
+fn short_comment_partial_clear_preserves_neighbors_and_other_keys() {
+    let source = "前<!-- k { color:red font_weight:bold -->abc<!-- } -->後";
+    let at = selected(source, "abc").anchor + 1;
+    let (edited, r) = edit(
+        source,
+        FormatRange {
+            anchor: at,
+            head: at + 1,
+        },
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &["color"],
+    );
+    assert_eq!(r.anchor, selected(&edited, "b<!--").anchor);
+    let doc = FormatDocument::new(edited.clone());
+    assert_eq!(
+        doc.inspect(&[r], 0).unwrap().params["color"].value,
+        None,
+        "{edited}"
+    );
+    assert_eq!(
+        doc.inspect(&[r], 0).unwrap().params["font_weight"]
+            .value
+            .as_deref(),
+        Some("bold")
+    );
+    assert_eq!(
+        doc.inspect(&[selected(&edited, "a<!--")], 0)
+            .unwrap()
+            .params["color"]
+            .value
+            .as_deref(),
+        Some("red")
+    );
+    assert_eq!(
+        doc.inspect(&[selected(&edited, "c<!--")], 0)
+            .unwrap()
+            .params["color"]
+            .value
+            .as_deref(),
+        Some("red")
+    );
+}
+
+#[test]
+fn explicit_page_scope_stays_inside_current_section_and_reuses_marker() {
+    let s = "A\n<!-- --- -->\nB\n<!-- --- -->\nC";
+    let (edited, r) = edit(
+        s,
+        selected(s, "B"),
+        FormatAction::Set,
+        FormatScope::Section,
+        &[("page_direction", "horizontal")],
+        &[],
+    );
+    assert_eq!(r, selected(&edited, "B"));
+    let (changed, _) = edit(
+        &edited,
+        r,
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("page_direction", "vertical")],
+        &[],
+    );
+    assert_eq!(changed.matches("page_direction:").count(), 1, "{changed}");
+    assert!(!changed.contains("horizontal"));
+    let pages = super::super::render_markdown_preview(&edited).pages;
+    assert_eq!(pages.len(), 3, "{edited}");
+    assert_eq!(pages[1].page_style.width.value, "297mm");
+    assert_eq!(pages[2].page_style.width.value, "210mm");
+}
+
+#[test]
+fn formatted_typing_is_one_change_with_caret_inside() {
+    let source = "前後";
+    let r = FormatRange { anchor: 1, head: 1 };
+    let (result, cursor) = edit(
+        source,
+        r,
+        FormatAction::Insert("文字".into()),
+        FormatScope::Auto,
+        &[("color", "red")],
+        &[],
+    );
+    assert_eq!(cursor.head, selected(&result, "文字").head);
+    assert_eq!(cursor.head, cursor.anchor);
+    assert!(result.ends_with("文字<!-- kmark } -->後"));
+}
+
+#[test]
+fn migration_is_contextual_idempotent_and_respects_code() {
+    let input="<!-- k w:45 align:center bg:red -->\n![図](image.png)\n\n<!-- k orientation:landscape -->\nabc\n\n~~~\n<!-- k w:12 -->\n~~~";
+    let cursor = FormatRange { anchor: 0, head: 0 };
+    let (output, _) = edit(
+        input,
+        cursor,
+        FormatAction::Migrate,
+        FormatScope::Auto,
+        &[],
+        &[],
+    );
+    assert!(
+        output.contains("width:45 block_align:center block_background:red"),
+        "{output}"
+    );
+    assert!(output.contains("page_direction:horizontal"), "{output}");
+    assert!(output.contains("<!-- k w:12 -->"));
+    assert_eq!(
+        edit(
+            &output,
+            cursor,
+            FormatAction::Migrate,
+            FormatScope::Auto,
+            &[],
+            &[]
+        )
+        .0,
+        output
+    );
+}
+
+#[test]
+fn reapplying_direct_style_is_idempotent() {
+    let input = "前後";
+    let args = [("font_family", "Yu Gothic")];
+    let (once, r) = edit(
+        input,
+        selected(input, "前"),
+        FormatAction::Set,
+        FormatScope::Auto,
+        &args,
+        &[],
+    );
+    let (twice, r2) = edit(&once, r, FormatAction::Set, FormatScope::Auto, &args, &[]);
+    assert_eq!(once, twice);
+    assert_eq!(r, r2);
+    assert!(once.contains("font_family:\"Yu Gothic\""));
+}
+
+#[test]
+fn definitions_persist_without_editing_the_definition() {
+    let input = "<!-- k define:hero color:blue -->\n<!-- --- -->\n<!-- k use:hero -->\n本文";
+    let r = selected(input, "本文");
+    let index = FormatDocument::new(input.to_owned());
+    let state = index.inspect(&[r], 0).unwrap();
+    assert_eq!(state.presets, ["hero"]);
+    assert_eq!(state.params["color"].source, "preset");
+    let (changed, _) = edit(
+        input,
+        r,
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("color", "red")],
+        &[],
+    );
+    assert!(changed.contains("define:hero color:blue"));
+    assert!(changed.contains("use:hero color:red"));
+}
+
+#[test]
+fn all_public_parameters_round_trip_their_own_example_values() {
+    let mut failures = Vec::new();
+    for s in KMARK_PARAM_SPECS {
+        let doc = FormatDocument::new(s.examples[0].to_owned());
+        let Some(token) = doc
+            .markers
+            .iter()
+            .flat_map(|m| &m.tokens)
+            .find(|t| t.key == s.name)
+        else {
+            failures.push(format!("missing example {}", s.name));
+            continue;
+        };
+        let source = match s.group {
+            "table" => "| A |\n| - |\n| B |",
+            "image" => "![x](a.png)",
+            "video" => "![x](v.mp4)",
+            "model" => "![x](x.glb)",
+            "heading" => "# 表題",
+            "mermaid" => "~~~mermaid\ngraph LR\nA --> B\n~~~",
+            "toc" => "<!-- kmark toc:true -->\n# A",
+            "style" => s.examples[0],
+            _ => "本文",
+        };
+        let base = FormatDocument::new(source.to_owned());
+        let r = if s.group == "text" {
+            selected(source, "本文")
+        } else if s.name == "use" {
+            let p = source.encode_utf16().count() - 1;
+            FormatRange { anchor: p, head: p }
+        } else {
+            FormatRange { anchor: 0, head: 0 }
+        };
+        let state = base.inspect(&[r], 0).unwrap();
+        if !state.params[s.name].applicable {
+            failures.push(format!("not available {} for {}", s.name, state.target));
+        }
+        let outcome = base.edit(
+            &[r],
+            0,
+            FormatAction::Set,
+            FormatScope::Auto,
+            Values::from([(s.name.to_owned(), token.value.clone())]),
+            Vec::new(),
+        );
+        match outcome {
+            Err(msg) => failures.push(format!("{} {msg}", s.name)),
+            Ok(patch) => {
+                let result = apply(source, &patch);
+                if s.name == "define" {
+                    assert!(result.contains("define:"));
+                    continue;
+                }
+                let next = FormatDocument::new(result.clone());
+                let state = next.inspect(&patch.ranges, 0).unwrap();
+                if state.params[s.name].value.as_ref() != Some(&token.value)
+                    || state.params[s.name].source == "default"
+                {
+                    failures.push(format!("{} not reflected: {result}", s.name));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn clear_outer_key_inside_inner_keeps_inner_on_both_sides() {
+    let s="<!-- kmark { underline:true -->X<!-- kmark { font_weight:bold -->YZ<!-- kmark } -->Q<!-- kmark } -->";
+    let (result, r) = edit(
+        s,
+        selected(s, "Y"),
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &["underline"],
+    );
+    assert_eq!(r, selected(&result, "Y"));
+    let doc = FormatDocument::new(result.clone());
+    for ch in ["Y", "Z"] {
+        let state = doc.inspect(&[selected(&result, ch)], 0).unwrap();
+        assert_eq!(
+            state.params["font_weight"].value.as_deref(),
+            Some("bold"),
+            "{result}"
+        );
+        assert_eq!(
+            state.params["underline"].value.as_deref(),
+            Some(if ch == "Y" { "false" } else { "true" }),
+            "{result}"
+        );
+    }
+}
+
+#[test]
+fn inspector_does_not_leak_unclosed_inline_or_style_code() {
+    let s = "<!-- kmark { underline:true -->X\n\nY\n\n[link](https://host)";
+    let doc = FormatDocument::new(s.to_owned());
+    let state = doc.inspect(&[selected(s, "Y")], 0).unwrap();
+    assert_eq!(state.params["underline"].value.as_deref(), Some("false"));
+    for (substring, can_type) in [("host", false), ("link", true), ("underline", false)] {
+        let at = selected(s, substring).anchor;
+        assert_eq!(
+            doc.inspect(
+                &[FormatRange {
+                    anchor: at,
+                    head: at
+                }],
+                0
+            )
+            .unwrap()
+            .can_type,
+            can_type
+        );
+    }
+}
+
+#[test]
+fn page_selection_crossing_scope_preserves_unselected_styles() {
+    let s = "<!-- kmark { underline:true -->\nX\n\nY\n<!-- kmark } -->\n\nZ";
+    let r = FormatRange {
+        anchor: selected(s, "Y").anchor,
+        head: s.len(),
+    };
+    let (result, _) = edit(
+        s,
+        r,
+        FormatAction::Set,
+        FormatScope::Selection,
+        &[("page_direction", "horizontal")],
+        &[],
+    );
+    let doc = FormatDocument::new(result.clone());
+    let z = doc.inspect(&[selected(&result, "Z")], 0).unwrap();
+    assert_eq!(
+        z.params["underline"].value.as_deref(),
+        Some("false"),
+        "{result}"
+    );
+    assert_eq!(
+        z.params["page_direction"].value.as_deref(),
+        Some("horizontal"),
+        "{result}"
+    );
+    let x = doc.inspect(&[selected(&result, "X")], 0).unwrap();
+    assert_eq!(
+        x.params["page_direction"].value.as_deref(),
+        Some("vertical")
+    );
+    let rendered = super::super::render_markdown_preview(&result);
+    assert_eq!(rendered.pages.len(), 2, "{result}");
+}
+
+#[test]
+fn mixed_media_and_grouped_toc_inspect_each_target() {
+    let s = "<!-- k width:24mm -->\n![](a.png)\n\n<!-- k width:80mm -->\n![](b.png)";
+    let index = FormatDocument::new(s.into());
+    let state = index.inspect(&[selected(s, s)], 0).unwrap();
+    assert!(state.params["width"].mixed);
+    assert!(state.params["width"].applicable);
+    assert!(index
+        .edit(
+            &[selected(s, s)],
+            0,
+            FormatAction::Set,
+            FormatScope::Auto,
+            Values::from([("3d_convert".into(), "force".into())]),
+            Vec::new()
+        )
+        .is_err());
+    let toc = "<!-- k toc:true -->\n<!-- k toc_ordered:true -->\n# Heading";
+    let doc = FormatDocument::new(toc.into());
+    let state = doc.inspect(&[selected(toc, "toc:true")], 0).unwrap();
+    assert_eq!(state.target, "toc");
+    assert_eq!(state.params["toc_ordered"].value.as_deref(), Some("true"));
+    assert_ne!(
+        doc.inspect(&[selected(toc, "Heading")], 0).unwrap().params["toc_ordered"].source,
+        "direct"
+    );
+}
+
+#[test]
+fn repeated_scope_commands_replace_and_clear_the_same_boundaries() {
+    for (scope, key, value) in [
+        (FormatScope::Selection, "page_direction", "horizontal"),
+        (FormatScope::Scope, "color", "red"),
+    ] {
+        let source = "before\n\n本文";
+        let r = selected(source, "本文");
+        let (once, r1) = edit(source, r, FormatAction::Set, scope, &[(key, value)], &[]);
+        let (again, r2) = edit(&once, r1, FormatAction::Set, scope, &[(key, value)], &[]);
+        assert_eq!(once, again);
+        let (cleared, r3) = edit(&again, r2, FormatAction::Clear, scope, &[], &[key]);
+        assert_eq!(source, cleared);
+        assert_eq!(r, r3);
+    }
+}
+
+#[test]
+fn wrap_shortcut_places_cursor_inside_each_inserted_marker() {
+    let source = "# **先頭**\r\n\r\n末尾";
+    let ranges = [selected(source, "**先頭**"), selected(source, "末尾")];
+    let output = FormatDocument::new(source.into())
+        .edit(
+            &ranges,
+            0,
+            FormatAction::Wrap,
+            FormatScope::Auto,
+            Values::new(),
+            Vec::new(),
+        )
+        .unwrap();
+    let result = apply(source, &output);
+    let doc = FormatDocument::new(result.clone());
+    for r in output.ranges {
+        assert_eq!(r.anchor, r.head);
+        assert!(
+            result[..doc.byte(r.head).unwrap()].ends_with("<!-- kmark { "),
+            "{result}"
+        );
+    }
+}
+
+#[test]
+fn migration_preserves_ambiguous_preset_and_invalid_inline_align() {
+    let source =
+        "<!-- k align:right -->\n<!-- k define:s -->\n段落<!-- k { align:left -->語<!-- } -->";
+    let (result, _) = edit(
+        source,
+        selected(source, "語"),
+        FormatAction::Migrate,
+        FormatScope::Auto,
+        &[],
+        &[],
+    );
+    assert_eq!(result, source);
+    let input = "<!-- k { define:invalid underline:true -->\n内容\n<!-- } -->";
+    let state = FormatDocument::new(input.into())
+        .inspect(&[selected(input, "内容")], 0)
+        .unwrap();
+    assert!(state.presets.is_empty());
+    assert_eq!(state.params["underline"].value.as_deref(), Some("true"));
+}
+
+#[test]
+fn explicit_page_command_overrides_internal_settings_without_changing_following_pages() {
+    let s = "A\n\n<!-- k page_direction:horizontal page_margin:8mm -->\nB\n\nC";
+    for scope in [FormatScope::Document, FormatScope::Selection] {
+        let (result, r) = edit(
+            s,
+            selected(s, "B"),
+            FormatAction::Set,
+            scope,
+            &[("page_direction", "vertical")],
+            &[],
+        );
+        assert_eq!(r, selected(&result, "B"));
+        let doc = FormatDocument::new(result.clone());
+        for ch in ["B", "C"] {
+            let state = doc.inspect(&[selected(&result, ch)], 0).unwrap();
+            let expected = if ch == "C" && scope == FormatScope::Selection {
+                "horizontal"
+            } else {
+                "vertical"
+            };
+            assert_eq!(
+                state.params["page_direction"].value.as_deref(),
+                Some(expected),
+                "{result}"
+            );
+            assert_eq!(
+                state.params["page_margin"].value.as_deref(),
+                Some("8mm"),
+                "{result}"
+            );
+        }
+        let preview = super::super::render_markdown_preview(&result);
+        let expected = if scope == FormatScope::Selection {
+            "297mm"
+        } else {
+            "210mm"
+        };
+        assert_eq!(
+            preview.pages.last().unwrap().page_style.width.value,
+            expected,
+            "{result}"
+        );
+    }
+}
+
+#[test]
+fn clear_full_direct_paragraph_preserves_outer_style_and_unrelated_keys() {
+    let s = "<!-- k { underline:true -->\n<!-- k underline:false text_align:center -->\n**本文**\n<!-- } -->";
+    let (result, r) = edit(
+        s,
+        selected(s, "本文"),
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &[],
+    );
+    assert_eq!(result, s.replace(" underline:false", ""));
+    assert_eq!(r, selected(&result, "本文"));
+    let state = FormatDocument::new(result).inspect(&[r], 0).unwrap();
+    assert_eq!(state.params["underline"].value.as_deref(), Some("true"));
+    assert_eq!(state.params["font_weight"].source, "markdown");
+}
+
+#[test]
+fn incomplete_inline_directive_after_media_never_indexes_backwards() {
+    let s = " 😀`~~~![](img.png)-->段落   ![](img.png)\r\n<!-- k use:test -->\t <!-- k define:test color:red --><!-- k { \t";
+    let doc = FormatDocument::new(s.into());
+    let range = FormatRange {
+        anchor: 79,
+        head: 46,
+    };
+    let result = doc.inspect(&[range], 0).unwrap();
+    assert_eq!(result.params["use"].source, "default");
+    assert!(doc.layers.iter().all(|l| l.range.start <= l.range.end));
+}
+
+#[test]
+fn hierarchy_edit_preserves_unrelated_comments_nesting_and_utf16_selection() {
+    let s = "<!-- kmark\r\n  page(\r\n    margin:15mm(top:10mm /* bottom:30mm */)\r\n    // header:false\r\n    header:true(left:\"😀\")\r\n  )\r\n-->\r\n本文";
+    let r = selected(s, "本文");
+    let inspect = FormatDocument::new(s.into()).inspect(&[r], 0).unwrap();
+    assert_eq!(
+        inspect.params["page_margin_top"].value.as_deref(),
+        Some("10mm")
+    );
+    assert_eq!(inspect.params["page_margin_bottom"].source, "parent");
+    assert_eq!(
+        inspect.params["page_margin_bottom"].value.as_deref(),
+        Some("15mm")
+    );
+    let (changed, pos) = edit(
+        s,
+        r,
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("page_margin_top", "8mm")],
+        &[],
+    );
+    assert_eq!(changed, s.replace("top:10mm", "top:8mm"));
+    assert_eq!(pos, selected(&changed, "本文"));
+    let (extended, pos) = edit(
+        &changed,
+        pos,
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("page_margin_right", "4mm")],
+        &[],
+    );
+    assert!(
+        extended.contains("right:4mm") && !extended.contains("page_margin_right"),
+        "{extended}"
+    );
+    let (removed, pos) = edit(
+        &extended,
+        pos,
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &["page_margin"],
+    );
+    assert!(
+        removed.contains("margin(top:8mm") && removed.contains("/* bottom:30mm */"),
+        "{removed}"
+    );
+    assert_eq!(pos, selected(&removed, "本文"));
+}
+
+#[test]
+fn group_edits_preserve_parent_and_inline_source() {
+    let s = "<!-- k page(margin:12mm(top:4mm)) -->\nX";
+    let (result, pos) = edit(
+        s,
+        selected(s, "X"),
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &["page_margin_top"],
+    );
+    assert_eq!(result, "<!-- k page(margin:12mm) -->\nX");
+    assert_eq!(pos, selected(&result, "X"));
+    let (inserted, _) = edit(
+        &result,
+        pos,
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("page_margin_top", "1mm")],
+        &[],
+    );
+    assert_eq!(inserted, "<!-- k page(margin:12mm(top:1mm)) -->\nX");
+    let s = "A<!-- k { font(size:12pt weight:bold) -->文字<!-- } -->B";
+    let (inline, pos) = edit(
+        s,
+        selected(s, "文字"),
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("font_weight", "normal")],
+        &[],
+    );
+    assert_eq!(inline, s.replace("weight:bold", "weight:normal"));
+    assert_eq!(pos, selected(&inline, "文字"));
+}
+
+#[test]
+fn multiline_chain_and_definition_retain_scope_boundaries() {
+    let s="<!-- k\n font(size:12pt weight:bold)\n-->\n<!-- k define:main -->\n<!-- k use:main -->\n<!-- k\n color:red\n-->\n本文\n\n外";
+    let r = selected(s, "本文");
+    let doc = FormatDocument::new(s.into());
+    let state = doc.inspect(&[r], 0).unwrap();
+    assert_eq!(state.params["font_weight"].value.as_deref(), Some("bold"));
+    assert_eq!(state.params["color"].value.as_deref(), Some("red"));
+    assert_ne!(
+        doc.inspect(&[selected(s, "外")], 0).unwrap().params["color"]
+            .value
+            .as_deref(),
+        Some("red")
+    );
+    let (result, after) = edit(
+        s,
+        r,
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("color", "blue")],
+        &[],
+    );
+    assert_eq!(result, s.replace("color:red", "color:blue"));
+    assert_eq!(after, selected(&result, "本文"));
+}
+
+#[test]
+fn inspector_resolves_children_with_their_parent_defaults_and_comments() {
+    let s = "<!-- kmark page(margin:15mm(top:10mm)) -->\n本文";
+    let state = FormatDocument::new(s.into())
+        .inspect(&[selected(s, "本文")], 0)
+        .unwrap();
+    assert_eq!(
+        state.params["page_margin_top"].value.as_deref(),
+        Some("10mm")
+    );
+    assert_eq!(
+        state.params["page_margin_bottom"].value.as_deref(),
+        Some("15mm")
+    );
+    assert_eq!(state.params["page_margin_bottom"].source, "parent");
+    let s = "<!-- kmark table(cell(padding:1px /* 縦 */ 2px(x:3px))) -->\n| A |\n| - |\n| B |";
+    let state = FormatDocument::new(s.into())
+        .inspect(&[selected(s, "B")], 0)
+        .unwrap();
+    assert_eq!(
+        state.params["table_cell_padding_y"].value.as_deref(),
+        Some("1px")
+    );
+    assert_eq!(
+        state.params["table_cell_padding_x"].value.as_deref(),
+        Some("3px")
+    );
+    let (edited, pos) = edit(
+        s,
+        selected(s, "B"),
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("table_cell_padding", "4px")],
+        &[],
+    );
+    assert!(
+        edited.contains("/* 縦 */") && edited.contains("x:3px"),
+        "{edited}"
+    );
+    let state = FormatDocument::new(edited).inspect(&[pos], 0).unwrap();
+    assert_eq!(
+        state.params["table_cell_padding_y"].value.as_deref(),
+        Some("4px")
+    );
+}
+
+#[test]
+fn updating_multiline_group_reuses_indent_and_keeps_disabled_scope() {
+    let s = "<!-- kmark\n  font(size:11pt)\n-->\n本文";
+    let (result, _) = edit(
+        s,
+        selected(s, "本文"),
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("color", "red")],
+        &[],
+    );
+    assert_eq!(result, s.replace("\n-->", "\n  color:red\n-->"));
+    let s = "<!-- kmark // 保存対象\n  { font(weight:bold)\n-->\n本文\n<!-- k } // おわり -->";
+    let (result, _) = edit(
+        s,
+        selected(s, "本文"),
+        FormatAction::Clear,
+        FormatScope::Scope,
+        &[],
+        &["font_weight"],
+    );
+    assert!(
+        result.contains("// 保存対象") && result.contains("// おわり"),
+        "{result}"
+    );
+}

@@ -30,3 +30,4 @@ test-results/
 target
 .tmp
 src-tauri/binaries/kmark-mcp-*
+kmark-cache/models/*.glb

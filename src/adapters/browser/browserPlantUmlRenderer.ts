@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import {
   planGeneratedSvgDiagramUpdates,
   type GeneratedSvgDiagramDescriptor,
@@ -380,7 +381,7 @@ function syncDiagramElement(diagram: PreparedDiagram): void {
     return;
   }
   const engineName = record.descriptor.engine === "dot" ? "DOT" : "PlantUML";
-  element.append(createStatus(element.ownerDocument, "kmark-generated-svg-loading", `${engineName}生成中`));
+  element.append(createStatus(element.ownerDocument, "kmark-generated-svg-loading", t("{engine}生成中").replace("{engine}", engineName)));
   element.dataset.kmarkGeneratedSvgDiagramState = "loading";
 }
 

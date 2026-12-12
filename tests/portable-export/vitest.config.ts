@@ -60,6 +60,7 @@ const channel = target === "msedge" ? "msedge" : "chromium";
 
 export default defineConfig({
   cacheDir: "node_modules/.vite-kmark-portable-tests",
+  optimizeDeps: { include: ["react"] },
   plugins: [plantUmlAssetsPlugin(), portableViewerPlugin()],
   test: {
     include: ["tests/portable-export/*.browser.test.ts"],

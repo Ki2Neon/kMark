@@ -673,7 +673,52 @@ pub struct EditorPreferencesPayload {
     pub startup_document_mode: String,
     #[serde(default)]
     pub memo_directory: Option<String>,
+    #[serde(default)]
+    #[cfg_attr(feature = "bindings", ts(type = "Record<string, string[]>"))]
+    pub shortcut_overrides: ShortcutOverridesPayload,
     pub windows_startup_tray_resident_enabled: bool,
+}
+
+/// Both desktop and Web use the same tolerant decoder before command validation.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct ShortcutOverridesPayload {
+    #[serde(deserialize_with = "deserialize_shortcuts")]
+    pub bindings: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+/// A damaged binding must not invalidate the rest of a stored preference file.
+fn deserialize_shortcuts<'de, D>(
+    deserializer: D,
+) -> Result<std::collections::BTreeMap<String, Vec<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::IgnoredAny;
+    use std::collections::BTreeMap;
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Binding {
+        Keys(Vec<String>),
+        Invalid(IgnoredAny),
+    }
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Overrides {
+        Values(BTreeMap<String, Binding>),
+        Invalid(IgnoredAny),
+    }
+    let Overrides::Values(values) = Overrides::deserialize(deserializer)? else {
+        return Ok(BTreeMap::new());
+    };
+    Ok(values
+        .into_iter()
+        .filter_map(|(id, binding)| match binding {
+            Binding::Keys(keys) => Some((id, keys)),
+            Binding::Invalid(_) => None,
+        })
+        .collect())
 }
 
 fn default_startup_document_mode() -> String {
@@ -1111,6 +1156,10 @@ impl From<EditorPreferencesPayload> for EditorPreferences {
             Some(&value.startup_document_mode),
             value.memo_directory.as_deref(),
         )
+        .with_shortcut_overrides(
+            &value.shortcut_overrides.bindings,
+            cfg!(target_os = "macos"),
+        )
     }
 }
 
@@ -1127,6 +1176,9 @@ impl From<&EditorPreferences> for EditorPreferencesPayload {
             startup_edit_mode: value.startup_edit_mode().as_str().to_owned(),
             startup_document_mode: value.startup_document_mode().as_str().to_owned(),
             memo_directory: value.memo_directory().map(str::to_owned),
+            shortcut_overrides: ShortcutOverridesPayload {
+                bindings: value.shortcut_overrides().clone(),
+            },
             windows_startup_tray_resident_enabled: value.windows_startup_tray_resident_enabled(),
         }
     }

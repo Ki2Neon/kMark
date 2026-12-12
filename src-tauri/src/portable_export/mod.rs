@@ -141,7 +141,11 @@ fn prepare_with_dialog(
             let Some(folder) = app
                 .dialog()
                 .file()
-                .set_title("相対パスの基準フォルダを選択")
+                .set_title(
+                    crate::commands::ui_language::current(&app)
+                        .labels()
+                        .base_folder,
+                )
                 .blocking_pick_folder()
             else {
                 return Ok(None);

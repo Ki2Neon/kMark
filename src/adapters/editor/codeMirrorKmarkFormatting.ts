@@ -1,0 +1,338 @@
+import { closeCompletion, hasNextSnippetField, hasPrevSnippetField } from "@codemirror/autocomplete";
+import { isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
+import { EditorSelection, EditorState, Transaction, type Text, type TransactionSpec } from "@codemirror/state";
+import { EditorView, type ViewUpdate } from "@codemirror/view";
+import { editKmarkFormat, inspectKmarkFormat } from "../browser/browserRustCore";
+import type {
+  KmarkFormatEdit, KmarkFormatInspection, KmarkFormatParam, KmarkFormatResult,
+} from "../../domain/kmarkFormat";
+import { findKmarkParamSpec } from "../../features/kmark-completion/schema/kmarkParamSpecs";
+
+export type FormatCommand = Omit<KmarkFormatEdit, "markdown" | "ranges" | "mainIndex">;
+type Pending = Readonly<Record<string, string>>;
+
+// A caret move reads the cached source index. Rapid typing in a long document
+// invalidates the index on every keystroke, so rebuild it after a short pause.
+const LARGE_BUFFER_UTF16 = 64 * 1024;
+const TYPING_IDLE_MS = 180;
+
+export type ToolbarState = {
+  readonly inspection: KmarkFormatInspection;
+  readonly pending: Pending;
+  readonly hasSelection: boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly blocked: boolean;
+  readonly revision: number;
+  readonly message: string;
+};
+
+export function isFormatOn(name: string, param: KmarkFormatParam | undefined) {
+  if (!param?.value || param.mixed) return false;
+  if (name === "font_weight") return ["bold", "bolder"].includes(param.value) || Number(param.value) >= 600;
+  if (name === "font_style") return ["italic", "oblique"].includes(param.value);
+  return param.value === "true";
+}
+
+export function currentParam(state: ToolbarState, name: string): KmarkFormatParam | undefined {
+  const param = state.inspection.params[name];
+  const pending = state.pending[name];
+  return pending === undefined ? param : { value: pending, mixed: false, source: "direct", applicable: true };
+}
+
+function asTransaction(result: KmarkFormatResult, userEvent = "input.format"): TransactionSpec {
+  return {
+    changes: result.changes,
+    selection: EditorSelection.create(
+      result.ranges.map(({ anchor, head }) => EditorSelection.range(anchor, head)),
+      result.mainIndex,
+    ),
+    // The first typed character includes the delimiters. Keep subsequent
+    // keystrokes in CodeMirror's ordinary word-sized undo group.
+    annotations: isolateHistory.of(userEvent === "input.type" ? "before" : "full"),
+    scrollIntoView: true,
+    userEvent,
+  };
+}
+
+function toInput(markdown: string, selection: EditorSelection) {
+  return {
+    markdown,
+    ranges: selection.ranges.map(({ anchor, head }) => ({ anchor, head })),
+    mainIndex: selection.mainIndex,
+  };
+}
+
+/**
+ * Keeps editor-local UI state only. Rust resolves the selected targets, effective
+ * formatting and exact source edits. The existing CodeMirror transaction path
+ * remains responsible for undo history, saving, revision checks and preview.
+ */
+export class KmarkFormatting {
+  private view: EditorView | null = null;
+  private source?: { doc: Text; markdown: string };
+  private snapshot: ToolbarState | null = null;
+  private revision = 0;
+  private listeners = new Set<() => void>();
+  private pending: Pending = {};
+  private message = "";
+  private frame: number | null = null;
+  private idle: number | null = null;
+  private composing = false;
+  private composition: { start: EditorState; latest: EditorState } | null = null;
+  private commitFrame: number | null = null;
+
+  readonly subscribe = (notify: () => void) => {
+    this.listeners.add(notify);
+    return () => { this.listeners.delete(notify); };
+  };
+
+  readonly getSnapshot = () => this.snapshot;
+  readonly focus = () => this.view?.focus();
+  /** Resolve a click that arrives before the queued selection refresh. */
+  currentRevision() {
+    if (this.snapshot?.revision !== this.revision) this.refresh();
+    return this.revision;
+  }
+
+  attach(view: EditorView | null) {
+    this.endPending();
+    this.composing = false;
+    this.source = undefined;
+    this.message = "";
+    this.view = view;
+    this.revision++;
+    this.refresh();
+  }
+
+  private input(state: EditorState) {
+    if (this.source?.doc !== state.doc) {
+      this.source = { doc: state.doc, markdown: state.doc.toString() };
+    }
+    return toInput(this.source.markdown, state.selection);
+  }
+
+  private endPending() {
+    this.pending = {};
+    this.composition = null;
+    if (this.commitFrame !== null) cancelAnimationFrame(this.commitFrame);
+    this.commitFrame = null;
+  }
+
+  private refresh = () => {
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
+    if (this.idle !== null) clearTimeout(this.idle);
+    this.idle = null;
+    const view = this.view;
+    if (!view) {
+      this.snapshot = null;
+    } else {
+      const { state } = view;
+      let inspection: KmarkFormatInspection;
+      let invalid = false;
+      try {
+        inspection = this.snapshot?.revision === this.revision && !this.snapshot.blocked
+          ? this.snapshot.inspection
+          : inspectKmarkFormat(this.input(state));
+      } catch (error) {
+        // A programmatic selection can land between UTF-16 surrogate halves.
+        // Keep the source editor usable and refuse to apply an invalid patch.
+        invalid = true;
+        this.message = String(error);
+        inspection = {
+          target: "", targets: [], params: {}, presets: [], hasPageScope: false, protected: true, canType: false,
+        };
+      }
+      this.snapshot = {
+        inspection,
+        pending: this.pending,
+        hasSelection: state.selection.ranges.some(range => !range.empty),
+        canUndo: undoDepth(state) > 0,
+        canRedo: redoDepth(state) > 0,
+        blocked: state.readOnly || this.composing || invalid,
+        revision: this.revision,
+        message: this.message,
+      };
+    }
+    this.listeners.forEach(notify => notify());
+  };
+
+  private onUpdate = (update: ViewUpdate) => {
+    if (!update.docChanged && !update.selectionSet) return;
+    if (update.view !== this.view) return;
+    if (!update.docChanged && update.startState.selection.eq(update.state.selection)) return;
+    this.revision++;
+    this.message = "";
+    const composing = this.composition;
+    if (composing && update.transactions.every(tr =>
+      !tr.annotation(Transaction.remote) && (!tr.docChanged || tr.isUserEvent("input.type")),
+    )) {
+      composing.latest = update.state;
+    } else {
+      this.endPending();
+    }
+    if (this.idle !== null) clearTimeout(this.idle);
+    this.idle = null;
+    if (update.docChanged && update.state.doc.length >= LARGE_BUFFER_UTF16
+        && update.transactions.every(transaction => transaction.isUserEvent("input.type") || transaction.isUserEvent("delete"))) {
+      if (this.frame !== null) cancelAnimationFrame(this.frame);
+      this.frame = null;
+      this.idle = window.setTimeout(this.refresh, TYPING_IDLE_MS);
+    } else if (this.frame === null) {
+      this.frame = requestAnimationFrame(this.refresh);
+    }
+  };
+
+  private canEdit(view: EditorView): boolean {
+    return !this.composing && !view.composing && !view.state.readOnly
+      && !hasNextSnippetField(view.state) && !hasPrevSnippetField(view.state);
+  }
+
+  history(action: "undo" | "redo") {
+    const view = this.view;
+    if (!view || view.compositionStarted || view.state.readOnly) return;
+    this.endPending();
+    (action === "undo" ? undo : redo)(view);
+    this.refresh();
+    view.focus();
+  }
+
+  /** Panel actions must refer to the exact document + selection used to open the panel. */
+  run(command: FormatCommand, expectedRevision?: number): boolean {
+    const view = this.view;
+    if (!view || !this.canEdit(view)) return false;
+    if (expectedRevision !== undefined && expectedRevision !== this.revision) return false;
+    if (this.snapshot?.revision !== this.revision) this.refresh();
+    const snapshot = this.snapshot;
+    if (!snapshot || snapshot.blocked) return false;
+    const { action, values, keys, scope = "auto" } = command;
+    const name = keys?.[0] ?? Object.keys(values ?? {})[0];
+    const spec = name && findKmarkParamSpec(name);
+    const param = name ? currentParam(snapshot, name) : undefined;
+    if ((action === "toggle" || action === "set") && param && !param.applicable) return false;
+    closeCompletion(view);
+    this.message = "";
+    if (!snapshot.hasSelection && snapshot.inspection.canType && spec && spec.group === "text" && spec.contexts.includes("inline")
+      && (scope === "inline" || scope === "auto") && (action === "toggle" || action === "set")) {
+      const on = isFormatOn(name, param);
+      const value = action === "set" ? values?.[name]
+        : name === "font_weight" ? (on ? "normal" : "bold")
+        : name === "font_style" ? (on ? "normal" : "italic")
+        : on ? "false" : "true";
+      if (value === undefined) return false;
+      const pending = { ...this.pending, [name]: value };
+      if (action === "toggle" && this.pending[name] !== undefined
+        && isFormatOn(name, snapshot.inspection.params[name]) === !on) {
+        delete pending[name];
+      }
+      this.pending = pending;
+    } else if (action === "clear" && !snapshot.hasSelection && Object.keys(this.pending).length
+        && (!keys || keys.every(key => key in this.pending))) {
+      const pending = { ...this.pending };
+      if (keys) keys.forEach(key => delete pending[key]);
+      this.pending = keys ? pending : {};
+    } else {
+      const result = editKmarkFormat({ ...this.input(view.state), ...command });
+      if (result.error !== null) {
+        this.message = result.error;
+        this.refresh();
+        return false;
+      }
+      if (result.changes.length) {
+        const pending = this.pending;
+        view.dispatch(asTransaction(result));
+        // Moving the caret along with a paragraph directive should not
+        // discard character formatting awaiting the next input.
+        if (!snapshot.hasSelection && spec && spec.group === "paragraph"
+            && (action === "set" || action === "clear")) this.pending = pending;
+      }
+      if (action === "migrate") {
+        this.message = result.changes.length ? "旧記法を変換した" : "変換対象なし";
+      }
+    }
+    this.refresh();
+    view.focus();
+    return true;
+  }
+
+  private formatTyped = (transaction: Transaction): Transaction | TransactionSpec => {
+    if (this.composing || this.composition || !transaction.docChanged || !Object.keys(this.pending).length
+        || !transaction.isUserEvent("input.type") || transaction.annotation(Transaction.remote)
+        || transaction.startState !== this.view?.state) return transaction;
+    const { startState } = transaction;
+    const { ranges } = startState.selection;
+    const inserted: string[] = [];
+    let eligible = true;
+    transaction.changes.iterChanges((from, to, _fromB, _toB, text) => {
+      const range = ranges[inserted.length];
+      if (!range || from !== range.head || to !== from || text.lines !== 1 || !text.length) eligible = false;
+      inserted.push(text.toString());
+    });
+    if (!eligible || inserted.length !== ranges.length || !inserted.every(text => text === inserted[0])) return transaction;
+    const result = editKmarkFormat({
+      ...this.input(startState), action: "insert", values: this.pending, insert: inserted[0],
+    });
+    if (result.error || !result.changes.length) return transaction;
+    return asTransaction(result, "input.type");
+  };
+
+  /**
+   * Leave the IME's composing DOM untouched. Apply only after the composition
+   * has committed and only if the entire delta is insertion at the saved carets.
+   * The composition transaction is joined to the IME undo step by CodeMirror.
+   */
+  private finishComposition = () => {
+    this.commitFrame = null;
+    const composition = this.composition;
+    const view = this.view;
+    this.composition = null;
+    if (composition && view && view.state.doc === composition.latest.doc) {
+      const { start, latest } = composition;
+      const { ranges } = start.selection;
+      const delta = latest.doc.length - start.doc.length;
+      const length = delta / ranges.length;
+      if (Number.isInteger(length) && length > 0) {
+        const insert = latest.sliceDoc(ranges[0].head, ranges[0].head + length);
+        const expected = start.changes(ranges.map(({ head }) => ({ from: head, insert })));
+        if (latest.selection.ranges.length === ranges.length && expected.apply(start.doc).eq(latest.doc)
+            && latest.selection.ranges.every((range, i) =>
+              range.empty && range.head === expected.mapPos(ranges[i].head, 1))) {
+          const result = editKmarkFormat({
+            ...this.input(start), action: "insert", values: this.pending, insert,
+          });
+          if (!result.error && result.changes.length) {
+            const formatted = start.changes(result.changes);
+            // Add the markers around the already committed input without
+            // re-submitting the IME's original source as a second edit.
+            const changes = expected.invert(start.doc).compose(formatted);
+            view.dispatch({
+              ...asTransaction(result), changes, userEvent: "input.type.compose",
+              annotations: isolateHistory.of("after"),
+            });
+          }
+        }
+      }
+      if (delta !== 0) this.endPending();
+    }
+    this.refresh();
+  };
+
+  readonly extension = [
+    EditorState.transactionFilter.of(this.formatTyped),
+    EditorView.updateListener.of(this.onUpdate),
+    EditorView.domEventObservers({
+      compositionstart: (_event, view) => {
+        if (this.commitFrame !== null) this.finishComposition();
+        this.composing = true;
+        if (Object.keys(this.pending).length) this.composition = { start: view.state, latest: view.state };
+        this.refresh();
+      },
+      compositionend: () => {
+        this.composing = false;
+        if (this.composition) this.commitFrame = requestAnimationFrame(this.finishComposition);
+        else this.refresh();
+      },
+    }),
+  ];
+}

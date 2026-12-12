@@ -4,26 +4,50 @@ export type KmarkParamType =
   | "length"
   | "color"
   | "boolean"
+  | "vector3"
   | "string"
   | "identifier";
 
 export type KmarkParamContext =
   | "single"
+  | "inline"
+  | "definition"
   | "scope"
   | "page"
   | "image"
   | "video"
   | "model"
   | "text"
-  | "shape"
+  | "heading"
+  | "mermaid"
+  | "plantuml"
   | "table"
   | "toc";
 
+export type KmarkParamGroup =
+  | "text" | "paragraph" | "layout" | "table" | "image" | "video" | "model"
+  | "mermaid" | "toc" | "heading" | "page" | "style";
+
+export type KmarkParamControl =
+  | "select" | "toggle" | "number" | "length" | "color" | "text" | "font" | "path" | "style";
+
 export type KmarkParamSpec = {
   readonly name: string;
+  readonly path: readonly string[];
+  readonly group: KmarkParamGroup;
+  readonly label: string;
+  readonly control: KmarkParamControl;
+  readonly rule: string;
+  readonly constraints: string;
+  readonly effects: readonly string[];
+  readonly units: readonly string[];
+  readonly min?: number;
+  readonly max?: number;
+  readonly minExclusive?: boolean;
   readonly aliases?: readonly string[];
   readonly type: KmarkParamType;
   readonly contexts: readonly KmarkParamContext[];
+  /** Only finite enumerations restrict input to these values. Other controls use them as suggestions. */
   readonly values?: readonly string[];
   readonly defaultValue?: string;
   readonly insertText?: string;
@@ -70,13 +94,20 @@ export type KmarkCompletionContext = {
   readonly currentParamName?: string;
   readonly currentValuePrefix?: string;
   readonly paramPrefix?: string;
+  readonly group?: string;
+  readonly explicit?: boolean;
+  readonly existingValue?: boolean;
+  readonly existingGroup?: boolean;
+  readonly quote?: string;
+  readonly component?: boolean;
+  readonly definitions?: readonly string[];
   readonly contexts: readonly KmarkParamContext[];
   readonly replaceRange: KmarkReplaceRange;
   readonly usedParamNames: ReadonlySet<string>;
   readonly suffixAfterCursor: string;
 };
 
-export type KmarkCompletionItemKind = "parameter" | "value" | "snippet" | "style" | "path";
+export type KmarkCompletionItemKind = "parameter" | "group" | "value" | "snippet" | "style" | "path";
 export type KmarkPathCompletionEntryKind = "directory" | "file";
 
 export type KmarkPathCompletionEntry = {
@@ -87,6 +118,9 @@ export type KmarkPathCompletionEntry = {
 };
 
 export type KmarkCompletionSection =
+  | "mermaid"
+  | "heading"
+  | "plantuml"
   | "image"
   | "video"
   | "model"
@@ -101,7 +135,10 @@ export type KmarkCompletionSection =
 
 export type KmarkCompletionItem = {
   readonly label: string;
+  /** Human-readable snippet name. Canonical lookup and insertion remain stable. */
+  readonly displayLabel?: string;
   readonly insertText: string;
+  readonly cursorOffset?: number;
   readonly description: string;
   readonly detail?: string;
   readonly kind: KmarkCompletionItemKind;

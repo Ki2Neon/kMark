@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { t, useUiLanguage } from "../../i18n";
 import { createTauriExternalApiGateway } from "../../adapters/tauri/tauriExternalApiGateway";
 import { type ExternalProposalReview } from "../../application/externalApi/externalApiPorts";
 
 export function ExternalProposalReviewDialog() {
+  useUiLanguage();
   const gateway = useMemo(createTauriExternalApiGateway, []);
   const [proposals, setProposals] = useState<readonly ExternalProposalReview[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -61,36 +63,36 @@ export function ExternalProposalReviewDialog() {
 
   return (
     <div className="external-proposal__overlay">
-      <section className="external-proposal" role="dialog" aria-modal="true" aria-label="外部変更案">
+      <section className="external-proposal" role="dialog" aria-modal="true" aria-label={t("外部変更案")}>
         <header className="external-proposal__header">
           <div>
-            <h2>外部変更案</h2>
-            <p>{proposal.fileName} · {proposalKindLabel(proposal.kind)}</p>
+            <h2>{t("外部変更案")}</h2>
+            <p>{proposal.fileName} · {t(proposalKindLabel(proposal.kind))}</p>
           </div>
-          {proposals.length > 1 ? <span>{proposals.length}件</span> : null}
+          {proposals.length > 1 ? <span>{t("{count}件").replace("{count}", String(proposals.length))}</span> : null}
         </header>
-        <pre className="external-proposal__diff" aria-label="変更差分">
+        <pre className="external-proposal__diff" aria-label={t("変更差分")}>
           {proposal.unifiedDiff.length === 0
-            ? <span className="external-proposal__diff-meta">本文変更なし</span>
+            ? <span className="external-proposal__diff-meta">{t("本文変更なし")}</span>
             : proposal.unifiedDiff.split("\n").map((line, index) => (
               <span key={`${index}-${line}`} className={diffLineClass(line)}>{line}{"\n"}</span>
             ))}
         </pre>
-        {error !== null ? <p className="external-proposal__error" role="alert">{error}</p> : null}
+        {error !== null ? <p className="external-proposal__error" role="alert">{t(error)}</p> : null}
         <footer className="external-proposal__actions">
           <button
             type="button"
             disabled={isSubmitting}
             onClick={() => void submit(() => gateway.rejectProposal(proposal.proposalId))}
           >
-            却下
+            {t("却下")}
           </button>
           <button
             type="button"
             disabled={isSubmitting}
             onClick={() => void submit(() => gateway.acceptProposal(proposal.proposalId))}
           >
-            適用
+            {t("適用")}
           </button>
         </footer>
       </section>

@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import {
   type MarkdownDocumentGateway,
   type MarkdownDocumentSaveSource,
@@ -144,7 +145,7 @@ export function createBrowserMarkdownDocumentGateway(): MarkdownDocumentGateway 
       if (saveTarget.kind === "external-path") {
         if (isTauri()) {
           if (source.expectedDiskVersion === undefined) {
-            throw new Error("保存前のディスク版を確認できていません。");
+            throw new Error(t("保存前のディスク版を確認できていません。"));
           }
           const result = await overwriteEditorSessionMarkdownDocumentAtPath(
             saveTarget.filePath,

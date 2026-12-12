@@ -1,0 +1,145 @@
+.shortcut-dialog,
+.shortcut-prefix {
+  box-sizing: border-box;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 10px 40px var(--overlay);
+  font: 14px/1.5 var(--app-font-family);
+  padding: 0;
+}
+
+.shortcut-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 96vw);
+  max-height: min(720px, 92dvh);
+  margin: auto;
+  overflow: hidden;
+}
+
+.shortcut-dialog::backdrop {
+  background: var(--overlay);
+}
+
+.shortcut-dialog :is(header, footer, .shortcut-dialog__filters),
+.shortcut-prefix header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+
+.shortcut-dialog :is(header, footer, .shortcut-dialog__filters) {
+  padding: 10px 18px;
+}
+
+.shortcut-dialog h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.shortcut-dialog :is(button, input, select) {
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  box-shadow: none;
+  min-height: 31px;
+  padding: 5px 8px;
+}
+
+.shortcut-dialog button:disabled { opacity: .45; }
+.shortcut-dialog :is(input, select) {
+  background: var(--app-bg);
+  min-width: 0;
+  height: 35px;
+}
+.shortcut-dialog input { flex: 1; }
+.shortcut-dialog header button { font-size: 20px; line-height: 1; border: 0; }
+.shortcut-dialog button:enabled:hover { background: var(--surface-muted); }
+.shortcut-dialog :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.shortcut-dialog .shortcut-primary { background: var(--selection); border-color: var(--focus); }
+
+.shortcut-dialog__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 18px;
+  overflow-y: auto;
+  height: min(55dvh, 530px);
+  overscroll-behavior: contain;
+}
+
+.shortcut-dialog__list li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: minmax(105px, 1fr) minmax(135px, 1.6fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.shortcut-dialog__list strong { font-weight: 500; }
+.shortcut-dialog small, .shortcut-dialog footer span, .shortcut-prefix header span {
+  display: block;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+.shortcut-dialog__list li > div:last-child, .shortcut-dialog__keys {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.shortcut-dialog__keys button { background: var(--app-bg); }
+.shortcut-dialog kbd, .shortcut-prefix kbd { font: 13px var(--edit-font-family); }
+.shortcut-dialog footer { border-top: 1px solid var(--border); }
+.shortcut-dialog__edit { padding: 0 18px; overflow: auto; }
+.shortcut-dialog__edit footer { justify-content: end; margin-top: 16px; padding-inline: 0; }
+.shortcut-dialog .shortcut-recorder {
+  min-height: 52px;
+  min-width: min(320px, 100%);
+  margin: 3px 12px 5px 0;
+  background: var(--app-bg);
+}
+.shortcut-warning { border-left: 3px solid var(--focus); padding-left: 10px; margin-block: 12px; }
+.shortcut-prefix {
+  position: fixed;
+  z-index: 1600;
+  top: min(66px, 9vh);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 16px;
+  width: min(480px, 94vw);
+  max-height: 80vh;
+  overflow: auto;
+  pointer-events: none;
+}
+.shortcut-prefix header {
+  justify-content: start;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.shortcut-prefix header span { margin-left: auto; }
+.shortcut-prefix > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 6px;
+}
+.shortcut-prefix kbd {
+  display: inline-block;
+  min-width: 1.25em;
+  padding: 2px 5px;
+  text-align: center;
+  background: var(--selection);
+  border-radius: 4px;
+}
+@media (max-width: 560px) {
+  .shortcut-dialog__list li { grid-template-columns: 1fr auto; }
+  .shortcut-dialog__keys { grid-column: 1 / -1; grid-row: 2; }
+  .shortcut-dialog :is(header, footer, .shortcut-dialog__filters, .shortcut-dialog__list) { padding-inline: 12px; }
+}

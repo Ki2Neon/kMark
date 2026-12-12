@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import type {
   PortableExportReference,
   PreviewTextStylePayload,
@@ -17,7 +18,7 @@ type ResourceKind = "image" | "video" | "attachment" | "model" | "diagram";
 
 function locationOf(element: Element): string | null {
   const line = element.closest("[data-source-line-start]")?.getAttribute("data-source-line-start");
-  return line ? `${Number(line) + 1}行` : null;
+  return line ? t("{line}行").replace("{line}", String(Number(line) + 1)) : null;
 }
 
 function conversionParameters(model: Element): string | null {
@@ -137,7 +138,7 @@ async function renderDiagram(
   }
   const rendered = template.content.querySelector<HTMLElement>(".kmark-generated-svg-block");
   if (!rendered?.querySelector(".kmark-generated-svg-rendered svg")) {
-    throw new Error("図の描画結果を取得できませんでした");
+    throw new Error(t("図の描画結果を取得できませんでした"));
   }
   rendered.querySelector(".kmark-generated-svg-source")?.remove();
   rendered.dataset.kmarkColorScheme = scheme;
@@ -168,11 +169,11 @@ export async function preparePortableBody(
       block.replaceWith(light, dark);
     } catch (error) {
       signal?.throwIfAborted();
-      const label = `図 ${block.dataset.kmarkGeneratedSvgIndex ?? ""}`.trim();
+      const label = (t("図") + " " + (block.dataset.kmarkGeneratedSvgIndex ?? "")).trim();
       resources.add(block, "diagram", label, error instanceof Error ? error.message : String(error));
       const missing = document.createElement("p");
       missing.className = "kmark-portable-missing";
-      missing.textContent = `${label}（生成失敗）`;
+      missing.textContent = label + t("（生成失敗）");
       block.replaceWith(missing);
     }
   }
@@ -203,6 +204,6 @@ export async function renderPortableDocument(input: {
     snapshot,
     "HTML用の本文を生成できませんでした。",
   );
-  if (preview.mode !== "standard") throw new Error("HTML用の本文形式が不正です。");
+  if (preview.mode !== "standard") throw new Error(t("HTML用の本文形式が不正です。"));
   return preparePortableBody(preview.html, input.plantumlHttpsHosts, preview.defaultTextStyle, signal);
 }

@@ -3,9 +3,8 @@
 ## 結論
 
 - kmark実行主体: Rust `kmark-core`
-- Frontend責務: editor補完/警告 preview表示 A4 pagination print DOM化
-- IPC境界: Markdown文字列 + file_path -> rendered HTML/page DTO
-- Spec同期源: Rust schema -> JSON schema testで同期確認
+- 編集側は選択状態、入力確定、補完、警告を扱う。プレビュー側は描画、用紙分割、印刷を扱う
+- 正規名、対象、候補、入力制約は Rust 定義から生成し、ツールバー・補完・診断・マニュアルで共有
 
 ## Architecture Core
 
@@ -13,11 +12,15 @@
 | --- | --- | --- |
 | Domain/Renderer | Markdown parse kmark parse HTML生成 page DTO生成 | `crates/kmark-core/src/render_markdown_preview.rs` |
 | Schema | kmark parameter定義 JSON生成 | `crates/kmark-core/src/kmark_param_schema.rs` |
+| 構文解析 | キー・値の原文位置、括弧、コメント、構文エラーを解析し、有効な設定を出現順に展開 | `crates/kmark-core/src/kmark_syntax.rs` |
+| 書式編集 | 実効値・適用範囲と編集差分 | `crates/kmark-core/src/kmark_format.rs` |
+| 値の検証 | 描画時の値パーサーを再利用 | `crates/kmark-core/src/kmark_values.rs` |
 | WASM Adapter | browser実行用renderer wrapper | `crates/kmark-web/src/lib.rs` |
 | Tauri Adapter | Rust command DTO変換 | `src-tauri/src/commands/markdown_render.rs` |
 | Frontend Adapter | Tauri/WASM切替 image URL正規化 | `src/adapters/browser/browserMarkdownPreviewRenderer.ts` |
 | UI | preview描画 A4 pagination page番号 TOC page補完 table fit | `src/ui/components/MarkdownPreview.tsx` |
 | Editor Feature | kmark補完 validation | `src/features/kmark-completion/*` |
+| 書式ツールバー | 選択・操作・編集履歴を CodeMirror に接続 | `src/adapters/editor/codeMirrorKmarkFormatting.ts` |
 
 ## Tauri Adapter
 
@@ -25,8 +28,9 @@
 | --- | --- |
 | Browser standard | `renderMarkdownPreview` -> WASM renderer |
 | Tauri app | `renderMarkdownPreview` -> `render_markdown_preview` command |
-| Input | `content: String` `file_path: Option<String>` |
-| Output | `html` `pageHtmls` `pages` `defaultPageStyle` `defaultTextStyle` |
+| 編集 | デスクトップ・ブラウザで同じ WebAssembly (WASM) 経由の Rust 書式編集を使用。変更差分を既存文書セッションに反映 |
+| プレビュー | 文書のリビジョンに対応する全文または差分を通常・用紙モード別に描画 |
+| 3D変換 | Rust 側で対象と有効な変換設定を確定。デスクトップ側がファイルを処理 |
 | Image | relative path は Markdown file path 基準で `file://` 化 frontendで `convertFileSrc` |
 
 ## Render Flow
@@ -55,10 +59,21 @@
 
 | 対象 | 条件 |
 | --- | --- |
-| renderer | line単位 `<!-- kmark ... -->` |
-| validation/completion | HTML comment `<!-- ... -->` 内 `kmark` marker |
-| code fence内 | 無効 |
-| multiline HTML comment | page/kmark directiveとして基本無効 |
+| 単独行 | `<!-- kmark ... -->` または `<!-- k ... -->` |
+| 文字範囲 | `<!-- k { ... -->本文<!-- } -->`。終了記号はブロック範囲と別に扱う |
+| コードフェンス・インラインコード・字下げコード | 書式処理を行わない |
+| 複数行の設定 | 開始行が `<!-- kmark` または `<!-- k`。単独の設定を `-->` まで複数行に分割可能 |
+| 通常の複数行 HTML コメント | 書式・改ページ・定義として処理しない |
+| 設定内のコメント | 行コメント `//` または入れ子可能な `/* ... */`。引用符内の記号と URL 中の `//` はそのまま保持 |
+
+## キーの展開
+
+正規名を `_` で分けた配列を各項目の `path` に、正規名の先頭から各区切りまでを `paramGroups` に出力する。たとえば `page_number_font_size` のグループは `page`、`page_number`、`page_number_font`。ツールバーの分類に使う `group` とは独立している。
+
+- `page(number(font_size:10pt))` と `page_number_font_size:10pt` は同じキーへ展開する。グループ内は正規名のみ使用する。
+- `page(margin:15mm(top:10mm))` は親と子の順で `page_margin:15mm page_margin_top:10mm` に展開する。
+- 未知または閉じていないグループ内の指定は描画に使わない。入力途中の位置と未完のグループは補完・警告のため保持する。
+- 文字範囲・段落・用紙などの適用先、重複判定、継承は展開後の正規名を基準にする。
 
 ## Scope/Page Split挙動
 
@@ -67,7 +82,7 @@
 | `<!-- --- -->` | 手動page分割 first column限定 trailing space可 |
 | page設定scope開始 | 既存content後にpage config差分があればsegment分割 |
 | page設定scope終了 | 差分があればsegment分割 |
-| scope跨ぎpage break | active scope lineを次segmentへprefixとして再注入 |
+| 範囲内の改ページ | 次の区間に有効な書式と定義を引き継ぐ |
 | `page_number_reset:true` | scope開始segmentだけ有効 次segmentでは解除 |
 | standalone page directive | content前なら以降pageへ適用 |
 
@@ -82,7 +97,7 @@
 | EOF | unclosed scopeを自動close |
 | unknown key | renderer無視 |
 | invalid value | renderer無視 |
-| duplicate | renderer後勝ち editor警告 |
+| duplicate | 最後の有効値を適用。グループ記法との重複も警告 |
 | preset | `define`保存 `use`展開 |
 
 ## Block Target
@@ -97,7 +112,6 @@
 | table | 有 root `<table>` |
 | footnote definition | 有 |
 | definition list | 有 |
-| metadata block | 有 |
 | image | 有 `<img>` style + paragraph style |
 
 ## UI Rendering Notes
@@ -109,8 +123,8 @@
 | `page_valign` | A4 paginationでspacer挿入し上/中央/下配置 |
 | `table_fit:auto` | overflow時 padding縮小後 font縮小 |
 | `table_fit:shrink` | 最小paddingからfont縮小 |
-| TOC page列 | A4 pagination後 heading id -> page番号mapで補完 |
-| page番号 | A4 modeのみDOM表示 |
+| 目次ページ列 | 自動改ページ後に見出しを参照。リンクの有無に依存しない |
+| ページ番号 | 用紙表示・用紙印刷で有効。用紙端からの距離は `page_number_margin_*` |
 
 ## Completion/Validation
 
@@ -118,21 +132,23 @@
 | --- | --- |
 | trigger | `<!-- kmark` comment内 cursor |
 | inactive | fenced code内 inline code内 comment close後 |
-| context推定 | 次blockが image/table/text か scope/page/toc か推定 |
+| context推定 | 連続コメント・空行・定義・文字範囲の位置と、直後の Markdown 対象を組み合わせる |
+| グループ補完 | 入れ子の位置までの接頭辞を除いたキー名・グループ名を提示 |
+| 既存指定の編集 | クリック・カーソル停止・手動補完で候補表示。`Tab` で確定、`Esc` で閉じる |
+| 一時無効化 | `Ctrl+/` で設定単位にコメント化・解除 |
 | value候補 | enum boolean length color size preset font family |
-| style補完 | `define`収集 -> `use:` 候補 |
-| warning | unknown duplicate missing enum undefined use unclosed scope |
+| style補完 | その位置より前の有効な `define` を `use:` の候補にする |
+| warning | 未知キー、重複、値なし、不正値、対象外、未定義の参照、範囲の不一致 |
 
 ## Current Limitations
 
 | 制約 | 影響 |
 | --- | --- |
 | same-comment `}` | scope終了扱いなし 別行close必須 |
-| color CSS関数不可 | `rgb()` `var()` 未対応 |
+| 色の関数 | `rgb()` `rgba()` は数値の引数、`var()` は変数名だけ許可 |
 | page length単位限定 | `%` `em` `rem` 未対応 |
 | `page_width`片方のみ | width/height両方ないとcustom寸法反映なし |
-| validation浅い | length/color/number範囲の詳細検証なし |
-| schema `shape` | 現行rendererに独立shape syntaxなし |
+| 旧キー `3d_poster` `3d_shadow` | 描画機能なし。公開候補から除外 |
 | legacy `text` `stamp` | 表示生成なし |
 
 ## Manual Verification Assets
@@ -144,8 +160,20 @@
 | `markdown_test/page_number_font_size_test.md` | page番号font size 手動確認 |
 | `markdown_test/kmark_text_decoration_test.md` | text/box/image/table装飾 手動確認 |
 | `markdown_test/kmark_text_decoration_check.md` | 装飾漏れ防止確認 |
+| `markdown_test/kmark_grouped_parameters_test.md` | 複数行・括弧の入れ子・親子指定・コメント・従来表記との比較 |
 
 ## Maintenance Notes
+
+Rust の定義を変更したら次の順で再生成する。マニュアルは生成マーカー間のみ更新する。
+
+```sh
+cargo run --quiet -p kmark-core --example generate_kmark_param_schema -- --write
+node tools/generate-kmark-reference.mjs
+cargo test -p kmark-core kmark_param_schema
+cargo test -p kmark-core kmark_values
+node tools/generate-kmark-reference.mjs --check
+pnpm run test:frontend-unit
+```
 
 | 作業 | 必須確認 |
 | --- | --- |

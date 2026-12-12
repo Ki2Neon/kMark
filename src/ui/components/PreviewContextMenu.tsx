@@ -1,3 +1,4 @@
+import { t, useUiLanguage } from "../../i18n";
 import { memo, type CSSProperties, type RefObject } from "react";
 import { MenuIcon } from "./MenuIcon";
 
@@ -40,6 +41,7 @@ function PreviewContextMenuComponent({
   sourceOptions = [],
   style,
 }: PreviewContextMenuProps) {
+  useUiLanguage();
   return (
     <div
       ref={menuRef}
@@ -80,7 +82,7 @@ function PreviewContextMenuComponent({
       {hasModelCameraTarget && onModelViewpointSave !== undefined ? (
         <button type="button" className="preview-context-menu__item" role="menuitem" onClick={onModelViewpointSave}>
           <MenuIcon name="save" />
-          <span className="preview-context-menu__label">画角を保存</span>
+          <span className="preview-context-menu__label">{t("画角を保存")}</span>
         </button>
       ) : null}
       {hasModelCameraTarget && onModelCameraReset !== undefined ? (

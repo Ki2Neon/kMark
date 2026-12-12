@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
+import { t, useUiLanguage } from "../../i18n";
 
 type UnsavedExitDialogProps = {
   readonly fileName: string;
@@ -15,6 +16,7 @@ export function UnsavedExitDialog({
   onDiscard,
   onSave,
 }: UnsavedExitDialogProps) {
+  useUiLanguage();
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const normalizedFileName = fileName.trim().length > 0 ? fileName.trim() : "untitled.md";
 
@@ -57,17 +59,17 @@ export function UnsavedExitDialog({
         aria-describedby="unsaved-exit-dialog-description"
       >
         <div className="unsaved-exit-dialog__body">
-          <h2 id="unsaved-exit-dialog-title">未保存の変更</h2>
+          <h2 id="unsaved-exit-dialog-title">{t("未保存の変更")}</h2>
           <p id="unsaved-exit-dialog-description">
-            {normalizedFileName} に未保存の変更があります。
+            {t("{file} に未保存の変更があります。").replace("{file}", () => normalizedFileName)}
           </p>
         </div>
         <div className="unsaved-exit-dialog__actions">
           <button type="button" onClick={onSave} disabled={isSaving}>
-            {isSaving ? "保存中" : "保存(S)"}
+            {t(isSaving ? "保存中" : "保存(S)")}
           </button>
           <button type="button" onClick={onDiscard} disabled={isSaving}>
-            保存しない(N)
+            {t("保存しない(N)")}
           </button>
           <button
             ref={cancelButtonRef}
@@ -75,7 +77,7 @@ export function UnsavedExitDialog({
             onClick={onCancel}
             disabled={isSaving}
           >
-            キャンセル
+            {t("キャンセル")}
           </button>
         </div>
       </section>

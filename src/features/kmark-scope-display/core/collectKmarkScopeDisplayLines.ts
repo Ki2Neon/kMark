@@ -1,6 +1,8 @@
 import {
   defaultKmarkScopeSyntaxConfig,
-  parseKmarkScopeCommentBody,
+  collectKmarkDirectiveOccurrences,
+  parseKmarkParamTokens,
+  visibleKmarkBody,
   type KmarkScopeSyntaxConfig,
 } from "../../../domain/kmarkScopeSyntax";
 
@@ -69,10 +71,6 @@ type ScopeLineMarker =
     readonly kind: "end";
   };
 
-type MarkdownFence = {
-  readonly marker: string;
-  readonly length: number;
-};
 
 const PALETTE_KEYS = [
   "tone-0",
@@ -96,22 +94,26 @@ const PALETTE_KEYS = [
 export function collectKmarkScopeDisplayLines(
   markdown: string,
   syntaxConfig: KmarkScopeSyntaxConfig = defaultKmarkScopeSyntaxConfig,
+  unnamedScope = "scope",
 ): KmarkScopeDisplayDocument {
   const lines = splitMarkdownLines(markdown);
   const displays: KmarkScopeLineDisplay[] = [];
-  let activeFence: MarkdownFence | null = null;
+  const markersByLine = new Map<number, ScopeLineMarker[]>();
+  for (const occurrence of collectKmarkDirectiveOccurrences(markdown, syntaxConfig)) {
+    if (occurrence.inline || !occurrence.closed || !occurrence.executable) continue;
+    const marker = parseScopeLineMarker(visibleKmarkBody(occurrence.directiveText).trim(), unnamedScope);
+    if (marker === null) continue;
+    const lineNumber = marker.kind === "end" ? occurrence.endLineNumber : occurrence.lineNumber;
+    const markers = markersByLine.get(lineNumber) ?? [];
+    markers.push(marker);
+    markersByLine.set(lineNumber, markers);
+  }
   let activeScopes: ActiveScope[] = [];
   let nextScopeId = 1;
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
-    const line = lines[lineIndex] ?? "";
     const lineNumber = lineIndex + 1;
-    const fenceState = resolveMarkdownFenceLine(line, activeFence);
-    activeFence = fenceState.nextFence;
-
-    const markers = fenceState.isCodeLine
-      ? []
-      : collectScopeLineMarkers(line, syntaxConfig);
+    const markers = markersByLine.get(lineNumber) ?? [];
 
     if (markers.length === 0 && activeScopes.length === 0) {
       continue;
@@ -245,41 +247,7 @@ function collectScopeDisplayRanges(displays: readonly KmarkScopeLineDisplay[]): 
   return [...rangesByScopeId.values()].sort((left, right) => left.id - right.id);
 }
 
-function collectScopeLineMarkers(
-  line: string,
-  syntaxConfig: KmarkScopeSyntaxConfig,
-): readonly ScopeLineMarker[] {
-  const markers: ScopeLineMarker[] = [];
-  let rest = line.trim();
-
-  while (rest.length > 0) {
-    const match = rest.match(/^<!--([\s\S]*?)-->/u);
-
-    if (match === null) {
-      return [];
-    }
-
-    const parsedBody = parseKmarkScopeCommentBody(match[1] ?? "", syntaxConfig);
-
-    if (parsedBody === null) {
-      return [];
-    }
-
-    const directiveText = parsedBody.directiveText.trim();
-    const marker = parseScopeLineMarker(directiveText);
-
-    if (marker === null) {
-      return [];
-    }
-
-    markers.push(marker);
-    rest = rest.slice(match[0].length).trim();
-  }
-
-  return markers;
-}
-
-function parseScopeLineMarker(directiveText: string): ScopeLineMarker | null {
+function parseScopeLineMarker(directiveText: string, unnamedScope: string): ScopeLineMarker | null {
   if (directiveText === "}") {
     return { kind: "end" };
   }
@@ -288,7 +256,7 @@ function parseScopeLineMarker(directiveText: string): ScopeLineMarker | null {
     return null;
   }
 
-  const metadata = parseScopeMetadata(directiveText);
+  const metadata = parseScopeMetadata(directiveText, unnamedScope);
 
   return {
     kind: "start",
@@ -297,14 +265,14 @@ function parseScopeLineMarker(directiveText: string): ScopeLineMarker | null {
   };
 }
 
-function parseScopeMetadata(directiveText: string): {
+function parseScopeMetadata(directiveText: string, unnamedScope: string): {
   readonly displayName: string;
   readonly colorKey: string;
 } {
   const content = normalizeScopeOpenContent(directiveText);
   const bareToken = content.match(/^\s*([A-Za-z][A-Za-z0-9_-]*)(?=\s|$)/u)?.[1] ?? null;
   const defineValue = parseDefineValue(content);
-  const displayName = defineValue ?? bareToken ?? "scope";
+  const displayName = defineValue ?? bareToken ?? unnamedScope;
   const colorKey = bareToken ?? defineValue ?? "scope";
 
   return {
@@ -322,99 +290,10 @@ function normalizeScopeOpenContent(directiveText: string): string {
 }
 
 function parseDefineValue(content: string): string | null {
-  const match = content.match(/(?:^|\s)define:("([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'|([^\s{}]+))/u);
-
-  if (match === null) {
-    return null;
-  }
-
-  const value = match[2] ?? match[3] ?? match[4] ?? "";
-  const normalizedValue = value.replace(/\\(["'\\])/gu, "$1").trim();
-
-  return normalizedValue.length > 0
-    ? normalizedValue
-    : null;
+  const value = parseKmarkParamTokens(content).find(token => token.name === "define")?.value;
+  return value?.replace(/^["']|["']$/gu, "").trim() || null;
 }
 
 function resolveDepthPalette(depthIndex: number): KmarkScopePaletteKey {
   return PALETTE_KEYS[depthIndex % PALETTE_KEYS.length] ?? "tone-0";
-}
-
-function resolveMarkdownFenceLine(line: string, activeFence: MarkdownFence | null): {
-  readonly isCodeLine: boolean;
-  readonly nextFence: MarkdownFence | null;
-} {
-  if (activeFence !== null) {
-    return {
-      isCodeLine: true,
-      nextFence: isMarkdownFenceClose(line, activeFence)
-        ? null
-        : activeFence,
-    };
-  }
-
-  const openingFence = parseMarkdownFenceOpen(line);
-
-  return {
-    isCodeLine: openingFence !== null,
-    nextFence: openingFence,
-  };
-}
-
-function parseMarkdownFenceOpen(line: string): MarkdownFence | null {
-  const rest = stripMarkdownFenceIndent(line);
-
-  if (rest === null) {
-    return null;
-  }
-
-  const marker = rest[0];
-
-  if (marker !== "`" && marker !== "~") {
-    return null;
-  }
-
-  const length = countLeadingCharacters(rest, marker);
-
-  if (length < 3) {
-    return null;
-  }
-
-  if (marker === "`" && rest.slice(length).includes("`")) {
-    return null;
-  }
-
-  return { marker, length };
-}
-
-function isMarkdownFenceClose(line: string, fence: MarkdownFence): boolean {
-  const rest = stripMarkdownFenceIndent(line);
-
-  if (rest === null) {
-    return false;
-  }
-
-  const length = countLeadingCharacters(rest, fence.marker);
-
-  return length >= fence.length && rest.slice(length).trim().length === 0;
-}
-
-function stripMarkdownFenceIndent(line: string): string | null {
-  const indent = line.match(/^ */u)?.[0].length ?? 0;
-
-  if (indent > 3) {
-    return null;
-  }
-
-  return line.slice(indent);
-}
-
-function countLeadingCharacters(value: string, character: string): number {
-  let count = 0;
-
-  while (value[count] === character) {
-    count += 1;
-  }
-
-  return count;
 }

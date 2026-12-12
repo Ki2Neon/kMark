@@ -6,8 +6,7 @@ use std::{
 
 use super::{gltf::package_gltf, AssetResolver, InputFile, Source};
 use crate::usecase::prepare_markdown_model_assets::{
-    convert_portable_model, model_conversion_disabled, mtl_texture_reference,
-    obj_material_library_names,
+    convert_portable_model, mtl_texture_reference, obj_material_library_names,
 };
 
 impl AssetResolver {
@@ -22,9 +21,12 @@ impl AssetResolver {
             .unwrap_or_default()
             .to_string_lossy()
             .to_ascii_lowercase();
-        if format != "glb" && model_conversion_disabled(params) {
-            return Err("この形式はGLB変換なしでは表示できません".into());
-        }
+        let options = kmark_core::KmarkModelReference::from_conversion_parameters(
+            name,
+            params.unwrap_or_default(),
+        )
+        .ok_or_else(|| "この形式はGLB変換なしでは表示できません".to_owned())?
+        .options;
         let destination = self.temp_path("glb");
         match format.as_str() {
             "glb" | "gltf" => {
@@ -32,9 +34,9 @@ impl AssetResolver {
             }
             "obj" => {
                 let obj = self.stage_obj(input)?;
-                convert_portable_model(&obj, &destination, "obj", params)?;
+                convert_portable_model(&obj, &destination, "obj", &options)?;
             }
-            "stl" => convert_portable_model(&input.path, &destination, "stl", params)?,
+            "stl" => convert_portable_model(&input.path, &destination, "stl", &options)?,
             "fbx" => {
                 // Assimp and Blender select an importer by filename. Never use
                 // the URL or its filename to choose a path inside staging.
@@ -46,7 +48,7 @@ impl AssetResolver {
                     &staged
                 };
                 let intermediate = self.temp_path("glb");
-                convert_portable_model(source, &intermediate, "fbx", params)?;
+                convert_portable_model(source, &intermediate, "fbx", &options)?;
                 let bytes = fs::read(intermediate).map_err(|e| e.to_string())?;
                 self.repack_model(&input.source, &bytes, &destination)?;
             }

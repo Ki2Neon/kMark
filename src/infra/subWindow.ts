@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import {
   SUB_WINDOW_STATE_VERSION,
   type SubWindowResolvedSourceState,
@@ -486,7 +487,7 @@ export function resolveSubWindowTarget(): SubWindowTarget | null {
 
 export async function openSubWindow(): Promise<void> {
   if (typeof window === "undefined") {
-    throw new Error("この環境ではサブウィンドウを開けません。");
+    throw new Error(t("この環境ではサブウィンドウを開けません。"));
   }
 
   if (isTauri()) {
@@ -513,7 +514,7 @@ export async function openSubWindow(): Promise<void> {
   );
 
   if (openedWindow === null) {
-    throw new Error("サブウィンドウを開けませんでした。");
+    throw new Error(t("サブウィンドウを開けませんでした。"));
   }
 
   openedWindow.focus();
@@ -592,7 +593,7 @@ export async function registerSubWindowSource(state: SubWindowState): Promise<st
   }
 
   if (typeof window === "undefined") {
-    throw new Error("この環境ではサブウィンドウ表示元を登録できません。");
+    throw new Error(t("この環境ではサブウィンドウ表示元を登録できません。"));
   }
 
   const sourceId = getBrowserSourceId();

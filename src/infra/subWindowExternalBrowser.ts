@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import {
   type OpenSubWindowExternalBrowserResponsePayload,
   type SubWindowBrowserBoundsPayload,
@@ -19,7 +20,7 @@ export function supportsNativeSubWindowExternalBrowser(): boolean {
 
 export async function openSubWindowExternalBrowser(url: string, fadeMs: number): Promise<string> {
   if (!isTauri()) {
-    throw new Error("この環境ではサブウィンドウ内ブラウザを開けません。");
+    throw new Error(t("この環境ではサブウィンドウ内ブラウザを開けません。"));
   }
 
   const response = await invokeTauriCommand<OpenSubWindowExternalBrowserResponsePayload>(

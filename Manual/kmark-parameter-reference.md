@@ -1,532 +1,359 @@
-# kmark Parameter Reference
+# kMark パラメータ一覧
 
-## 結論
+[書式ツールバーと入力例](kmark-user-manual.md) / [グループ記法](#グループ記法) / [旧記法からの移行](#旧記法からの移行) / [全項目](#全項目)
 
-- Schema version: `11`
-- Parameter総数: `99`
-- renderer未知key: 無視
-- renderer不正値: 無視
-- editor validation: unknown duplicate missing enum undefined-use unclosed-scope を警告
-
-## Context
-
-| Context | 意味 |
-| --- | --- |
-| `single` | 直後1blockへ適用 |
-| `scope` | `<!-- kmark { ... -->` から `<!-- kmark } -->` まで適用 |
-| `text` | paragraph/heading/list/blockquote/code/table/callout/toc等の文字装飾 |
-| `image` | Markdown画像 |
-| `video` | Markdown画像記法で指定された動画 |
-| `table` | Markdown表 |
-| `page` | 用紙preview/print page config |
-| `toc` | 自動目次 |
-| `shape` | schema分類のみ 現行rendererに独立shape構文なし |
-
-## Value Grammar
-
-### boolean
-
-| 有効 | 無効 |
-| --- | --- |
-| `true` `false` | `yes` `1` `on` |
-
-### length
-
-| 対象 | 有効単位 | 補足 |
-| --- | --- | --- |
-| 一般length | `px` `%` `em` `rem` `vw` `vh` `vmin` `vmax` `mm` `cm` `in` `pt` `pc` | unitless digit は `px` 化 |
-| page length | `px` `mm` `cm` `in` `pt` `pc` | nonnegativeのみ `%`不可 |
-| margin | 一般length + `auto` | 1-4値 |
-| padding | 一般length | 1-4値 `auto`不可 |
-| table padding | 一般length | 1値または2値のみ |
-
-### special size
-
-| 値 | 意味 |
-| --- | --- |
-| `fit` | 内容寸法に合わせる |
-| `page_fit` | 用紙本文領域の残幅/残高へ合わせる |
-| `page_fit_contain` | 縦横比維持で用紙本文領域内へ収める |
-| `auto` | `w`/`h` のみ許容 |
-
-### color
-
-| 有効 | 例 |
-| --- | --- |
-| hex 3/4/6/8桁 | `#c00` `#cc0000` `#0003` |
-| ASCII alphabetic keyword | `red` `transparent` `currentColor` |
-
-- `rgb()` `rgba()` `hsl()` `var()` `url()` は無効
-- keywordは小文字化される
-
-### string
-
-| 用途 | 規則 |
-| --- | --- |
-| `font_family` | 空白含む場合 quote推奨 `"`または`'` |
-| `toc_title` | 空文字可 制御文字不可 |
-| `page_number_format` | 空文字不可 |
-| `shadow` | presetまたは安全なbox-shadow値 |
-
-## All Parameters Quick Index
-
-| Parameter | Alias | Type | Context | 値候補 |
-| --- | --- | --- | --- | --- |
-| `align` |  | enum | single scope text image | `left` `center` `right` |
-| `valign` |  | enum | single scope text image | `top` `center` `bottom` `stretch` |
-| `page_valign` |  | enum | single scope text image | `top` `center` `bottom` |
-| `toc` |  | boolean | single toc |  |
-| `toc_depth` |  | number | single toc | `1`-`6` |
-| `toc_min_depth` |  | number | single toc | `1`-`6` |
-| `toc_title` |  | string | single toc |  |
-| `toc_ordered` |  | boolean | single toc |  |
-| `toc_links` |  | boolean | single toc |  |
-| `w` | `width` | length | single scope text image shape table | special size可 |
-| `h` | `height` | length | single scope text image shape | special size可 |
-| `pos` |  | enum | single image | `center` `top` `bottom` `left` `right` `top_left` `top_right` `bottom_left` `bottom_right` |
-| `border_size` |  | length | single image scope shape |  |
-| `border_color` |  | color | single image scope shape |  |
-| `border_style` |  | enum | single image scope shape | `solid` `dashed` `dotted` `double` `none` |
-| `radius` |  | length | single image scope shape |  |
-| `bg` | `background` | color | single image scope shape |  |
-| `background` | `bg` | color | single image scope shape |  |
-| `opacity` |  | number | single image scope shape | `0`-`1` |
-| `rotate` |  | number | single image scope shape | number/`deg`/`rad`/`turn` |
-| `shadow` |  | string | single image scope shape | `true` `md` `sm` `lg` `false` `none` box-shadow |
-| `margin` |  | length | single image scope shape table | 1-4値 |
-| `padding` |  | length | single image scope shape | 1-4値 |
-| `video_autoplay` |  | boolean | single video |  |
-| `video_muted` |  | boolean | single video |  |
-| `video_loop` |  | boolean | single video |  |
-| `video_poster` |  | string | single video |  |
-| `video_poster_time` |  | string | single video |  |
-| `color` |  | color | single text scope |  |
-| `font_weight` |  | string | single text scope | `normal` `bold` `bolder` `lighter` `100`-`900` |
-| `font_family` |  | string | single text scope |  |
-| `font_style` |  | enum | single text scope | `normal` `italic` `oblique` |
-| `letter_spacing` |  | length | single text scope |  |
-| `line_height` |  | string | single text scope table | `normal` number length |
-| `table_cell_padding` |  | length | single scope table | 1-2値 |
-| `table_cell_padding_x` |  | length | single scope table |  |
-| `table_cell_padding_y` |  | length | single scope table |  |
-| `table_fit` |  | enum | single scope table | `auto` `off` `shrink` |
-| `table_layout` |  | enum | single scope table | `auto` `fixed` |
-| `layout` |  | enum | scope | `row` `column` |
-| `gap` |  | length | scope |  |
-| `wrap` |  | boolean | scope |  |
-| `page_size` |  | enum | page scope | `A3` `A4` `A5` `B4` `B5` `Letter` `Legal` `custom` |
-| `orientation` | `page_orientation` | enum | page scope | `portrait` `landscape` |
-| `page_width` |  | length | page scope | physical length |
-| `page_height` |  | length | page scope | physical length |
-| `font_size` |  | length | single text scope table | text装飾 |
-| `page_font_size` |  | length | page scope | page基準font |
-| `page_font_family` |  | string | page scope | page本文font |
-| `page_heading_font_family` |  | string | page scope | page見出しfont |
-| `page_margin` |  | length | page scope | 4辺一括 |
-| `page_margin_top` |  | length | page scope |  |
-| `page_margin_right` |  | length | page scope |  |
-| `page_margin_bottom` |  | length | page scope |  |
-| `page_margin_left` |  | length | page scope |  |
-| `page_header` |  | boolean | page scope |  |
-| `page_header_left` |  | string | page scope |  |
-| `page_header_center` |  | string | page scope |  |
-| `page_header_right` |  | string | page scope |  |
-| `page_header_opacity` |  | number | page scope | `0`-`1` |
-| `page_header_offset` |  | length | page scope | physical length |
-| `page_header_border_size` |  | length | page scope |  |
-| `page_header_border_color` |  | color | page scope |  |
-| `page_header_border_style` |  | enum | page scope | `solid` `dashed` `dotted` `double` `none` |
-| `page_header_font_size` |  | length | page scope |  |
-| `page_header_font_family` |  | string | page scope |  |
-| `page_header_font_color` |  | color | page scope |  |
-| `page_header_padding` |  | length | page scope | 1-4値 |
-| `page_footer` |  | boolean | page scope |  |
-| `page_footer_left` |  | string | page scope |  |
-| `page_footer_center` |  | string | page scope |  |
-| `page_footer_right` |  | string | page scope |  |
-| `page_footer_opacity` |  | number | page scope | `0`-`1` |
-| `page_footer_offset` |  | length | page scope | physical length |
-| `page_footer_border_size` |  | length | page scope |  |
-| `page_footer_border_color` |  | color | page scope |  |
-| `page_footer_border_style` |  | enum | page scope | `solid` `dashed` `dotted` `double` `none` |
-| `page_footer_font_size` |  | length | page scope |  |
-| `page_footer_font_family` |  | string | page scope |  |
-| `page_footer_font_color` |  | color | page scope |  |
-| `page_footer_padding` |  | length | page scope | 1-4値 |
-| `page_number` |  | enum | page scope | `show` `hide` `none` `top-left` `top-center` `top-right` `bottom-left` `bottom-center` `bottom-right` |
-| `page_number_format` |  | string | page scope | placeholders |
-| `page_number_start` |  | number | page scope | positive integer |
-| `page_number_reset` |  | boolean | page scope |  |
-| `page_number_count` |  | boolean | page scope |  |
-| `page_number_visible` |  | boolean | page scope |  |
-| `page_number_style` |  | enum | page scope | `decimal` `lower-roman` `upper-roman` `lower-alpha` `upper-alpha` |
-| `page_number_font_size` |  | length | page scope | physical length |
-| `page_number_color` |  | color | page scope |  |
-| `page_number_margin_top` |  | length | page scope | physical length |
-| `page_number_margin_bottom` |  | length | page scope | physical length |
-| `page_number_margin_left` |  | length | page scope | physical length |
-| `page_number_margin_right` |  | length | page scope | physical length |
-| `define` |  | identifier | single scope page | style名 |
-| `use` |  | identifier | single scope page | style名 |
-
-## Layout Parameters
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `align` | 横方向位置 | `left` `center` `right` | `align:center` | layoutなしでは text-align/auto margin layoutありでは主軸/交差軸align |
-| `valign` | scope内縦方向位置 | `top` `center` `bottom` `stretch` | `valign:top` | `layout:row` では cross axis `layout:column` では main axis |
-| `page_valign` | 用紙本文領域内でblockを上/中央/下へ寄せる | `top` `center` `bottom` | `page_valign:bottom` | 用紙preview/A4 pagination向け |
-| `layout` | scope内要素並び | `row` `column` | `layout:row` | scope専用 |
-| `gap` | scope内間隔 | length | `gap:8mm` | `layout` 未指定でも scope wrapper発生 |
-| `wrap` | 横並び折返し | boolean | `wrap:true` | 主に `layout:row` |
-
-### Align Mapping
-
-| 条件 | `align` | `valign` |
-| --- | --- | --- |
-| no layout | `text-align` + 必要時 auto margin | なし |
-| `layout:row` | `justify-content` | `align-items` |
-| `layout:column` | `align-items` | `justify-content` |
-
-## Size/Image/Box Parameters
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `w` | 幅 | length/special | `w:80mm` `w:fit` | alias `width` |
-| `h` | 高さ | length/special | `h:45mm` `h:page_fit` | alias `height` |
-| `pos` | 画像のobject位置 | enum | `pos:top_left` | `_` はspaceへ変換 |
-| `border_size` | 枠線太さ | length | `border_size:2px` | 指定時 `border_style` 省略なら `solid` |
-| `border_color` | 枠線色 | color | `border_color:#c00` | CSS関数不可 |
-| `border_style` | 枠線種類 | enum | `border_style:dashed` |  |
-| `radius` | 角丸 | length | `radius:4px` |  |
-| `bg` | 背景色 | color | `bg:#fff0f0` | alias `background` |
-| `background` | 背景色 | color | `background:#eef` | `bg` と同義 後勝ち |
-| `opacity` | 透明度 | `0`-`1` | `opacity:0.8` | 範囲外無視 |
-| `rotate` | 回転 | number/angle | `rotate:-10` `rotate:0.02turn` | numberはdeg扱い |
-| `shadow` | 影 | preset/box-shadow | `shadow:sm` | 詳細下表 |
-| `margin` | 外側余白 | 1-4 length | `margin:2mm` | `page_fit` 使用時は `margin:0` 優先 |
-| `padding` | 内側余白 | 1-4 length | `padding:2mm 4mm` | `auto`不可 |
-
-### Shadow
-
-| 値 | 出力 |
-| --- | --- |
-| `true` `md` | `0 2px 8px #0003` |
-| `sm` | `0 1px 3px #0002` |
-| `lg` | `0 4px 16px #0004` |
-| `false` `none` | `none` |
-| custom | 2-6 parts box-shadow `0 2px 8px #0003` |
-
-### Special Size
-
-| 値 | image挙動 | text/block挙動 |
-| --- | --- | --- |
-| `fit` | `fit-content` | `fit-content` |
-| `page_fit` | page本文領域へ拡張 `display:block` `margin:0` | page本文領域へ拡張 |
-| `page_fit_contain` | max幅/高 + `object-fit:contain` | max幅/高 |
-
-## Mermaid Parameters
-
-| 対象 | 使用可能param | 例 | 注意 |
-| --- | --- | --- | --- |
-| Mermaid code block | `w` `h` `pos` `align` `valign` `page_valign` | `w:120mm pos:top_right align:center` | `w`/`h`/`pos` は縦横比を維持して生成SVGへ適用 |
-| Mermaid code block | `margin` `padding` | `padding:2mm` | 生成SVGへ適用 |
-| Mermaid code block | `border_size` `border_color` `border_style` `radius` | `border_size:1px radius:4px` | 生成SVGへ適用 枠線style省略時 `solid` |
-| Mermaid code block | `bg` `background` `opacity` `rotate` `shadow` | `bg:#fff shadow:sm` | 生成SVGへ適用 Mermaid SVG内部themeは変更しない |
-
-- 構文: 直前 `<!-- kmark ... -->` scope `<!-- kmark { ... -->` define/use を使用
-- 画像param使用時: Mermaid標準wrapperの枠 背景 paddingは透明化
-- `bg`/`background` と `mermaid_background` 併用時: `mermaid_background`優先
-- 画像param未使用時: Mermaid標準wrapper表示を維持
-- 対象外: `font_size` `color` `font_family` `line_height` `table_*` `video_*`
-- fence info: ` ```mermaid w:200 ` 形式は未対応
-
-````markdown
-<!-- kmark w:120mm h:70mm pos:top_right align:center radius:3mm shadow:sm -->
-```mermaid
-flowchart TD
-  A --> B
-```
-````
-
-## Video Parameters
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `video_autoplay` | 自動再生 | boolean | `video_autoplay:true` | 通常 `video_muted:true` 併用 |
-| `video_muted` | 初期mute | boolean | `video_muted:true` |  |
-| `video_loop` | loop再生 | boolean | `video_loop:true` |  |
-| `video_poster` | poster画像 | path/URL | `video_poster:./thumb.png` | unsafe scheme無視 |
-| `video_poster_time` | 動画内サムネイル位置 | seconds/time | `video_poster_time:5s` | `video_poster`指定時は画像優先 |
-
-- 対象記法: `![]()`
-- 動画判定: extension `.mp4` `.webm` `.ogg` `.mov` `.m4v`
-- 判定除外: query/hash
-- 大小文字: 不問
-- 常時有効: `controls` fullscreen
-- time形式: `5` `5s` `01:23` `01:02:03.5`
-- 未登録: `video_controls` `video_fullscreen` `video_preload` `controls` `fullscreen` `preload`
-
-## 3D Model Parameters
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `3d_turn_table` | model本体を常時回転 | boolean | `3d_turn_table:true` | cameraではなくmodelを回転 |
-| `3d_turn_table_speed` | 回転速度 | number | `3d_turn_table_speed:0.5` | rad/s 未指定時 `0.5` |
-| `3d_turn_table_axis` | 回転軸 | `x` `y` `z` `-x` `-y` `-z` | `3d_turn_table_axis:z` | 未指定時 `z` |
-
-- 対象記法: `![]()`
-- 3D判定: extension `.glb` `.gltf` `.obj` `.stl` `.fbx`
-- 操作: modelをつかむと回転停止 画角resetで回転再開
-
-## Text Parameters
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `color` | 文字色 | color | `color:#c00` |  |
-| `font_size` | 対象block文字size | length | `font_size:12pt` | page全体ではなくblock装飾 |
-| `font_weight` | 太さ | keyword/100-900 | `font_weight:700` |  |
-| `font_family` | font family | string | `font_family:"Yu Gothic"` | 空白時quote |
-| `font_style` | style | `normal` `italic` `oblique` | `font_style:italic` |  |
-| `letter_spacing` | 字間 | length | `letter_spacing:0.08em` |  |
-| `line_height` | 行高 | `normal` number length | `line_height:1.2` | tableにも有効 |
-
-## Table Parameters
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `table_cell_padding` | cell余白一括 | 1値/2値 | `table_cell_padding:0.3mm 1mm` | 1値=上下左右 2値=上下/左右 |
-| `table_cell_padding_x` | cell左右余白 | length | `table_cell_padding_x:1mm` |  |
-| `table_cell_padding_y` | cell上下余白 | length | `table_cell_padding_y:0.3mm` |  |
-| `table_fit` | 幅超過時調整 | `auto` `off` `shrink` | `table_fit:shrink` | frontendで実測調整 |
-| `table_layout` | 列幅計算 | `auto` `fixed` | `table_layout:fixed` | CSS `table-layout` |
-
-### table_fit
-
-| 値 | 動作 |
-| --- | --- |
-| `auto` | overflow時 padding縮小 -> font縮小 |
-| `shrink` | 最小paddingから開始 -> font縮小 |
-| `off` | 自動調整なし |
-
-## Page Parameters
-
-### Page Defaults
-
-| 項目 | Default |
-| --- | --- |
-| size | `A4 portrait` |
-| width/height | `210mm` / `297mm` |
-| margin | top `16mm` right `16mm` bottom `18mm` left `16mm` |
-| page font size | `10.5pt` |
-| page font family | `BIZ UDPGothic` |
-| heading font family | inherit |
-
-### Page Size
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `page_size` | 用紙preset | `A3` `A4` `A5` `B4` `B5` `Letter` `Legal` `custom` | `page_size:A4` | 大小文字無視 |
-| `orientation` | 向き | `portrait` `landscape` | `orientation:landscape` | alias `page_orientation` |
-| `page_width` | custom幅 | physical length | `page_width:210mm` | `page_height` と両方必要 |
-| `page_height` | custom高 | physical length | `page_height:297mm` | `page_width` と両方必要 |
-
-### Preset寸法
-
-| page_size | portrait |
-| --- | --- |
-| `A3` | `297mm x 420mm` |
-| `A4` | `210mm x 297mm` |
-| `A5` | `148mm x 210mm` |
-| `B4` | `250mm x 353mm` |
-| `B5` | `176mm x 250mm` |
-| `Letter` | `8.5in x 11in` |
-| `Legal` | `8.5in x 14in` |
-| `custom` | default A4 unless `page_width` + `page_height` |
-
-### Page Font/Margin
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `page_font_size` | 用紙全体基準font size | physical length | `page_font_size:11pt` | `font_size` とは別 |
-| `page_font_family` | 本文font | string | `page_font_family:"Yu Gothic"` |  |
-| `page_heading_font_family` | 見出しfont | string | `page_heading_font_family:"Noto Serif JP"` | 空なら本文font継承 |
-| `page_margin` | 4辺余白 | physical length | `page_margin:12mm` | 個別指定が後で上書き |
-| `page_margin_top` | 上余白 | physical length | `page_margin_top:10mm` |  |
-| `page_margin_right` | 右余白 | physical length | `page_margin_right:10mm` |  |
-| `page_margin_bottom` | 下余白 | physical length | `page_margin_bottom:12mm` |  |
-| `page_margin_left` | 左余白 | physical length | `page_margin_left:10mm` |  |
-
-### Page Header/Footer
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `page_header` | header表示ON/OFF | boolean | `page_header:false` | falseでslot消去 |
-| `page_header_left` | header左 | string | `page_header_left:"左"` | 指定時header有効 |
-| `page_header_center` | header中央 | string | `page_header_center:"社外秘"` | 指定時header有効 |
-| `page_header_right` | header右 | string | `page_header_right:"右"` | 指定時header有効 |
-| `page_header_opacity` | header透明度 | number | `page_header_opacity:0.6` | `0`-`1` |
-| `page_header_offset` | page上端から距離 | physical length | `page_header_offset:6mm` |  |
-| `page_header_border_size` | header枠線太さ | length | `page_header_border_size:1px` | style省略時solid |
-| `page_header_border_color` | header枠線色 | color | `page_header_border_color:#999` |  |
-| `page_header_border_style` | header枠線種類 | enum | `page_header_border_style:dashed` | `solid` `dashed` `dotted` `double` `none` |
-| `page_header_font_size` | header文字size | length | `page_header_font_size:9pt` |  |
-| `page_header_font_family` | header font | string | `page_header_font_family:"Yu Gothic"` |  |
-| `page_header_font_color` | header文字色 | color | `page_header_font_color:#333` |  |
-| `page_header_padding` | header文字枠内側余白 | 1-4 length | `page_header_padding:0.2em 0.6em` | 未指定時 border指定ならdefault padding |
-| `page_footer` | footer表示ON/OFF | boolean | `page_footer:false` | falseでslot消去 |
-| `page_footer_left` | footer左 | string | `page_footer_left:"左"` | 指定時footer有効 |
-| `page_footer_center` | footer中央 | string | `page_footer_center:"中央"` | 指定時footer有効 |
-| `page_footer_right` | footer右 | string | `page_footer_right:"関係者外秘"` | 指定時footer有効 |
-| `page_footer_opacity` | footer透明度 | number | `page_footer_opacity:0.6` | `0`-`1` |
-| `page_footer_offset` | page下端から距離 | physical length | `page_footer_offset:6mm` |  |
-| `page_footer_border_size` | footer枠線太さ | length | `page_footer_border_size:1px` | style省略時solid |
-| `page_footer_border_color` | footer枠線色 | color | `page_footer_border_color:#999` |  |
-| `page_footer_border_style` | footer枠線種類 | enum | `page_footer_border_style:dashed` | `solid` `dashed` `dotted` `double` `none` |
-| `page_footer_font_size` | footer文字size | length | `page_footer_font_size:9pt` |  |
-| `page_footer_font_family` | footer font | string | `page_footer_font_family:"Yu Gothic"` |  |
-| `page_footer_font_color` | footer文字色 | color | `page_footer_font_color:#333` |  |
-| `page_footer_padding` | footer文字枠内側余白 | 1-4 length | `page_footer_padding:0.2em 0.6em` | 未指定時 border指定ならdefault padding |
-
-## Page Number Parameters
-
-### Page Number Defaults
-
-| 項目 | Default |
-| --- | --- |
-| position | `none` |
-| format | `{page}` |
-| start | `1` |
-| reset | `false` |
-| count | `true` |
-| visible | `true` |
-| style | `decimal` |
-| font_size | `10pt` |
-| color | `#666` |
-| margin_top/bottom | `8mm` |
-| margin_left/right | `12mm` |
-
-### Page Number Control
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `page_number` | 表示位置/表示ON/OFF | enum | `page_number:bottom-center` | `show` は位置未指定なら bottom-center |
-| `page_number_format` | 表示format | string | `page_number_format:"{page} / {total}"` | 空文字無効 |
-| `page_number_start` | 開始番号 | positive integer | `page_number_start:3` | 0無効 |
-| `page_number_reset` | 番号group reset | boolean | `page_number_reset:true` | scope開始segmentのみ有効 |
-| `page_number_count` | 番号count対象 | boolean | `page_number_count:false` | falseなら表示番号は進まない |
-| `page_number_visible` | 表示のみON/OFF | boolean | `page_number_visible:false` | position等は維持 |
-| `page_number_style` | 数字style | enum | `page_number_style:lower-roman` | page/total両方へ適用 |
-| `page_number_font_size` | page番号font size | physical length | `page_number_font_size:9pt` | `page_font_size` とは別 |
-| `page_number_color` | page番号色 | color | `page_number_color:#666` | quote可 |
-| `page_number_margin_top` | 上配置距離 | physical length | `page_number_margin_top:8mm` | top系positionで使用 |
-| `page_number_margin_bottom` | 下配置距離 | physical length | `page_number_margin_bottom:8mm` | bottom系positionで使用 |
-| `page_number_margin_left` | 左配置距離 | physical length | `page_number_margin_left:12mm` | left系positionで使用 |
-| `page_number_margin_right` | 右配置距離 | physical length | `page_number_margin_right:12mm` | right系positionで使用 |
-
-### Page Number Format Placeholders
-
-| Placeholder | 意味 |
-| --- | --- |
-| `{page}` | 現在group内page番号 style適用 |
-| `{total}` | 現在group内count対象page総数 style適用 |
-| `{abs_page}` | 文書内絶対page番号 decimal |
-| `{abs_total}` | 文書内絶対総page数 decimal |
-
-### Page Number Position
-
-| 値 | 表示 |
-| --- | --- |
-| `none` | 非表示 position none |
-| `show` | 表示ON position未設定なら `bottom-center` |
-| `hide` | 表示OFF position維持 |
-| `top-left` | 上左 |
-| `top-center` | 上中央 |
-| `top-right` | 上右 |
-| `bottom-left` | 下左 |
-| `bottom-center` | 下中央 |
-| `bottom-right` | 下右 |
-
-## TOC Parameters
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `toc` | 目次生成 | boolean | `toc:true` | `true` のみ生成 |
-| `toc_depth` | 最大heading depth | `1`-`6` | `toc_depth:3` | default `6` |
-| `toc_min_depth` | 最小heading depth | `1`-`6` | `toc_min_depth:2` | default `1` |
-| `toc_title` | 目次title | string | `toc_title:"Contents"` | `""` で非表示 |
-| `toc_ordered` | ordered list | boolean | `toc_ordered:true` | default false |
-| `toc_links` | heading link | boolean | `toc_links:false` | default true |
-
-### TOC挙動
-
-- 対象: TOC directive より後の heading
-- page break跨ぎ: 対象
-- explicit heading id: `{#manual}` を優先
-- generated heading id: 目次の有無に関係なく見出し名から自動生成。TOCは同じIDを参照
-- heading_number有効時: 目次labelへ同一番号を表示
-- 用紙preview: heading実pageから page番号列を補完
-
-## Preset Parameters
-
-| Parameter | 使用者視点 | 値 | 例 | 注意 |
-| --- | --- | --- | --- | --- |
-| `define` | parameter set保存 | identifier | `define:thumb` | 前行からの連続parameterも保存対象 |
-| `use` | 保存set適用 | identifier | `use:thumb` | 未定義なら無視 |
-
-### 優先順位
-
-| 低 -> 高 | Layer |
-| --- | --- |
-| 1 | 外側scopeのpreset |
-| 2 | 内側scope/単発のpreset |
-| 3 | 外側scopeの直接指定 |
-| 4 | 内側scope/単発の直接指定 |
-
-### Preset例
+行の先頭に `<!-- kmark キー:値 -->` と書くと直後のブロックに適用される。`kmark` は `k` と省略できる。ツールバーも同じコメントを編集する。
 
 ```markdown
-<!-- kmark define:photo w:60mm radius:2mm shadow:sm -->
+<!-- kmark { font_family:"Yu Gothic" color:#193e68 -->
+# 仕様書
 
-<!-- kmark { use:photo layout:row gap:6mm -->
+これは<!-- k { font_weight:bold text_background:#fff2c4 -->重要<!-- } -->な条件。
+
+<!-- kmark block_align:center width:70mm -->
+![寸法図](part.png)
+<!-- kmark } -->
+```
+
+## 指定方法と競合
+
+- **文字**　開始と終了のコメントで本文の一部を囲む。`ruby` はこの範囲だけに指定できる。
+- **単発**　直後の1ブロックに適用。コメントを続けると結合し、空行で失効する。対象外のキーが後続の別ブロックへ移動することはない。
+- **範囲**　開始行 `<!-- kmark { ... -->` と終了行 `<!-- kmark } -->` で囲む。入れ子にでき、外側の指定は内側を抜けると復帰する。開始行の末尾に `}` を書いても閉じない。
+- **定義**　`define` で再利用できる項目。`use` は同じ文書の前方で定義した書式を参照する。定義は改ページ後も有効。
+- **用紙**　単独指定はその位置以降、範囲指定はその範囲内の用紙に適用。自動改ページで書式は変わらない。書式だけの範囲は改ページを生じさせない。
+- **優先順**　同一キーは最後の有効な指定が優先。対象に近い階層から解決し、同じ階層では直接指定が `use` より優先する。
+- **解除**　ボタンのオフは明示的な無効化。直接指定を削除すると、範囲・スタイル・Markdownによる書式に戻る。
+- **見出しリンク**　目次の有無にかかわらず見出しにIDが付く。同じ見出しが続く場合は、2つ目から末尾に `-1`、`-2` と連番が付く。
+
+コード内、通常の複数行コメント内の記述は処理しない。無効値・未知のキーは描画に使わない。コメント内に `-->` を含めない。
+
+## グループ記法
+
+正規名の `_` で区切った共通部分を括弧の外に出せる。たとえば `font(size:12pt weight:bold)` は `font_size:12pt font_weight:bold` と同じ指定。グループ内でもキーを `_` でつないだまま書ける。
+
+| 書き方 | 展開後の正規名と値 |
+| --- | --- |
+| `page(header(font(size:10pt)))` | `page_header_font_size:10pt` |
+| `page(header_font_size:10pt)` | `page_header_font_size:10pt` |
+| `page(margin:15mm(top:10mm bottom:20mm))` | `page_margin:15mm page_margin_top:10mm page_margin_bottom:20mm` |
+| `layout:row(align:center valign:top)` | `layout:row layout_align:center layout_valign:top` |
+| `table(cell(padding:1mm(x:2mm)))` | `table_cell_padding:1mm table_cell_padding_x:2mm` |
+| `3d(camera(position:1,2,3 target:0,0,0))` | `3d_camera_position:1,2,3 3d_camera_target:0,0,0` |
+
+- 括弧だけの `page(header(left:"見出し"))` は子項目だけを指定する。親にも値を指定する場合は `page(header:true(left:"見出し"))` と書く。親に値を持てるのはその名前自体が公開項目のときだけ。
+- 括弧はキーの共通部分をまとめる。本文を囲む範囲は `{` と `}` で指定する。ツールバーの分類名がそのまま入力できるとは限らない。たとえば 3D モデルの接頭辞は `3d`。
+- 展開後のキーごとに値・対象・優先順位を判定する。`font_size:10pt font(size:12pt)` は重複し、最後の有効値 `12pt` が使われる。
+- 括弧内には正規名の残りを書く。たとえば用紙の向きは `page(direction:horizontal)` と指定する。旧名 `orientation` は括弧内で使えない。未知のグループや閉じ括弧が不足したグループは描画時に無視される。
+- 複数行に分ける場合は `<!--` と同じ行に `kmark` または `k` を書く。`//` から行末、`/*` から `*/` までの指定は無効になる。[複数行の入力例と操作](kmark-user-manual.md#複数行とグループ記法) を参照。
+
+## 値の規則
+
+| 種類 | 形式と例 |
+| --- | --- |
+| 長さ | `px` `%` `em` `rem` `vw` `vh` `vmin` `vmax` `mm` `cm` `in` `pt` `pc` の付いた非負値。単位のない整数は px |
+| 物理長 | `px` `mm` `cm` `in` `pt` `pc` の付いた非負値。`page_margin:12mm` |
+| 寸法 | 長さ、`auto`、内容に合わせる `fit`、用紙の残り領域を使う `page_fit`、縦横比を保って収める `page_fit_contain` |
+| 余白 | 1値で全辺、2値で上下・左右、3値で上・左右・下、4値で上・右・下・左。表セルは2値まで |
+| 色 | 3・4・6・8桁の16進数、CSSの色名、`transparent`、`currentColor`、数値の `rgb()`・`rgba()`、変数名のみの `var(--name)` |
+| 角度 | 数値のみなら度数。`deg` `rad` `turn` も指定可 |
+| 影 | `none` `false` で解除。`sm` `md` `lg` の3段階。`true` は `md`。`shadow:0 2px 8px #0003` も可 |
+| 文字列 | 空白やコロンを含む場合は `"Yu Gothic"` のように引用符で囲む。`toc_title:""` は目次タイトルを非表示 |
+| 識別子 | 半角英数字、`_`、`-`。例 `define:photo_large` |
+| 動画の時刻 | `5s` `01:23.5` `01:02:03`。画像指定 `video_poster` があれば画像優先 |
+| 数値 | 有限数。補完される候補は入力例。たとえば `3d_fov:42` も有効 |
+
+## 旧記法からの移行
+
+旧文書を開くだけでは本文を書き換えない。**詳細 → 文書の旧記法を変換** で識別できる箇所を更新し、プレビューを確認して保存する。変換はまとめて元に戻せる。複数の解釈が可能な箇所は直接編集する。
+
+| 旧表記 | 新しい指定 |
+| --- | --- |
+| `w` / `h` | `width` / `height` |
+| `pos` | `object_position` |
+| `bg` / `background` | ブロックでは `block_background`、文字範囲では `text_background` |
+| `background_color` | `text_background` |
+| `3d_bg` | `3d_background` |
+| `orientation` / `page_orientation` | `page_direction`。`portrait` は `vertical`、`landscape` は `horizontal` |
+| `align` | 文字揃えは `text_align`、要素の位置は `block_align`、並べた子要素の配置は `layout_align` |
+| レイアウト内の `valign` | 子要素は `layout_valign`。用紙内の位置は `page_valign` |
+
+旧 `align` の移行先は、単発の本文・見出しでは `text_align`、表・画像・動画・3D・図では `block_align`、範囲の開始行では `layout_align`。定義内の `align` は参照先で意味が変わるため残る。使い道に応じて上記の正規名を選ぶ。[配置の指定例](kmark-user-manual.md#段落と文字の位置を別々に指定する) を参照。
+
+旧キー `3d_poster` と `3d_shadow` には描画機能がない。公開項目から除外し、入力時は警告する。文字色や下線だけの指定では段落幅は変わらない。内容幅に合わせる場合は `width:fit` を指定する。
+
+## 全項目
+
+先頭列の上段は正規名。下段がある項目はグループ記法でも指定できる。`値` は許容値に置き換える。既存の正規名を括弧付きの表記へ変換する必要はない。
+
+「表示」は通常・用紙プレビュー、「印刷」は該当する表示モードからの印刷。用紙専用項目は用紙表示と用紙印刷に反映する。既定値の「—」は対象や継承元によって決まる項目、または指定がなければ動作しない項目。
+
+<!-- generated-parameters -->
+
+定義バージョン 23　公開パラメータ 147 件　グループ 56 件
+
+### 文字
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `color` | 文字色 | 色 | — | 単発・範囲・定義・文字 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `text_background`<br>`text(background:値)` | 文字の背景色 | 色 | — | 単発・範囲・定義・文字 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `font_weight`<br>`font(weight:値)` | 文字の太さ | `normal` `bold` `bolder` `lighter` `100` `200` `300` `400` `500` `600` `700` `800` `900` | — | 単発・範囲・定義・文字 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `font_family`<br>`font(family:値)` | フォント | フォント名 | — | 単発・範囲・定義・文字 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `font_style`<br>`font(style:値)` | 字体 | `normal` `italic` `oblique` | — | 単発・範囲・定義・文字 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `underline` | 下線 | `true` / `false` | `false` | 単発・範囲・定義・文字 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `strike` | 取り消し線 | `true` / `false` | `false` | 単発・範囲・定義・文字 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `ruby` | ルビ | 読み仮名 | — | 文字・定義 → 本文 | 表示・印刷 | — |
+| `letter_spacing`<br>`letter(spacing:値)` | 文字間隔 | 長さ | — | 単発・範囲・定義・文字 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `font_size`<br>`font(size:値)` | 文字サイズ | 長さ | — | 単発・範囲・定義・文字 → 本文・見出し・表・目次 | 表示・印刷 | — |
+
+### 段落・枠・寸法
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `text_align`<br>`text(align:値)` | 文字揃え | `left` `center` `right` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `block_align`<br>`block(align:値)` | ブロックの配置 | `left` `center` `right` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `valign` | ブロック内の縦揃え | `top` `center` `bottom` `stretch` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | ブロック内に高さの余裕がある場合に有効 |
+| `page_valign`<br>`page(valign:値)` | 用紙内の縦配置 | `top` `center` `bottom` | — | 単発・範囲・定義 → 全ブロック | 用紙表示・印刷 | 現在の用紙の本文領域内で配置 |
+| `width` | 幅 | 寸法 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `height` | 高さ | 寸法 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `border_size`<br>`border(size:値)` | 枠線の太さ | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `border_color`<br>`border(color:値)` | 枠線の色 | 色 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `border_style`<br>`border(style:値)` | 枠線の種類 | `solid` `dashed` `dotted` `double` `none` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `radius` | 角の丸み | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `block_background`<br>`block(background:値)` | ブロックの背景色 | 色 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `opacity` | 不透明度 | 数値 0〜1 | `1` | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `rotate` | 回転角 | 角度 | `0` | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `shadow` | 影 | 影 | `none` | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `margin` | 外側の余白 | 長さまたは `auto` を1〜4個 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `padding` | 内側の余白 | 長さを1〜4個 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `line_height`<br>`line(height:値)` | 行間 | `normal`・倍率・長さ | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
+
+### レイアウト
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `layout_align`<br>`layout(align:値)` | 横方向の配置 | `left` `center` `right` | — | 範囲・定義 | 表示・印刷 | — |
+| `layout_valign`<br>`layout(valign:値)` | 縦方向の配置 | `top` `center` `bottom` `stretch` | — | 範囲・定義 | 表示・印刷 | — |
+| `layout` | 並べ方 | `row` `column` | — | 範囲・定義 | 表示・印刷 | スコープ全体に適用 |
+| `gap` | 要素間の余白 | 長さ | — | 範囲・定義 | 表示・印刷 | スコープ内の要素間隔 |
+| `wrap` | 折り返し | `true` / `false` | `false` | 範囲・定義 | 表示・印刷 | レイアウトの折り返し |
+
+### 見出し番号
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `heading_number`<br>`heading(number:値)` | 見出し番号 | `true` / `false` | `false` | 単発・範囲 → 見出し | 表示・印刷 | — |
+| `heading_number_from`<br>`heading(number(from:値))` | 番号を付ける開始レベル | 整数 1〜6 | `1` | 単発・範囲 → 見出し | 表示・印刷 | — |
+| `heading_number_depth`<br>`heading(number(depth:値))` | 番号を付ける階層数 | 整数 1〜6 | `3` | 単発・範囲 → 見出し | 表示・印刷 | — |
+| `heading_number_pattern`<br>`heading(number(pattern:値))` | 番号形式 | `dot` `dot_trailing` `hyphen` `chapter` | `dot` | 単発・範囲 → 見出し | 表示・印刷 | — |
+
+### 目次
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `toc` | 目次の挿入 | `true` / `false` | `false` | 単発 → 目次 | 表示・印刷 | 指定位置より後の見出しが対象 |
+| `toc_depth`<br>`toc(depth:値)` | 最終見出しレベル | 整数 1〜6 | `6` | 単発 → 目次 | 表示・印刷 | toc_min_depth 以上 |
+| `toc_min_depth`<br>`toc(min(depth:値))` | 開始見出しレベル | 整数 1〜6 | `1` | 単発 → 目次 | 表示・印刷 | toc_depth 以下 |
+| `toc_title`<br>`toc(title:値)` | 目次のタイトル | 文字列（空も可） | `目次` | 単発 → 目次 | 表示・印刷 | 空文字でタイトルを非表示 |
+| `toc_ordered`<br>`toc(ordered:値)` | 番号付きリスト | `true` / `false` | `false` | 単発 → 目次 | 表示・印刷 | — |
+| `toc_links`<br>`toc(links:値)` | 見出しへのリンク | `true` / `false` | `true` | 単発 → 目次 | 表示・印刷 | — |
+
+### 表
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `table_cell_padding`<br>`table(cell(padding:値))` | セルの余白 | 長さを1〜2個 | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
+| `table_cell_padding_x`<br>`table(cell(padding(x:値)))` | セルの左右余白 | 長さ | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
+| `table_cell_padding_y`<br>`table(cell(padding(y:値)))` | セルの上下余白 | 長さ | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
+| `table_fit`<br>`table(fit:値)` | 表の自動縮小 | `auto` `off` `shrink` | `auto` | 単発・範囲・定義 → 表 | 表示・印刷 | — |
+| `table_layout`<br>`table(layout:値)` | 列幅の計算 | `auto` `fixed` | `auto` | 単発・範囲・定義 → 表 | 表示・印刷 | — |
+
+### 画像
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `object_position`<br>`object(position:値)` | 画像内の位置 | `center` `top` `bottom` `left` `right` `top_left` `top_right` `bottom_left` `bottom_right` | — | 単発・範囲・定義 → 画像・動画 | 表示・印刷 | — |
+
+### 動画
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `video_autoplay`<br>`video(autoplay:値)` | 自動再生 | `true` / `false` | `false` | 単発・範囲・定義 → 動画 | 表示 | ブラウザによってはミュートが必要 |
+| `video_muted`<br>`video(muted:値)` | ミュート | `true` / `false` | `false` | 単発・範囲・定義 → 動画 | 表示 | — |
+| `video_loop`<br>`video(loop:値)` | 繰り返し再生 | `true` / `false` | `false` | 単発・範囲・定義 → 動画 | 表示 | — |
+| `video_poster`<br>`video(poster:値)` | ポスター画像 | 画像パス | — | 単発・範囲・定義 → 動画 | 表示・印刷 | — |
+| `video_poster_time`<br>`video(poster(time:値))` | ポスターの再生位置 | 秒数または時刻 | — | 単発・範囲・定義 → 動画 | 表示・印刷 | video_poster の指定が優先 |
+
+### 3D モデル
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `3d_view`<br>`3d(view:値)` | 視点 | `front` `back` `left` `right` `top` `bottom` `iso` | `iso` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_projection`<br>`3d(projection:値)` | 投影方式 | `perspective` `orthographic` | `perspective` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_fov`<br>`3d(fov:値)` | 視野角 | 数値 25〜60 | `45` | 単発・範囲・定義 → 3D | 表示・印刷 | 透視投影で有効 |
+| `3d_camera_yaw`<br>`3d(camera(yaw:値))` | カメラの水平角 | 数値 | — | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_camera_pitch`<br>`3d(camera(pitch:値))` | カメラの上下角 | 数値 | — | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_camera_distance`<br>`3d(camera(distance:値))` | カメラの距離 | 数値 > 0 | — | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_camera_position`<br>`3d(camera(position:値))` | カメラの位置 | `x,y,z` | — | 単発・範囲・定義 → 3D | 表示・印刷 | 方向、角度、距離より優先 |
+| `3d_camera_target`<br>`3d(camera(target:値))` | カメラの注視点 | `x,y,z` | `0,0,0` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_camera_zoom`<br>`3d(camera(zoom:値))` | カメラの倍率 | 数値 > 0 | `1` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_light_preset`<br>`3d(light(preset:値))` | 照明 | `default` `studio` `flat` `product` `none` | `default` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_controls`<br>`3d(controls:値)` | 操作を許可 | `true` / `false` | `true` | 単発・範囲・定義 → 3D | 表示 | — |
+| `3d_rotate`<br>`3d(rotate:値)` | 回転を許可 | `true` / `false` | `true` | 単発・範囲・定義 → 3D | 表示 | — |
+| `3d_zoom`<br>`3d(zoom:値)` | 拡大・縮小を許可 | `true` / `false` | `true` | 単発・範囲・定義 → 3D | 表示 | — |
+| `3d_pan`<br>`3d(pan:値)` | 平行移動を許可 | `true` / `false` | `true` | 単発・範囲・定義 → 3D | 表示 | — |
+| `3d_auto_rotate_speed`<br>`3d(auto(rotate(speed:値)))` | カメラの自動回転速度 | 数値 > 0 | `1` | 単発・範囲・定義 → 3D | 表示・印刷 | 3d_auto_rotate が true のとき有効 |
+| `3d_grid`<br>`3d(grid:値)` | グリッドを表示 | `true` / `false` | `false` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_axes`<br>`3d(axes:値)` | 座標軸を表示 | `true` / `false` | `false` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_auto_rotate`<br>`3d(auto(rotate:値))` | カメラの自動回転 | `true` / `false` | `false` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_turn_table`<br>`3d(turn(table:値))` | モデルの自動回転 | `true` / `false` | `false` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_turn_table_speed`<br>`3d(turn(table(speed:値)))` | モデルの回転速度 | 数値 > 0 | `0.5` | 単発・範囲・定義 → 3D | 表示・印刷 | 3d_turn_table が true のとき有効 |
+| `3d_turn_table_axis`<br>`3d(turn(table(axis:値)))` | モデルの回転軸 | `z` `x` `y` `-x` `-y` `-z` | `z` | 単発・範囲・定義 → 3D | 表示・印刷 | 3d_turn_table が true のとき有効 |
+| `3d_background`<br>`3d(background:値)` | 3D表示の背景色 | 色 `transparent` | `transparent` | 単発・範囲・定義 → 3D | 表示・印刷 | — |
+| `3d_loading`<br>`3d(loading:値)` | 読み込み方式 | `lazy` `eager` | `lazy` | 単発・範囲・定義 → 3D | 表示 | — |
+| `3d_convert`<br>`3d(convert:値)` | 変換方式 | `auto` `never` `force` | `auto` | 単発・範囲・定義 → 3D | 変換・表示・印刷 | GLB は変換不要。never で自動変換を停止 |
+| `3d_convert_force`<br>`3d(convert(force:値))` | 再変換を強制 | `true` / `false` | `false` | 単発・範囲・定義 → 3D | 変換・表示・印刷 | 3d_convert:never が優先 |
+| `3d_convert_scale`<br>`3d(convert(scale:値))` | 変換倍率 | 数値 > 0 | `1` | 単発・範囲・定義 → 3D | 変換・表示・印刷 | OBJ・STL のみ。正の有限な単精度数値 |
+| `3d_convert_up`<br>`3d(convert(up:値))` | 元データの上方向 | `z` `auto` `x` `y` `-x` `-y` `-z` | `z` | 単発・範囲・定義 → 3D | 変換・表示・印刷 | OBJ・STL のみ |
+| `3d_convert_center`<br>`3d(convert(center:値))` | 変換時に中央揃え | `true` / `false` | `true` | 単発・範囲・定義 → 3D | 変換・表示・印刷 | OBJ・STL のみ |
+
+### Mermaid
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mermaid_font_size`<br>`mermaid(font(size:値))` | 図の文字サイズ | 長さ | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_font_size`<br>`mermaid(gantt(font(size:値)))` | タスク・軸の文字サイズ | 長さ | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_section_font_size`<br>`mermaid(gantt(section(font(size:値))))` | 区分名の文字サイズ | 長さ | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_auto_bar_size`<br>`mermaid(gantt(auto(bar(size:値))))` | バーの高さを自動調整 | `true` / `false` | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_bar_height`<br>`mermaid(gantt(bar(height:値)))` | バーの高さ | 数値 > 0 または `auto` | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_bar_gap`<br>`mermaid(gantt(bar(gap:値)))` | バーの間隔 | 数値 ≥ 0 または `auto` | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_text_line_height`<br>`mermaid(gantt(text(line(height:値))))` | バー内の行間 | 数値 > 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_bar_padding_y`<br>`mermaid(gantt(bar(padding(y:値))))` | バー内の上下余白 | 数値 ≥ 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_min_bar_height`<br>`mermaid(gantt(min(bar(height:値))))` | バーの最小高さ | 数値 > 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_max_bar_height`<br>`mermaid(gantt(max(bar(height:値))))` | バーの最大高さ | 数値 > 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_theme`<br>`mermaid(theme:値)` | Mermaid のテーマ | 識別子 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | 半角英数字、ハイフン、下線の1〜64文字 |
+| `mermaid_background`<br>`mermaid(background:値)` | 図の背景色 | 色 `paper` `transparent` `none` | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | block_background より優先 |
+| `mermaid_init_merge`<br>`mermaid(init(merge:値))` | 初期設定の優先順位 | `merge` `replace` `user-first` `kmark-first` | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+
+### 用紙・印刷
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `page_size`<br>`page(size:値)` | 用紙サイズ | `A3` `A4` `A5` `B4` `B5` `Letter` `Legal` `16:9` `4:3` `1:1` `custom` | `A4` | 用紙・範囲 | 用紙表示・印刷 | custom は幅と高さを両方指定。比率指定は横向きが初期値 |
+| `page_direction`<br>`page(direction:値)` | 用紙の向き | `vertical` `horizontal` | `vertical` | 用紙・範囲 | 用紙表示・印刷 | vertical は縦、horizontal は横 |
+| `page_width`<br>`page(width:値)` | 用紙の幅 | 物理長 | — | 用紙・範囲 | 用紙表示・印刷 | page_height と組で指定 |
+| `page_height`<br>`page(height:値)` | 用紙の高さ | 物理長 | — | 用紙・範囲 | 用紙表示・印刷 | page_width と組で指定 |
+| `page_font_size`<br>`page(font(size:値))` | 本文の基準サイズ | 物理長 | `10.5pt` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_font_family`<br>`page(font(family:値))` | 本文フォント | フォント名 | `BIZ UDPGothic` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_heading_font_family`<br>`page(heading(font(family:値)))` | 見出しフォント | フォント名 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_margin`<br>`page(margin:値)` | 用紙の余白 | 物理長 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_margin_top`<br>`page(margin(top:値))` | 用紙の上余白 | 物理長 | `16mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_margin_right`<br>`page(margin(right:値))` | 用紙の右余白 | 物理長 | `16mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_margin_bottom`<br>`page(margin(bottom:値))` | 用紙の下余白 | 物理長 | `18mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_margin_left`<br>`page(margin(left:値))` | 用紙の左余白 | 物理長 | `16mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header`<br>`page(header:値)` | ヘッダーを表示 | `true` / `false` | `false` | 用紙・範囲 | 用紙表示・印刷 | false でヘッダーの文字列も解除 |
+| `page_header_left`<br>`page(header(left:値))` | ヘッダー・左 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_center`<br>`page(header(center:値))` | ヘッダー・中央 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_right`<br>`page(header(right:値))` | ヘッダー・右 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_opacity`<br>`page(header(opacity:値))` | ヘッダー・不透明度 | 数値 0〜1 | `1` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_offset`<br>`page(header(offset:値))` | ヘッダー・端からの距離 | 物理長 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_border_size`<br>`page(header(border(size:値)))` | ヘッダー・枠線の太さ | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_border_color`<br>`page(header(border(color:値)))` | ヘッダー・枠線の色 | 色 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_border_style`<br>`page(header(border(style:値)))` | ヘッダー・枠線の種類 | `solid` `dashed` `dotted` `double` `none` | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_font_size`<br>`page(header(font(size:値)))` | ヘッダー・文字サイズ | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_font_family`<br>`page(header(font(family:値)))` | ヘッダー・フォント | フォント名 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_font_color`<br>`page(header(font(color:値)))` | ヘッダー・文字色 | 色 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_padding`<br>`page(header(padding:値))` | ヘッダー・内側の余白 | 長さを1〜4個 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer`<br>`page(footer:値)` | フッターを表示 | `true` / `false` | `false` | 用紙・範囲 | 用紙表示・印刷 | false でフッターの文字列も解除 |
+| `page_footer_left`<br>`page(footer(left:値))` | フッター・左 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_center`<br>`page(footer(center:値))` | フッター・中央 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_right`<br>`page(footer(right:値))` | フッター・右 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_opacity`<br>`page(footer(opacity:値))` | フッター・不透明度 | 数値 0〜1 | `1` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_offset`<br>`page(footer(offset:値))` | フッター・端からの距離 | 物理長 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_border_size`<br>`page(footer(border(size:値)))` | フッター・枠線の太さ | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_border_color`<br>`page(footer(border(color:値)))` | フッター・枠線の色 | 色 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_border_style`<br>`page(footer(border(style:値)))` | フッター・枠線の種類 | `solid` `dashed` `dotted` `double` `none` | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_font_size`<br>`page(footer(font(size:値)))` | フッター・文字サイズ | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_font_family`<br>`page(footer(font(family:値)))` | フッター・フォント | フォント名 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_font_color`<br>`page(footer(font(color:値)))` | フッター・文字色 | 色 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_padding`<br>`page(footer(padding:値))` | フッター・内側の余白 | 長さを1〜4個 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number`<br>`page(number:値)` | ページ番号の配置 | `show` `hide` `none` `top-left` `top-center` `top-right` `bottom-left` `bottom-center` `bottom-right` | `none` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_format`<br>`page(number(format:値))` | ページ番号の書式 | 文字列 | `{page}` | 用紙・範囲 | 用紙表示・印刷 | {page} と {total} を使用可能。空文字不可 |
+| `page_number_start`<br>`page(number(start:値))` | 開始番号 | 整数 1〜4294967295 | `1` | 用紙・範囲 | 用紙表示・印刷 | 文書先頭または page_number_reset:true の区間で使用 |
+| `page_number_reset`<br>`page(number(reset:値))` | 番号を振り直す | `true` / `false` | `false` | 用紙・範囲 | 用紙表示・印刷 | 範囲の先頭で一度だけ適用 |
+| `page_number_count`<br>`page(number(count:値))` | ページ数に含める | `true` / `false` | `true` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_visible`<br>`page(number(visible:値))` | ページ番号を表示 | `true` / `false` | `true` | 用紙・範囲 | 用紙表示・印刷 | 位置を保ったまま表示を切替 |
+| `page_number_style`<br>`page(number(style:値))` | ページ番号の種類 | `decimal` `lower-roman` `upper-roman` `lower-alpha` `upper-alpha` | `decimal` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_font_size`<br>`page(number(font(size:値)))` | ページ番号の文字サイズ | 物理長 | `10pt` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_color`<br>`page(number(color:値))` | ページ番号の色 | 色 | `#666` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_margin_top`<br>`page(number(margin(top:値)))` | ページ番号の上余白 | 物理長 | `8mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_margin_bottom`<br>`page(number(margin(bottom:値)))` | ページ番号の下余白 | 物理長 | `8mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_margin_left`<br>`page(number(margin(left:値)))` | ページ番号の左余白 | 物理長 | `12mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_margin_right`<br>`page(number(margin(right:値)))` | ページ番号の右余白 | 物理長 | `12mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+
+### スタイル
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `define` | スタイルの定義 | 識別子 | — | 単発 | 定義・表示・印刷・変換 | 単独のコメントで定義。再定義は以後に適用 |
+| `use` | スタイルの適用 | 識別子 | — | 単発・範囲・文字・定義 | 定義・表示・印刷・変換 | 前方参照不可。直接指定が優先 |
+
+<!-- /generated-parameters -->
+
+## 操作例
+
+### 用紙・ページ番号
+
+```markdown
+<!-- kmark { page_size:A4 page_direction:horizontal page_margin:12mm page_number:bottom-right page_number_format:"{page} / {total}" -->
+# 横向き資料
+
+本文
+<!-- kmark } -->
+```
+
+- `page_number:show` は前の位置を維持し、未設定時は下中央に表示。`hide` は位置を残して非表示。`none` は位置を解除する。
+- `{page}` と `{total}` は番号グループ内の現在値と合計。`{abs_page}` と `{abs_total}` は文書全体の物理ページ番号と合計。
+- `page_number_margin_*` は用紙端から番号までの距離。本文の余白とは別に指定できる。
+- `page_header_left` などの文字列を設定すると該当部分が有効になる。`page_header:false` と `page_footer:false` はそれぞれの文字列を消す。
+- 目次は指定位置より後の見出しを対象にする。自動改ページ後のページ番号を表示し、`toc_links:false` でリンクのみ無効にする。
+
+### スタイルと画像
+
+```markdown
+<!-- kmark define:photo width:60mm radius:2mm shadow:sm -->
+
+<!-- kmark { use:photo layout:row layout_align:center gap:6mm -->
 ![A](a.png)
 ![B](b.png)
 <!-- kmark } -->
 ```
 
-## Page Scope例
+### 表の幅
 
 ```markdown
-<!-- kmark { page_size:A4 orientation:landscape page_margin:12mm page_font_size:9pt page_number:bottom-right page_number_format:"{page}/{total}" -->
-# 横向き資料
-<!-- kmark } -->
-```
-
-## Table Compact例
-
-```markdown
-<!-- kmark table_cell_padding_x:1mm table_cell_padding_y:0.3mm line_height:1.05 font_size:8.5pt table_fit:shrink table_layout:fixed -->
+<!-- kmark table_cell_padding:0.3mm 1mm line_height:1.05 font_size:8.5pt table_fit:shrink table_layout:fixed -->
 | No | Name | Note |
 | ---: | --- | --- |
 | 1 | COM | common |
 ```
 
-## Image Fit例
+`table_fit:auto` は幅を超えた場合だけ余白、文字の順に縮める。`shrink` は最小余白から始める。`off` は指定値を保持する。
 
-```markdown
-<!-- kmark w:page_fit_contain h:page_fit_contain align:center -->
-![大きい画像](large.png)
+### 図と3Dモデル
+
+````markdown
+<!-- kmark width:120mm block_align:center mermaid_theme:kmark_clean mermaid_background:paper -->
+```mermaid
+flowchart TD
+  A --> B
 ```
 
-## Invalid例
+<!-- kmark 3d_projection:perspective 3d_fov:42 3d_grid:true -->
+![部品](part.glb)
+````
 
-| 入力 | 結果 |
-| --- | --- |
-| `w:abc` | 無視 |
-| `border_color:url(javascript:alert(1))` | 無視 |
-| `opacity:2` | 無視 |
-| `font_weight:950` | 無視 |
-| `page_number_start:0` | 無視 |
-| `table_cell_padding:1mm 2mm 3mm` | 無視 |
-| `text:社外秘` | legacy unknown 扱い 表示生成なし |
-| `stamp:社外秘` | legacy unknown 扱い 表示生成なし |
+- Mermaid・PlantUMLはコードフェンス直前で寸法や枠を指定。`mermaid_` 系は Mermaid 専用。
+- ブラウザでは変換済みの GLB を用意する。デスクトップ版はローカルの GLTF・OBJ・STL・FBX を変換可能。生成先は文書フォルダ内の `kmark-cache/models/`。
+- 同じ素材でも変換条件が異なると別の結果を使用。`3d_convert:never` を指定した参照は変換しない。

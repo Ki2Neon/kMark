@@ -1,270 +1,97 @@
 # kMark
 
-kMark はローカルの Markdown 文書を編集しながらプレビューできるエディター。デスクトップアプリ（Tauri）とブラウザ版を持つ。Markdown に `<!-- kmark ... -->` を書くと、装飾・図表・用紙・印刷の設定も文書に保存できる。
+[日本語](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-## 目次
+**Markdownで書いた作業メモを、図表入りの配布資料に。**
 
-- [使い始める](#使い始める)
-- [画面とファイル操作](#画面とファイル操作)
-- [Markdown と kmark 拡張](#markdown-と-kmark-拡張)
-- [プレビューと印刷](#プレビューと印刷)
-- [ポータブルHTMLを書き出す](#ポータブルhtmlを書き出す)
-- [設定と外部連携](#設定と外部連携)
-- [開発](#開発)
-- [困ったとき](#困ったとき)
+kMarkは、書いた内容と印刷時の仕上がりを並べて確認できるエディター。ツールバーで選んだ書式も用紙設定も `.md` にコメントとして残る。後から数値を調整したり、変更箇所を比較したりできる。
 
-## 使い始める
+[ブラウザで試す](https://ki2neon.github.io/kMark/) · [デスクトップ版を入手](https://github.com/Ki2Neon/kMark/releases) · [日本語ヘルプ](https://ki2neon.github.io/kMark/help.html?lang=ja)
 
-### インストールして起動
+![海辺の観察ノートのMarkdownと、時刻表・フロー図・チェックリストを並べたプレビュー](docs/screenshots/editor.png)
 
-1. [GitHub Releases](https://github.com/Ki2Neon/kMark/releases) から使用する OS 向けの配布物を取得する。配布ビルドの対象は Windows x64、macOS（Apple Silicon / Intel）、Linux x64。
-2. インストールまたは展開して `kmark` を起動する。Windows では WebView2 Runtime が必要。
-3. `Edit` に Markdown を入力する。右の `Preview` に結果が反映される。
-4. `Ctrl+Shift+B`（macOS は `⌘+Shift+B`）でメニューを開き、**ファイル → 名前を付けて保存** で `.md` に保存する。
+[最初の文書](#最初の文書) · [文字と段落の書式](#文字と段落の書式) · [表と図](#表と図) · [3Dと印刷](#3dと印刷) · [ショートカットとヘルプ](#ショートカットとヘルプ) · [デスクトップでのファイル管理](#デスクトップでのファイル管理)
 
-ソースから試す場合は[開発](#開発)を参照。ブラウザ版ではファイル操作や OS 連携に[差分](#ブラウザ版とデスクトップ版の違い)がある。
+## 最初の文書
 
-### 最初の文書
+- **[デスクトップ版を入手](https://github.com/Ki2Neon/kMark/releases)** Windows x64（`.exe` / `.msi`、WebView2 必須）、macOS（Apple Silicon / Intel の `.dmg`）、Linux x64（`.AppImage` / `.deb` / `.rpm`）。ローカル素材の相対パスや REST / MCP 連携に対応。
+- **[ブラウザで試す](https://ki2neon.github.io/kMark/)** インストール不要。ファイルに直接上書きできないブラウザでは、保存時にダウンロードされる。
 
-以下を `Edit` に貼り付け、`Preview` を確認する。
+このページは開発中の機能を含む。公開版で使える機能はバージョンにより異なる。サイドバーの **言語** で日本語・英語・簡体字中国語・韓国語を選べる。
+
+次の例を編集欄に貼り付け、青い太字と表をプレビューで確認。`Ctrl+S`（macOS は `⌘+S`）で `.md` に保存する。下書きの自動保持とは別にファイル保存が必要。
+
+```markdown
+# 出荷前の確認
+
+<!-- kmark font(size:14pt weight:bold) color:#1769aa -->
+梱包前に同梱品を確認する
+
+| 工程 | 次の作業 |
+| --- | --- |
+| 検品 | 梱包 |
+```
+
+コメントと本文の間に空行を入れると、直後の段落への書式指定が外れる。`14pt` を `18pt` に変えると文字の大きさを比較できる。
+
+`Ctrl+F` で文書内を検索し、`Ctrl+Shift+F` で置換。見出し `## 検品` へ移動するリンクは `[検品へ](#検品)` と書く。見出しを変更してもリンクを保つには `## 検品 {#check}` と `[検品へ](#check)` を使う。
+
+## 文字と段落の書式
+
+| **選択した語を装飾** | **記法を直接編集** |
+| --- | --- |
+| ![本文を選んでツールバーの文字色パレットを開いた状態](docs/screenshots/toolbar.png) | ![font の weight で太さの候補と説明を表示](docs/screenshots/completion.png) |
+| 太字や色は選択した文字に適用。未選択なら次の入力に反映する。配置は段落単位。「直接書式をクリア」で親の書式に戻せる。 | `font(size:14pt)` は `font_size:14pt` と同じ意味。値の途中をクリックして候補を開き、`Tab` で確定する。 |
+
+## 表と図
+
+| **表を整える** | **図の変更もテキストで管理** |
+| --- | --- |
+| ![陶芸教室の時間割と、行・列をまたぐセルの記法](docs/screenshots/table.png) | ![焙煎から出荷までの流れを示すMermaid図とチェックリスト](docs/screenshots/diagrams.png) |
+| `Tab` で次のセルへ移動。表内を右クリックして行や列を追加できる。用紙からはみ出す表には `table_fit:shrink` を試す。 | Mermaid、PlantUML、Graphviz（`dot`）をコードブロックから描画。下の例を貼り付け、工程名を書き換えて試せる。 |
 
 ````markdown
-# 作業メモ
-
-これは **重要** な項目。詳しくは [参考リンク](https://example.com)。
-
-- [ ] 確認する
-- [x] 完了した
-
-| 項目 | 値 |
-| --- | --- |
-| 状態 | 作成中 |
-
-<!-- kmark color:#c00 font_weight:bold -->
-提出前に再確認
-
 ```mermaid
 flowchart LR
-  A[編集] --> B[プレビュー] --> C[保存]
+  A[検品] --> B[梱包]
 ```
 ````
 
-## 画面とファイル操作
+## 3Dと印刷
 
-- **Edit**: CodeMirror による編集。Markdown の補完、表の編集補助、kmark 指定の補完と警告、文書内の検索・置換を利用できる。
-- **Preview**: 入力内容をライブ表示。編集中の行を追跡し、プレビュー内の内容をダブルクリックすると対応する編集行へ移動する。
-- **メニュー**: ファイル操作と表示設定。PC レイアウトでは開閉でき、メニュー上部で設定名を検索できる。
-- **PC / Mobile レイアウト**: PC では Edit と Preview を並べて表示し、境界をドラッグして幅を調整する。Mobile では下部の `menu` / `edit` / `preview` から画面を切り替える。メニューの **表示モード** から手動変更も可能。
-- **プレビュー非表示**: メニューの **プレビュー → 表示** を切り替えると Edit に集中できる。
-
-### ファイルを扱う
-
-メニューの **ファイル** から **開く**、**上書き保存**、**名前を付けて保存**、**新規作成**、**印刷** を実行する。デスクトップ版では **最近開いたファイル** と **.mdのフォルダーを開く** も使える。デスクトップ配布物には `.md` のファイル関連付け設定が含まれる。
-
-| 操作 | Windows / Linux | macOS |
-| --- | --- | --- |
-| 新規作成 | `Ctrl+N` | `⌘+N` |
-| 開く | `Ctrl+O` | `⌘+O` |
-| 上書き保存 | `Ctrl+S` | `⌘+S` |
-| 印刷 | `Ctrl+P` | `⌘+P` |
-| メニュー切替 | `Ctrl+Shift+B` | `⌘+Shift+B` |
-| Edit 内を検索 | `Ctrl+F` | `⌘+F` |
-| Edit 内を置換 | `Ctrl+Shift+F` | `⌘+Shift+F` |
-
-検索・置換のショートカットはメイン画面内のどこからでも Edit のパネルを開く。検索語が空なら置換ショートカットでも検索欄から入力する。`Esc` で検索・置換パネルまたはメニューを閉じる。未保存の変更がある文書を閉じたり置き換えたりする際は確認が入る。編集中の内容はローカル下書きとして保持されるが、**下書きの自動保持は `.md` ファイルへの保存ではない**。他のアプリで使う文書は明示的に保存する。
-
-### 画像などのローカル素材
-
-通常の Markdown 画像記法 `![説明](画像のパス)` を使用する。デスクトップ版で保存済み文書を開いている場合、相対パスはその `.md` の場所を基準に解決される。デスクトップ版では、保存済み `.md` の Edit に画像等を貼り付けたりファイルをドロップしたりして素材を取り込める。先に文書を保存してから取り込む。ブラウザ版ではローカルパスの扱いが異なるため、確実に相対参照を使うにはデスクトップ版で文書と素材を同じ作業フォルダーに置く。
-
-### ブラウザ版とデスクトップ版の違い
-
-| 項目 | デスクトップ版 | ブラウザ版 |
-| --- | --- | --- |
-| Markdown の読込・保存 | OS のファイル選択と実ファイルへの保存 | 対応ブラウザでは File System Access API、その他はファイル選択・ダウンロード |
-| 下書き | アプリのローカル状態 | ブラウザのローカルストレージ |
-| ローカルパス・OS 連携 | 利用可能 | 制限あり |
-| 外部 REST / MCP API | 利用可能 | 利用不可 |
-
-ブラウザでファイルを選んだだけでは元ファイルに書き戻せない環境がある。その場合の保存はダウンロードになる。ブラウザの保存データを消すと下書きも失われる。
-
-## Markdown と kmark 拡張
-
-見出し、段落、リスト、リンク、画像、表、チェックリスト、脚注、取り消し線、コードブロックに対応。`mermaid`、`plantuml`、`dot` のコードフェンスは図としてプレビューする。安全でない HTML やリンクはレンダラーが抑制する。
-
-### 図とメディア
-
-図はコードフェンスの言語名で指定する。例えば PlantUML は次の形式。
-
-````markdown
-```plantuml
-@startuml
-Alice -> Bob: 確認
-@enduml
-```
-````
-
-Mermaid の例は[最初の文書](#最初の文書)に記載。Graphviz の図は `dot` フェンスを使う。動画と 3D モデルは画像記法で拡張子から判別される。
-
-```markdown
-![操作動画](demo.mp4)
-![3Dモデル](model.glb)
-```
-
-`NOTE`、`TIP`、`IMPORTANT`、`WARNING`、`CAUTION` の callout も利用可能。
-
-```markdown
-> [!WARNING] 作業前に確認
-> 電源を切る
-```
-
-### 直後のブロックを装飾する
-
-`<!-- kmark key:value ... -->` を対象ブロックの直前に置く。間に空行を入れると単発指定は効かない。
-
-```markdown
-<!-- kmark color:#c00 font_size:14pt font_weight:bold -->
-重要な本文
-
-<!-- kmark w:80mm align:center -->
-![装置写真](device.png)
-```
-
-続けて書いた複数の kmark コメントは結合され、同じキーは後の指定が優先される。編集欄で `<!-- kmark ` と入力するとパラメータ候補が出る。不明なキーや一部の不正値は警告される。
-
-### 複数ブロックをまとめる
-
-`{` でスコープを開始し、別行の `<!-- kmark } -->` で終了する。スコープは入れ子にできる。
-
-```markdown
-<!-- kmark { color:#900 border_size:1px border_color:#c88 padding:2mm -->
-本文 A
-
-## 見出し B
-<!-- kmark } -->
-```
-
-### 用紙、改ページ、目次
-
-メニューの **プレビュー → 表示形式 → 用紙** にすると用紙サイズ・余白・ページ番号を確認できる。内容が収まらない場合はページが自動追加される。単独行の `<!-- --- -->` は手動改ページ。用紙表示と印刷に反映される。
-
-```markdown
-<!-- kmark { page_size:A4 orientation:portrait page_margin:16mm page_number:bottom-center page_number_format:"{page} / {total}" -->
-<!-- kmark toc:true toc_title:"目次" toc_depth:3 -->
-# 第1章
-本文
-
-<!-- --- -->
-
-# 第2章
-続き
-<!-- kmark } -->
-```
-
-装飾、画像、表、レイアウト、目次、用紙の詳しい使用例は [利用マニュアル](Manual/kmark-user-manual.md)。動画・3D モデルを含む全パラメータのキー・値・別名は [パラメータ一覧](Manual/kmark-parameter-reference.md)。実装に沿った表示差と制限は [現行動作調査](Manual/kmark-current-usage-report.md) を参照。
-
-## プレビューと印刷
-
-- **通常**: 連続した HTML プレビュー。Markdown と kmark 装飾、図、画像を確認する。
-- **用紙**: ページ単位で表示。A4 などの用紙設定、余白、ページ番号、目次のページ番号を反映する。
-- **印刷 / PDF**: メニューの **ファイル → 印刷** から OS / ブラウザの印刷画面を開く。PDF が必要なら印刷先で PDF 保存を選ぶ。現在の表示形式（通常 / 用紙）に合わせて印刷する。
-- **操作**: プレビューの右クリックメニューから `Fit`、用紙表示時の `Fit All` を選べる。メニューの **サブウィンドウを開く** でプレビューを別窓に表示でき、別窓の右クリックメニューには全画面表示もある。
-
-PlantUML の再描画が必要ならメニューの **PlantUMLを再生成** を使用する。外部 HTTPS リソースを図で参照する場合は **PlantUML HTTPS Host** に許可するホストを設定する。図の描画はローカル実行が基本で、参照先の取得にはネットワーク接続が必要。
-
-## ポータブルHTMLを書き出す
-
-デスクトップ版の **ファイル → ポータブルHTMLを書き出す** で、編集中の文書、画像、動画、3Dモデル、図、表示用のコードを1つの `.html` にまとめる。受け手はファイルをPCのブラウザで開くと、オフラインで動画を再生し、3Dモデルの視点を操作できる。
-
-保存前に同梱一覧を確認する。本文から直接リンクしたローカルファイルも、文書フォルダー外を含めてダウンロード用の添付になる。素材が揃わない場合は理由を確認し、中止するか **代替表示付きで保存** を選ぶ。[書き出し例と素材の扱い](Manual/kmark-user-manual.md#ポータブルhtml)
-
-## 設定と外部連携
-
-メニューからプレビューの配色、行番号、長い行の折り返し、編集とアプリのフォント・サイズ、アプリテーマ、追加カーソルの修飾キーを変更できる。**起動時の表示** は「スタートページ」または「無地」。Windows では **Windows 起動時の常駐** も設定できる。
-
-デスクトップ版の **外部API** は初期状態で停止。必要な場合だけ Server を起動し、ファイル選択画面から公開 Root を追加する。ローカル REST API と同梱の MCP アダプターから文書の参照・変更提案・検証を行える。外部からの変更は提案としてアプリで確認する。設定例、API、権限境界は [外部 API / MCP ガイド](docs/external-api-mcp.md) を参照。
-
-## 開発
-
-### 必要環境
-
-- Node.js 24、pnpm 10（`package.json` の `packageManager` は `pnpm@10.15.1`）
-- Rust stable、`wasm32-unknown-unknown` target、`wasm-pack`
-- デスクトップ版: Tauri v2 の OS 別ビルド環境。Windows は Microsoft Edge WebView2 Runtime も必要
-- ブラウザテスト: Playwright Chromium（`pnpm exec playwright install chromium`）
-
-### 起動とビルド
-
-Rust と Node.js / pnpm を導入後、リポジトリのルートで準備する。
-
-```powershell
-rustup target add wasm32-unknown-unknown
-cargo install wasm-pack --version 0.14.0 --locked
-pnpm install --frozen-lockfile
-```
-
-ブラウザ版を開発する場合:
-
-```powershell
-pnpm dev
-```
-
-Vite の開発サーバーは `http://localhost:1420`。Rust Web Core を変更した後は `pnpm build:wasm` を再実行する。
-
-デスクトップ版を開発する場合:
-
-```powershell
-pnpm build:mcp-sidecar   # 初回と MCP sidecar 変更後
-pnpm tauri dev
-```
-
-`pnpm tauri dev` は WASM を再生成する。配布物のビルドは次のいずれかを実行する。
-
-```powershell
-pnpm build:web           # ブラウザ版を dist/ に生成
-pnpm tauri build         # WASM と MCP sidecar を含むデスクトップ配布物を生成
-```
-
-### テストと Contract
-
-```powershell
-pnpm test                 # Rust Core / Application + TypeScript Unit
-pnpm test:browser         # WASM を再生成してブラウザ統合テスト
-pnpm exec vitest run --config tests/portable-export/vitest.config.ts  # デスクトップ版の書き出しとオフライン閲覧
-pnpm test:tauri:smoke     # 実 Tauri / WebView2 の主要経路（Windows）
-pnpm typecheck
-pnpm lint
-pnpm check:contracts
-```
-
-テスト環境、全コマンド、失敗時の成果物は [テスト基盤](docs/testing.md)。Rust の公開 Contract から TypeScript DTO を更新するときは `pnpm generate:contracts` を使う。
-
-### Architecture Core
-
-- `crates/kmark-core`: Markdown / kmark の解析・描画と文書規則
-- `crates/kmark-application`: 文書セッション、revision、変更提案などの UseCase
-- `crates/kmark-web`: Core をブラウザで動かす WASM Adapter
-- `src/domain` / `src/application`: UI から独立した型、状態遷移、Port
-
-### Tauri Adapter
-
-- `src-tauri`: Rust command、ローカルファイル、OS 連携、デスクトップの正準文書状態
-- `src/adapters` / `src/ui`: 実行環境との接続、入力受付と表示
-- `crates/kmark-contract` / `src/contracts/generated`: Rust と Frontend 間の DTO
-- `crates/kmark-rest` / `crates/kmark-mcp`: 外部 REST / MCP 境界
-
-依存方向、文書状態、IPC 規則は [アーキテクチャ](docs/architecture-dsa.md) を参照。
-
-## 困ったとき
-
-| 症状 | 確認すること |
+| **部品を立体で確認** | **用紙に合わせて印刷** |
 | --- | --- |
-| kmark 指定が効かない | コメントと対象ブロックの間の空行、キーと値、スコープ終端を確認する |
-| ページ番号が見えない | プレビュー表示形式を「用紙」にする |
-| 画像が見えない | デスクトップ版では `.md` から見た相対パスとファイルの存在を確認する |
-| ブラウザで上書きできない | File System Access API のない環境では保存結果がダウンロードになる |
-| 図の表示が更新されない | PlantUML は「PlantUMLを再生成」を使う。外部リソースは許可 Host と接続を確認する |
+| ![16歯と24歯の歯車を組み合わせた3Dモデル](docs/screenshots/model.png) | ![横向きの用紙でヘッダーとページ番号を確認](docs/screenshots/paper.png) |
+| デスクトップ版で `.md` と `part.glb` を同じフォルダーに置き、`![部品](part.glb)` と書く。プレビュー内でモデルを回転できる。 | 「プレビュー → 表示形式 → 用紙」で次の例を確認。`<!-- --- -->` の単独行で改ページし、`Ctrl+P` で印刷。印刷先が対応していればPDFに保存できる。 |
 
-## ライセンス
+```markdown
+<!-- kmark {
+  page(size:A4 direction:horizontal margin:15mm number:bottom-center)
+-->
+# 出荷前の確認
 
-本体は MIT License。詳細は [LICENSE](LICENSE) と [第三者ライセンス情報](THIRD-PARTY-NOTICES.md)。
+梱包前に同梱品を確認する
+<!-- kmark } -->
+```
+
+**オフラインで配布する** — デスクトップ版で `F2` → `X` と押し、図・動画・3Dを1つのポータブルHTMLにまとめる。本文からリンクしたローカルファイルは文書のフォルダー外でも添付される。保存前に同梱一覧を確認し、完成した `.html` をPCのブラウザで開く。
+
+## ショートカットとヘルプ
+
+| **キーボードで操作** | **書き方を調べる** |
+| --- | --- |
+| ![保存・印刷・HTML出力などのキー割り当て](docs/screenshots/shortcuts.png) | ![項目検索と4言語の切替ボタンがあるヘルプの入門ページ](docs/screenshots/help.png) |
+| `Ctrl+Shift+B` でメニュー、`Ctrl+B` で太字。`F2` を離して `K` を押すとキー割り当てを変更できる。macOS は `Ctrl` の代わりに `⌘`。 | `F1` でヘルプが別ウィンドウまたは別タブに開く。ヘルプも同じ4言語に対応。`Ctrl+K` で検索し、例をコピーして試せる。 |
+
+## デスクトップでのファイル管理
+
+- **起動時のメモ** — メニューで「起動時の文書」を「メモ」に設定し、「メモ保存先」を指定する。次回の通常起動で日時付きの `.md` が作られる。「保存したメモ」で本文や名前を検索できる。
+- **外部からの変更** — 未編集のファイルは自動で再読込。未保存の変更がある場合は、外部の内容を読む、今の編集で上書きする、キャンセルする、のいずれかを選ぶ。
+
+## 関連資料
+
+操作方法やパラメータの詳細は以下を参照。
+
+[操作ガイド](docs/usage.md) · [利用マニュアル](Manual/kmark-user-manual.md) · [全パラメータ](Manual/kmark-parameter-reference.md) · [旧記法からの移行](Manual/kmark-parameter-reference.md#旧記法からの移行)
+
+[外部APIとMCP](docs/external-api-mcp.md) · [開発](docs/development.md) · [テスト](docs/testing.md) · [MITライセンス](LICENSE) · [第三者ライセンス](THIRD-PARTY-NOTICES.md)

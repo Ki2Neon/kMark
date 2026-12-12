@@ -1,0 +1,934 @@
+//! Immutable, source-preserving analysis of the Markdown editor buffer.
+//! All parser positions are byte offsets. Only the editor boundary uses UTF-16.
+use super::{
+    collect_markdown_line_spans, is_model_destination_url, is_page_break_line,
+    is_video_destination_url, markdown_comment_index, markdown_options, parse_kmark_comment_body,
+    trim_kmark_quotes,
+};
+use crate::kmark_param_schema::{canonical_name, canonical_value, param_spec, KMARK_PARAM_SPECS};
+use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
+
+#[path = "kmark_format_edit.rs"]
+mod edit;
+#[cfg(test)]
+#[path = "kmark_format_tests.rs"]
+mod tests;
+
+type Values = BTreeMap<String, String>;
+type Styles = BTreeMap<String, (String, &'static str)>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FormatRange {
+    pub anchor: usize,
+    pub head: usize,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct FormatChange {
+    pub from: usize,
+    pub to: usize,
+    pub insert: String,
+}
+
+#[derive(Debug)]
+pub struct FormatEdit {
+    pub changes: Vec<FormatChange>,
+    pub ranges: Vec<FormatRange>,
+}
+
+#[derive(Debug)]
+pub enum FormatAction {
+    Set,
+    Clear,
+    Toggle,
+    Wrap,
+    Insert(String),
+    Migrate,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum FormatScope {
+    Auto,
+    Inline,
+    Block,
+    Scope,
+    Page,
+    Document,
+    Section,
+    Selection,
+}
+
+#[derive(Debug)]
+pub struct FormatParam {
+    pub value: Option<String>,
+    pub mixed: bool,
+    pub source: &'static str,
+    pub applicable: bool,
+}
+
+#[derive(Debug)]
+pub struct FormatInspection {
+    pub target: &'static str,
+    pub targets: BTreeSet<&'static str>,
+    pub params: BTreeMap<&'static str, FormatParam>,
+    pub presets: Vec<String>,
+    pub has_page_scope: bool,
+    pub can_type: bool,
+    pub protected: bool,
+}
+
+#[derive(Debug)]
+struct Line {
+    start: usize,
+    end: usize,
+    next: usize,
+    first: usize,
+    last: usize,
+    target: &'static str,
+    marker: Option<usize>,
+    page_break: bool,
+}
+
+#[derive(Debug)]
+struct Token {
+    key: String,
+    value: String,
+    grouped: bool,
+    span: Range<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Single,
+    Open,
+    Close,
+    Define,
+}
+
+#[derive(Debug)]
+struct Marker {
+    span: Range<usize>,
+    line: usize,
+    last_line: usize,
+    args: usize,
+    inline: bool,
+    kind: Kind,
+    pair: Option<usize>,
+    inline_limit: usize,
+    tokens: Vec<Token>,
+}
+
+impl Marker {
+    fn has(&self, name: &str) -> bool {
+        self.tokens.iter().any(|t| t.key == name)
+    }
+
+    fn page(&self) -> bool {
+        self.tokens.iter().any(|t| page_key(&t.key))
+    }
+}
+
+fn page_key(key: &str) -> bool {
+    key.starts_with("page_") && key != "page_valign"
+}
+
+fn text_key(key: &str) -> bool {
+    !matches!(key, "use" | "define")
+        && param_spec(key).is_some_and(|s| s.contexts.contains(&"inline"))
+}
+
+fn scan_tokens(body: &str, offset: usize, inline: bool) -> Vec<Token> {
+    let syntax = crate::parse_kmark_directive(body);
+    syntax
+        .active(body)
+        .map(|(node, raw)| {
+            let key = node.key.as_str();
+            let canonical = match (canonical_name(key), inline) {
+                ("block_background", true) if matches!(key, "bg" | "background") => {
+                    "text_background"
+                }
+                (name, _) => name,
+            };
+            let value = canonical_value(
+                canonical,
+                trim_kmark_quotes(&crate::kmark_syntax::decoded_spacing(raw)),
+            )
+            .to_owned();
+            Token {
+                key: canonical.to_owned(),
+                value,
+                grouped: node.parent.is_some(),
+                span: offset + node.name.start..offset + node.value.as_ref().unwrap().end,
+            }
+        })
+        .collect()
+}
+
+/// One snapshot per editor document revision. Reusing this value on selection changes
+/// avoids running the Markdown parser and scanning code fences on every cursor move.
+pub struct FormatDocument {
+    text: String,
+    lines: Vec<Line>,
+    markers: Vec<Marker>,
+    protected: Vec<Range<usize>>,
+    runs: Vec<Range<usize>>,
+    non_text: Vec<Range<usize>>,
+    markdown: Vec<(Range<usize>, &'static str, &'static str)>,
+    markdown_ends: Vec<usize>,
+    non_ascii: Vec<(usize, usize)>,
+    layers: Vec<Layer>,
+    layer_ends: Vec<usize>,
+    definitions: Vec<(usize, String)>,
+    eol: &'static str,
+}
+
+impl FormatDocument {
+    pub fn new(text: String) -> Self {
+        let mut lines: Vec<_> = collect_markdown_line_spans(&text)
+            .iter()
+            .enumerate()
+            .map(|(n, l)| Line {
+                start: l.start,
+                end: l.content_end,
+                next: l.end,
+                first: n,
+                last: n,
+                target: "text",
+                marker: None,
+                page_break: false,
+            })
+            .collect();
+        if lines.is_empty() || text.ends_with('\n') {
+            let n = lines.len();
+            lines.push(Line {
+                start: text.len(),
+                end: text.len(),
+                next: text.len(),
+                first: n,
+                last: n,
+                target: "text",
+                marker: None,
+                page_break: false,
+            });
+        }
+        let mut non_ascii = vec![(0, 0)];
+        let mut u = 0;
+        for (byte, ch) in text.char_indices() {
+            u += ch.len_utf16();
+            if !ch.is_ascii() {
+                non_ascii.push((byte + ch.len_utf8(), u));
+            }
+        }
+        let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
+        let comments = markdown_comment_index(&text);
+        let mut doc = Self {
+            text,
+            lines,
+            markers: Vec::new(),
+            protected: comments.protected,
+            runs: Vec::new(),
+            markdown: Vec::new(),
+            markdown_ends: Vec::new(),
+            non_text: Vec::new(),
+            non_ascii,
+            eol,
+            layers: Vec::new(),
+            layer_ends: Vec::new(),
+            definitions: Vec::new(),
+        };
+        doc.index_markers(&comments.standalone);
+        doc.index_markdown();
+        doc.index_layers();
+        doc
+    }
+
+    fn byte(&self, offset: usize) -> Result<usize, &'static str> {
+        let (b, u) = self.non_ascii[self.non_ascii.partition_point(|p| p.1 <= offset) - 1];
+        let byte = b.checked_add(offset - u).ok_or("選択位置が不正")?;
+        if !self.text.is_char_boundary(byte) {
+            return Err("選択位置が文字の途中または文書外");
+        }
+        Ok(byte)
+    }
+
+    fn utf16(&self, offset: usize) -> usize {
+        let (b, u) = self.non_ascii[self.non_ascii.partition_point(|p| p.0 <= offset) - 1];
+        u + (offset - b)
+    }
+
+    fn selections(&self, ranges: &[FormatRange]) -> Result<Vec<Range<usize>>, &'static str> {
+        if ranges.is_empty() {
+            return Err("選択範囲なし");
+        }
+        ranges
+            .iter()
+            .map(|r| Ok(self.byte(r.anchor.min(r.head))?..self.byte(r.anchor.max(r.head))?))
+            .collect()
+    }
+
+    fn line(&self, pos: usize) -> usize {
+        self.lines
+            .partition_point(|l| l.start <= pos)
+            .saturating_sub(1)
+    }
+
+    fn is_protected(&self, pos: usize) -> bool {
+        let i = self.protected.partition_point(|r| r.end <= pos);
+        self.protected.get(i).is_some_and(|r| r.contains(&pos))
+    }
+
+    fn index_markers(&mut self, blocks: &[Range<usize>]) {
+        let mut stacks: [Vec<usize>; 2] = Default::default();
+        let mut blocks = blocks.iter().peekable();
+        for n in 0..self.lines.len() {
+            let l = &self.lines[n];
+            if l.marker.is_some() {
+                continue;
+            }
+            let line = &self.text[l.start..l.end];
+            if is_page_break_line(line) && !self.is_protected(l.start) {
+                self.lines[n].page_break = true;
+                continue;
+            }
+            if line.trim().is_empty() {
+                stacks[1].clear();
+            }
+            let mut cursor = l.start;
+            let mut standalone = None;
+            while cursor < l.end {
+                let Some(rel) = self.text[cursor..l.end].find("<!--") else {
+                    break;
+                };
+                let start = cursor + rel;
+                while blocks.next_if(|range| range.start < start).is_some() {}
+                let block = blocks.next_if(|range| range.start == start);
+                if let Some(span) = block {
+                    cursor = span.end;
+                } else if let Some(close) = self.text[start + 4..l.end].find("-->") {
+                    cursor = start + 4 + close + 3;
+                } else {
+                    break;
+                }
+                if self.is_protected(start) {
+                    continue;
+                }
+                let raw = &self.text[start..cursor];
+                let Some(body) = parse_kmark_comment_body(raw) else {
+                    continue;
+                };
+                let inline = block.is_none();
+                let (args, opens, closes) = super::kmark_scope_body(body);
+                let offset = start + (args.as_ptr() as usize - raw.as_ptr() as usize);
+                let tokens = scan_tokens(args, offset, inline);
+                let kind = if closes {
+                    Kind::Close
+                } else if opens {
+                    Kind::Open
+                } else if tokens.iter().any(|t| t.key == "define") {
+                    Kind::Define
+                } else {
+                    Kind::Single
+                };
+                let index = self.markers.len();
+                let stack = &mut stacks[usize::from(inline)];
+                let pair = match kind {
+                    Kind::Open => {
+                        stack.push(index);
+                        None
+                    }
+                    Kind::Close => stack.pop(),
+                    _ => None,
+                };
+                if let Some(open) = pair {
+                    self.markers[open].pair = Some(index);
+                }
+                self.markers.push(Marker {
+                    span: start..cursor,
+                    line: n,
+                    last_line: self.line(cursor - 1),
+                    args: offset,
+                    inline,
+                    kind,
+                    pair,
+                    tokens,
+                    inline_limit: usize::MAX,
+                });
+                if !inline {
+                    standalone = Some(index);
+                }
+            }
+            if let Some(index) = standalone {
+                let last = self.markers[index].last_line;
+                for l in &mut self.lines[n..=last] {
+                    l.marker = Some(index);
+                    l.first = n;
+                    l.last = last;
+                }
+            }
+        }
+    }
+
+    fn index_markdown(&mut self) {
+        // Match the renderer's removal of comments while retaining a map to the original bytes.
+        let mut plain = String::new();
+        let mut gaps = Vec::new();
+        let mut prev = 0;
+        for m in &self.markers {
+            plain.push_str(&self.text[prev..m.span.start]);
+            prev = m.span.end;
+            gaps.push((plain.len(), prev - plain.len()));
+        }
+        plain.push_str(&self.text[prev..]);
+        let original = |offset: usize, after: bool| {
+            let i = gaps.partition_point(|&(at, _)| at < offset || (at == offset && after));
+            offset + if i == 0 { 0 } else { gaps[i - 1].1 }
+        };
+        let mut image = false;
+        let mut bound = None;
+        for (event, range) in Parser::new_ext(&plain, markdown_options()).into_offset_iter() {
+            let start = original(range.start, true);
+            let end = original(range.end, false);
+            if end <= start {
+                continue;
+            }
+            let first = self.line(start);
+            let last = self.line(end - 1);
+            if matches!(
+                &event,
+                Event::Start(Tag::Paragraph | Tag::TableCell | Tag::Heading { .. } | Tag::Item)
+            ) {
+                let from = original(range.start, false);
+                let until = original(range.end, true);
+                let offset = self.markers.partition_point(|m| m.span.start < from);
+                for m in self.markers[offset..]
+                    .iter_mut()
+                    .take_while(|m| m.span.start < until)
+                {
+                    if m.inline {
+                        m.inline_limit = m.inline_limit.min(until);
+                    }
+                }
+            }
+            let style = match &event {
+                Event::Start(Tag::Strong) => Some(("font_weight", "bold")),
+                Event::Start(Tag::Emphasis) => Some(("font_style", "italic")),
+                Event::Start(Tag::Strikethrough) => Some(("strike", "true")),
+                _ => None,
+            };
+            if let Some((key, value)) = style {
+                self.markdown.push((start..end, key, value));
+                self.markdown_ends
+                    .push(end.max(self.markdown_ends.last().copied().unwrap_or(0)));
+            }
+            let target = match &event {
+                Event::Start(Tag::Heading { .. }) => Some("heading"),
+                Event::Start(Tag::Table(_)) => Some("table"),
+                Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(lang))) => {
+                    Some(match lang.split_whitespace().next() {
+                        Some("mermaid") => "mermaid",
+                        Some("plantuml" | "puml") => "plantuml",
+                        _ => "code",
+                    })
+                }
+                Event::Start(Tag::CodeBlock(_)) => Some("code"),
+                Event::Start(Tag::Paragraph | Tag::List(_) | Tag::BlockQuote(_)) => Some("text"),
+                Event::Start(Tag::Image { dest_url, .. }) => {
+                    image = true;
+                    self.non_text.push(start..end);
+                    let kind = if is_video_destination_url(dest_url) {
+                        "video"
+                    } else if is_model_destination_url(dest_url) {
+                        "model"
+                    } else {
+                        "image"
+                    };
+                    let l = &mut self.lines[first];
+                    l.target = kind;
+                    l.first = first;
+                    l.last = last;
+                    None
+                }
+                Event::End(TagEnd::Image) => {
+                    image = false;
+                    None
+                }
+                Event::Start(Tag::Link { .. }) | Event::InlineHtml(_) | Event::Html(_) => {
+                    self.non_text.push(start..end);
+                    None
+                }
+                Event::Text(_) if !image && !self.is_protected(start) => {
+                    let mut from = start;
+                    for m in &self.markers[self.markers.partition_point(|m| m.span.end <= start)..]
+                    {
+                        if m.span.start >= end {
+                            break;
+                        }
+                        if from < m.span.start {
+                            self.runs.push(from..m.span.start);
+                        }
+                        from = m.span.end;
+                    }
+                    if from < end {
+                        self.runs.push(from..end);
+                    }
+                    None
+                }
+                _ => None,
+            };
+            if let Some(kind) = target {
+                if bound.is_some_and(|until| start < until) {
+                    continue;
+                }
+                bound = Some(end);
+                for line in &mut self.lines[first..=last] {
+                    line.first = first;
+                    line.last = last;
+                    line.target = kind;
+                }
+            }
+        }
+        let mut chain_start = 0;
+        for (i, m) in self.markers.iter().enumerate() {
+            if m.inline || m.kind != Kind::Single {
+                chain_start = i + 1;
+                continue;
+            }
+            if i > 0 && m.line != self.markers[i - 1].last_line + 1 {
+                chain_start = i;
+            }
+            if self.markers.get(i + 1).is_some_and(|next| {
+                !next.inline && next.kind == Kind::Single && next.line == m.last_line + 1
+            }) {
+                continue;
+            }
+            if self.markers[chain_start..=i]
+                .iter()
+                .flat_map(|m| &m.tokens)
+                .rev()
+                .find(|t| t.key == "toc")
+                .is_some_and(|t| t.value == "true")
+            {
+                for l in &mut self.lines[self.markers[chain_start].line..=m.last_line] {
+                    l.target = "toc";
+                    l.first = self.markers[chain_start].line;
+                    l.last = m.last_line;
+                }
+            }
+            chain_start = i + 1;
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Layer {
+    range: Range<usize>,
+    marker: usize,
+    styles: Styles,
+    page: bool,
+}
+
+impl FormatDocument {
+    /// Resolve an adjacent chain only once. A preset definition cannot also be
+    /// the direct directive of a later element.
+    fn chain(&self, mut line: usize) -> Range<usize> {
+        let end = line;
+        while line > 0 {
+            let Some(m) = self.lines[line - 1].marker.map(|i| &self.markers[i]) else {
+                break;
+            };
+            if m.kind != Kind::Single || self.lines[line - 1].target == "toc" {
+                break;
+            }
+            line = m.line;
+        }
+        line..end
+    }
+
+    fn target_line(&self, n: usize) -> usize {
+        let mut at = n;
+        while let Some(index) = self.lines[at].marker {
+            if self.lines[at].target == "toc"
+                || self.markers[index].last_line + 1 == self.lines.len()
+                || matches!(self.markers[index].kind, Kind::Define | Kind::Close)
+            {
+                break;
+            }
+            at = self.markers[index].last_line + 1;
+        }
+        self.lines[at].first
+    }
+
+    fn group_end<'a>(&'a self, m: &'a Marker) -> &'a Marker {
+        let mut group = m;
+        while !group.inline && group.kind == Kind::Single {
+            let Some(next) = self.lines.get(group.last_line + 1).and_then(|l| l.marker) else {
+                break;
+            };
+            group = &self.markers[next];
+        }
+        group
+    }
+
+    fn key_for<'a>(&self, key: &'a str, m: &Marker) -> &'a str {
+        if !matches!(key, "align" | "valign") {
+            return key;
+        }
+        let group = self.group_end(m);
+        if key == "valign" {
+            return if m.has("layout") || group.has("layout") {
+                "layout_valign"
+            } else {
+                key
+            };
+        }
+        if m.has("layout") || group.kind == Kind::Open {
+            return "layout_align";
+        }
+        match self.lines[self.target_line(m.line)].target {
+            "image" | "video" | "model" | "table" | "mermaid" | "plantuml" => "block_align",
+            _ => "text_align",
+        }
+    }
+
+    fn index_layers(&mut self) {
+        let mut presets = BTreeMap::<String, Styles>::new();
+        let mut pending = Values::new();
+        let mut group_start = 0;
+        let mut pages = Vec::<(usize, usize)>::new();
+        let mut scope = Vec::new();
+        for (i, m) in self.markers.iter().enumerate() {
+            if m.kind == Kind::Close {
+                if !m.inline && m.pair.is_some() {
+                    scope.pop();
+                }
+                pending.clear();
+                continue;
+            }
+            if pending.is_empty()
+                || m.inline
+                || i == 0
+                || self.markers[i - 1].last_line + 1 != m.line
+            {
+                pending.clear();
+                group_start = m.span.start;
+            }
+            for t in &m.tokens {
+                if m.inline && t.key == "align" {
+                    continue;
+                }
+                let key = self.key_for(&t.key, m);
+                if crate::kmark_param_schema::is_valid_kmark_value(key, &t.value) {
+                    if key == "table_cell_padding" {
+                        pending.remove("table_cell_padding_x");
+                        pending.remove("table_cell_padding_y");
+                    }
+                    pending.insert(key.to_owned(), t.value.clone());
+                }
+            }
+            if !m.inline
+                && m.kind == Kind::Single
+                && (self.lines[m.line].target != "toc" || self.lines[m.line].last > m.last_line)
+                && self
+                    .lines
+                    .get(m.last_line + 1)
+                    .and_then(|l| l.marker)
+                    .is_some_and(|i| self.markers[i].kind != Kind::Close)
+            {
+                continue;
+            }
+            let mut direct = std::mem::take(&mut pending);
+            let mut styles = direct
+                .get("use")
+                .and_then(|name| presets.get(name))
+                .cloned()
+                .unwrap_or_default();
+            let definition = direct.remove("define");
+            // Expose inherited components as effective values without writing
+            // implicit child keys to the document or masking explicit overrides.
+            if let Some(value) = direct.get("page_margin") {
+                for side in ["top", "bottom", "left", "right"] {
+                    styles.insert(format!("page_margin_{side}"), (value.clone(), "parent"));
+                }
+            }
+            if let Some((y, x)) = direct
+                .get("table_cell_padding")
+                .and_then(|v| super::parse_kmark_table_cell_padding_value(v))
+            {
+                styles.insert("table_cell_padding_y".into(), (y, "parent"));
+                styles.insert("table_cell_padding_x".into(), (x, "parent"));
+            }
+            // Inline comments cannot declare a block target or define a preset.
+            // In partially typed paragraphs, a preceding image may have a shorter
+            // block span than the line containing this comment.
+            if m.inline && m.kind != Kind::Open {
+                continue;
+            }
+            if let Some(name) = definition.filter(|_| m.kind == Kind::Define) {
+                styles.extend(
+                    direct
+                        .into_iter()
+                        .filter(|(k, _)| {
+                            param_spec(k).is_some_and(|s| s.contexts.contains(&"definition"))
+                        })
+                        .map(|(k, v)| (k, (v, "preset"))),
+                );
+                self.definitions.push((m.span.end, name.clone()));
+                presets.insert(name, styles);
+                continue;
+            }
+            let origin = if m.kind == Kind::Open && !m.inline {
+                "scope"
+            } else {
+                "direct"
+            };
+            styles.extend(direct.into_iter().map(|(k, v)| (k, (v, origin))));
+            let bound = |index: usize| {
+                self.markers[index]
+                    .pair
+                    .map_or(self.text.len() + 1, |id| self.markers[id].span.start)
+            };
+            let target = &self.lines[self.target_line(m.line)];
+            let end = if m.kind == Kind::Open {
+                bound(i).min(m.inline_limit)
+            } else {
+                self.lines[target.last].end + 1
+            };
+            let page = styles.iter().any(|(k, _)| page_key(k));
+            if m.kind == Kind::Single && page {
+                let mut page_styles = Styles::new();
+                styles.retain(|k, v| {
+                    if page_key(k) {
+                        page_styles.insert(k.clone(), v.clone());
+                        false
+                    } else {
+                        true
+                    }
+                });
+                let parent_end = scope.last().map_or(self.text.len() + 1, |&j| bound(j));
+                // A persistent directive is scoped to the surrounding block, including subsequent pages.
+                pages.retain(|&(depth, j)| {
+                    depth <= scope.len() && self.layers[j].range.end > m.span.start
+                });
+                if let Some(&(_, j)) = pages.last().filter(|(depth, _)| *depth == scope.len()) {
+                    let mut merged = self.layers[j].styles.clone();
+                    merged.extend(page_styles);
+                    page_styles = merged;
+                    self.layers[j].range.end = group_start;
+                    pages.pop();
+                }
+                pages.push((scope.len(), self.layers.len()));
+                self.layers.push(Layer {
+                    range: group_start..parent_end,
+                    marker: i,
+                    styles: page_styles,
+                    page: true,
+                });
+            }
+            if m.kind == Kind::Open && !m.inline {
+                scope.push(i);
+            }
+            let start = if m.inline { m.span.end } else { group_start };
+            if start <= end && (m.kind == Kind::Open || !styles.is_empty()) {
+                self.layers.push(Layer {
+                    range: start..end,
+                    marker: i,
+                    styles,
+                    page: page && m.kind == Kind::Open,
+                });
+            }
+        }
+        let mut max = 0;
+        for layer in &self.layers {
+            max = max.max(layer.range.end);
+            self.layer_ends.push(max);
+        }
+    }
+
+    fn layers_at(&self, pos: usize) -> impl DoubleEndedIterator<Item = &Layer> {
+        let first = self.layer_ends.partition_point(|end| *end < pos);
+        let last = self
+            .layers
+            .partition_point(|layer| layer.range.start <= pos);
+        self.layers[first..last].iter().filter(move |layer| {
+            layer.range.contains(&pos)
+                || (layer.range.end == pos && self.markers[layer.marker].inline)
+        })
+    }
+
+    fn styles_at(&self, pos: usize) -> Styles {
+        let mut result = Styles::new();
+        let first = self.markdown_ends.partition_point(|end| *end <= pos);
+        for (range, key, value) in &self.markdown[first..] {
+            if range.start > pos {
+                break;
+            }
+            if range.contains(&pos) {
+                result.insert(key.to_string(), (value.to_string(), "markdown"));
+            }
+        }
+        for l in self.layers_at(pos) {
+            result.extend(l.styles.clone());
+        }
+        result
+    }
+
+    fn visible(&self, r: &Range<usize>) -> Vec<Range<usize>> {
+        let start = self.runs.partition_point(|p| p.end <= r.start);
+        self.runs[start..]
+            .iter()
+            .take_while(|p| p.start < r.end)
+            .map(|p| p.start.max(r.start)..p.end.min(r.end))
+            .filter(|p| !p.is_empty())
+            .collect()
+    }
+
+    fn can_type(&self, at: usize) -> bool {
+        let line = &self.lines[self.line(at)];
+        if line.marker.is_some()
+            || line.page_break
+            || self.is_protected(at)
+            || matches!(line.target, "code" | "mermaid" | "plantuml")
+        {
+            return false;
+        }
+        let i = self.markers.partition_point(|m| m.span.end <= at);
+        if self.markers.get(i).is_some_and(|m| m.span.start < at) {
+            return false;
+        }
+        // Link labels are text runs. Never insert formatting inside a destination, HTML or image.
+        let i = self.runs.partition_point(|p| p.end < at);
+        self.runs.get(i).is_some_and(|r| r.start <= at)
+            || !self
+                .non_text
+                .iter()
+                .take_while(|p| p.start < at)
+                .any(|p| p.end > at)
+    }
+
+    pub fn inspect(
+        &self,
+        ranges: &[FormatRange],
+        main: usize,
+    ) -> Result<FormatInspection, &'static str> {
+        let selected = self.selections(ranges)?;
+        let primary = selected.get(main).ok_or("主選択が不正")?.start;
+        let target = self.lines[self.target_line(self.line(primary))].target;
+        let mut targets = BTreeSet::new();
+        let mut points = BTreeSet::new();
+        for range in &selected {
+            let first = self.line(range.start);
+            let last = self.line(range.end.saturating_sub(1).max(range.start));
+            for n in first..=last {
+                let l = &self.lines[n];
+                if !range.is_empty()
+                    && (l.page_break
+                        || (l.marker.is_some() && l.target != "toc")
+                        || l.start == l.end)
+                {
+                    continue;
+                }
+                let block = &self.lines[self.target_line(n)];
+                targets.insert(block.target);
+                if !range.is_empty()
+                    && matches!(
+                        block.target,
+                        "image" | "video" | "model" | "code" | "mermaid" | "plantuml" | "toc"
+                    )
+                {
+                    points.insert(block.start);
+                }
+            }
+            let pieces = self.visible(range);
+            if pieces.is_empty()
+                && (range.is_empty() || points.range(range.clone()).next().is_none())
+            {
+                points.insert(range.start);
+            }
+            points.extend(pieces.iter().map(|p| p.start));
+        }
+        if targets.is_empty() {
+            targets.insert(target);
+        }
+        let protected = selected.iter().any(|r| {
+            self.is_protected(r.start)
+                && self.visible(r).is_empty()
+                && !matches!(
+                    self.lines[self.line(r.start)].target,
+                    "code" | "mermaid" | "plantuml"
+                )
+        });
+        let can_type = selected
+            .iter()
+            .all(|r| r.is_empty() && self.can_type(r.start));
+        let mut snapshots = points.into_iter().map(|p| self.styles_at(p));
+        let mut common = snapshots.next().unwrap_or_default();
+        let mut mixed = BTreeSet::new();
+        for other in snapshots {
+            for key in common.keys().chain(other.keys()) {
+                let default = param_spec(key).and_then(|s| s.default_value);
+                if common.get(key).map(|p| p.0.as_str()).or(default)
+                    != other.get(key).map(|p| p.0.as_str()).or(default)
+                {
+                    mixed.insert(key.clone());
+                }
+            }
+            for (k, (_, src)) in &mut common {
+                if other.get(k).is_none_or(|(_, source)| source != src) {
+                    *src = "mixed";
+                }
+            }
+        }
+        let params = KMARK_PARAM_SPECS
+            .iter()
+            .map(|spec| {
+                let is_mixed = mixed.contains(spec.name);
+                let entry = common.get(spec.name);
+                let applicable = !protected
+                    && (spec.contexts.contains(&"page")
+                        || matches!(spec.group, "style" | "layout" | "toc")
+                        || targets.iter().all(|target| {
+                            spec.contexts.contains(target)
+                                || (*target == "code" && spec.contexts.contains(&"text"))
+                        }));
+                (
+                    spec.name,
+                    FormatParam {
+                        mixed: is_mixed,
+                        value: if is_mixed {
+                            None
+                        } else {
+                            entry
+                                .map(|v| v.0.clone())
+                                .or_else(|| spec.default_value.map(String::from))
+                        },
+                        source: if is_mixed {
+                            "mixed"
+                        } else {
+                            entry.map_or("default", |e| e.1)
+                        },
+                        applicable,
+                    },
+                )
+            })
+            .collect();
+        let presets = self
+            .definitions
+            .iter()
+            .take_while(|(end, _)| *end <= primary)
+            .map(|(_, name)| name.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        Ok(FormatInspection {
+            target,
+            targets,
+            params,
+            presets,
+            has_page_scope: self.layers_at(primary).any(|l| l.page),
+            protected,
+            can_type,
+        })
+    }
+}

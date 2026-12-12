@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cancelAppExit,
@@ -31,7 +32,7 @@ export type ConfirmSaveOnExitState = {
 function toExitErrorMessage(error: unknown): string {
   return error instanceof Error && error.message.length > 0
     ? error.message
-    : "終了処理に失敗しました。";
+    : t("終了処理に失敗しました。");
 }
 
 export function useConfirmSaveOnExit({

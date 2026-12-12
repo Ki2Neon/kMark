@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import {
   type EditorDocumentBootstrapInput,
   type EditorDocumentGateway,
@@ -56,7 +57,7 @@ export function createWasmEditorDocumentGateway(): EditorDocumentGateway {
   function requireSession(sessionId: string): WebSession {
     const session = sessions.get(sessionId);
     if (session === undefined) {
-      throw new Error(`Editor Sessionが存在しません: ${sessionId}`);
+      throw new Error(t("Editor Sessionが存在しません") + ": " + sessionId);
     }
     return session;
   }
@@ -105,7 +106,7 @@ export function createWasmEditorDocumentGateway(): EditorDocumentGateway {
           || mirrorAck.revision !== ack.revision
           || mirrorAck.documentLengthUtf16 !== ack.documentLengthUtf16
         ) {
-          throw new Error("Preview Worker ACKがcanonical ACKと一致しません。");
+          throw new Error(t("Preview Worker ACKがcanonical ACKと一致しません。"));
         }
       } catch {
         await bootstrapPreviewMirror(sessionId, session);

@@ -1,3 +1,5 @@
+use crate::shortcuts::{normalize_overrides, ShortcutOverrides};
+
 pub type AppFontId = String;
 pub type EditFontId = String;
 
@@ -107,6 +109,7 @@ pub struct EditorPreferences {
     startup_edit_mode: StartupEditMode,
     startup_document_mode: StartupDocumentMode,
     memo_directory: Option<String>,
+    shortcut_overrides: ShortcutOverrides,
     windows_startup_tray_resident_enabled: bool,
 }
 
@@ -123,6 +126,7 @@ impl Default for EditorPreferences {
             startup_edit_mode: StartupEditMode::StartPage,
             startup_document_mode: StartupDocumentMode::Untitled,
             memo_directory: None,
+            shortcut_overrides: ShortcutOverrides::new(),
             windows_startup_tray_resident_enabled: true,
         }
     }
@@ -183,6 +187,7 @@ impl EditorPreferences {
                 .unwrap_or(defaults.startup_edit_mode),
             startup_document_mode: defaults.startup_document_mode,
             memo_directory: defaults.memo_directory,
+            shortcut_overrides: defaults.shortcut_overrides,
             windows_startup_tray_resident_enabled: windows_startup_tray_resident_enabled
                 .unwrap_or(defaults.windows_startup_tray_resident_enabled),
         }
@@ -240,6 +245,15 @@ impl EditorPreferences {
 
     pub fn memo_directory(&self) -> Option<&str> {
         self.memo_directory.as_deref()
+    }
+
+    pub fn with_shortcut_overrides(mut self, overrides: &ShortcutOverrides, mac: bool) -> Self {
+        self.shortcut_overrides = normalize_overrides(overrides, mac);
+        self
+    }
+
+    pub fn shortcut_overrides(&self) -> &ShortcutOverrides {
+        &self.shortcut_overrides
     }
 
     pub fn windows_startup_tray_resident_enabled(&self) -> bool {

@@ -1,3 +1,5 @@
+import { type ShortcutOverrides } from "./shortcuts";
+
 export type MultiCursorModifier = "alt" | "ctrlCmd";
 
 export type StartupEditMode = "start-page" | "blank";
@@ -40,6 +42,7 @@ export type EditorPreferences = {
   readonly multiCursorModifier: MultiCursorModifier;
   readonly lineWrappingEnabled: boolean;
   readonly memoDirectory: string | null;
+  readonly shortcutOverrides: ShortcutOverrides;
   readonly showLineNumbers: boolean;
   readonly startupDocumentMode: StartupDocumentMode;
   readonly startupEditMode: StartupEditMode;
