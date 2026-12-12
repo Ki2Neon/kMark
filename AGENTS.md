@@ -66,3 +66,8 @@ Do not stop at static analysis. Reproduce a bug with a regression test before fi
 For desktop integration, trace React → `invoke` → Rust command → Application/Core → response → React → DOM. Correlate session ID, operation ID and revision in frontend and backend logs. On failure inspect `artifacts/` screenshot, `frontend.log`, `backend.log`, `state.json` and `test-result.json`. Do not mask a backend bug with a frontend workaround. Do not mock Tauri IPC, desktop Rust or filesystem in real Tauri E2E.
 
 Use revision/state-based waits with bounded timeouts and explanatory errors; do not synchronize functional tests with arbitrary sleeps. Keep temporary workspaces isolated and preserve failure artifacts. Do not treat one narrow passing test as completion: rerun the regression and related Unit tests; run Browser tests for DOM/Worker/WASM changes and Tauri E2E for IPC/desktop changes; run `cargo fmt --check`, Clippy, typecheck and lint for relevant changes. See [testing.md](docs/testing.md) for commands and migration rules.
+
+## リリースタグ
+
+- `vX.Y.Z` をプッシュする前に、タグが指すコミットの `CHANGELOG.md` に `## vX.Y.Z` を作成する。利用者向けの変更を `### 追加`、`### 変更`、`### 修正`、`### 削除`、`### セキュリティ` の該当項目へ箇条書きで記載する。
+- リリースタグのプッシュには `pnpm release:push vX.Y.Z` を使う。対象コミットのチェンジログの検証に成功すると、そのタグを `origin` へ送信する。Release workflow は同じ項目別の記録を公開する。

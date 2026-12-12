@@ -44,6 +44,8 @@ struct EditorPreferencesInput {
     line_wrapping_enabled: Option<bool>,
     show_line_numbers: Option<bool>,
     startup_edit_mode: Option<String>,
+    startup_document_mode: Option<String>,
+    memo_directory: Option<String>,
     windows_startup_tray_resident_enabled: Option<bool>,
 }
 
@@ -296,6 +298,14 @@ pub fn normalize_editor_preferences_json(input: Option<String>) -> String {
         payload
             .as_ref()
             .and_then(|value| value.windows_startup_tray_resident_enabled),
+    )
+    .with_memo_preferences(
+        payload
+            .as_ref()
+            .and_then(|value| value.startup_document_mode.as_deref()),
+        payload
+            .as_ref()
+            .and_then(|value| value.memo_directory.as_deref()),
     );
     stringify(&EditorPreferencesPayload::from(&editor_preferences))
 }
@@ -338,6 +348,11 @@ pub fn reduce_editor_state_json(current_state_input: String, action_input: Strin
     let next_state = reduce_editor_state(&current_state, &action);
 
     stringify(&EditorStatePayload::from(&next_state))
+}
+
+#[wasm_bindgen]
+pub fn large_markdown_open_warning_bytes() -> u32 {
+    kmark_core::LARGE_MARKDOWN_OPEN_WARNING_BYTES
 }
 
 #[wasm_bindgen]

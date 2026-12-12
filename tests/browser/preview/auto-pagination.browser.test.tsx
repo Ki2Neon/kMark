@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import "../../../src/App.css";
 import { paginateA4RenderedPage } from "../../../src/adapters/browser/browserA4Pagination";
+import { renderMarkdownPreview } from "../../../src/adapters/browser/browserMarkdownPreviewRenderer";
 import { renderMermaidPreviewHtml } from "../../../src/adapters/browser/browserMermaidRenderer";
 import {
   DEFAULT_PAGE_CHROME_CONFIG,
@@ -93,6 +94,59 @@ test("A4 page_fit image fills the remaining area of its current page", () => {
   const a4Style = { width: "210mm", height: "297mm", marginTop: "16mm", marginRight: "16mm", marginBottom: "18mm", marginLeft: "16mm" };
   const a4Parts = paginateA4RenderedPage(page(`<p style="height:700px;margin:0">before</p>${image}`, { style: a4Style }));
   expect(a4Parts).toHaveLength(1);
+});
+
+test("A4 moves a width-fitted PlantUML diagram when the current page has no room", async () => {
+  const rendered = await renderMarkdownPreview(
+    "<!--k w:page_fit_contain-->\n```plantuml\n@startuml\nAlice -> Bob: Visible diagram\n@enduml\n```",
+    null,
+    "a4",
+    { revision: 1, documentKey: crypto.randomUUID(), plantumlRenderEpoch: 0, plantumlHttpsHosts: [], strictGeneratedSvg: true },
+  );
+  if (rendered.mode !== "a4") throw new Error("Expected A4 preview");
+  const diagram = rendered.pages[0].html;
+  expect(diagram).toContain('data-kmark-generated-svg-page-fit="contain"');
+  const withPrecedingContent = (height: number) => page(
+    `<p style="height:${height}px;margin:0">before</p>${diagram}`,
+  );
+
+  const withRoom = paginateA4RenderedPage(withPrecedingContent(500));
+  expect(withRoom).toHaveLength(1);
+  expect(withRoom[0].html).toContain("<svg");
+
+  // The frame's two 1px borders leave 518px for content.
+  const fullPage = withPrecedingContent(518);
+  const withoutRoom = paginateA4RenderedPage(fullPage);
+  expect(withoutRoom).toHaveLength(2);
+  expect(withoutRoom[0].html).toContain("before");
+  expect(withoutRoom[0].html).not.toContain("<svg");
+  expect(withoutRoom[1].html).toContain("Visible diagram");
+
+  const preview = mountPreview();
+  try {
+    preview.render({ ...rendered, pages: [fullPage] });
+    await vi.waitFor(() => {
+      expect(preview.host.querySelector('[data-kmark-a4-pagination-ready="true"]')).not.toBeNull();
+      const frames = preview.host.querySelectorAll(".preview-section__page-frame");
+      expect(frames).toHaveLength(2);
+      const bounds = frames[1].querySelector("svg")?.getBoundingClientRect();
+      expect(bounds?.width).toBeGreaterThan(0);
+      expect(bounds?.height).toBeGreaterThan(0);
+    });
+
+    await printMarkdownDocument({ displayMode: "a4", title: "Fitted diagram", pages: [fullPage] }, {
+      async printWindow(printWindow) {
+        const frames = printWindow.document.querySelectorAll(".kmark-print-page");
+        expect(frames).toHaveLength(2);
+        expect(frames[0].querySelector("svg")).toBeNull();
+        const bounds = frames[1].querySelector("svg")?.getBoundingClientRect();
+        expect(bounds?.width).toBeGreaterThan(0);
+        expect(bounds?.height).toBeGreaterThan(0);
+      },
+    });
+  } finally {
+    preview.dispose();
+  }
 });
 
 test("A4 paginates a rendered page_fit_contain Mermaid diagram", async () => {

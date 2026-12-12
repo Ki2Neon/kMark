@@ -34,6 +34,8 @@ mod tests {
         .expect("legacy editor preferences should deserialize");
 
         assert!(payload.line_wrapping_enabled);
+        assert_eq!(payload.startup_document_mode, "untitled");
+        assert!(payload.memo_directory.is_none());
     }
 
     #[test]

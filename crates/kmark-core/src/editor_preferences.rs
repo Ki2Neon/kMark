@@ -72,6 +72,29 @@ impl StartupEditMode {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StartupDocumentMode {
+    #[default]
+    Untitled,
+    Memo,
+}
+
+impl StartupDocumentMode {
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "memo" => Self::Memo,
+            _ => Self::Untitled,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Untitled => "untitled",
+            Self::Memo => "memo",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EditorPreferences {
     app_font_id: AppFontId,
@@ -82,6 +105,8 @@ pub struct EditorPreferences {
     line_wrapping_enabled: bool,
     show_line_numbers: bool,
     startup_edit_mode: StartupEditMode,
+    startup_document_mode: StartupDocumentMode,
+    memo_directory: Option<String>,
     windows_startup_tray_resident_enabled: bool,
 }
 
@@ -96,6 +121,8 @@ impl Default for EditorPreferences {
             line_wrapping_enabled: DEFAULT_LINE_WRAPPING_ENABLED,
             show_line_numbers: false,
             startup_edit_mode: StartupEditMode::StartPage,
+            startup_document_mode: StartupDocumentMode::Untitled,
+            memo_directory: None,
             windows_startup_tray_resident_enabled: true,
         }
     }
@@ -154,6 +181,8 @@ impl EditorPreferences {
             startup_edit_mode: startup_edit_mode
                 .and_then(StartupEditMode::from_str)
                 .unwrap_or(defaults.startup_edit_mode),
+            startup_document_mode: defaults.startup_document_mode,
+            memo_directory: defaults.memo_directory,
             windows_startup_tray_resident_enabled: windows_startup_tray_resident_enabled
                 .unwrap_or(defaults.windows_startup_tray_resident_enabled),
         }
@@ -189,6 +218,28 @@ impl EditorPreferences {
 
     pub fn startup_edit_mode(&self) -> StartupEditMode {
         self.startup_edit_mode
+    }
+
+    pub fn with_memo_preferences(
+        mut self,
+        startup_mode: Option<&str>,
+        directory: Option<&str>,
+    ) -> Self {
+        self.startup_document_mode = startup_mode
+            .map(StartupDocumentMode::parse)
+            .unwrap_or_default();
+        self.memo_directory = directory
+            .filter(|directory| !directory.trim().is_empty())
+            .map(str::to_owned);
+        self
+    }
+
+    pub fn startup_document_mode(&self) -> StartupDocumentMode {
+        self.startup_document_mode
+    }
+
+    pub fn memo_directory(&self) -> Option<&str> {
+        self.memo_directory.as_deref()
     }
 
     pub fn windows_startup_tray_resident_enabled(&self) -> bool {

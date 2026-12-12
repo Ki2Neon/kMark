@@ -63,7 +63,10 @@ function contentHeight(body: HTMLElement): number {
 
 function overflowing(measure: PageMeasure): boolean {
   // page_fit and page_valign change geometry, so measure their settled layout.
-  if (measure.needsPageLayout) syncA4PageLayout(measure.root);
+  if (measure.needsPageLayout && syncA4PageLayout(measure.root)) {
+    // A zero-size SVG does not increase the measured height. Retry it on a new page.
+    return true;
+  }
   return contentHeight(measure.body) > measure.height + OVERFLOW_TOLERANCE_PX;
 }
 

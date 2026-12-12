@@ -37,6 +37,19 @@ function skipLine(source: string, start: number): number {
 }
 
 export function withTransparentDotBackground(source: string): string {
+  return withDotDefaults(source, "bgcolor=transparent;");
+}
+
+/** Set defaults before user statements so explicitly authored colors win. */
+export function withDarkDotForeground(source: string): string {
+  return withDotDefaults(source, [
+    'graph [fontcolor="#e6edf3", color="#aebbc8"];',
+    'node [fontcolor="#e6edf3", color="#aebbc8"];',
+    'edge [fontcolor="#e6edf3", color="#aebbc8"];',
+  ].join("\n"));
+}
+
+function withDotDefaults(source: string, defaults: string): string {
   for (let index = 0; index < source.length; index += 1) {
     const character = source[index];
     const next = source[index + 1];
@@ -52,8 +65,7 @@ export function withTransparentDotBackground(source: string): string {
     } else if (character === "#") {
       index = skipLine(source, index + 1) - 1;
     } else if (character === "{") {
-      // Insert before all user statements so an explicit bgcolor remains authoritative.
-      return `${source.slice(0, index + 1)}\nbgcolor=transparent;${source.slice(index + 1)}`;
+      return `${source.slice(0, index + 1)}\n${defaults}${source.slice(index + 1)}`;
     }
   }
   return source;

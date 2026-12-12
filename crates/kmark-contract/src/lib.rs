@@ -10,6 +10,63 @@ use serde::{Deserialize, Serialize};
 pub const STATE_SCHEMA_VERSION: u32 = 1;
 pub const MAX_JAVASCRIPT_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
+/// An inert reference in the rendered document. Only the desktop adapter opens its source.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct PortableExportReference {
+    pub id: String,
+    pub kind: String,
+    pub source: String,
+    pub model_params: Option<String>,
+    pub location: Option<String>,
+    pub issue: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct PortableExportRequest {
+    pub title: String,
+    pub file_path: Option<String>,
+    pub html: String,
+    pub css: String,
+    pub runtime: String,
+    pub resources: Vec<PortableExportReference>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct PortableExportEntry {
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    pub origin: String,
+    #[cfg_attr(feature = "bindings", ts(type = "number | null"))]
+    pub size: Option<u64>,
+    pub issue: Option<String>,
+    pub location: Option<String>,
+}
+
+/// Confirmation applies to the exact staged bytes identified by this window's job.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct PortableExportReview {
+    pub job_id: String,
+    pub entries: Vec<PortableExportEntry>,
+    #[cfg_attr(feature = "bindings", ts(type = "number"))]
+    pub total_bytes: u64,
+    #[cfg_attr(feature = "bindings", ts(type = "number"))]
+    pub estimated_html_bytes: u64,
+    pub large: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
@@ -149,9 +206,30 @@ pub struct MarkdownDocumentPayload {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+pub struct MemoFilePayload {
+    pub file_name: String,
+    pub file_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct SaveMemoDocumentRequestPayload {
+    pub session_id: String,
+    pub expected_revision: u64,
+    pub expected_disk_version: Option<String>,
+    pub overwrite_expected_version: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
 pub struct SavedMarkdownDocumentPayload {
     pub file_name: String,
     pub file_path: String,
+    pub disk_version: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -591,7 +669,15 @@ pub struct EditorPreferencesPayload {
     pub line_wrapping_enabled: bool,
     pub show_line_numbers: bool,
     pub startup_edit_mode: String,
+    #[serde(default = "default_startup_document_mode")]
+    pub startup_document_mode: String,
+    #[serde(default)]
+    pub memo_directory: Option<String>,
     pub windows_startup_tray_resident_enabled: bool,
+}
+
+fn default_startup_document_mode() -> String {
+    "untitled".to_owned()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1021,6 +1107,10 @@ impl From<EditorPreferencesPayload> for EditorPreferences {
             Some(&value.startup_edit_mode),
             Some(value.windows_startup_tray_resident_enabled),
         )
+        .with_memo_preferences(
+            Some(&value.startup_document_mode),
+            value.memo_directory.as_deref(),
+        )
     }
 }
 
@@ -1035,6 +1125,8 @@ impl From<&EditorPreferences> for EditorPreferencesPayload {
             line_wrapping_enabled: value.line_wrapping_enabled(),
             show_line_numbers: value.show_line_numbers(),
             startup_edit_mode: value.startup_edit_mode().as_str().to_owned(),
+            startup_document_mode: value.startup_document_mode().as_str().to_owned(),
+            memo_directory: value.memo_directory().map(str::to_owned),
             windows_startup_tray_resident_enabled: value.windows_startup_tray_resident_enabled(),
         }
     }

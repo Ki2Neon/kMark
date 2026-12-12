@@ -31,6 +31,8 @@ import {
   MIN_SUB_WINDOW_PAGE_TRANSITION_FADE_MS,
 } from "../../application/subWindow/subWindowPorts";
 import { MenuIcon } from "./MenuIcon";
+import { SavedMemosPanel } from "./SavedMemosPanel";
+import { type MemoSettings } from "../hooks/useEditorPreferences";
 import {
   type ExternalApiPreferences,
   type ExternalApiStatus,
@@ -52,9 +54,11 @@ type MenuSectionProps = {
   readonly plantumlHttpsHosts: readonly string[];
   readonly previewUsesAppThemeColors: boolean;
   readonly recentFiles: readonly RecentFile[];
+  readonly savedMemosRevision?: number;
   readonly isPreviewVisible: boolean;
   readonly layoutMode: LayoutMode;
   readonly lineWrappingEnabled: boolean;
+  readonly memoSettings?: MemoSettings | null;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
   readonly startupEditMode: StartupEditMode;
@@ -78,6 +82,7 @@ type MenuSectionProps = {
   readonly onOpenRecentFile: (recentFile: RecentFile) => void;
   readonly onOpenSubWindow: () => void;
   readonly onOverwriteSaveDocument: () => void;
+  readonly onPortableExport?: () => void;
   readonly onPrintDocument: () => void;
   readonly onPreviewDisplayModeChange: (previewDisplayMode: PreviewDisplayMode) => void;
   readonly onPlantUmlHttpsHostsChange: (plantumlHttpsHosts: readonly string[]) => void;
@@ -100,7 +105,7 @@ type NumberDraftField =
   | "subwindow-browser-fade"
   | "subwindow-page-transition-fade"
   | "system-font-size";
-type MenuPanel = "root" | "recent-files";
+type MenuPanel = "root" | "recent-files" | "saved-memos";
 
 function normalizeMenuSearchValue(value: string): string {
   return value.trim().toLocaleLowerCase("ja-JP");
@@ -136,9 +141,11 @@ function MenuSectionComponent({
   plantumlHttpsHosts,
   previewUsesAppThemeColors,
   recentFiles,
+  savedMemosRevision,
   isPreviewVisible,
   layoutMode,
   lineWrappingEnabled,
+  memoSettings = null,
   multiCursorModifier,
   showLineNumbers,
   startupEditMode,
@@ -162,6 +169,7 @@ function MenuSectionComponent({
   onOpenRecentFile,
   onOpenSubWindow,
   onOverwriteSaveDocument,
+  onPortableExport,
   onPrintDocument,
   onPreviewDisplayModeChange,
   onPlantUmlHttpsHostsChange,
@@ -203,8 +211,10 @@ function MenuSectionComponent({
     "作成",
     "保存",
     "印刷",
+    ...(onPortableExport ? ["ポータブルHTMLを書き出す", "portable HTML", "エクスポート"] : []),
     "開く",
     "最近開いたファイル",
+    ...(savedMemosRevision === undefined ? [] : ["保存したメモ", "memo"]),
     "recent files",
     ".md",
     "フォルダー",
@@ -256,6 +266,10 @@ function MenuSectionComponent({
     editGroupMatched || matchesMenuSearch("長い行", "折り返し", "横スクロール", "line wrapping", "horizontal scroll");
   const editFontSizeVisible = editGroupMatched || matchesMenuSearch("エディタフォントサイズ", "font size", "editor");
   const startupEditModeVisible = editGroupMatched || matchesMenuSearch("起動時の表示", "startup");
+  const startupDocumentModeVisible = memoSettings !== null &&
+    (editGroupMatched || matchesMenuSearch("起動時の文書", "メモ", "untitled", "startup"));
+  const memoDirectoryVisible = memoSettings !== null &&
+    (editGroupMatched || matchesMenuSearch("メモ保存先", "フォルダー", "memo directory"));
   const windowsStartupTrayResidentVisible =
     canControlWindowsStartupTrayResident &&
     (editGroupMatched || matchesMenuSearch("Windows 起動時の常駐", "タスクトレイ", "autostart"));
@@ -264,6 +278,8 @@ function MenuSectionComponent({
     || lineWrappingVisible
     || editFontSizeVisible
     || startupEditModeVisible
+    || startupDocumentModeVisible
+    || memoDirectoryVisible
     || windowsStartupTrayResidentVisible;
   const fontGroupMatched = matchesMenuSearch("フォント", "font", "family");
   const editFontVisible = fontGroupMatched || matchesMenuSearch("Edit フォント", "edit font");
@@ -333,7 +349,7 @@ function MenuSectionComponent({
   }, [focusedNumberField, systemFontSizePx]);
 
   useEffect(() => {
-    if (menuPanel !== "recent-files") {
+    if (menuPanel === "root") {
       return;
     }
 
@@ -696,6 +712,17 @@ function MenuSectionComponent({
     setMenuPanel("root");
   };
 
+  if (menuPanel === "saved-memos" && savedMemosRevision !== undefined) {
+    return (
+      <SavedMemosPanel
+        directory={memoSettings?.memoDirectory ?? null}
+        revision={savedMemosRevision}
+        onBack={handleRootPanelReturn}
+        onOpen={onOpenRecentFile}
+      />
+    );
+  }
+
   if (menuPanel === "recent-files") {
     return (
       <section className="section section--menu menu-section" aria-label="最近開いたファイル">
@@ -775,10 +802,26 @@ function MenuSectionComponent({
               <MenuIcon name="print" />
               <span>印刷</span>
             </button>
+            {onPortableExport ? (
+              <button type="button" onClick={onPortableExport} title="ポータブルHTMLを書き出す">
+                <MenuIcon name="source" />
+                <span>ポータブルHTMLを書き出す</span>
+              </button>
+            ) : null}
             <button type="button" className="menu-section__action-spaced" onClick={handleRecentFilesOpen}>
               <MenuIcon name="history" />
               <span>最近開いたファイル</span>
             </button>
+            {savedMemosRevision !== undefined ? (
+              <button
+                type="button"
+                className="menu-section__action-spaced"
+                onClick={() => setMenuPanel("saved-memos")}
+              >
+                <MenuIcon name="document" />
+                <span>保存したメモ</span>
+              </button>
+            ) : null}
             <button
               type="button"
               className="menu-section__action-spaced"
@@ -1055,6 +1098,62 @@ function MenuSectionComponent({
                 ))}
               </select>
             </label>
+          ) : null}
+
+          {startupDocumentModeVisible && memoSettings !== null ? (
+            <label className="menu-section__label">
+              <span className="menu-section__field-label">起動時の文書</span>
+              <select
+                value={memoSettings.startupDocumentMode}
+                onChange={(event) => {
+                  const mode = event.currentTarget.value;
+                  if (mode === "untitled" || mode === "memo") {
+                    memoSettings.onStartupDocumentModeChange(mode);
+                  }
+                }}
+                aria-label="起動時の文書"
+                className="menu-section__select"
+              >
+                <option value="untitled">untitled</option>
+                <option value="memo">メモ</option>
+              </select>
+            </label>
+          ) : null}
+
+          {memoDirectoryVisible && memoSettings !== null ? (
+            <div className="menu-section__label menu-section__label--multiline">
+              <span className="menu-section__field-label">メモ保存先</span>
+              <div className="menu-section__field-stack">
+                <input
+                  type="text"
+                  value={memoSettings.memoDirectory ?? memoSettings.defaultMemoDirectory ?? "実行ファイルと同じ階層の memo"}
+                  readOnly
+                  aria-label="メモ保存先"
+                  className="menu-section__select"
+                />
+                <div className="menu-section__actions">
+                  <button
+                    type="button"
+                    disabled={memoSettings.isChoosingDirectory}
+                    onClick={memoSettings.onChooseMemoDirectory}
+                  >
+                    <MenuIcon name="folder" />
+                    <span>フォルダーを選択</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={memoSettings.memoDirectory === null || memoSettings.isChoosingDirectory}
+                    onClick={memoSettings.onResetMemoDirectory}
+                  >
+                    <MenuIcon name="reset" />
+                    <span>既定に戻す</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+          {(startupDocumentModeVisible || memoDirectoryVisible) && memoSettings?.errorMessage ? (
+            <p className="menu-section__field-error" role="alert">{memoSettings.errorMessage}</p>
           ) : null}
 
           {windowsStartupTrayResidentVisible ? (

@@ -1,10 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 
 const smoke = process.argv.includes("--smoke");
 const perf = process.argv.includes("--perf");
+const memoOnly = process.argv.includes("--memo");
+const portableOnly = process.argv.includes("--portable");
 const targetDir = resolve("target", "e2e");
 const binary = resolve(targetDir, "debug", process.platform === "win32" ? "kmark.exe" : "kmark");
 const environment = { ...process.env, VITE_KMARK_E2E: "1", CARGO_TARGET_DIR: targetDir };
@@ -29,13 +31,48 @@ if (run([
 ], environment) !== 0) process.exit(1);
 
 const runRoot = mkdtempSync(join(tmpdir(), "kmark-e2e-"));
+const testEnvironment = {
+  ...process.env,
+  KMARK_E2E_APP_BINARY: binary,
+  KMARK_E2E_RUN_ROOT: runRoot,
+};
+
+function runMemoWorkflow() {
+  const stateDirectory = join(runRoot, "memo-app-config", "state");
+  const memoDirectory = join(runRoot, "memos");
+  mkdirSync(stateDirectory, { recursive: true });
+  mkdirSync(memoDirectory);
+  writeFileSync(join(stateDirectory, "editor-preferences.json"), JSON.stringify({
+    appFontId: "Aptos",
+    editFontId: "Iosevka Term",
+    editFontSizePx: 15,
+    multiCursorModifier: "alt",
+    showLineNumbers: false,
+    startupEditMode: "blank",
+    windowsStartupTrayResidentEnabled: false,
+    memoDirectory,
+  }));
+
+  const args = ["exec", "wdio", "run", "wdio.conf.mjs"];
+  const configured = run(args, { ...testEnvironment, KMARK_E2E_MEMO_PHASE: "configure" });
+  if (configured !== 0) return configured;
+  return run(args, { ...testEnvironment, KMARK_E2E_MEMO_PHASE: "verify" });
+}
+
 let status = 1;
 try {
-  status = run(["exec", "wdio", "run", perf ? "tests/perf/wdio.perf.conf.mjs" : "wdio.conf.mjs", ...(smoke ? ["--suite", "smoke"] : [])], {
-    ...process.env,
-    KMARK_E2E_APP_BINARY: binary,
-    KMARK_E2E_RUN_ROOT: runRoot,
-  });
+  const standardStatus = memoOnly || portableOnly ? 0 : run([
+    "exec", "wdio", "run",
+    perf ? "tests/perf/wdio.perf.conf.mjs" : "wdio.conf.mjs",
+    ...(smoke ? ["--suite", "smoke"] : []),
+  ], testEnvironment);
+  const memoStatus = !smoke && !perf && !portableOnly ? runMemoWorkflow() : 0;
+  const portableStatus = !smoke && !perf && !memoOnly
+    ? run(["exec", "wdio", "run", "wdio.conf.mjs"], {
+        ...testEnvironment, KMARK_E2E_PORTABLE_EXPORT: "1",
+      })
+    : 0;
+  status = standardStatus || memoStatus || portableStatus;
 } finally {
   const realTmp = realpathSync(tmpdir());
   const realRunRoot = realpathSync(runRoot);

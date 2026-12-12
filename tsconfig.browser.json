@@ -4,5 +4,5 @@
     "composite": false,
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src", "tests/browser", "tests/perf", "vitest.browser.config.ts"]
+  "include": ["src", "tests/browser", "tests/perf", "tests/portable-export", "vitest.browser.config.ts"]
 }

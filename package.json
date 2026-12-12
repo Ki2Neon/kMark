@@ -39,6 +39,7 @@
     "preview": "vite preview",
     "test:architecture": "node tools/architecture/check-cycles.mjs && node tools/architecture/check-boundaries.mjs && pnpm run check:contracts",
     "test:rust": "pnpm run build:mcp-sidecar && cargo test --workspace",
+    "release:push": "node tools/release-changelog.mjs --push",
     "benchmark:rust": "cargo test --manifest-path src-tauri/Cargo.toml benchmark_collect_markdown_file_paths -- --ignored --nocapture",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.browser.json --noEmit",
     "tauri": "tauri"
@@ -48,6 +49,7 @@
     "@codemirror/commands": "^6.10.3",
     "@codemirror/lang-markdown": "^6.5.0",
     "@codemirror/language": "^6.12.3",
+    "@codemirror/search": "6.7.2",
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.41.1",
     "@lezer/highlight": "^1.2.3",

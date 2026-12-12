@@ -208,8 +208,12 @@ export class EditorSessionController {
     return result;
   }
 
-  async openDocumentFromFile(store: EditorSessionStore, file: File): Promise<LoadedMarkdownDocument> {
+  async openDocumentFromFile(store: EditorSessionStore, file: File): Promise<LoadedMarkdownDocument | null> {
     const result = await this.#documentGateway.openDocumentFromFile(file);
+
+    if (result === null) {
+      return null;
+    }
 
     store.dispatch({
       type: "editor/documentLoaded",
@@ -222,8 +226,12 @@ export class EditorSessionController {
     return result;
   }
 
-  async openDocumentFromRecentFile(store: EditorSessionStore, recentFile: RecentFile): Promise<LoadedMarkdownDocument> {
+  async openDocumentFromRecentFile(store: EditorSessionStore, recentFile: RecentFile): Promise<LoadedMarkdownDocument | null> {
     const result = await this.#documentGateway.openDocumentFromPath(recentFile.filePath);
+
+    if (result === null) {
+      return null;
+    }
 
     store.dispatch({
       type: "editor/documentLoaded",
@@ -415,6 +423,7 @@ export class EditorSessionController {
       displayMode: "standard",
       sourceFileName: state.fileName,
       html: renderedPreview.html,
+      textStyle: renderedPreview.defaultTextStyle,
     });
   }
 

@@ -81,16 +81,20 @@ export async function invokeTauriCommand<T>(
 
   const request = args.request as {
     readonly sessionId?: string;
+    readonly expectedRevision?: number;
     readonly batch?: { readonly clientId?: string; readonly batchId?: number; readonly expectedRevision?: number };
   } | undefined;
   const sessionId = request?.sessionId ?? (typeof args.sessionId === "string" ? args.sessionId : undefined);
   const revision = request?.batch?.expectedRevision
+    ?? request?.expectedRevision
     ?? (typeof args.expectedRevision === "number" ? args.expectedRevision : undefined)
     ?? (typeof args.revision === "number" ? args.revision : undefined);
   const operationId = request?.batch?.clientId && request.batch.batchId !== undefined
     ? `${request.batch.clientId}:${request.batch.batchId}`
     : (typeof revision === "number" && command === "render_editor_session_preview" ? `preview-${revision}` : undefined)
-      ?? (typeof revision === "number" && command === "write_editor_session_markdown_document" ? `save-${revision}` : undefined);
+      ?? (typeof revision === "number"
+        && (command === "write_editor_session_markdown_document" || command === "save_memo_document")
+        ? `save-${revision}` : undefined);
   const trace = { command, sessionId, operationId, revision };
   console.info("[kmark:ipc] begin", trace);
   try {

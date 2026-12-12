@@ -2,7 +2,7 @@ import { type EditorDocumentState, type StoredEdit } from "../../domain/editor";
 import { type EditorState } from "../../domain/editor";
 import { type ExternalMarkdownDocument } from "../../domain/externalMarkdownDocument";
 import { type StartupEditMode } from "../../domain/editorPreferences";
-import { type PreviewDisplayMode, type RenderedPreview } from "../../domain/preview";
+import { type PreviewDisplayMode, type PreviewTextStyle, type RenderedPreview, type RenderedPreviewPage } from "../../domain/preview";
 import { type RecentFile } from "../../domain/recentFiles";
 import { type EditorSessionAction } from "./editorSessionAction";
 
@@ -16,6 +16,7 @@ export type SavedMarkdownDocument = {
   readonly fileName: string;
   readonly filePath: string | null;
   readonly sessionRevision: number | null;
+  readonly diskVersion?: string;
 };
 
 export type MarkdownDocumentSaveSource = {
@@ -23,6 +24,9 @@ export type MarkdownDocumentSaveSource = {
   readonly revision: number;
   readonly lineEnding: "lf" | "crlf";
   readonly readCanonicalContent: () => string;
+  readonly isManagedMemo?: boolean;
+  readonly expectedDiskVersion?: string;
+  readonly overwriteExpectedVersion?: string;
 };
 
 export type ExternalDocumentSession = {
@@ -101,11 +105,12 @@ export type PrintMarkdownDocumentRequest =
     readonly displayMode: "standard";
     readonly sourceFileName: string;
     readonly html: string;
+    readonly textStyle: PreviewTextStyle;
   }
   | {
     readonly displayMode: "a4";
     readonly sourceFileName: string;
-    readonly pages: readonly { readonly html: string }[];
+    readonly pages: readonly RenderedPreviewPage[];
   };
 
 export type Clock = {
@@ -154,8 +159,8 @@ export type MarkdownDocumentGateway = {
   supportsNativeOpenPicker(): boolean;
   restoreDocumentReference(filePath: string | null): void;
   openDocumentFromPicker(): Promise<LoadedMarkdownDocument | null>;
-  openDocumentFromFile(file: File): Promise<LoadedMarkdownDocument>;
-  openDocumentFromPath(filePath: string): Promise<LoadedMarkdownDocument>;
+  openDocumentFromFile(file: File): Promise<LoadedMarkdownDocument | null>;
+  openDocumentFromPath(filePath: string): Promise<LoadedMarkdownDocument | null>;
   openDocumentFolder(filePath: string): Promise<void>;
   loadExternalDocument(document: ExternalMarkdownDocument): LoadedMarkdownDocument;
   saveDocument(fileName: string, source: MarkdownDocumentSaveSource): Promise<SavedMarkdownDocument | null>;

@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 import { plantUmlAssetsPlugin, plantUmlBuildAssetsPlugin } from "./tools/vite-plantuml-assets.mjs";
+import { portableViewerPlugin } from "./tools/vite-portable-viewer.mjs";
 
 // @ts-expect-error process is a nodejs global
 const env = process.env;
@@ -13,7 +14,7 @@ export default defineConfig(async () => ({
   base,
   // Browser test Vite servers must not replace the live app's optimized chunks.
   cacheDir: "node_modules/.vite-kmark-app",
-  plugins: [react(), plantUmlAssetsPlugin(), plantUmlBuildAssetsPlugin()],
+  plugins: [react(), plantUmlAssetsPlugin(), plantUmlBuildAssetsPlugin(), portableViewerPlugin()],
   build: {
     rollupOptions: {
       input: {

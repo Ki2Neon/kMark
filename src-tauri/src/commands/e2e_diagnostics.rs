@@ -3,12 +3,21 @@ use tauri::{Manager, State, WebviewWindow};
 
 use crate::AppState;
 
+/// The isolated desktop test selects a destination without showing an OS dialog.
+pub(crate) fn portable_export_path() -> Option<std::path::PathBuf> {
+    if std::env::var("KMARK_E2E_PORTABLE_EXPORT").as_deref() != Ok("1") {
+        return None;
+    }
+    Some(std::path::PathBuf::from(std::env::var_os("KMARK_E2E_DATA_DIR")?).join("portable.html"))
+}
+
 /// Read-only state projected from the live application. No test may mutate Core state through it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct E2eDebugSnapshot {
     instance_id: String,
     app_config_dir: Option<String>,
+    window_visible: Option<bool>,
     session_id: Option<String>,
     document_revision: Option<u64>,
     preview_revision: Option<u64>,
@@ -37,6 +46,7 @@ pub fn get_e2e_debug_snapshot(
         app_config_dir: crate::infra::app_config_dir(&window.app_handle())
             .ok()
             .map(|path| path.to_string_lossy().into_owned()),
+        window_visible: window.is_visible().ok(),
         session_id,
         document_revision: session.as_ref().map(|session| session.revision),
         preview_revision,

@@ -46,6 +46,7 @@ function App() {
     editFontId,
     editFontSizePx,
     lineWrappingEnabled,
+    memoSettings,
     multiCursorModifier,
     showLineNumbers,
     startupEditMode,
@@ -101,6 +102,7 @@ function App() {
       initialDocumentMode={detectInitialEditorDocumentMode()}
       initialExternalSessionId={detectInitialExternalSessionId()}
       lineWrappingEnabled={lineWrappingEnabled}
+      memoSettings={memoSettings}
       multiCursorModifier={multiCursorModifier}
       showLineNumbers={showLineNumbers}
       startupEditMode={startupEditMode}

@@ -13,6 +13,7 @@ import { isTauri } from "../../runtime/runtime";
 type UseConfirmSaveOnExitOptions = {
   readonly enabled: boolean;
   readonly isDirty: boolean;
+  readonly onAutoSaveBeforeExit?: () => Promise<boolean>;
   readonly onDiscardConfirmed?: (request: ExitRequestKind) => void;
   readonly onBeforeExit?: () => Promise<void>;
   readonly onErrorRaise: (message: string) => void;
@@ -36,6 +37,7 @@ function toExitErrorMessage(error: unknown): string {
 export function useConfirmSaveOnExit({
   enabled,
   isDirty,
+  onAutoSaveBeforeExit,
   onDiscardConfirmed,
   onBeforeExit,
   onErrorRaise,
@@ -49,6 +51,7 @@ export function useConfirmSaveOnExit({
   const onErrorRaiseRef = useRef(onErrorRaise);
   const onDiscardConfirmedRef = useRef(onDiscardConfirmed);
   const onBeforeExitRef = useRef(onBeforeExit);
+  const onAutoSaveBeforeExitRef = useRef(onAutoSaveBeforeExit);
   const onSaveDocumentRef = useRef(onSaveDocument);
   const pendingRequestRef = useRef<ExitRequestKind | null>(pendingRequest);
 
@@ -77,6 +80,10 @@ export function useConfirmSaveOnExit({
   }, [onBeforeExit]);
 
   useEffect(() => {
+    onAutoSaveBeforeExitRef.current = onAutoSaveBeforeExit;
+  }, [onAutoSaveBeforeExit]);
+
+  useEffect(() => {
     onSaveDocumentRef.current = onSaveDocument;
   }, [onSaveDocument]);
 
@@ -94,18 +101,7 @@ export function useConfirmSaveOnExit({
     await completeWindowClose();
   }, []);
 
-  const handleExitRequest = useCallback((request: ExitRequestKind) => {
-    if (!enabledRef.current || pendingRequestRef.current !== null) {
-      return;
-    }
-
-    if (!isDirtyRef.current) {
-      void completeExitRequest(request).catch((error) => {
-        onErrorRaiseRef.current(toExitErrorMessage(error));
-      });
-      return;
-    }
-
+  const showExitConfirmation = useCallback((request: ExitRequestKind) => {
     pendingRequestRef.current = request;
     setPendingRequest(request);
 
@@ -114,7 +110,40 @@ export function useConfirmSaveOnExit({
         onErrorRaiseRef.current(toExitErrorMessage(error));
       });
     }
-  }, [completeExitRequest]);
+  }, []);
+
+  const handleExitRequest = useCallback((request: ExitRequestKind) => {
+    if (!enabledRef.current || pendingRequestRef.current !== null) {
+      return;
+    }
+
+    const autoSave = onAutoSaveBeforeExitRef.current;
+    if (autoSave !== undefined) {
+      pendingRequestRef.current = request;
+      void (async () => {
+        try {
+          if (await autoSave()) {
+            await completeExitRequest(request);
+            pendingRequestRef.current = null;
+            return;
+          }
+        } catch (error) {
+          onErrorRaiseRef.current(toExitErrorMessage(error));
+        }
+        showExitConfirmation(request);
+      })();
+      return;
+    }
+
+    if (isDirtyRef.current) {
+      showExitConfirmation(request);
+      return;
+    }
+
+    void completeExitRequest(request).catch((error) => {
+      onErrorRaiseRef.current(toExitErrorMessage(error));
+    });
+  }, [completeExitRequest, showExitConfirmation]);
 
   useEffect(() => {
     let disposed = false;
