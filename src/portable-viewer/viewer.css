@@ -1,0 +1,153 @@
+@import "../App.css";
+
+:root {
+  --app-bg: var(--preview-surface);
+  --surface: var(--preview-surface);
+  --surface-muted: var(--preview-code-bg);
+  --border: var(--preview-border);
+  --text: var(--preview-text);
+  --text-soft: var(--preview-text-soft);
+  --focus: #2f5fff;
+  --danger: #b42318;
+  --danger-bg: #fff0ef;
+  --selection: rgba(47, 95, 255, 0.18);
+  --portable-gutter: clamp(16px, 4vw, 32px);
+  --portable-toolbar-height: 52px;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --preview-surface: #161b22;
+  --preview-text: #e6edf3;
+  --preview-text-soft: #aebbc8;
+  --preview-border: #455567;
+  --preview-code-bg: #21262d;
+  --focus: #7db7ff;
+  --danger: #ff938b;
+  --danger-bg: #3a1d1b;
+  --selection: rgba(55, 148, 255, 0.2);
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: auto;
+  overflow: visible;
+  touch-action: auto;
+}
+
+body {
+  background: var(--preview-surface);
+}
+
+body > .markdown-body {
+  padding: 16px var(--portable-gutter) 32px;
+}
+
+@media screen {
+  html {
+    scroll-padding-block-start: calc(var(--portable-toolbar-height) + 8px);
+  }
+}
+
+.kmark-portable-toolbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  block-size: var(--portable-toolbar-height);
+  padding-inline: var(--portable-gutter);
+  border-block-end: 1px solid var(--preview-border);
+  background: color-mix(in srgb, var(--preview-surface) 55%, var(--preview-code-bg));
+}
+
+#kmark-theme-toggle {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 40px;
+  block-size: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+}
+
+#kmark-theme-toggle:hover {
+  border-color: var(--preview-border);
+  background: var(--surface-muted);
+}
+
+#kmark-theme-toggle svg {
+  inline-size: 20px;
+  block-size: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:root:not([data-theme="dark"]) #kmark-theme-toggle [data-kmark-theme-icon="light"],
+:root[data-theme="dark"] #kmark-theme-toggle [data-kmark-theme-icon="dark"] {
+  display: none;
+}
+
+/* Keep the backing canvas's device-pixel size out of WebKit's intrinsic width calculation. */
+.markdown-body .kmark-model-viewer {
+  width: min(100%, 640px);
+}
+
+.kmark-model-reset {
+  border-radius: 6px;
+  padding: 0.4em 0.7em;
+  font-size: 0.875rem;
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  z-index: 2;
+}
+
+.kmark-model-viewer:not([data-kmark-model-state="ready"]) > .kmark-model-reset,
+.kmark-model-viewer[data-kmark-model-state="ready"] > .kmark-model-poster {
+  display: none;
+}
+
+.kmark-model-viewer > .kmark-model-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.kmark-model-viewer > .kmark-model-status {
+  z-index: 1;
+}
+
+.kmark-portable-missing {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.4em 0.7em;
+  border: 1px solid var(--preview-border);
+  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+html:not([data-theme="dark"]) [data-kmark-color-scheme="dark"],
+html[data-theme="dark"] [data-kmark-color-scheme="light"] {
+  display: none;
+}
+
+@media print {
+  .kmark-portable-toolbar,
+  .kmark-model-reset {
+    display: none;
+  }
+}

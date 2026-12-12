@@ -5,6 +5,7 @@ import {
 } from "../contracts/generated";
 import { type ExternalMarkdownDocument } from "../domain/externalMarkdownDocument";
 import { isTauri } from "../runtime/runtime";
+import { getLargeMarkdownOpenWarningBytes } from "../wasm/kmarkWeb";
 import { invokeTauriCommand, listenTauriEvent } from "./tauriCommand";
 
 type MarkdownPickerType = {
@@ -106,6 +107,10 @@ export async function pickMarkdownDocument(): Promise<{
     const file = await fileHandle.getFile();
     const result = await readMarkdownFile(file);
 
+    if (result === null) {
+      return null;
+    }
+
     return {
       ...result,
       filePath: null,
@@ -145,6 +150,8 @@ export async function overwriteEditorSessionMarkdownDocumentAtPath(
   filePath: string,
   sessionId: string,
   expectedRevision: number,
+  expectedDiskVersion: string,
+  overwriteExpectedVersion?: string,
 ): Promise<SavedMarkdownDocumentPayload> {
   if (!isTauri()) {
     throw new Error("Tauri 環境でのみ利用できます。");
@@ -156,6 +163,8 @@ export async function overwriteEditorSessionMarkdownDocumentAtPath(
       path: filePath,
       sessionId,
       expectedRevision,
+      expectedDiskVersion,
+      overwriteExpectedVersion,
     },
     "Markdown ファイルの保存に失敗しました。",
   );
@@ -165,12 +174,12 @@ export async function readMarkdownDocumentAtPath(filePath: string): Promise<{
   fileName: string;
   filePath: string;
   content: string;
-}> {
+} | null> {
   if (!isTauri()) {
     throw new Error("Tauri 環境でのみ利用できます。");
   }
 
-  return invokeTauriCommand<MarkdownDocumentPayload>(
+  return invokeTauriCommand<MarkdownDocumentPayload | null>(
     READ_MARKDOWN_DOCUMENT_AT_PATH_COMMAND,
     { path: filePath },
     "Markdown ファイルを開けませんでした。",
@@ -189,7 +198,18 @@ export async function openMarkdownDocumentFolder(filePath: string): Promise<void
   );
 }
 
-export async function readMarkdownFile(file: File): Promise<{ fileName: string; content: string }> {
+export async function readMarkdownFile(file: File): Promise<{ fileName: string; content: string } | null> {
+  if (file.size >= getLargeMarkdownOpenWarningBytes()) {
+    const sizeMiB = (file.size / (1024 * 1024)).toLocaleString(undefined, { maximumFractionDigits: 2 });
+    const open = window.confirm(
+      `「${file.name}」は ${sizeMiB} MiB（${file.size.toLocaleString()} バイト）です。\n`
+      + "読み込みに時間がかかる場合があります。開きますか？",
+    );
+    if (!open) {
+      return null;
+    }
+  }
+
   return {
     fileName: file.name,
     content: await file.text(),

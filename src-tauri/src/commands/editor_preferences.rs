@@ -4,10 +4,29 @@ use tauri::{AppHandle, Emitter, Runtime, State};
 use tauri_plugin_autostart::ManagerExt;
 
 use super::error::CommandErrorPayload;
-use crate::{dto::EditorPreferencesPayload, infra::persist_editor_preferences, AppState};
+use crate::{
+    dto::EditorPreferencesPayload,
+    infra::{load_editor_preferences, persist_editor_preferences},
+    AppState,
+};
 use kmark_core::EditorPreferences;
 
 pub const EDITOR_PREFERENCES_UPDATED_EVENT: &str = "editor-preferences-updated";
+
+pub(crate) fn reload_editor_preferences<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+) -> Result<EditorPreferences, CommandErrorPayload> {
+    // The tray owner and a separately launched kMark share the settings file.
+    // Use the setter's lock order so a local change cannot race this refresh.
+    let mut current = state
+        .editor_preferences
+        .lock()
+        .map_err(|_| CommandErrorPayload::state_poisoned("editor preferences"))?;
+    let persisted = load_editor_preferences(app)?.unwrap_or_default();
+    *current = persisted.clone();
+    Ok(persisted)
+}
 
 #[tauri::command]
 pub fn get_editor_preferences(
@@ -35,11 +54,10 @@ pub fn set_editor_preferences<R: Runtime>(
             .editor_preferences
             .lock()
             .map_err(|_| CommandErrorPayload::state_poisoned("editor preferences"))?;
+        persist_editor_preferences(&app, &next_editor_preferences)
+            .map_err(CommandErrorPayload::from)?;
         *current_editor_preferences = next_editor_preferences.clone();
     }
-
-    persist_editor_preferences(&app, &next_editor_preferences)
-        .map_err(CommandErrorPayload::from)?;
 
     let payload = EditorPreferencesPayload::from(&next_editor_preferences);
     app.emit(EDITOR_PREFERENCES_UPDATED_EVENT, &payload)

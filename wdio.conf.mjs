@@ -7,17 +7,37 @@ const artifactRoot = join(projectRoot, 'artifacts', 'tauri');
 const fixture = join(projectRoot, 'tests', 'fixtures', 'documents', 'plantuml.md');
 const runRoot = process.env.KMARK_E2E_RUN_ROOT ?? mkdtempSync(join(tmpdir(), 'kmark-e2e-'));
 process.env.KMARK_E2E_RUN_ROOT = runRoot;
-const outputDir = join(artifactRoot, '_service', basename(runRoot));
-const workspaceDir = join(runRoot, 'workspace');
+const memoPhase = process.env.KMARK_E2E_MEMO_PHASE;
+const portable = process.env.KMARK_E2E_PORTABLE_EXPORT === '1';
+const phase = portable ? 'portable' : memoPhase;
+const outputDir = join(artifactRoot, '_service', basename(runRoot), ...(phase ? [phase] : []));
+const workspaceDir = join(runRoot, portable ? 'portable-workspace' : 'workspace');
 mkdirSync(workspaceDir, { recursive: true });
-const appConfigDir = join(runRoot, 'app-config');
-const webviewDataDir = join(runRoot, 'webview2');
+const profilePrefix = portable ? 'portable-' : memoPhase ? 'memo-' : '';
+const appConfigDir = join(runRoot, profilePrefix + 'app-config');
+const webviewDataDir = join(runRoot, profilePrefix + 'webview2');
 mkdirSync(appConfigDir, { recursive: true });
 mkdirSync(webviewDataDir, { recursive: true });
 const documentPath = join(workspaceDir, 'document.md');
-if (!existsSync(documentPath)) {
+if (portable && !existsSync(documentPath)) {
+  writeFileSync(join(runRoot, '別紙.txt'), 'export attachment content');
+  writeFileSync(join(workspaceDir, 'sample.png'), Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64',
+  ));
+  writeFileSync(join(workspaceDir, 'triangle.obj'), [
+    'mtllib surface.mtl', 'v 0 0 0', 'v 1 0 0', 'v 0 1 0',
+    'vt 0 0', 'vt 1 0', 'vt 0 1', 'usemtl copper', 'f 1/1 2/2 3/3',
+  ].join('\n'));
+  writeFileSync(join(workspaceDir, 'surface.mtl'), 'newmtl copper\nKd 1 0.4 0.2\nmap_Kd sample.png\n');
+  writeFileSync(documentPath, [
+    '# Export', '![icon](sample.png)', '[資料](../別紙.txt)', '![triangle](triangle.obj)',
+    '![missing](missing.png)', '```mermaid\ngraph LR\nA-->B\n```',
+    '```plantuml\n@startuml\nAlice -> Bob: test\n@enduml\n```',
+  ].join('\n\n'));
+} else if (!existsSync(documentPath)) {
   copyFileSync(fixture, documentPath);
 }
+const appArgs = memoPhase ? [] : [documentPath];
 const binary = resolve(process.env.KMARK_E2E_APP_BINARY ?? join(projectRoot, 'target', 'debug', process.platform === 'win32' ? 'kmark.exe' : 'kmark'));
 let startedWorkers = 0;
 
@@ -78,14 +98,15 @@ async function writeFailureArtifact(test, error) {
     frontendErrorCount,
     backendErrors,
   }, null, 2), 'utf8');
-  if (existsSync(documentPath)) {
+  if (!memoPhase && existsSync(documentPath)) {
     copyFileSync(documentPath, join(folder, 'document.md'));
   }
 }
 
 export const config = {
   runner: 'local',
-  specs: ['./tests/tauri/*.e2e.mjs'],
+  specs: phase ? [portable ? './tests/tauri/portable.e2e.mjs' : './tests/tauri/memo.e2e.mjs'] : ['./tests/tauri/*.e2e.mjs'],
+  exclude: phase ? [] : ['./tests/tauri/memo.e2e.mjs', './tests/tauri/portable.e2e.mjs'],
   suites: { smoke: ['./tests/tauri/critical-path.e2e.mjs'] },
   maxInstances: 1,
   logLevel: 'info',
@@ -98,10 +119,12 @@ export const config = {
   reporters: ['spec'],
   services: [['@wdio/tauri-service', {
     appBinaryPath: binary,
-    appArgs: [documentPath],
+    appArgs,
     env: {
       KMARK_E2E_DATA_DIR: appConfigDir,
       WEBVIEW2_USER_DATA_FOLDER: webviewDataDir,
+      ...(phase ? { KMARK_E2E_KEEP_WINDOW_HIDDEN: '1' } : {}),
+      ...(portable ? { KMARK_E2E_PORTABLE_EXPORT: '1' } : {}),
     },
     driverProvider: 'embedded',
     autoDownloadEdgeDriver: true,
@@ -113,7 +136,7 @@ export const config = {
   }]],
   capabilities: [{
     browserName: 'tauri',
-    'tauri:options': { application: binary, args: [documentPath] },
+    'tauri:options': { application: binary, args: appArgs },
   }],
   onWorkerStart() {
     startedWorkers += 1;

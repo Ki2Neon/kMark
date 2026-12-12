@@ -22,14 +22,18 @@ import { MarkdownInput } from "../components/MarkdownInput";
 import { DirtyIndicator } from "../components/DirtyIndicator";
 import { MarkdownPreview } from "../components/MarkdownPreview";
 import { PreviewContextMenu } from "../components/PreviewContextMenu";
+import { PortableExportDialog } from "../components/PortableExportDialog";
 import { UnsavedExitDialog } from "../components/UnsavedExitDialog";
 import { ExternalProposalReviewDialog } from "../components/ExternalProposalReviewDialog";
+import { ExternalFileConflictDialog } from "../components/ExternalFileConflictDialog";
 import { useConfirmSaveOnExit } from "../hooks/useConfirmSaveOnExit";
 import { useDesktopMenuVisibility } from "../hooks/useDesktopMenuVisibility";
 import { useDesktopWorkspaceSplit } from "../hooks/useDesktopWorkspaceSplit";
+import { type MemoSettings } from "../hooks/useEditorPreferences";
 import { useExternalMarkdownRequests } from "../hooks/useExternalMarkdownRequests";
-import { type InitialEditorDocumentMode, useMarkdownEditor } from "../hooks/useMarkdownEditor";
+import { type EditorSearchMode, type InitialEditorDocumentMode, useMarkdownEditor } from "../hooks/useMarkdownEditor";
 import { useMarkdownEditorShortcuts } from "../hooks/useMarkdownEditorShortcuts";
+import { usePortableExport } from "../hooks/usePortableExport";
 import { type MobileSectionId, useMobileSectionNavigation } from "../hooks/useMobileSectionNavigation";
 import { MAX_PREVIEW_ZOOM_SCALE, MIN_PREVIEW_ZOOM_SCALE, usePreviewInteraction } from "../hooks/usePreviewInteraction";
 import { usePreviewPreferences } from "../hooks/usePreviewPreferences";
@@ -70,6 +74,7 @@ type MarkdownEditorScreenProps = {
   readonly initialDocumentMode: InitialEditorDocumentMode;
   readonly initialExternalSessionId: string | null;
   readonly lineWrappingEnabled: boolean;
+  readonly memoSettings?: MemoSettings | null;
   readonly systemFontSizePx: SystemFontSizePx;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
@@ -120,6 +125,7 @@ export function MarkdownEditorScreen({
   initialDocumentMode,
   initialExternalSessionId,
   lineWrappingEnabled,
+  memoSettings,
   systemFontSizePx,
   multiCursorModifier,
   showLineNumbers,
@@ -153,26 +159,39 @@ export function MarkdownEditorScreen({
     document: editorDocument,
     currentDocumentFilePath,
     errorMessage,
+    externalFileConflict,
+    externalFileError,
     externalSession,
     fileName,
+    flushBeforeDocumentChange,
     flushEditorSession,
+    isDesktopRuntime,
     isDirty,
+    isExternalFileBusy,
+    isManagedMemo,
     isReady: isEditorReady,
     previewHtml,
     previewSectionHtmls,
     recentFiles,
+    savedMemosRevision,
     handleClearPendingExternalDocuments,
     previewPages,
     renderedPreviewMode,
     defaultPreviewPageStyle,
     defaultPreviewTextStyle,
     confirmDiscard,
+    endManagedMemo,
     getContentSnapshot,
+    getPortableExportSource,
+    openEditorSearch,
     handleEditorHandleChange,
     handleEditorTransaction,
     handleCancelStagedFileOperation,
     handleCommitStagedFileOperation,
     handleLoadExternalDocument,
+    handleExternalFileCancel,
+    handleExternalFileDiscard,
+    handleExternalFileOverwrite,
     handleOpenCurrentDocumentFolder,
     handleOpenDocumentFromPicker,
     handleOpenRecentFile,
@@ -381,10 +400,12 @@ export function MarkdownEditorScreen({
   const confirmSaveOnExit = useConfirmSaveOnExit({
     enabled: isEditorReady,
     isDirty,
+    onAutoSaveBeforeExit: isManagedMemo ? flushBeforeDocumentChange : undefined,
     onBeforeExit: flushEditorSession,
     onDiscardConfirmed: (request) => {
+      endManagedMemo();
       if (request === "window-close") {
-        handleResetDocument();
+        handleResetDocument(true);
       }
     },
     onErrorRaise: handleErrorRaise,
@@ -438,6 +459,18 @@ export function MarkdownEditorScreen({
     closeDesktopMenu();
     void handlePrintDocument(previewDisplayMode);
   }, [closeDesktopMenu, handlePrintDocument, previewDisplayMode]);
+
+  const {
+    dialog: exportDialog,
+    start: startExport,
+    save: saveExport,
+    cancel: cancelExport,
+    saved: exportSaved,
+  } = usePortableExport();
+  const handleRequestPortableExport = useCallback(() => {
+    closeDesktopMenu();
+    void startExport(() => getPortableExportSource(documentFileStem));
+  }, [closeDesktopMenu, documentFileStem, getPortableExportSource, startExport]);
 
   useEffect(() => {
     if (!isEditorReady) {
@@ -749,9 +782,19 @@ export function MarkdownEditorScreen({
     dismissMobileMenu();
   }, [closeDesktopMenu, dismissMobileMenu, layoutMode]);
 
+  const handleShortcutSearch = useCallback((mode: EditorSearchMode) => {
+    if (layoutMode === "desktop") {
+      closeDesktopMenu();
+    } else {
+      requestMobileSection("edit");
+    }
+    openEditorSearch(mode);
+  }, [closeDesktopMenu, layoutMode, openEditorSearch, requestMobileSection]);
+
   useMarkdownEditorShortcuts({
-    enabled: isEditorReady && !confirmSaveOnExit.isOpen,
+    enabled: isEditorReady && !confirmSaveOnExit.isOpen && exportDialog === null,
     onDismissMenu: handleShortcutDismissMenu,
+    onFindDocument: () => handleShortcutSearch("find"),
     onMenuToggle: handleShortcutMenuToggle,
     onNewDocument: handleShortcutNewDocument,
     onOpenDocument: handleShortcutOpenDocument,
@@ -759,6 +802,7 @@ export function MarkdownEditorScreen({
       closeDesktopMenu();
       void handlePrintDocument(previewDisplayMode);
     },
+    onReplaceDocument: () => handleShortcutSearch("replace"),
     onSaveDocument: () => {
       void handleOverwriteSaveDocument();
     },
@@ -783,6 +827,7 @@ export function MarkdownEditorScreen({
     isPreviewVisible,
     layoutMode,
     lineWrappingEnabled,
+    memoSettings,
     multiCursorModifier,
     onAppFontChange,
     onAppThemeChange,
@@ -801,6 +846,7 @@ export function MarkdownEditorScreen({
     onOpenSubWindow: handleRequestOpenSubWindow,
     onOpenRecentFile: handleRequestOpenRecentFile,
     onOverwriteSaveDocument: handleRequestOverwriteSave,
+    onPortableExport: isDesktopRuntime ? handleRequestPortableExport : undefined,
     onPlantUmlHttpsHostsChange,
     onReloadPlantUml: handleReloadPlantUml,
     onPreviewDisplayModeChange,
@@ -816,6 +862,7 @@ export function MarkdownEditorScreen({
     previewDisplayMode,
     plantumlHttpsHosts,
     recentFiles,
+    savedMemosRevision: memoSettings == null ? undefined : savedMemosRevision,
     previewUsesAppThemeColors,
     showLineNumbers,
     startupEditMode,
@@ -1025,6 +1072,15 @@ export function MarkdownEditorScreen({
         />
       ) : null}
 
+      {exportDialog !== null && !confirmSaveOnExit.isOpen && (
+        <PortableExportDialog state={exportDialog} onCancel={cancelExport} onSave={saveExport} />
+      )}
+      {exportSaved && errorMessage === null && (
+        <aside className="editor-shell__toast editor-shell__toast--export" role="status">
+          ポータブルHTMLを保存しました。
+        </aside>
+      )}
+
       {confirmSaveOnExit.isOpen ? (
         <UnsavedExitDialog
           fileName={normalizedFileName}
@@ -1032,6 +1088,17 @@ export function MarkdownEditorScreen({
           onCancel={confirmSaveOnExit.onCancel}
           onDiscard={confirmSaveOnExit.onDiscard}
           onSave={confirmSaveOnExit.onSave}
+        />
+      ) : null}
+
+      {externalFileConflict !== null ? (
+        <ExternalFileConflictDialog
+          fileName={normalizedFileName}
+          errorMessage={externalFileError}
+          isBusy={isExternalFileBusy}
+          onCancel={handleExternalFileCancel}
+          onDiscard={handleExternalFileDiscard}
+          onOverwrite={handleExternalFileOverwrite}
         />
       ) : null}
 

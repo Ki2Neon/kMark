@@ -224,6 +224,10 @@ export function reduceEditorStateJsonWithWasmSync(
   return loadKmarkWebModuleSync().reduce_editor_state_json(currentStateJson, actionJson);
 }
 
+export function getLargeMarkdownOpenWarningBytes(): number {
+  return loadKmarkWebModuleSync().large_markdown_open_warning_bytes();
+}
+
 export function normalizeMarkdownFileNameWithWasmSync(fileName: string): string {
   return loadKmarkWebModuleSync().normalize_markdown_file_name_json(fileName);
 }

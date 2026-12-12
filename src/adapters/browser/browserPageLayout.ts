@@ -43,13 +43,18 @@ function pageFrameGeometry(frame: HTMLElement): { bounds: A4PageFitRect; scale: 
   return bounds === null ? null : { bounds, scale };
 }
 
-type PageFitTarget = { readonly element: Element; readonly contain: boolean };
+type PageFitTarget = {
+  readonly element: Element;
+  readonly contain: boolean;
+  readonly isGeneratedSvg: boolean;
+};
 
 function pageFitElements(body: HTMLElement): PageFitTarget[] {
   const targets = Array.from(body.querySelectorAll("[data-kmark-page-fit]"))
     .map((element) => ({
       element,
       contain: element.getAttribute("data-kmark-page-fit") === "contain",
+      isGeneratedSvg: false,
     }));
   for (const block of body.querySelectorAll<HTMLElement>("[data-kmark-generated-svg-page-fit]")) {
     const svg = block.querySelector(".kmark-generated-svg-rendered svg");
@@ -57,6 +62,7 @@ function pageFitElements(body: HTMLElement): PageFitTarget[] {
       targets.push({
         element: svg,
         contain: block.dataset.kmarkGeneratedSvgPageFit === "contain",
+        isGeneratedSvg: true,
       });
     }
   }
@@ -103,8 +109,9 @@ function setCssLength(style: CSSStyleDeclaration, name: string, value: number): 
   }
 }
 
-function syncPageFit(body: HTMLElement, bounds: A4PageFitRect, scale: number): void {
-  for (const { element, contain } of pageFitElements(body)) {
+function syncPageFit(body: HTMLElement, bounds: A4PageFitRect, scale: number): boolean {
+  let hasUnplacedGeneratedSvg = false;
+  for (const { element, contain, isGeneratedSvg } of pageFitElements(body)) {
     const style = (element as HTMLElement | SVGElement).style;
     const rect = element.getBoundingClientRect();
     const computed = element.ownerDocument.defaultView?.getComputedStyle(element);
@@ -115,6 +122,9 @@ function syncPageFit(body: HTMLElement, bounds: A4PageFitRect, scale: number): v
       cssPx(computed?.marginRight ?? ""),
       cssPx(computed?.marginBottom ?? ""),
     );
+    if (isGeneratedSvg && (available.width === 0 || available.height === 0)) {
+      hasUnplacedGeneratedSvg = true;
+    }
     const aspectRatio = contain ? intrinsicAspectRatio(element, rect) : Number.NaN;
 
     setCssLength(style, "--kmark-page-fit-width", available.width);
@@ -133,6 +143,7 @@ function syncPageFit(body: HTMLElement, bounds: A4PageFitRect, scale: number): v
     setCssLength(style, "--kmark-page-fit-contain-width", contained.width);
     setCssLength(style, "--kmark-page-fit-contain-height", contained.height);
   }
+  return hasUnplacedGeneratedSvg;
 }
 
 function pageValignTargets(body: HTMLElement): HTMLElement[] {
@@ -169,8 +180,9 @@ function syncPageValign(body: HTMLElement, bounds: A4PageFitRect, scale: number)
   }
 }
 
-/** Applies only page-local sizing and placement; never creates another page. */
-export function syncA4PageLayout(root: ParentNode): void {
+/** Applies page-local layout and reports whether any fitted SVG has no room. */
+export function syncA4PageLayout(root: ParentNode): boolean {
+  let hasUnplacedGeneratedSvg = false;
   for (const frame of root.querySelectorAll<HTMLElement>(".preview-section__page-frame")) {
     const body = frame.querySelector<HTMLElement>(":scope > .preview-section__page");
     if (body === null || body.querySelector("[data-kmark-page-fit], [data-kmark-generated-svg-page-fit], [data-page-valign]") === null) {
@@ -184,6 +196,9 @@ export function syncA4PageLayout(root: ParentNode): void {
     resetPageValignSpacers(body);
     syncPageFit(body, geometry.bounds, geometry.scale);
     syncPageValign(body, geometry.bounds, geometry.scale);
-    syncPageFit(body, geometry.bounds, geometry.scale);
+    if (syncPageFit(body, geometry.bounds, geometry.scale)) {
+      hasUnplacedGeneratedSvg = true;
+    }
   }
+  return hasUnplacedGeneratedSvg;
 }

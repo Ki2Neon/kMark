@@ -10,6 +10,7 @@ mod file_system_asset_repository;
 mod file_system_markdown_document_repository;
 mod in_memory_open_request_queue;
 mod json_state_store;
+pub(crate) mod memo_files;
 mod preview_job_service;
 mod preview_preferences_store;
 mod recent_files_store;

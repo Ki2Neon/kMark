@@ -7,18 +7,26 @@ import {
   A4_PAGE_HEIGHT_MM,
   A4_PAGE_WIDTH_MM,
   type PreviewDisplayMode,
+  type PreviewTextStyle,
+  type RenderedPreviewPage,
 } from "../domain/preview";
 
 type StandardPrintMarkdownDocumentOptions = {
   readonly displayMode: Extract<PreviewDisplayMode, "standard">;
   readonly title: string;
   readonly html: string;
+  readonly textStyle?: PreviewTextStyle;
 };
 
 type A4PrintMarkdownDocumentOptions = {
   readonly displayMode: Extract<PreviewDisplayMode, "a4">;
   readonly title: string;
-  readonly pages: readonly { readonly html: string }[];
+  readonly pages: readonly RenderedPreviewPage[];
+};
+
+export type PrepareA4PrintPreview = (pages: readonly RenderedPreviewPage[]) => {
+  readonly root: HTMLElement;
+  readonly dispose: () => void;
 };
 
 type A4PrintPreviewPage = {
@@ -35,19 +43,15 @@ type PrintMarkdownDocumentOptions =
   | StandardPrintMarkdownDocumentOptions
   | A4PrintMarkdownDocumentOptions;
 type PrintMarkdownDocumentRuntimeOptions = {
+  readonly prepareA4Preview?: PrepareA4PrintPreview;
   readonly preparePrintWindow?: (printWindow: Window) => Promise<(() => void) | void> | (() => void) | void;
+  /** Platform printer owns the dialog lifetime and resolves after dismissal. */
+  readonly printWindow?: (printWindow: Window) => Promise<void>;
 };
 
 const PRINT_DOCUMENT_LOAD_TIMEOUT_MS = 3000;
-const PRINT_DIALOG_FALLBACK_TIMEOUT_MS = 2000;
-const A4_PRINT_DIALOG_FALLBACK_TIMEOUT_MS = 60000;
 const KMARK_PRINT_ROOT_ID = "kmark-print-root";
 const PRINT_DOCUMENT_ROOT_ATTRIBUTE_NAMES = ["data-app-theme", "data-preview-colors"] as const;
-
-type StandardPrintPreviewContent = {
-  readonly html: string;
-  readonly style: string;
-};
 
 // Normal print output is derived from the active preview stylesheet.
 // This fallback is only for environments where CSSOM stylesheet access is blocked.
@@ -515,9 +519,27 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
     overflow-wrap: anywhere;
   }
 
+  .markdown-body .kmark-toc__label {
+    display: grid;
+    grid-template-columns: var(--kmark-toc-number-width, 0) minmax(0, 1fr);
+    column-gap: var(--kmark-toc-number-gap, 0);
+    align-items: baseline;
+  }
+
+  .markdown-body .kmark-toc__label > .kmark-heading-number {
+    grid-column: 1;
+    margin-right: 0;
+  }
+
+  .markdown-body .kmark-toc__heading {
+    grid-column: 2;
+    min-width: 0;
+  }
+
   .markdown-body .kmark-toc__header-page,
   .markdown-body .kmark-toc__page {
-    justify-self: start;
+    justify-self: stretch;
+    text-align: left;
     white-space: nowrap;
   }
 
@@ -1128,8 +1150,8 @@ function isVisiblePreviewElement(element: HTMLElement): boolean {
   return style.display !== "none" && style.visibility !== "hidden";
 }
 
-function getDisplayedPreviewA4PageFrameElements(): readonly HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>(".preview-section__page-frame"))
+function getDisplayedPreviewA4PageFrameElements(root: ParentNode): readonly HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(".preview-section__page-frame"))
     .filter((pageFrame) => !pageFrame.classList.contains("kmark-print-page"))
     .filter((pageFrame) => pageFrame.closest(`#${KMARK_PRINT_ROOT_ID}`) === null)
     .filter(isVisiblePreviewElement);
@@ -1157,8 +1179,8 @@ function getDirectPageChromeHtml(pageFrame: HTMLElement): string {
     .join("");
 }
 
-function getDisplayedPreviewA4Pages(): readonly A4PrintPreviewPage[] {
-  return getDisplayedPreviewA4PageFrameElements()
+function getDisplayedPreviewA4Pages(root: ParentNode): readonly A4PrintPreviewPage[] {
+  return getDisplayedPreviewA4PageFrameElements(root)
     .map((pageFrame, index) => ({
       frameStyle: pageFrame.getAttribute("style") ?? "",
       html: pageFrame.querySelector<HTMLElement>(".markdown-body--a4")?.innerHTML ?? pageFrame.innerHTML,
@@ -1167,13 +1189,17 @@ function getDisplayedPreviewA4Pages(): readonly A4PrintPreviewPage[] {
       pageName: `kmark-print-page-${index + 1}`,
       pageHeight: getPageFrameCssLength(pageFrame, "--kmark-page-height", `${A4_PAGE_HEIGHT_MM}mm`),
       pageWidth: getPageFrameCssLength(pageFrame, "--kmark-page-width", `${A4_PAGE_WIDTH_MM}mm`),
-    }))
-    .filter((page) => page.html.trim().length > 0);
+    }));
 }
 
-function getDisplayedStandardPreviewContent(
-  options: StandardPrintMarkdownDocumentOptions,
-): StandardPrintPreviewContent {
+function getStandardPrintTextStyle(textStyle: PreviewTextStyle | undefined): string {
+  if (textStyle !== undefined) {
+    const style = document.createElement("article").style;
+    style.setProperty("--kmark-font-family", textStyle.fontFamily);
+    style.setProperty("--kmark-heading-font-family", textStyle.headingFontFamily);
+    return style.cssText;
+  }
+
   const previewContent = document.querySelector<HTMLElement>(".preview-section__standard-content.markdown-body");
 
   if (
@@ -1181,16 +1207,10 @@ function getDisplayedStandardPreviewContent(
     || previewContent.closest(`#${KMARK_PRINT_ROOT_ID}`) !== null
     || !isVisiblePreviewElement(previewContent)
   ) {
-    return {
-      html: options.html,
-      style: "",
-    };
+    return "";
   }
 
-  return {
-    html: options.html,
-    style: getElementCustomPropertyStyle(previewContent),
-  };
+  return getElementCustomPropertyStyle(previewContent);
 }
 
 function generatedSvgBlockKey(block: Element): string | null {
@@ -1256,8 +1276,8 @@ function createA4PrintDocumentMarkup(options: A4PrintMarkdownDocumentOptions, pa
 </html>`;
 }
 
-function waitForA4PaginationReady(): Promise<void> {
-  const viewport = document.querySelector<HTMLElement>(".preview-section__body--a4");
+function waitForA4PaginationReady(root: ParentNode): Promise<void> {
+  const viewport = root.querySelector<HTMLElement>(".preview-section__body--a4");
   if (viewport?.dataset.kmarkA4PaginationReady !== "false") return Promise.resolve();
 
   return new Promise((resolve, reject) => {
@@ -1285,8 +1305,18 @@ async function printA4MarkdownDocument(
   options: A4PrintMarkdownDocumentOptions,
   runtimeOptions: PrintMarkdownDocumentRuntimeOptions,
 ): Promise<void> {
-  await waitForA4PaginationReady();
-  const pages = mergeGeneratedSvgIntoA4Pages(getDisplayedPreviewA4Pages(), options.pages);
+  const preparedPreview = runtimeOptions.prepareA4Preview?.(options.pages);
+  const root = preparedPreview?.root ?? document;
+  let pages: readonly A4PrintPreviewPage[];
+  try {
+    await waitForA4PaginationReady(root);
+    const displayedPages = getDisplayedPreviewA4Pages(root);
+    pages = preparedPreview === undefined
+      ? mergeGeneratedSvgIntoA4Pages(displayedPages.filter((page) => page.html.trim().length > 0), options.pages)
+      : displayedPages;
+  } finally {
+    preparedPreview?.dispose();
+  }
 
   if (pages.length === 0) {
     return Promise.reject(new Error("表示中のA4プレビューページがありません。"));
@@ -1308,16 +1338,11 @@ async function printA4MarkdownDocument(
 
     let isSettled = false;
     let loadTimeoutId: number | null = null;
-    let fallbackTimeoutId: number | null = null;
     let printWindowCleanup: (() => void) | null = null;
 
     const cleanup = () => {
       if (loadTimeoutId !== null) {
         window.clearTimeout(loadTimeoutId);
-      }
-
-      if (fallbackTimeoutId !== null) {
-        window.clearTimeout(fallbackTimeoutId);
       }
 
       printWindowCleanup?.();
@@ -1359,6 +1384,11 @@ async function printA4MarkdownDocument(
           printWindowCleanup = await runtimeOptions.preparePrintWindow?.(printWindow) ?? null;
           await printWindow.document.fonts?.ready;
           syncA4PageLayout(printWindow.document);
+          if (runtimeOptions.printWindow !== undefined) {
+            await runtimeOptions.printWindow(printWindow);
+            finish(resolve);
+            return;
+          }
         } catch (error) {
           finish(() => reject(error instanceof Error ? error : new Error("A4印刷画面の準備に失敗しました。")));
           return;
@@ -1370,7 +1400,6 @@ async function printA4MarkdownDocument(
         };
 
         printWindow.addEventListener("afterprint", finalizeSuccess, { once: true });
-        fallbackTimeoutId = window.setTimeout(finalizeSuccess, A4_PRINT_DIALOG_FALLBACK_TIMEOUT_MS);
 
         try {
           printWindow.focus();
@@ -1394,8 +1423,8 @@ async function printA4MarkdownDocument(
 }
 
 function createPrintDocumentMarkup(options: StandardPrintMarkdownDocumentOptions): string {
-  const previewContent = getDisplayedStandardPreviewContent(options);
-  const bodyMarkup = `<article class="preview-section__standard-content markdown-body"${createOptionalStyleAttribute(previewContent.style)}>${previewContent.html}</article>`;
+  const textStyle = getStandardPrintTextStyle(options.textStyle);
+  const bodyMarkup = `<article class="preview-section__standard-content markdown-body"${createOptionalStyleAttribute(textStyle)}>${options.html}</article>`;
 
   return `<!doctype html>
 <html ${createCurrentDocumentRootAttributes()}>
@@ -1411,18 +1440,36 @@ function createPrintDocumentMarkup(options: StandardPrintMarkdownDocumentOptions
 </html>`;
 }
 
-export function printMarkdownDocument(
+let printDocumentInProgress = false;
+
+export async function printMarkdownDocument(
   options: PrintMarkdownDocumentOptions,
   runtimeOptions: PrintMarkdownDocumentRuntimeOptions = {},
 ): Promise<void> {
   if (typeof window === "undefined" || typeof document === "undefined") {
-    return Promise.reject(new Error("この環境では印刷できません。"));
+    throw new Error("この環境では印刷できません。");
   }
 
-  if (options.displayMode === "a4") {
-    return printA4MarkdownDocument(options, runtimeOptions);
+  if (printDocumentInProgress) {
+    throw new Error("印刷画面を閉じてから再度印刷してください。");
   }
 
+  printDocumentInProgress = true;
+  try {
+    if (options.displayMode === "a4") {
+      await printA4MarkdownDocument(options, runtimeOptions);
+    } else {
+      await printStandardMarkdownDocument(options, runtimeOptions);
+    }
+  } finally {
+    printDocumentInProgress = false;
+  }
+}
+
+function printStandardMarkdownDocument(
+  options: StandardPrintMarkdownDocumentOptions,
+  runtimeOptions: PrintMarkdownDocumentRuntimeOptions,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const iframe = document.createElement("iframe");
     iframe.setAttribute("aria-hidden", "true");
@@ -1439,16 +1486,11 @@ export function printMarkdownDocument(
 
     let isSettled = false;
     let loadTimeoutId: number | null = null;
-    let fallbackTimeoutId: number | null = null;
     let printWindowCleanup: (() => void) | null = null;
 
     const cleanup = () => {
       if (loadTimeoutId !== null) {
         window.clearTimeout(loadTimeoutId);
-      }
-
-      if (fallbackTimeoutId !== null) {
-        window.clearTimeout(fallbackTimeoutId);
       }
 
       printWindowCleanup?.();
@@ -1488,17 +1530,23 @@ export function printMarkdownDocument(
       const prepareAndPrint = async () => {
         try {
           printWindowCleanup = await runtimeOptions.preparePrintWindow?.(printWindow) ?? null;
+          await printWindow.document.fonts?.ready;
+          if (runtimeOptions.printWindow !== undefined) {
+            await runtimeOptions.printWindow(printWindow);
+            finish(resolve);
+            return;
+          }
         } catch (error) {
           finish(() => reject(error instanceof Error ? error : new Error("印刷画面の準備に失敗しました。")));
           return;
         }
 
         const finalizeSuccess = () => {
+          printWindow.removeEventListener("afterprint", finalizeSuccess);
           finish(resolve);
         };
 
         printWindow.addEventListener("afterprint", finalizeSuccess, { once: true });
-        fallbackTimeoutId = window.setTimeout(finalizeSuccess, PRINT_DIALOG_FALLBACK_TIMEOUT_MS);
 
         try {
           printWindow.focus();

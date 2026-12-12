@@ -20,6 +20,7 @@ import {
   type MarkdownFileHandle,
 } from "../../infra/fileTransfer";
 import { isTauri } from "../../runtime/runtime";
+import { saveManagedMemo } from "../tauri/tauriMemoGateway";
 
 type SaveTarget =
   | { readonly kind: "download" }
@@ -89,6 +90,9 @@ export function createBrowserMarkdownDocumentGateway(): MarkdownDocumentGateway 
 
     async openDocumentFromFile(file) {
       const result = await readMarkdownFile(file);
+      if (result === null) {
+        return null;
+      }
       saveTarget = { kind: "download" };
 
       return toLoadedMarkdownDocument(result.fileName, result.content, null);
@@ -96,6 +100,9 @@ export function createBrowserMarkdownDocumentGateway(): MarkdownDocumentGateway 
 
     async openDocumentFromPath(filePath) {
       const result = await readMarkdownDocumentAtPath(filePath);
+      if (result === null) {
+        return null;
+      }
       saveTarget = {
         kind: "external-path",
         filePath: result.filePath,
@@ -118,6 +125,12 @@ export function createBrowserMarkdownDocumentGateway(): MarkdownDocumentGateway 
     },
 
     async saveDocument(fileName, source) {
+      if (source.isManagedMemo) {
+        const result = await saveManagedMemo(source);
+        saveTarget = resolveSaveTargetFromFilePath(result.filePath);
+        return result;
+      }
+
       if (saveTarget.kind === "browser-file-handle") {
         await overwriteMarkdownDocument(saveTarget.fileHandle, readPersistedContent(source));
 
@@ -130,15 +143,21 @@ export function createBrowserMarkdownDocumentGateway(): MarkdownDocumentGateway 
 
       if (saveTarget.kind === "external-path") {
         if (isTauri()) {
+          if (source.expectedDiskVersion === undefined) {
+            throw new Error("保存前のディスク版を確認できていません。");
+          }
           const result = await overwriteEditorSessionMarkdownDocumentAtPath(
             saveTarget.filePath,
             source.sessionId,
             source.revision,
+            source.expectedDiskVersion,
+            source.overwriteExpectedVersion,
           );
           return {
             fileName: result.fileName,
             filePath: result.filePath,
             sessionRevision: source.revision,
+            diskVersion: result.diskVersion,
           };
         }
 
@@ -168,6 +187,7 @@ export function createBrowserMarkdownDocumentGateway(): MarkdownDocumentGateway 
           fileName: result.fileName,
           filePath: result.filePath,
           sessionRevision: source.revision,
+          diskVersion: result.diskVersion,
         };
       }
 
@@ -204,6 +224,7 @@ export function createBrowserMarkdownDocumentGateway(): MarkdownDocumentGateway 
           fileName: result.fileName,
           filePath: result.filePath,
           sessionRevision: source.revision,
+          diskVersion: result.diskVersion,
         };
       }
 

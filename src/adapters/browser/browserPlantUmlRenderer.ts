@@ -35,6 +35,8 @@ export type RenderGeneratedSvgHtmlOptions = {
   readonly strict?: boolean;
   readonly signal?: AbortSignal;
   readonly surface?: GeneratedSvgPreviewSurface;
+  /** An export owns its snapshot and must never cancel the editor's preview. */
+  readonly portableColorScheme?: "light" | "dark";
   readonly onUpdate?: (html: string) => void;
 };
 
@@ -84,6 +86,7 @@ type PreparedDiagram = {
 
 type GeneratedSvgSnapshotScope = {
   readonly key: string;
+  readonly isolated?: boolean;
   readonly recordsBySection: Map<string, GeneratedSvgDiagramRecord[]>;
 };
 
@@ -206,7 +209,7 @@ function assertActiveRenderRequest(
   scope: GeneratedSvgSnapshotScope,
   signal?: AbortSignal,
 ): void {
-  if (signal?.aborted === true || activeSnapshotScope !== scope) {
+  if (signal?.aborted === true || (!scope.isolated && activeSnapshotScope !== scope)) {
     throw abortError();
   }
 }
@@ -441,7 +444,9 @@ export async function renderGeneratedSvgPreviewHtmlDocuments(
     throw abortError();
   }
   const surface = options.surface ?? "standard";
-  const scope = activateSnapshotScope(options.documentKey, options.plantumlRenderEpoch);
+  const scope: GeneratedSvgSnapshotScope = options.portableColorScheme === undefined
+    ? activateSnapshotScope(options.documentKey, options.plantumlRenderEpoch)
+    : { key: options.documentKey, isolated: true, recordsBySection: new Map() };
   const sectionCacheKey = `${surface}\u0000${options.sectionKey ?? "document"}`;
   const previousRecords = scope.recordsBySection.get(sectionCacheKey) ?? [];
   const templates = htmlDocuments.map((html) => {
@@ -486,7 +491,9 @@ export async function renderGeneratedSvgPreviewHtmlDocuments(
     }
   }));
   assertActiveRenderRequest(scope, options.signal);
-  const dark = isDarkSurface(surface);
+  const dark = options.portableColorScheme === undefined
+    ? isDarkSurface(surface)
+    : options.portableColorScheme === "dark";
   const preparedDiagrams: PreparedDiagram[] = [];
   for (const block of preparedBlocks) {
     if (block.source === null || block.engine === null) {

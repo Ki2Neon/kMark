@@ -9,6 +9,7 @@ mod kmark_param_schema;
 mod markdown_document;
 mod markdown_document_error;
 mod math_render;
+mod memo;
 mod plantuml;
 mod preview_preferences;
 mod recent_files;
@@ -32,9 +33,9 @@ pub use editor_draft::StoredEdit;
 pub use editor_draft::{ensure_markdown_file_name, resolve_document_file_stem, DEFAULT_FILE_NAME};
 pub use editor_preferences::{
     resolve_app_font_family, resolve_edit_font_family, sanitize_font_preference, AppFontId,
-    EditFontId, EditorPreferences, MultiCursorModifier, StartupEditMode, DEFAULT_EDIT_FONT_SIZE_PX,
-    DEFAULT_LINE_WRAPPING_ENABLED, DEFAULT_SYSTEM_FONT_SIZE_PX, MAX_EDIT_FONT_SIZE_PX,
-    MAX_SYSTEM_FONT_SIZE_PX, MIN_EDIT_FONT_SIZE_PX, MIN_SYSTEM_FONT_SIZE_PX,
+    EditFontId, EditorPreferences, MultiCursorModifier, StartupDocumentMode, StartupEditMode,
+    DEFAULT_EDIT_FONT_SIZE_PX, DEFAULT_LINE_WRAPPING_ENABLED, DEFAULT_SYSTEM_FONT_SIZE_PX,
+    MAX_EDIT_FONT_SIZE_PX, MAX_SYSTEM_FONT_SIZE_PX, MIN_EDIT_FONT_SIZE_PX, MIN_SYSTEM_FONT_SIZE_PX,
 };
 pub use editor_state::{
     create_blank_editor_state, create_initial_editor_state, create_startup_editor_state,
@@ -45,8 +46,11 @@ pub use generated_svg::{
     finalize_generated_svg, GeneratedSvgError, GeneratedSvgPresentation, MAX_GENERATED_SVG_BYTES,
 };
 pub use kmark_param_schema::{kmark_param_schema_json, KMARK_PARAM_SCHEMA_VERSION};
-pub use markdown_document::{is_supported_markdown_path, MarkdownDocument};
+pub use markdown_document::{
+    is_supported_markdown_path, MarkdownDocument, LARGE_MARKDOWN_OPEN_WARNING_BYTES,
+};
 pub use markdown_document_error::MarkdownDocumentError;
+pub use memo::MemoFileName;
 pub use plantuml::{normalize_plantuml_source, PlantUmlSourceError, MAX_PLANTUML_SOURCE_BYTES};
 pub use preview_preferences::{
     normalize_plantuml_https_hosts, PreviewDisplayMode, PreviewPreferences,
@@ -55,11 +59,11 @@ pub use recent_files::{RecentFile, RecentFiles, MAX_RECENT_FILES};
 pub use render_markdown_preview::{
     index_explicit_source_sections, render_markdown_preview,
     render_markdown_preview_with_file_path,
-    render_markdown_preview_with_file_path_and_model_assets, CssLength, ExplicitSourceSection,
-    KmarkModelAssetError, KmarkModelAssetResolution, PageChromeConfig, PageChromeRegionConfig,
-    PageNumberConfig, PageNumberPosition, PageNumberStyle, PageStyle, PreviewRenderCache,
-    PreviewRenderChange, PreviewSectionPatch, PreviewTextStyle, RenderedMarkdownPreview,
-    RenderedPage,
+    render_markdown_preview_with_file_path_and_model_assets, render_portable_markdown_preview,
+    CssLength, ExplicitSourceSection, KmarkModelAssetError, KmarkModelAssetResolution,
+    PageChromeConfig, PageChromeRegionConfig, PageNumberConfig, PageNumberPosition,
+    PageNumberStyle, PageStyle, PreviewRenderCache, PreviewRenderChange, PreviewSectionPatch,
+    PreviewTextStyle, RenderedMarkdownPreview, RenderedPage,
 };
 pub use table_format::{
     format_markdown_tables, format_markdown_tables_in_line_ranges, format_table_block,
