@@ -1,4 +1,6 @@
 import { type EditorSessionAction } from "../../application/editorSession/editorSessionAction";
+import type { KmarkFormatInput, KmarkFormatEdit, KmarkFormatInspection, KmarkFormatResult } from "../../domain/kmarkFormat";
+import { kmarkFormatWithWasmSync } from "../../wasm/kmarkWeb";
 import {
   type EditorStateActionPayload,
   type EditorStatePayload,
@@ -25,6 +27,16 @@ import {
   type TableFormatLineRangePayload,
   type TableFormatOptionsPayload,
 } from "../../wasm/kmarkWeb";
+
+export function inspectKmarkFormat(input: KmarkFormatInput): KmarkFormatInspection {
+  const { markdown, ...request } = input;
+  return parseJsonPayload<KmarkFormatInspection>(kmarkFormatWithWasmSync(markdown, JSON.stringify(request)));
+}
+
+export function editKmarkFormat(input: KmarkFormatEdit): KmarkFormatResult {
+  const { markdown, ...request } = input;
+  return parseJsonPayload<KmarkFormatResult>(kmarkFormatWithWasmSync(markdown, JSON.stringify(request)));
+}
 
 export function createDefaultThemePreferences(): ThemePreferences {
   return parseJsonPayload<ThemePreferences>(normalizeThemePreferencesJsonWithWasmSync(null));
@@ -59,11 +71,13 @@ export function normalizePreviewPreferences(previewPreferences: PreviewPreferenc
 export function createStartupEditorState(
   startupEditMode: StartupEditMode,
   storedEdit: StoredEdit | null,
+  language = "ja",
 ): EditorDocumentState {
   return parseJsonPayload<EditorDocumentState>(
     createStartupEditorStateJsonWithWasmSync(
       startupEditMode,
       storedEdit === null ? null : JSON.stringify(storedEdit),
+      language,
     ),
   );
 }

@@ -1,6 +1,39 @@
 use crate::{ensure_markdown_file_name, StartupEditMode, StoredEdit};
 
-pub const DEFAULT_MARKDOWN: &str = "## 操作説明\n\n- 左で書く\n- 右で読む\n- Ctrl / Cmd + S で保存\n- Ctrl / Cmd + O で開く\n- Ctrl / Cmd + Shift + B でメニューを開閉\n- Ctrl / Cmd + P で印刷";
+pub const DEFAULT_MARKDOWN: &str = concat!(
+    "## kMark へようこそ\n\n",
+    "**Edit** に Markdown を書くと、**Preview** で仕上がりを確認できる。\n\n",
+    "- 文字を選んでツールバーで書式を変更。表や用紙の設定は **詳細** から。\n",
+    "- ファイルを開く・保存するにはサイドバーの **ファイル** を選択。\n",
+    "- 使い方は **ヘルプ** のマニュアルへ。キーの確認・変更は **キーボードショートカット** から。",
+);
+
+fn welcome_text(language: &str) -> &'static str {
+    match language {
+        "en" => concat!(
+            "## Welcome to kMark\n\n",
+            "Write Markdown in **Edit** and check the result in **Preview**.\n\n",
+            "- Select text to format it with the toolbar. Open **More** for table and page settings.\n",
+            "- Open and save documents under **File** in the sidebar.\n",
+            "- See the manual under **Help**. View or change key bindings in **Keyboard shortcuts**.",
+        ),
+        "zh" => concat!(
+            "## 欢迎使用 kMark\n\n",
+            "在**编辑**区输入 Markdown，在**预览**区查看效果。\n\n",
+            "- 选中文字后用工具栏设置格式。在**详细**中调整表格和页面。\n",
+            "- 在侧栏的**文件**中打开或保存文档。\n",
+            "- 在**帮助**中阅读使用手册。在**键盘快捷键**中查看或修改按键。",
+        ),
+        "ko" => concat!(
+            "## kMark 시작하기\n\n",
+            "**편집**에서 Markdown을 작성하고 **미리 보기**에서 결과를 확인하세요.\n\n",
+            "- 글자를 선택한 후 도구 모음에서 서식을 지정하세요. 표와 용지는 **상세**에서 조정할 수 있습니다.\n",
+            "- 사이드바의 **파일**에서 문서를 열거나 저장하세요.\n",
+            "- **도움말**에서 사용 설명서를 읽고 **키보드 단축키**에서 키를 확인하거나 변경하세요.",
+        ),
+        _ => DEFAULT_MARKDOWN,
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EditorState {
@@ -137,6 +170,20 @@ pub fn create_startup_editor_state(
     create_initial_editor_state()
 }
 
+/// Applied only while bootstrapping a fresh welcome page. Switching language
+/// later must never rewrite an open document or a stored draft.
+pub fn create_localized_startup_editor_state(
+    mode: StartupEditMode,
+    stored_edit: Option<&StoredEdit>,
+    language: &str,
+) -> EditorState {
+    let mut state = create_startup_editor_state(mode, stored_edit);
+    if mode == StartupEditMode::StartPage && stored_edit.is_none() {
+        state.content = welcome_text(language).to_owned();
+    }
+    state
+}
+
 pub fn reduce_editor_state(state: &EditorState, action: &EditorStateAction) -> EditorState {
     match action {
         EditorStateAction::BootstrapLoaded(next_state) => next_state.clone(),
@@ -245,6 +292,49 @@ mod tests {
         create_blank_editor_state, create_initial_editor_state, create_startup_editor_state,
         derive_editor_stats, reduce_editor_state, EditorStateAction,
     };
+
+    #[test]
+    fn welcome_page_describes_controls_without_assuming_key_bindings() {
+        let start = create_initial_editor_state();
+        for item in [
+            "ツールバー",
+            "サイドバー",
+            "ヘルプ",
+            "キーボードショートカット",
+        ] {
+            assert!(start.content().contains(item));
+        }
+        assert!(!start.content().contains("Ctrl"));
+        assert!(!start.is_dirty());
+        assert!(
+            create_startup_editor_state(crate::StartupEditMode::Blank, None)
+                .content()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn welcome_text_is_localized_only_when_creating_a_new_start_page() {
+        use super::create_localized_startup_editor_state as create;
+        use crate::StartupEditMode::{Blank, StartPage};
+        let draft = StoredEdit::new("notes", "hello", None, Some(7));
+        for (language, title) in [
+            ("ja", "ようこそ"),
+            ("zh", "欢迎使用"),
+            ("ko", "시작하기"),
+            ("en", "Welcome"),
+            ("unknown", "ようこそ"),
+        ] {
+            let welcome = create(StartPage, None, language);
+            assert!(welcome.content().contains(title));
+            assert!(!welcome.is_dirty());
+            assert!(create(Blank, None, language).content().is_empty());
+            assert_eq!(
+                create(StartPage, Some(&draft), language),
+                create_startup_editor_state(StartPage, Some(&draft))
+            );
+        }
+    }
 
     #[test]
     fn creates_startup_state_without_reopening_stored_edit() {

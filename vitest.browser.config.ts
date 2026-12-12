@@ -21,6 +21,8 @@ export default defineConfig({
       "react-dom",
       "react-dom/client",
       "react/jsx-runtime",
+      "@codemirror/autocomplete",
+      "@codemirror/commands",
       "@codemirror/lang-markdown",
       "@codemirror/state",
       "@codemirror/view",
@@ -31,6 +33,7 @@ export default defineConfig({
   },
   worker: { format: "es" },
   test: {
+    setupFiles: ["./tests/browser/support/kmarkParserSetup.ts"],
     include: ["tests/browser/**/*.browser.test.{ts,tsx}"],
     testTimeout: 45_000,
     reporters: ["default", "./tests/browser/support/failureReporter.ts"],

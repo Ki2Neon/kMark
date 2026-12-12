@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { normalizeMarkdownFileName } from "../adapters/browser/browserRustCore";
 import {
   type MarkdownDocumentPayload,
@@ -133,7 +134,7 @@ export async function overwriteMarkdownDocument(fileHandle: MarkdownFileHandle, 
 
 export async function overwriteMarkdownDocumentAtPath(filePath: string, content: string): Promise<void> {
   if (!isTauri()) {
-    throw new Error("Tauri 環境でのみ利用できます。");
+    throw new Error(t("Tauri 環境でのみ利用できます。"));
   }
 
   await invokeTauriCommand<void>(
@@ -154,7 +155,7 @@ export async function overwriteEditorSessionMarkdownDocumentAtPath(
   overwriteExpectedVersion?: string,
 ): Promise<SavedMarkdownDocumentPayload> {
   if (!isTauri()) {
-    throw new Error("Tauri 環境でのみ利用できます。");
+    throw new Error(t("Tauri 環境でのみ利用できます。"));
   }
 
   return invokeTauriCommand<SavedMarkdownDocumentPayload>(
@@ -176,7 +177,7 @@ export async function readMarkdownDocumentAtPath(filePath: string): Promise<{
   content: string;
 } | null> {
   if (!isTauri()) {
-    throw new Error("Tauri 環境でのみ利用できます。");
+    throw new Error(t("Tauri 環境でのみ利用できます。"));
   }
 
   return invokeTauriCommand<MarkdownDocumentPayload | null>(
@@ -188,7 +189,7 @@ export async function readMarkdownDocumentAtPath(filePath: string): Promise<{
 
 export async function openMarkdownDocumentFolder(filePath: string): Promise<void> {
   if (!isTauri()) {
-    throw new Error("この環境ではMarkdownファイルのフォルダーを開けません。");
+    throw new Error(t("この環境ではMarkdownファイルのフォルダーを開けません。"));
   }
 
   await invokeTauriCommand<void>(
@@ -201,10 +202,11 @@ export async function openMarkdownDocumentFolder(filePath: string): Promise<void
 export async function readMarkdownFile(file: File): Promise<{ fileName: string; content: string } | null> {
   if (file.size >= getLargeMarkdownOpenWarningBytes()) {
     const sizeMiB = (file.size / (1024 * 1024)).toLocaleString(undefined, { maximumFractionDigits: 2 });
-    const open = window.confirm(
-      `「${file.name}」は ${sizeMiB} MiB（${file.size.toLocaleString()} バイト）です。\n`
-      + "読み込みに時間がかかる場合があります。開きますか？",
-    );
+    const size = t("「{name}」は {size} MiB（{bytes} バイト）です。")
+      .replace("{size}", sizeMiB)
+      .replace("{bytes}", file.size.toLocaleString())
+      .replace("{name}", () => file.name);
+    const open = window.confirm(size + "\n" + t("読み込みに時間がかかる場合があります。開きますか？"));
     if (!open) {
       return null;
     }
@@ -316,7 +318,7 @@ export async function saveMarkdownDocumentAs(fileName: string, content: string):
     }
   }
 
-  const promptedFileName = window.prompt("保存するファイル名", normalizedFileName);
+  const promptedFileName = window.prompt(t("保存するファイル名"), normalizedFileName);
 
   if (promptedFileName === null) {
     return null;
@@ -338,7 +340,7 @@ export async function saveEditorSessionMarkdownDocumentAs(
   expectedRevision: number,
 ): Promise<SavedMarkdownDocumentPayload | null> {
   if (!isTauri()) {
-    throw new Error("Tauri 環境でのみ利用できます。");
+    throw new Error(t("Tauri 環境でのみ利用できます。"));
   }
 
   return invokeTauriCommand<SavedMarkdownDocumentPayload | null>(

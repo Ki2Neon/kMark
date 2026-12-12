@@ -7,7 +7,8 @@ use std::{
 use kmark_core::{
     ensure_markdown_file_name, normalize_editor_text, EditorDocument, EditorDocumentError,
     EditorDocumentPersistenceSnapshot, EditorMutationAck, EditorMutationBatch,
-    EditorMutationImpact, KmarkModelAssetResolution, PreviewRenderCache, PreviewRenderChange,
+    EditorMutationImpact, KmarkModelAssetResolution, KmarkModelReference, PreviewRenderCache,
+    PreviewRenderChange,
 };
 use similar::TextDiff;
 
@@ -529,7 +530,7 @@ impl ApplicationService {
         resolve_assets: F,
     ) -> Result<PreviewRenderChange, ApplicationError>
     where
-        F: FnOnce(Option<&str>, &str) -> HashMap<String, KmarkModelAssetResolution>,
+        F: Fn(Option<&str>, &KmarkModelReference) -> Option<KmarkModelAssetResolution>,
     {
         let (document, file_path, cache, impact) = {
             let mut state = self.lock_state();
@@ -1398,7 +1399,7 @@ mod tests {
     #[test]
     fn preview_session_patches_one_section_without_reresolving_assets() {
         let service = service();
-        let source = "# Intro\nfirst\n<!-- --- -->\n# Section\nbefore\n<!-- --- -->\n# Tail\nlast";
+        let source = "# Intro\nfirst\n![](asset.obj)\n<!-- --- -->\n# Section\nbefore\n<!-- --- -->\n# Tail\nlast";
         let session = service
             .register_frontend_session(
                 "main".to_owned(),
@@ -1409,7 +1410,7 @@ mod tests {
             )
             .unwrap();
         let resolver_calls = Cell::new(0);
-        let resolve = |_: Option<&str>, _: &str| {
+        let resolve = |_: Option<&str>, _: &kmark_core::KmarkModelReference| {
             resolver_calls.set(resolver_calls.get() + 1);
             Default::default()
         };
@@ -1453,7 +1454,7 @@ mod tests {
     #[test]
     fn preview_render_discards_result_when_document_changes_during_asset_resolution() {
         let service = service();
-        let source = "# Intro\nfirst\n<!-- --- -->\n# Tail\nlast";
+        let source = "# Intro\nfirst\n![](asset.obj)\n<!-- --- -->\n# Tail\nlast";
         let session = service
             .register_frontend_session(
                 "main".to_owned(),

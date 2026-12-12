@@ -1,6 +1,8 @@
 import { RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { getUiLanguage } from "../../../i18n";
 import { validateKmarkDocument } from "../core/validateKmarkDirective";
+import { warningText } from "./kmarkWarningText";
 
 const setKmarkValidationDecorations = StateEffect.define<DecorationSet>();
 
@@ -23,13 +25,18 @@ const kmarkValidationDecorationField = StateField.define<DecorationSet>({
 const kmarkValidationAnalysisPlugin = ViewPlugin.fromClass(class {
   #timer: number | null = null;
   #revision = 0;
+  #language = getUiLanguage();
 
   constructor(view: EditorView) {
     this.#schedule(view, 0);
   }
 
   update(update: ViewUpdate): void {
-    if (update.docChanged) {
+    const language = getUiLanguage();
+    if (language !== this.#language) {
+      this.#language = language;
+      this.#schedule(update.view, 0);
+    } else if (update.docChanged) {
       this.#schedule(update.view, 250);
     }
   }
@@ -76,6 +83,7 @@ export function createCodeMirrorKmarkValidationExtension(): Extension {
 
 function buildKmarkValidationDecorations(markdown: string): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
+  const language = getUiLanguage();
   const warnings = [...validateKmarkDocument(markdown)].sort((left, right) => (
     left.range.start - right.range.start || left.range.end - right.range.end
   ));
@@ -88,10 +96,11 @@ function buildKmarkValidationDecorations(markdown: string): DecorationSet {
       continue;
     }
 
+    const message = warningText(warning.message, language);
     builder.add(from, to, Decoration.mark({
       attributes: {
-        "aria-label": warning.message,
-        title: warning.message,
+        "aria-label": message,
+        title: message,
       },
       class: "cm-kmarkValidationWarning",
     }));

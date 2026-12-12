@@ -1,3 +1,7 @@
+mod help;
+mod kmark_format;
+mod kmark_syntax;
+
 use kmark_contract::{
     DesktopLayoutPreferencesPayload, EditorDocumentSnapshotPayload, EditorDraftPayload,
     EditorMutationAckPayload, EditorMutationBatchPayload, EditorPreferencesPayload,
@@ -7,7 +11,7 @@ use kmark_contract::{
     RenderedPreviewPayload, SessionPreviewPayload, TableDiagnosticPayload, ThemePreferencesPayload,
 };
 use kmark_core::{
-    create_startup_editor_state, derive_editor_stats, ensure_markdown_file_name,
+    create_localized_startup_editor_state, derive_editor_stats, ensure_markdown_file_name,
     finalize_generated_svg, format_markdown_tables, format_markdown_tables_in_line_ranges,
     normalize_plantuml_https_hosts, reduce_editor_state, render_markdown_preview_with_file_path,
     resolve_app_font_family, resolve_document_file_stem, resolve_edit_font_family,
@@ -18,6 +22,11 @@ use kmark_core::{
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub fn is_valid_kmark_value(name: &str, value: &str) -> bool {
+    kmark_core::is_valid_kmark_value(name, value)
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,6 +55,8 @@ struct EditorPreferencesInput {
     startup_edit_mode: Option<String>,
     startup_document_mode: Option<String>,
     memo_directory: Option<String>,
+    #[serde(default)]
+    shortcut_overrides: kmark_contract::ShortcutOverridesPayload,
     windows_startup_tray_resident_enabled: Option<bool>,
 }
 
@@ -274,7 +285,7 @@ pub fn normalize_desktop_layout_preferences_json(input: Option<String>) -> Strin
 }
 
 #[wasm_bindgen]
-pub fn normalize_editor_preferences_json(input: Option<String>) -> String {
+pub fn normalize_editor_preferences_json(input: Option<String>, mac: Option<bool>) -> String {
     let payload = parse_json::<EditorPreferencesInput>(input);
     let editor_preferences = EditorPreferences::new(
         payload
@@ -306,6 +317,12 @@ pub fn normalize_editor_preferences_json(input: Option<String>) -> String {
         payload
             .as_ref()
             .and_then(|value| value.memo_directory.as_deref()),
+    )
+    .with_shortcut_overrides(
+        &payload
+            .map(|value| value.shortcut_overrides.bindings)
+            .unwrap_or_default(),
+        mac.unwrap_or(false),
     );
     stringify(&EditorPreferencesPayload::from(&editor_preferences))
 }
@@ -314,6 +331,7 @@ pub fn normalize_editor_preferences_json(input: Option<String>) -> String {
 pub fn create_startup_editor_state_json(
     startup_edit_mode: Option<String>,
     stored_edit_input: Option<String>,
+    language: Option<String>,
 ) -> String {
     let payload = parse_json::<EditorDraftInput>(stored_edit_input);
     let stored_edit = payload.and_then(|value| {
@@ -327,12 +345,13 @@ pub fn create_startup_editor_state_json(
             value.line_ending.unwrap_or_default().into(),
         ))
     });
-    let editor_state = create_startup_editor_state(
+    let editor_state = create_localized_startup_editor_state(
         startup_edit_mode
             .as_deref()
             .and_then(kmark_core::StartupEditMode::from_str)
             .unwrap_or_default(),
         stored_edit.as_ref(),
+        language.as_deref().unwrap_or("ja"),
     );
     stringify(&EditorStatePayload::from(&editor_state))
 }
@@ -543,6 +562,51 @@ mod tests {
         format_markdown_tables_json, normalize_plantuml_source, render_markdown_preview_json,
         FinalizeGeneratedSvgResultPayload, FormatMarkdownTablesPayload,
     };
+
+    #[test]
+    fn shortcut_preferences_handle_legacy_memo_and_corrupt_bindings() {
+        let normalize = |json: &str, mac| {
+            let raw = super::normalize_editor_preferences_json(Some(json.to_owned()), Some(mac));
+            serde_json::from_str::<serde_json::Value>(&raw).unwrap()
+        };
+        for legacy in [
+            r#"{}"#,
+            r#"{"shortcutOverrides":null}"#,
+            r#"{"shortcutOverrides":[]}"#,
+        ] {
+            assert_eq!(
+                normalize(legacy, false)["shortcutOverrides"],
+                serde_json::json!({})
+            );
+        }
+        let raw = r#"{
+            "startupDocumentMode":"memo","memoDirectory":"/local/memos","editFontSizePx":18,
+            "shortcutOverrides":{
+                "file.open":[23],"format.bold":[],"format.styles":["Mod+B","Ctrl+S"],
+                "file.folder":"invalid","missing":["F7"]
+            }
+        }"#;
+        let desktop = normalize(raw, false);
+        assert_eq!(desktop["startupDocumentMode"], "memo");
+        assert_eq!(desktop["memoDirectory"], "/local/memos");
+        assert_eq!(desktop["editFontSizePx"], 18);
+        assert_eq!(
+            desktop["shortcutOverrides"],
+            serde_json::json!({"format.bold":[],"format.styles":["Mod+B"]})
+        );
+        assert_eq!(
+            normalize(raw, true)["shortcutOverrides"]["format.styles"],
+            serde_json::json!(["Mod+B", "Ctrl+S"])
+        );
+        assert_eq!(normalize(&desktop.to_string(), false), desktop);
+        let payload: kmark_contract::EditorPreferencesPayload =
+            serde_json::from_value(desktop).unwrap();
+        let state = kmark_core::EditorPreferences::from(payload.clone());
+        assert_eq!(
+            kmark_contract::EditorPreferencesPayload::from(&state),
+            payload
+        );
+    }
 
     #[test]
     fn wasm_render_output_matches_core_renderer() {

@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { fitPreviewTables } from "../adapters/browser/browserTableLayout";
 import { syncA4PageLayout } from "../adapters/browser/browserPageLayout";
 import {
   A4_MARGIN_BOTTOM_MM,
@@ -51,7 +53,7 @@ type PrintMarkdownDocumentRuntimeOptions = {
 
 const PRINT_DOCUMENT_LOAD_TIMEOUT_MS = 3000;
 const KMARK_PRINT_ROOT_ID = "kmark-print-root";
-const PRINT_DOCUMENT_ROOT_ATTRIBUTE_NAMES = ["data-app-theme", "data-preview-colors"] as const;
+const PRINT_DOCUMENT_ROOT_ATTRIBUTE_NAMES = ["lang", "data-app-theme", "data-preview-colors"] as const;
 
 // Normal print output is derived from the active preview stylesheet.
 // This fallback is only for environments where CSSOM stylesheet access is blocked.
@@ -135,7 +137,7 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
   .markdown-body .kmark-model-viewer {
     position: relative;
     display: inline-block;
-    min-width: 220px;
+    width: 220px;
     height: 360px;
     overflow: hidden;
     border: 0.75pt solid #d7d7d7;
@@ -454,6 +456,7 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
     max-width: 100%;
     padding: 0;
     color: #111111;
+    line-height: 1.38;
     box-sizing: border-box;
   }
 
@@ -476,7 +479,6 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
 
   .markdown-body .kmark-toc__item {
     margin: 0;
-    line-height: 1.38;
   }
 
   .markdown-body .kmark-toc__header,
@@ -514,6 +516,7 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
   .markdown-body .kmark-toc__link,
   .markdown-body .kmark-toc__text {
     min-width: 0;
+    color: inherit;
     padding-left: var(--kmark-toc-row-indent, 0);
     box-sizing: border-box;
     overflow-wrap: anywhere;
@@ -534,6 +537,11 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
   .markdown-body .kmark-toc__heading {
     grid-column: 2;
     min-width: 0;
+  }
+
+  .markdown-body [data-kmark-toc-order]::before {
+    content: attr(data-kmark-toc-order) ". ";
+    font-variant-numeric: tabular-nums;
   }
 
   .markdown-body .kmark-toc__header-page,
@@ -795,12 +803,6 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
   .kmark-page-number {
     position: absolute;
     z-index: 1;
-    --kmark-page-number-content-top: var(--kmark-page-margin-top, ${A4_MARGIN_TOP_MM}mm);
-    --kmark-page-number-content-right: var(--kmark-page-margin-right, ${A4_MARGIN_RIGHT_MM}mm);
-    --kmark-page-number-content-bottom: var(--kmark-page-margin-bottom, ${A4_MARGIN_BOTTOM_MM}mm);
-    --kmark-page-number-content-left: var(--kmark-page-margin-left, ${A4_MARGIN_LEFT_MM}mm);
-    --kmark-page-number-top-row-bottom: calc(100% - var(--kmark-page-number-content-top));
-    --kmark-page-number-bottom-row-top: calc(100% - var(--kmark-page-number-content-bottom));
     color: var(--kmark-page-number-color, #666);
     font-size: var(--kmark-page-number-font-size, 10pt);
     line-height: 1;
@@ -809,36 +811,32 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
     white-space: nowrap;
   }
 
-  .kmark-page-number--bottom-center {
-    left: 50%;
-    top: var(--kmark-page-number-bottom-row-top);
-    transform: translateX(-50%);
-  }
-
-  .kmark-page-number--bottom-right {
-    top: var(--kmark-page-number-bottom-row-top);
-    right: var(--kmark-page-number-content-right);
-  }
-
+  .kmark-page-number--bottom-center,
+  .kmark-page-number--bottom-right,
   .kmark-page-number--bottom-left {
-    top: var(--kmark-page-number-bottom-row-top);
-    left: var(--kmark-page-number-content-left);
+    bottom: var(--kmark-page-number-margin-bottom, 8mm);
   }
 
+  .kmark-page-number--top-center,
+  .kmark-page-number--top-right,
+  .kmark-page-number--top-left {
+    top: var(--kmark-page-number-margin-top, 8mm);
+  }
+
+  .kmark-page-number--bottom-center,
   .kmark-page-number--top-center {
     left: 50%;
-    bottom: var(--kmark-page-number-top-row-bottom);
     transform: translateX(-50%);
   }
 
+  .kmark-page-number--bottom-right,
   .kmark-page-number--top-right {
-    right: var(--kmark-page-number-content-right);
-    bottom: var(--kmark-page-number-top-row-bottom);
+    right: var(--kmark-page-number-margin-right, 12mm);
   }
 
+  .kmark-page-number--bottom-left,
   .kmark-page-number--top-left {
-    left: var(--kmark-page-number-content-left);
-    bottom: var(--kmark-page-number-top-row-bottom);
+    left: var(--kmark-page-number-margin-left, 12mm);
   }
 
   .markdown-body code {
@@ -851,6 +849,8 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
   }
 
   .markdown-body pre {
+    font-family: "Iosevka Term", "Cascadia Code", Consolas, monospace;
+    font-size: 0.85em;
     width: 100%;
     max-width: 100%;
     min-width: 0;
@@ -867,6 +867,8 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
 
   .markdown-body pre code {
     display: block;
+    font-family: inherit;
+    font-size: inherit;
     width: auto;
     min-width: 0;
     padding: 0;
@@ -879,24 +881,36 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
 
   .markdown-body table {
     --kmark-table-cell-padding-x: 0.75em;
-    --kmark-table-cell-padding-y: 0.65em;
+    --kmark-table-cell-padding-y: 0.4875em;
     --preview-table-cell-padding-x: var(--kmark-table-cell-padding-x);
     --preview-table-cell-padding-y: var(--kmark-table-cell-padding-y);
-    --preview-table-font-scale: 1;
     width: 100%;
     border-collapse: collapse;
-    font-size: calc(1em * var(--preview-table-font-scale));
+    font-size: inherit;
+    text-align: left;
+  }
+
+  .markdown-body table[data-kmark-table-scaled] {
+    font-size: var(--preview-table-font-size) !important;
   }
 
   .markdown-body th,
   .markdown-body td {
     padding: var(--preview-table-cell-padding-y) var(--preview-table-cell-padding-x);
     border: 0.75pt solid #d7d7d7;
-    text-align: left;
+    text-align: inherit;
   }
 
   .markdown-body th {
     background: #f5f5f5;
+  }
+
+  .markdown-body table[style*="font-weight:"] th {
+    font-weight: inherit;
+  }
+
+  .markdown-body table[style*="background:"] :is(th, tr) {
+    background: transparent;
   }
 `;
 
@@ -1111,7 +1125,7 @@ function createCurrentDocumentRootAttributes(): string {
     .map((attributeName) => createOptionalHtmlAttribute(attributeName, root.getAttribute(attributeName)))
     .join("");
 
-  return `lang="ja"${copiedAttributes}${createOptionalHtmlAttribute("style", root.getAttribute("style"))}`;
+  return `${copiedAttributes}${createOptionalHtmlAttribute("style", root.getAttribute("style"))}`;
 }
 
 function createOptionalStyleAttribute(style: string): string {
@@ -1283,13 +1297,13 @@ function waitForA4PaginationReady(root: ParentNode): Promise<void> {
   return new Promise((resolve, reject) => {
     const observer = new MutationObserver(() => {
       if (!viewport.isConnected) {
-        finish(() => reject(new Error("A4プレビューが印刷準備中に閉じられました。")));
+        finish(() => reject(new Error(t("A4プレビューが印刷準備中に閉じられました。"))));
       } else if (viewport.dataset.kmarkA4PaginationReady === "true") {
         finish(resolve);
       }
     });
     const timeoutId = window.setTimeout(() => {
-      finish(() => reject(new Error("A4ページ分割の完了を待機中にタイムアウトしました。")));
+      finish(() => reject(new Error(t("A4ページ分割の完了を待機中にタイムアウトしました。"))));
     }, 30_000);
     const finish = (callback: () => void) => {
       window.clearTimeout(timeoutId);
@@ -1319,7 +1333,7 @@ async function printA4MarkdownDocument(
   }
 
   if (pages.length === 0) {
-    return Promise.reject(new Error("表示中のA4プレビューページがありません。"));
+    return Promise.reject(new Error(t("表示中のA4プレビューページがありません。")));
   }
 
   return new Promise((resolve, reject) => {
@@ -1363,14 +1377,14 @@ async function printA4MarkdownDocument(
     };
 
     iframe.onerror = () => {
-      finish(() => reject(new Error("A4印刷画面の生成に失敗しました。")));
+      finish(() => reject(new Error(t("A4印刷画面の生成に失敗しました。"))));
     };
 
     iframe.onload = () => {
       const printWindow = iframe.contentWindow;
 
       if (printWindow === null) {
-        finish(() => reject(new Error("A4印刷画面を開けませんでした。")));
+        finish(() => reject(new Error(t("A4印刷画面を開けませんでした。"))));
         return;
       }
 
@@ -1390,7 +1404,7 @@ async function printA4MarkdownDocument(
             return;
           }
         } catch (error) {
-          finish(() => reject(error instanceof Error ? error : new Error("A4印刷画面の準備に失敗しました。")));
+          finish(() => reject(error instanceof Error ? error : new Error(t("A4印刷画面の準備に失敗しました。"))));
           return;
         }
 
@@ -1406,7 +1420,7 @@ async function printA4MarkdownDocument(
           printWindow.print();
         } catch (error) {
           printWindow.removeEventListener("afterprint", finalizeSuccess);
-          finish(() => reject(error instanceof Error ? error : new Error("印刷に失敗しました。")));
+          finish(() => reject(error instanceof Error ? error : new Error(t("印刷に失敗しました。"))));
         }
       };
 
@@ -1414,7 +1428,7 @@ async function printA4MarkdownDocument(
     };
 
     loadTimeoutId = window.setTimeout(() => {
-      finish(() => reject(new Error("A4印刷画面の準備に時間がかかりすぎています。")));
+      finish(() => reject(new Error(t("A4印刷画面の準備に時間がかかりすぎています。"))));
     }, PRINT_DOCUMENT_LOAD_TIMEOUT_MS);
 
     iframe.srcdoc = createA4PrintDocumentMarkup(options, pages);
@@ -1447,11 +1461,11 @@ export async function printMarkdownDocument(
   runtimeOptions: PrintMarkdownDocumentRuntimeOptions = {},
 ): Promise<void> {
   if (typeof window === "undefined" || typeof document === "undefined") {
-    throw new Error("この環境では印刷できません。");
+    throw new Error(t("この環境では印刷できません。"));
   }
 
   if (printDocumentInProgress) {
-    throw new Error("印刷画面を閉じてから再度印刷してください。");
+    throw new Error(t("印刷画面を閉じてから再度印刷してください。"));
   }
 
   printDocumentInProgress = true;
@@ -1511,14 +1525,14 @@ function printStandardMarkdownDocument(
     };
 
     iframe.onerror = () => {
-      finish(() => reject(new Error("印刷画面の生成に失敗しました。")));
+      finish(() => reject(new Error(t("印刷画面の生成に失敗しました。"))));
     };
 
     iframe.onload = () => {
       const printWindow = iframe.contentWindow;
 
       if (printWindow === null) {
-        finish(() => reject(new Error("印刷画面を開けませんでした。")));
+        finish(() => reject(new Error(t("印刷画面を開けませんでした。"))));
         return;
       }
 
@@ -1531,13 +1545,16 @@ function printStandardMarkdownDocument(
         try {
           printWindowCleanup = await runtimeOptions.preparePrintWindow?.(printWindow) ?? null;
           await printWindow.document.fonts?.ready;
+          const fitTables = () => fitPreviewTables(printWindow.document);
+          fitTables();
+          printWindow.addEventListener("beforeprint", fitTables, { once: true });
           if (runtimeOptions.printWindow !== undefined) {
             await runtimeOptions.printWindow(printWindow);
             finish(resolve);
             return;
           }
         } catch (error) {
-          finish(() => reject(error instanceof Error ? error : new Error("印刷画面の準備に失敗しました。")));
+          finish(() => reject(error instanceof Error ? error : new Error(t("印刷画面の準備に失敗しました。"))));
           return;
         }
 
@@ -1553,7 +1570,7 @@ function printStandardMarkdownDocument(
           printWindow.print();
         } catch (error) {
           printWindow.removeEventListener("afterprint", finalizeSuccess);
-          finish(() => reject(error instanceof Error ? error : new Error("印刷に失敗しました。")));
+          finish(() => reject(error instanceof Error ? error : new Error(t("印刷に失敗しました。"))));
         }
       };
 
@@ -1561,7 +1578,7 @@ function printStandardMarkdownDocument(
     };
 
     loadTimeoutId = window.setTimeout(() => {
-      finish(() => reject(new Error("印刷画面の準備に時間がかかりすぎています。")));
+      finish(() => reject(new Error(t("印刷画面の準備に時間がかかりすぎています。"))));
     }, PRINT_DOCUMENT_LOAD_TIMEOUT_MS);
 
     iframe.srcdoc = createPrintDocumentMarkup(options);

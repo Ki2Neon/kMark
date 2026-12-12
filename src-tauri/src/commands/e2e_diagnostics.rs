@@ -11,6 +11,37 @@ pub(crate) fn portable_export_path() -> Option<std::path::PathBuf> {
     Some(std::path::PathBuf::from(std::env::var_os("KMARK_E2E_DATA_DIR")?).join("portable.html"))
 }
 
+/// Keep WebView2 active on unattended Windows desktops. This only emulates the
+/// top-level window's activation. DOM focus and selection remain editor-driven.
+#[cfg(windows)]
+pub(crate) fn enable_background_input(window: &WebviewWindow) -> tauri::Result<()> {
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    use windows::core::w;
+
+    window.with_webview(|platform| {
+        let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|status, _| {
+            if let Err(error) = status {
+                eprintln!("WebView2 focus emulation failed: {error}");
+            }
+            Ok(())
+        }));
+        // SAFETY: with_webview runs on the owning UI thread. WebView2 takes
+        // a reference to the callback and both parameter strings are static.
+        let result = unsafe {
+            platform.controller().CoreWebView2().and_then(|view| {
+                view.CallDevToolsProtocolMethod(
+                    w!("Emulation.setFocusEmulationEnabled"),
+                    w!(r#"{"enabled":true}"#),
+                    &handler,
+                )
+            })
+        };
+        if let Err(error) = result {
+            eprintln!("WebView2 focus emulation unavailable: {error}");
+        }
+    })
+}
+
 /// Read-only state projected from the live application. No test may mutate Core state through it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -1,4 +1,4 @@
-<!-- kmark { page_size:A4 page_orientation:portrait page_margin:12mm page_font_size:11pt -->
+<!-- kmark { page_size:A4 page_direction:vertical page_margin:12mm page_font_size:11pt -->
 
 # kmark page scope test
 
@@ -17,7 +17,7 @@
 
 ここもA4縦、11pt。
 
-<!-- kmark { page_orientation:landscape page_font_size:9pt align:center -->
+<!-- kmark { page_direction:horizontal page_font_size:9pt text_align:center -->
 
 # 横ページ範囲開始
 
@@ -36,7 +36,7 @@
 scope終了により外側scopeへ戻る。
 A4縦、11pt。
 
-<!-- kmark { page_size:A5 page_orientation:portrait page_margin:8mm page_font_size:10pt -->
+<!-- kmark { page_size:A5 page_direction:vertical page_margin:8mm page_font_size:10pt -->
 
 # A5縦ページ
 
@@ -48,7 +48,7 @@ A5縦、10pt、余白8mm。
 
 外側scopeへ戻り、A4縦、11pt。
 
-<!-- kmark { page_size:A5 page_orientation:landscape page_margin:8mm page_font_size:9pt -->
+<!-- kmark { page_size:A5 page_direction:horizontal page_margin:8mm page_font_size:9pt -->
 
 # A5横ページ
 
@@ -84,4 +84,4 @@ A5横、9pt、余白8mm。
 # 最終ページ
 
 外側scopeが未closeのままEOFに到達する。
-EOFで自動closeされ、空pageは生成しない。
+編集欄には未終了の警告が出る。描画時はEOFで自動的に閉じ、空ページは生成しない。

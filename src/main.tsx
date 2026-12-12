@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { t } from "./i18n";
 import { initializeKmarkWeb } from "./wasm/kmarkWeb";
 
 async function bootstrap() {
@@ -32,7 +33,7 @@ function renderBootstrapError(error: unknown): void {
 
   const message = error instanceof Error && error.message.length > 0
     ? error.message
-    : "kMark の起動に失敗しました。";
+    : t("kMark の起動に失敗しました。");
 
   root.textContent = message;
 }

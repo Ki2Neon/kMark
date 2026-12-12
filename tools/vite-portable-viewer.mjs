@@ -13,6 +13,9 @@ export async function buildPortableViewer(hasModels) {
   const output = await build({
     configFile: false,
     publicDir: false,
+    // Shared model renderer uses the file's fixed locale, without React,
+    // localStorage or live app language listeners.
+    resolve: { alias: [{ find: /^\.\.\/\.\.\/i18n$/u, replacement: resolve("src/portable-viewer/viewerI18n.ts") }] },
     logLevel: "error",
     build: {
       write: false,

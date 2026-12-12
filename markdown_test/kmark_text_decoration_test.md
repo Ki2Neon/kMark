@@ -11,40 +11,40 @@
 
 ## text width fit
 
-<!-- kmark color:#900 bg:#fff3f3 border_size:2px border_color:#c00 radius:4px padding:2mm -->
+<!-- kmark color:#900 block_background:#fff3f3 border_size:2px border_color:#c00 radius:4px padding:2mm -->
 この枠線と背景は文字幅に合うこと。
 
-<!-- kmark color:#036 bg:#eef8ff border_size:2px border_color:#58a radius:4px padding:2mm align:right -->
+<!-- kmark color:#036 block_background:#eef8ff border_size:2px border_color:#58a radius:4px padding:2mm block_align:right -->
 右寄せ時も文字幅に合うこと。
 
-<!-- kmark color:#650 bg:#fff8d8 border_size:2px border_color:#ca0 radius:4px padding:2mm align:center -->
+<!-- kmark color:#650 block_background:#fff8d8 border_size:2px border_color:#ca0 radius:4px padding:2mm block_align:center -->
 中央寄せ時も文字幅に合うこと。
 
-<!-- kmark w:45mm color:#333 bg:#f4f4f4 border_size:1px border_color:#999 padding:2mm align:center -->
-w指定時は明示幅を優先すること。
+<!-- kmark width:45mm color:#333 block_background:#f4f4f4 border_size:1px border_color:#999 padding:2mm block_align:center -->
+width指定時は明示幅を優先すること。
 
 ## heading visual
 
-<!-- kmark w:40mm h:12mm color:#c00 font_size:12pt font_weight:bold font_family:"Yu Gothic" font_style:normal letter_spacing:0.08em line_height:1.2 border_size:2px border_color:red border_style:solid radius:4px bg:#fff0f0 opacity:0.8 rotate:-10 shadow:true padding:2mm 4mm margin:2mm align:right -->
+<!-- kmark width:40mm height:12mm color:#c00 font_size:12pt font_weight:bold font_family:"Yu Gothic" font_style:normal letter_spacing:0.08em line_height:1.2 border_size:2px border_color:red border_style:solid radius:4px block_background:#fff0f0 opacity:0.8 rotate:-10 shadow:true padding:2mm 4mm margin:2mm block_align:right -->
 # 社外秘
 
 次の本文。右寄せが漏れないこと。
 
 ## list
 
-<!-- kmark color:#064 font_weight:700 bg:#f0fff8 border_size:1px border_color:#8ac padding:2mm -->
+<!-- kmark color:#064 font_weight:700 block_background:#f0fff8 border_size:1px border_color:#8ac padding:2mm -->
 - 承認済
 - 回覧済
 
 ## blockquote
 
-<!-- kmark color:#805 bg:#fff0f8 border_size:2px border_color:#c7a radius:4px padding:2mm -->
+<!-- kmark color:#805 block_background:#fff0f8 border_size:2px border_color:#c7a radius:4px padding:2mm -->
 > 関係者外秘
 > 共有範囲を確認する。
 
 ## table
 
-<!-- kmark color:#036 font_size:11pt border_size:1px border_color:#8ab bg:#f3fbff padding:1mm -->
+<!-- kmark color:#036 font_size:11pt border_size:1px border_color:#8ab block_background:#f3fbff padding:1mm -->
 | 区分 | 状態 |
 | --- | --- |
 | CONFIDENTIAL | active |
@@ -52,7 +52,7 @@ w指定時は明示幅を優先すること。
 
 ## code
 
-<!-- kmark color:#eee bg:#222 padding:2mm radius:4px -->
+<!-- kmark color:#eee block_background:#222 padding:2mm radius:4px -->
 ```text
 CONFIDENTIAL=true
 DRAFT=false
@@ -69,7 +69,7 @@ scope内本文。
 
 ## align leak guard
 
-<!-- kmark align:right color:red -->
+<!-- kmark text_align:right color:red -->
 # 右寄せ見出し
 
 # 通常見出し

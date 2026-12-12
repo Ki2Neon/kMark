@@ -49,6 +49,12 @@ async function editorText() {
   return browser.execute((selector) => document.querySelector(selector)?.textContent ?? null, editorSelector);
 }
 
+async function focusEditor() {
+  await browser.execute((selector) => document.querySelector(selector).focus(), editorSelector);
+  await waitForDom('WebView2 did not focus the editor', () =>
+    document.hasFocus() && Boolean(document.activeElement?.matches('.cm-focused .cm-content')), 5_000);
+}
+
 async function insertAtEndOfLine(lineIndex, text) {
   const inserted = await browser.execute((selector, index, value) => {
     const editor = document.querySelector(selector);
@@ -74,8 +80,230 @@ async function editFirstDiagram(text) {
   await insertAtEndOfLine(4, text);
 }
 
+async function afterEdit(label, previous, dirty) {
+  const changed = await waitForState(label, (state) =>
+    state.sessionId === previous.sessionId && state.documentRevision > previous.documentRevision
+    && state.previewRevision === state.documentRevision && state.dirty === dirty);
+  assert.equal(changed.documentRevision, previous.documentRevision + 1, 'Expected exactly one mutation');
+  assert.ok(changed.lastOperationId);
+  assert.equal(changed.lastOperationRevision, changed.documentRevision);
+  return changed;
+}
+
+async function saveRevision(revision, expected) {
+  await browser.keys([Key.Ctrl, 's']);
+  const saved = await waitForState('The updated source was not saved', (state) =>
+    state.sessionId === revision.sessionId && state.documentRevision === revision.documentRevision && !state.dirty);
+  assert.equal(readFileSync(documentPath, 'utf8'), expected, 'Saved source differed from the expected edit');
+  return saved;
+}
+
+// Exercise the real CodeMirror selection, toolbar, Rust mutation queue, preview
+// and filesystem on the isolated fixture. Restore it before testing reopen.
+async function verifyToolbarRoundTrip(before, original) {
+  const bold = await $('[role="toolbar"][aria-label="書式設定"] button[aria-label="太字"]');
+  await bold.waitForDisplayed();
+  await focusEditor();
+  await browser.execute((selector) => {
+    const editor = document.querySelector(selector);
+    const line = [...editor.querySelectorAll('.cm-line')].find((node) => node.textContent.startsWith('Ordinary paragraph'));
+    if (!line) throw new Error('Missing ordinary paragraph in E2E document');
+    const text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode();
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 'Ordinary'.length);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }, editorSelector);
+  await waitForDom('CodeMirror did not select the fixture word', () =>
+    window.getSelection()?.toString() === 'Ordinary' && Boolean(document.querySelector('.cm-selectionBackground')));
+  await bold.waitForEnabled();
+  // Use W3C pointer actions. The embedded driver's bare click() forces button
+  // focus *after* the click handler, bypassing the editor's mousedown policy.
+  await bold.click({ button: 0 });
+  const formatted = await afterEdit('Toolbar edit did not reach the Rust preview', before, true);
+  await waitForDom('Formatted word or pressed button missing', () => {
+    const word = document.querySelector('.section--preview p .kmark-inline');
+    return word?.textContent === 'Ordinary' && getComputedStyle(word).fontWeight === '700'
+      && Boolean(document.querySelector('[aria-label="太字"][aria-pressed="true"]'));
+  });
+  const expected = original.replace('Ordinary paragraph', '<!-- kmark { font_weight:bold -->Ordinary<!-- kmark } --> paragraph');
+  assert.notEqual(expected, original);
+  assert.ok((await editorText()).includes('font_weight:bold -->Ordinary<!-- kmark } --> paragraph'));
+  await saveRevision(formatted, expected);
+
+  await waitForDom('Toolbar click or save lost editor focus or changed the selection', () =>
+    document.activeElement?.classList.contains('cm-content') && window.getSelection()?.toString() === 'Ordinary');
+  await browser.keys([Key.Ctrl, 'z']);
+  const reverted = await afterEdit('Keyboard undo after save did not reach the Rust preview', formatted, true);
+  assert.doesNotMatch(await editorText(), /font_weight:bold/u);
+  await browser.keys([Key.Ctrl, 'y']);
+  const reapplied = await afterEdit('Keyboard redo failed to restore the saved revision', reverted, false);
+  assert.ok((await editorText()).includes('font_weight:bold -->Ordinary<!-- kmark } --> paragraph'));
+
+  const undo = await $('[role="toolbar"][aria-label="書式設定"] button[aria-label="元に戻す"]');
+  await undo.waitForDisplayed();
+  await undo.waitForEnabled();
+  await undo.click({ button: 0 });
+  const undone = await afterEdit('Toolbar undo did not reach the Rust preview', reapplied, true);
+  await waitForDom('Undo left a formatted word or an active toolbar button', () =>
+    !document.querySelector('.section--preview p .kmark-inline')
+    && Boolean(document.querySelector('[aria-label="太字"][aria-pressed="false"]')));
+  assert.doesNotMatch(await editorText(), /font_weight:bold/u);
+  return saveRevision(undone, original);
+}
+
+async function verifyHierarchicalCompletion(before, original) {
+  const paragraph = 'Ordinary paragraph between the diagrams.';
+  const block = [
+    '<!-- kmark {',
+    '  font(size:18pt /* weight:bold */)',
+    '  // strike:true',
+    '  underline:true',
+    '-->',
+    paragraph,
+    '<!-- kmark } -->',
+  ].join('\n');
+  const inserted = await browser.execute((selector, originalLine, source) => {
+    const editor = document.querySelector(selector);
+    const line = [...editor.querySelectorAll('.cm-line')].find((node) => node.textContent === originalLine);
+    if (!line) throw new Error('Missing paragraph to format');
+    editor.focus();
+    const range = document.createRange();
+    range.selectNodeContents(line);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return document.execCommand('insertText', false, source);
+  }, editorSelector, paragraph, block);
+  assert.equal(inserted, true);
+  const formatted = await afterEdit('Multiline settings did not reach Rust', before, true);
+  await waitForDom('Nested font size, comments or underline rendered incorrectly', () => {
+    const text = document.querySelector('.section--preview p .kmark-inline');
+    if (!text?.textContent.startsWith('Ordinary paragraph')) return false;
+    const css = getComputedStyle(text);
+    return css.fontSize === '24px' && css.fontWeight === '400' && css.textDecorationLine === 'underline';
+  });
+  const savedBlock = original.includes('\r\n') ? block.replaceAll('\n', '\r\n') : block;
+  await saveRevision(formatted, original.replace(paragraph, savedBlock));
+
+  // Click between "tr" and "ue" even if CodeMirror tokenized the line across
+  // several text nodes. No explicit completion or editor API is invoked.
+  await focusEditor();
+  await browser.execute((selector) => {
+    const line = [...document.querySelector(selector).querySelectorAll('.cm-line')]
+      .find((node) => node.textContent.trim() === 'underline:true');
+    if (!line) throw new Error('Missing underline parameter');
+    line.scrollIntoView({ block: 'center' });
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    let offset = line.textContent.indexOf('true') + 2;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (offset < node.length) {
+        const range = document.createRange();
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        const box = range.getBoundingClientRect();
+        const clientX = Math.round(box.left);
+        const clientY = Math.round(box.top + box.height / 2);
+        const target = document.elementFromPoint(clientX, clientY);
+        if (!target || !line.contains(target)) throw new Error('The intended value is obscured');
+        // The embedded driver's pointer events omit detail. CodeMirror treats
+        // detail=0 as a triple click, selecting the entire settings line.
+        for (const type of ['mousedown', 'mouseup', 'click']) {
+          target.dispatchEvent(new MouseEvent(type, {
+            bubbles: true, cancelable: true, view: window, detail: 1, clientX, clientY,
+            button: 0, buttons: type === 'mousedown' ? 1 : 0,
+          }));
+        }
+        return;
+      }
+      offset -= node.length;
+    }
+    throw new Error('Could not locate the middle of true');
+  }, editorSelector);
+  await waitForDom('A caret click did not reopen both boolean choices', () => {
+    const selection = window.getSelection();
+    if (!selection?.isCollapsed || selection.rangeCount !== 1) return false;
+    const line = selection.anchorNode.parentElement?.closest('.cm-line');
+    if (!line) return false;
+    const prefix = selection.getRangeAt(0).cloneRange();
+    prefix.setStart(line, 0);
+    if (!prefix.toString().endsWith('underline:tr')) return false;
+    const labels = [...document.querySelectorAll('.cm-tooltip-autocomplete [role="option"] .cm-completionLabel')]
+      .map((label) => label.textContent);
+    return labels.includes('true') && labels.includes('false');
+  });
+  const selected = await $('.cm-tooltip-autocomplete [aria-selected="true"] .cm-completionLabel').getText();
+  if (selected !== 'false') {
+    await browser.keys(Key.ArrowDown);
+    await waitForDom('ArrowDown did not select false', () =>
+      document.querySelector('.cm-tooltip-autocomplete [aria-selected="true"] .cm-completionLabel')?.textContent === 'false');
+  }
+  await browser.keys(Key.Tab);
+  const completed = await afterEdit('Tab did not apply the boolean completion', formatted, true);
+  await waitForDom('Completion left part of the previous value behind', () =>
+    [...document.querySelectorAll('.cm-line')].some((line) => line.textContent.trim() === 'underline:false'));
+  await waitForDom('Disabling underline also lost the nested font size', () => {
+    const text = [...document.querySelectorAll('.section--preview p')].find((p) => p.textContent.startsWith('Ordinary paragraph'));
+    if (!text) return false;
+    const css = getComputedStyle(text.querySelector('.kmark-inline') ?? text);
+    return css.fontSize === '24px' && css.textDecorationLine === 'none';
+  });
+  await browser.keys([Key.Ctrl, 'z']);
+  const reverted = await afterEdit('Undo did not restore the saved hierarchical settings', completed, false);
+  await waitForDom('Undo did not restore the full value', () =>
+    [...document.querySelectorAll('.cm-line')].some((line) => line.textContent.trim() === 'underline:true'));
+  await browser.keys([Key.Ctrl, 'z']);
+  const undone = await afterEdit('Undo did not restore the unformatted paragraph', reverted, true);
+  await saveRevision(undone, original);
+}
+
+async function verifyHandbook(before) {
+  await waitForDom('Sidebar did not close', () => !document.querySelector('.editor-shell__sidebar'));
+  const original = await editorText();
+  const main = await browser.getWindowHandle();
+  await $('.kmark-tools button:first-child.kmark-tools__menu').click({ button: 0 });
+  await $('.menu-language select').waitForDisplayed();
+  for (const [value, lang] of [['en', 'en'], ['zh', 'zh-CN'], ['ko', 'ko'], ['ja', 'ja']]) {
+    await browser.execute((language) => {
+      const select = document.querySelector('.menu-language select');
+      select.value = language;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, value);
+    await $(`html[lang="${lang}"] .menu-quick button`).waitForDisplayed();
+  }
+  assert.equal(await editorText(), original, 'Language selection changed the document');
+  await $('.menu-quick button').click({ button: 0 });
+  let help;
+  await browser.waitUntil(async () => {
+    help = (await browser.getWindowHandles()).find(handle => handle.startsWith('help-'));
+    return Boolean(help);
+  }, { timeout: 15000, timeoutMsg: 'Tauri did not create a handbook window' });
+  await browser.switchToWindow(help);
+  await $('[data-help-topic="start"]').waitForDisplayed();
+  await $('[data-help-language="en"]').click({ button: 0 });
+  await $('.help-screen[lang="en"]').waitForDisplayed();
+  const insert = await $('[data-help-insert="start:0"]:enabled');
+  await insert.waitForExist();
+  await insert.scrollIntoView();
+  await insert.click({ button: 0 });
+  await browser.switchToWindow(main);
+  const changed = await afterEdit('Manual example did not reach the active Rust session', before, true);
+  assert.notEqual(await editorText(), original);
+  await browser.switchToWindow(help);
+  await browser.closeWindow();
+  await browser.switchToWindow(main);
+  await focusEditor();
+  await browser.keys([Key.Ctrl, 'z']);
+  await afterEdit('Undo of manual example did not restore the saved document', changed, false);
+  assert.equal(await editorText(), original);
+}
+
 describe('real Tauri critical path', () => {
   it('opens, edits, previews, saves, reloads and reports Rust errors through WebView2', async () => {
+    // Exercise the full toolbar, including the history group hidden on narrow screens.
+    await browser.setWindowSize(1520, 900);
     await $(editorSelector).waitForDisplayed();
     await browser.execute((selector) => document.querySelector(selector)?.focus(), editorSelector);
     await browser.keys([Key.Ctrl, 'f']);
@@ -194,6 +422,9 @@ describe('real Tauri critical path', () => {
       })}`, { cause: error });
     }
 
+    const restored = await verifyToolbarRoundTrip(fitted, savedContent);
+    await verifyHierarchicalCompletion(restored, savedContent);
+
     const cleanExternalContent = `${savedContent}\nexternal-clean-marker\n`;
     writeFileSync(documentPath, cleanExternalContent, 'utf8');
     await waitForDom('Saved document did not reload an external edit', () => document.querySelector('[aria-label="Markdown エディター"]')?.textContent?.includes('external-clean-marker'));
@@ -226,7 +457,7 @@ describe('real Tauri critical path', () => {
     await browser.keys([Key.Ctrl, Key.Shift, 'b']);
     const menu = await $('[role="dialog"][aria-label="メニュー"]');
     await menu.waitForDisplayed();
-    await menu.$('button=最近開いたファイル').click();
+    await menu.$('span=最近開いたファイル').click();
     const recentFiles = await menu.$$('.menu-section__recent-item');
     const savedFile = await (async () => {
       for (const file of recentFiles) {
@@ -239,6 +470,7 @@ describe('real Tauri critical path', () => {
     const reopened = await waitForState('Reopened Tauri session did not reopen saved file', (state) => state.activeDocument === documentPath && state.dirty === false);
     assert.notEqual(reopened.sessionId, closed.sessionId, 'Reopen did not create a Rust document session');
     assert.match(await editorText(), /first!/u);
+    await verifyHandbook(reopened);
 
     renameSync(workspaceDir, join(process.env.KMARK_E2E_RUN_ROOT, 'unavailable'));
     await editAtDocumentStart('?');

@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createTauriExternalApiGateway } from "../../adapters/tauri/tauriExternalApiGateway";
 import {
@@ -101,5 +102,5 @@ export function useExternalApiPreferences() {
 function errorMessage(error: unknown): string {
   return error instanceof Error && error.message.length > 0
     ? error.message
-    : "外部API設定を更新できませんでした。";
+    : t("外部API設定を更新できませんでした。");
 }

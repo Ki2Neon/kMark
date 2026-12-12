@@ -269,7 +269,13 @@ fn request_tray_editor_window<R: tauri::Runtime + 'static>(app: &tauri::AppHandl
 
 #[cfg(desktop)]
 fn create_tray<R: tauri::Runtime + 'static>(app: &tauri::AppHandle<R>) -> tauri::Result<()> {
-    let quit_item = MenuItem::with_id(app, TRAY_QUIT_MENU_ITEM_ID, "Quit", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(
+        app,
+        TRAY_QUIT_MENU_ITEM_ID,
+        commands::ui_language::current(app).labels().quit,
+        true,
+        None::<&str>,
+    )?;
     let menu = Menu::with_items(app, &[&quit_item])?;
 
     let icon = app
@@ -300,7 +306,16 @@ fn create_tray<R: tauri::Runtime + 'static>(app: &tauri::AppHandle<R>) -> tauri:
         })
         .build(app)?;
 
-    Ok(())
+    // Tray ownership may transfer to this process after the editor has started.
+    // Register the item and apply the latest preference on the UI thread.
+    let owner = app.clone();
+    app.run_on_main_thread(move || {
+        owner.manage(quit_item.clone());
+        let label = commands::ui_language::current(&owner).labels().quit;
+        if let Err(error) = quit_item.set_text(label) {
+            eprintln!("failed to update tray menu: {error}");
+        }
+    })
 }
 
 fn queue_markdown_open_requests<R: tauri::Runtime>(
@@ -473,10 +488,12 @@ pub fn run() {
 
     let builder = builder
         .manage(portable_export::ExportJobs::default())
+        .manage(commands::ui_language::NativeLanguage::default())
         .plugin(tauri_plugin_dialog::init());
 
     let builder = builder
         .on_window_event(|window, event| match event {
+            _ if window.label().starts_with(commands::help::PREFIX) => {}
             tauri::WindowEvent::Resized(_) => {
                 if window.label() != MAIN_WINDOW_LABEL {
                     return;
@@ -645,6 +662,8 @@ pub fn run() {
                 .get_webview_window(MAIN_WINDOW_LABEL)
                 .filter(|_| !keep_e2e_window_hidden())
             {
+                #[cfg(all(windows, feature = "e2e"))]
+                commands::e2e_diagnostics::enable_background_input(&main_window)?;
                 if let Err(error) = restore_window_state(&app_handle, &main_window) {
                     eprintln!("failed to restore main window state: {error}");
                 }
@@ -881,6 +900,8 @@ pub fn run() {
             commands::sub_window::get_sub_window_source_state,
             commands::sub_window::get_sub_window_sources,
             commands::sub_window::open_sub_window,
+            commands::help::open_help_window,
+            commands::ui_language::set_ui_language,
             commands::sub_window::publish_sub_window_source_state,
             commands::sub_window::register_sub_window_source,
             commands::sub_window::request_sub_window_source_line_selection,

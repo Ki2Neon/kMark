@@ -97,7 +97,7 @@ fn main() {
 
 [OpenAI](https://openai.com)
 
-<!-- kmark border_size:10 border_color:#0000FF w:100 -->
+<!-- kmark border_size:10 border_color:#0000FF width:100 -->
 <!-- kmark { -->
 ![](image.png)
 ![](image.png)

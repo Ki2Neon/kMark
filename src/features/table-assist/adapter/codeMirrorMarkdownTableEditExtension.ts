@@ -1,6 +1,8 @@
-import { EditorSelection, Prec, Transaction, type EditorState, type Extension, type Text } from "@codemirror/state";
-import { EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { EditorSelection, Transaction, type EditorState, type Extension, type Text } from "@codemirror/state";
+import { EditorView, ViewPlugin, type Command, type ViewUpdate } from "@codemirror/view";
 import { formatMarkdownTablesInLineRanges } from "../../../adapters/browser/browserRustCore";
+import { commandLabel, COMMANDS } from "../../../domain/shortcuts";
+import { getUiLanguage, t } from "../../../i18n";
 import { buildInsertedMarkdownTable } from "../core/markdownTableInsert";
 import { resolveMarkdownTableFormatTextChanges } from "./markdownTableFormatTextChanges";
 import { resolveAnchoredDialogGroupPosition } from "./tableInsertDialogGeometry";
@@ -61,8 +63,7 @@ type TableContextMenuState = {
 type TableContextMenuItem = {
   readonly disabled?: boolean;
   readonly icon: string;
-  readonly label: string;
-  readonly run: (view: EditorView, activationPoint: TableInsertDialogAnchor) => boolean;
+  readonly id: keyof typeof markdownTableCommands;
 };
 
 type TableInsertDialogAnchor = {
@@ -86,6 +87,41 @@ const TABLE_INSERT_GRID_CELL_PITCH_PX = 21;
 const TABLE_INSERT_DIMENSION_LABEL_GAP_PX = 8;
 const TABLE_INSERT_DIALOG_MARGIN_PX = 12;
 
+export function isMarkdownTableActive(view: EditorView): boolean {
+  return getActiveTableCell(view.state) !== null || resolveSelectionTableLineRange(view.state) !== null;
+}
+
+/** The same handlers serve the context menu and configurable editor shortcuts. */
+export const markdownTableCommands = {
+  "table.insert": view => {
+    const anchor = view.coordsAtPos(view.state.selection.main.head) ?? view.dom.getBoundingClientRect();
+    return openTableInsertDialog(view, { clientX: anchor.left, clientY: anchor.bottom });
+  },
+  "table.moveRowUp": view => moveTableRow(view, "up"),
+  "table.moveRowDown": view => moveTableRow(view, "down"),
+  "table.next": (view) => moveActiveTableCell(view, "right"),
+  "table.previous": (view) => moveActiveTableCell(view, "left"),
+  "table.down": (view) => moveActiveTableCell(view, "down"),
+  "table.addRowBelow": (view) => insertTableRow(view, "below"),
+  "table.addRowAbove": (view) => insertTableRow(view, "above"),
+  "table.edgeLeft": (view) => moveActiveTableCellToEdge(view, "left"),
+  "table.edgeRight": (view) => moveActiveTableCellToEdge(view, "right"),
+  "table.edgeUp": (view) => moveActiveTableCellToEdge(view, "up"),
+  "table.edgeDown": (view) => moveActiveTableCellToEdge(view, "down"),
+  "table.clear": clearSelectedTableCells,
+  "table.deleteRow": (view) => deleteTableRow(view),
+  "table.addColumnLeft": (view) => insertTableColumn(view, "left"),
+  "table.addColumnRight": (view) => insertTableColumn(view, "right"),
+  "table.deleteColumn": deleteTableColumn,
+  "table.moveColumnLeft": (view) => moveTableColumn(view, "left"),
+  "table.moveColumnRight": (view) => moveTableColumn(view, "right"),
+  "table.alignLeft": (view) => setTableColumnAlignment(view, "left"),
+  "table.alignCenter": (view) => setTableColumnAlignment(view, "center"),
+  "table.alignRight": (view) => setTableColumnAlignment(view, "right"),
+  "table.merge": mergeSelectedTableCells,
+  "table.split": splitMergedTableCell,
+} satisfies Readonly<Record<string, Command>>;
+
 export function createCodeMirrorMarkdownTableEditExtension(): Extension {
   return [
     markdownTableContextMenuTheme,
@@ -99,29 +135,6 @@ export function createCodeMirrorMarkdownTableEditExtension(): Extension {
         return pasteTabularText(event, view);
       },
     }),
-    Prec.highest(keymap.of([
-      { key: "Tab", run: (view) => moveActiveTableCell(view, "right") },
-      { key: "Shift-Tab", run: (view) => moveActiveTableCell(view, "left") },
-      { key: "Enter", run: (view) => moveActiveTableCell(view, "down") },
-      { key: "Ctrl-Enter", run: (view) => insertTableRow(view, "below") },
-      { key: "Ctrl-Shift-Enter", run: (view) => insertTableRow(view, "above") },
-      { key: "Ctrl-ArrowLeft", run: (view) => moveActiveTableCellToEdge(view, "left") },
-      { key: "Ctrl-ArrowRight", run: (view) => moveActiveTableCellToEdge(view, "right") },
-      { key: "Ctrl-ArrowUp", run: (view) => moveActiveTableCellToEdge(view, "up") },
-      { key: "Ctrl-ArrowDown", run: (view) => moveActiveTableCellToEdge(view, "down") },
-      { key: "Delete", run: clearSelectedTableCells },
-      { key: "Mod-Alt-Enter", run: (view) => deleteTableRow(view) },
-      { key: "Mod-Alt-ArrowLeft", run: (view) => insertTableColumn(view, "left") },
-      { key: "Mod-Alt-ArrowRight", run: (view) => insertTableColumn(view, "right") },
-      { key: "Mod-Alt-Backspace", run: deleteTableColumn },
-      { key: "Shift-Mod-Alt-ArrowLeft", run: (view) => moveTableColumn(view, "left") },
-      { key: "Shift-Mod-Alt-ArrowRight", run: (view) => moveTableColumn(view, "right") },
-      { key: "Mod-Alt-l", run: (view) => setTableColumnAlignment(view, "left") },
-      { key: "Mod-Alt-e", run: (view) => setTableColumnAlignment(view, "center") },
-      { key: "Mod-Alt-r", run: (view) => setTableColumnAlignment(view, "right") },
-      { key: "Mod-Alt-m", run: mergeSelectedTableCells },
-      { key: "Mod-Alt-u", run: splitMergedTableCell },
-    ])),
   ];
 }
 
@@ -313,69 +326,61 @@ function createEditorContextMenu(
   if (activeCell === null) {
     groups.push([{
       icon: "+",
-      label: "表を追加",
-      run: openTableInsertDialog,
+      id: "table.insert",
     }]);
   }
 
   if (activeCell !== null) {
     groups.push([
-      { icon: "↑", label: "上に行を追加", run: (targetView) => insertTableRow(targetView, "above") },
-      { icon: "↓", label: "下に行を追加", run: (targetView) => insertTableRow(targetView, "below") },
-      { icon: "−", label: "行を削除", run: deleteTableRow, disabled: activeCell.row.kind === "header" },
+      { icon: "↑", id: "table.addRowAbove" },
+      { icon: "↓", id: "table.addRowBelow" },
+      { icon: "−", id: "table.deleteRow", disabled: activeCell.row.kind === "header" },
       {
         disabled: activeCell.row.kind === "header" || activeCell.rowIndex <= 1,
         icon: "↑",
-        label: "行を上へ移動",
-        run: (targetView) => moveTableRow(targetView, "up"),
+        id: "table.moveRowUp",
       },
       {
         disabled: activeCell.row.kind === "header" || activeCell.rowIndex >= activeCell.table.rows.length - 1,
         icon: "↓",
-        label: "行を下へ移動",
-        run: (targetView) => moveTableRow(targetView, "down"),
+        id: "table.moveRowDown",
       },
     ]);
     groups.push([
-      { icon: "←", label: "左に列を追加", run: (targetView) => insertTableColumn(targetView, "left") },
-      { icon: "→", label: "右に列を追加", run: (targetView) => insertTableColumn(targetView, "right") },
+      { icon: "←", id: "table.addColumnLeft" },
+      { icon: "→", id: "table.addColumnRight" },
       {
         disabled: activeCell.table.columnCount <= 1,
         icon: "−",
-        label: "列を削除",
-        run: deleteTableColumn,
+        id: "table.deleteColumn",
       },
       {
         disabled: activeCell.columnIndex <= 0,
         icon: "←",
-        label: "列を左へ移動",
-        run: (targetView) => moveTableColumn(targetView, "left"),
+        id: "table.moveColumnLeft",
       },
       {
         disabled: activeCell.columnIndex >= activeCell.table.columnCount - 1,
         icon: "→",
-        label: "列を右へ移動",
-        run: (targetView) => moveTableColumn(targetView, "right"),
+        id: "table.moveColumnRight",
       },
     ]);
     groups.push([
-      { icon: "L", label: "左寄せ", run: (targetView) => setTableColumnAlignment(targetView, "left") },
-      { icon: "C", label: "中央寄せ", run: (targetView) => setTableColumnAlignment(targetView, "center") },
-      { icon: "R", label: "右寄せ", run: (targetView) => setTableColumnAlignment(targetView, "right") },
+      { icon: "L", id: "table.alignLeft" },
+      { icon: "C", id: "table.alignCenter" },
+      { icon: "R", id: "table.alignRight" },
     ]);
     groups.push([
       {
         disabled: !canMergeSelectedTableCells(view.state),
         icon: "□",
-        label: "セル結合",
-        run: mergeSelectedTableCells,
+        id: "table.merge",
       },
       {
         disabled: activeCell.row.kind === "header"
           || findMergeRegionContainingCell(activeCell.table, activeCell.rowIndex, activeCell.columnIndex) === null,
         icon: "◇",
-        label: "結合解除",
-        run: splitMergedTableCell,
+        id: "table.split",
       },
     ]);
   }
@@ -396,7 +401,8 @@ function createEditorContextMenu(
       icon.textContent = item.icon;
       const label = ownerDocument.createElement("span");
       label.className = "cm-markdownTableContextMenu__label";
-      label.textContent = item.label;
+      const command = COMMANDS.find(command => command.id === item.id);
+      label.textContent = command ? commandLabel(command, getUiLanguage()) : item.id;
       button.replaceChildren(icon, label);
       button.addEventListener("mousedown", (mouseEvent) => {
         mouseEvent.preventDefault();
@@ -409,10 +415,8 @@ function createEditorContextMenu(
 
         closeActiveTableContextMenu();
         view.focus();
-        item.run(view, {
-          clientX: mouseEvent.clientX,
-          clientY: mouseEvent.clientY,
-        });
+        if (item.id === "table.insert") openTableInsertDialog(view, mouseEvent);
+        else markdownTableCommands[item.id](view);
       });
       groupElement.append(button);
     }
@@ -479,7 +483,8 @@ function openTableInsertDialog(view: EditorView, anchor: TableInsertDialogAnchor
   const updateSelection = (rowCount: number, columnCount: number): void => {
     selectedRowCount = clamp(rowCount, 1, visibleRowCount);
     selectedColumnCount = clamp(columnCount, 1, visibleColumnCount);
-    const label = `表 (${selectedRowCount} 行 × ${selectedColumnCount} 列)`;
+    const label = t("表 ({rows} 行 × {columns} 列)")
+      .replace("{rows}", String(selectedRowCount)).replace("{columns}", String(selectedColumnCount));
 
     dialog.setAttribute("aria-label", label);
     grid.setAttribute("aria-label", label);
@@ -1162,7 +1167,7 @@ function insertMarkdownTable(view: EditorView, rowCount: number, columnCount: nu
   const insertsInsideBlankLine = line.text.trim().length === 0;
   const from = insertsInsideBlankLine ? line.from : line.to;
   const to = insertsInsideBlankLine ? line.to : line.to;
-  const table = buildInsertedMarkdownTable(rowCount, columnCount);
+  const table = buildInsertedMarkdownTable(rowCount, columnCount, t("列"));
   const insert = insertsInsideBlankLine
     ? table
     : `\n\n${table}${line.to < view.state.doc.length ? "\n" : ""}`;

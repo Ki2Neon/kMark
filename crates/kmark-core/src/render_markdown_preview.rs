@@ -1,3 +1,10 @@
+#[path = "kmark_format.rs"]
+pub(crate) mod kmark_format;
+
+#[path = "kmark_values.rs"]
+mod kmark_values;
+pub(crate) use kmark_values::accepts_kmark_value;
+
 use std::{
     borrow::Cow,
     collections::{HashMap, HashSet},
@@ -10,6 +17,11 @@ use pulldown_cmark::{
     Parser, Tag, TagEnd,
 };
 use ropey::Rope;
+
+#[path = "model_asset.rs"]
+mod model_asset;
+use model_asset::{CachedModels, ModelAssets, ModelResolver};
+pub use model_asset::{KmarkModelConvertOptions, KmarkModelReference, KmarkModelUpAxis};
 
 use crate::{
     editor_document::{EditorDocument, EditorMutationImpact},
@@ -135,6 +147,7 @@ pub struct CssLength {
 }
 
 struct MarkdownPageSegment {
+    inherited: KmarkInheritedStyles,
     content: String,
     line_offset: usize,
     page_directive: PartialPageDirective,
@@ -142,6 +155,7 @@ struct MarkdownPageSegment {
 
 struct MarkdownPageSegments {
     segments: Vec<MarkdownPageSegment>,
+    explicit_break_lines: Vec<usize>,
     source_section_page_ranges: Vec<Range<usize>>,
 }
 
@@ -169,10 +183,14 @@ struct PreviewRenderParts {
 
 impl PreviewDocumentContext {
     fn collect(content: &str, target: RenderTarget) -> Self {
+        // A single parse keeps heading numbers, anchors and source offsets
+        // identical, including when the preview cache checks a changed page.
+        let preprocessed = preprocess_markdown_comments(content, 0);
+        let events = collect_preprocessed_markdown_events(&preprocessed);
         Self {
             target,
-            headings: collect_kmark_heading_document(content),
-            heading_numbers: collect_kmark_heading_number_document(content),
+            headings: collect_kmark_heading_document(&preprocessed, &events),
+            heading_numbers: collect_kmark_heading_number_document(&preprocessed, events),
             page_config: DocumentPageConfig::default_config(),
         }
     }
@@ -216,12 +234,13 @@ impl PreviewRenderCache {
         file_path: Option<&str>,
         model_assets: &HashMap<String, KmarkModelAssetResolution>,
     ) -> (Self, RenderedMarkdownPreview) {
-        Self::from_content(
-            document,
+        let parts = render_preview_parts(
+            &document.canonical_text(),
             file_path,
-            document.canonical_text(),
-            model_assets.clone(),
-        )
+            model_assets,
+            RenderTarget::Preview,
+        );
+        Self::from_parts(document, file_path, parts, model_assets.clone())
     }
 
     /// Resolves external assets only for a full build. A successful local patch bypasses
@@ -232,26 +251,29 @@ impl PreviewRenderCache {
         resolve_assets: F,
     ) -> (Self, RenderedMarkdownPreview)
     where
-        F: FnOnce(Option<&str>, &str) -> HashMap<String, KmarkModelAssetResolution>,
+        F: Fn(Option<&str>, &KmarkModelReference) -> Option<KmarkModelAssetResolution>,
     {
         let content = document.canonical_text();
-        let model_assets = resolve_assets(file_path, &content);
-        Self::from_content(document, file_path, content, model_assets)
+        let resolver = ModelResolver::new(|reference| resolve_assets(file_path, reference));
+        let parts = render_preview_parts(&content, file_path, &resolver, RenderTarget::Preview);
+        Self::from_parts(document, file_path, parts, resolver.into_cache())
     }
 
-    fn from_content(
+    fn from_parts(
         document: &EditorDocument,
         file_path: Option<&str>,
-        content: String,
+        parts: PreviewRenderParts,
         model_assets: HashMap<String, KmarkModelAssetResolution>,
     ) -> (Self, RenderedMarkdownPreview) {
-        let parts = render_preview_parts(&content, file_path, &model_assets, RenderTarget::Preview);
         let preview = parts.preview.clone();
         (
             Self {
                 revision: document.revision(),
                 rope: document.canonical_rope().clone(),
-                sections: index_explicit_source_sections(document),
+                sections: sections_from_break_lines(
+                    document,
+                    &parts.markdown_pages.explicit_break_lines,
+                ),
                 file_path: file_path.map(str::to_owned),
                 model_assets,
                 parts,
@@ -280,9 +302,8 @@ impl PreviewRenderCache {
         }
     }
 
-    /// Attempts a local patch without resolving assets again. Safe even when another
-    /// section references a model: accepted edits cannot change an image reference or
-    /// its adjacent Kmark conversion directive.
+    /// Attempts a local patch without resolving assets again. Falls back to a full
+    /// render if the edit exposes any previously unresolved model configuration.
     pub fn patch_with_cached_assets(
         &mut self,
         document: &EditorDocument,
@@ -348,7 +369,8 @@ impl PreviewRenderCache {
         let new_segment = split_markdown_pages(&new_text);
         if new_segment.segments.len() != 1
             || new_segment.segments[0].content != new_text
-            || new_segment.source_section_page_ranges != [0..1]
+            || new_segment.source_section_page_ranges.len() != 1
+            || new_segment.source_section_page_ranges[0] != (0..1)
         {
             return None;
         }
@@ -356,15 +378,19 @@ impl PreviewRenderCache {
             content: new_text,
             line_offset: new_section.start_line,
             page_directive: old_segment.page_directive.clone(),
+            inherited: old_segment.inherited.clone(),
         };
+        let cached_models = CachedModels::new(&self.model_assets);
         let (page, next_mermaid_index) = render_page_segment(
             &segment,
             &self.parts.context,
             file_path,
-            &self.model_assets,
+            &cached_models,
             *self.parts.mermaid_start_indices.get(page_index)?,
         );
-        if next_mermaid_index != self.parts.mermaid_start_indices[page_index] {
+        if cached_models.missed()
+            || next_mermaid_index != self.parts.mermaid_start_indices[page_index]
+        {
             return None;
         }
 
@@ -457,11 +483,16 @@ fn section_has_stable_document_context(old_text: &str, new_text: &str) -> bool {
         return false;
     }
     let mut changed_line = None;
+    let mut in_directive = false;
     for (old_line, new_line) in old_text.split('\n').zip(new_text.split('\n')) {
         if old_line == new_line {
+            // A change to a continuation line can alter styles, presets or
+            // page settings inherited by every following source section.
+            in_directive = (in_directive || begins_named_kmark_comment(old_line))
+                && !old_line.contains(PAGE_BREAK_TOKEN_CLOSE);
             continue;
         }
-        if changed_line.is_some() {
+        if in_directive || changed_line.is_some() {
             return false;
         }
         changed_line = Some((old_line, new_line));
@@ -472,15 +503,17 @@ fn section_has_stable_document_context(old_text: &str, new_text: &str) -> bool {
     if [old_line, new_line].iter().any(|line| {
         line.contains('[')
             || line.contains('<')
+            || line.contains(PAGE_BREAK_TOKEN_CLOSE)
+            || line.contains("$$")
             || line.contains("```")
             || line.contains("~~~")
             || line.trim_start().starts_with('#')
     }) {
         return false;
     }
-    collect_kmark_heading_document(old_text) == collect_kmark_heading_document(new_text)
-        && collect_kmark_heading_number_document(old_text)
-            == collect_kmark_heading_number_document(new_text)
+    let old = PreviewDocumentContext::collect(old_text, RenderTarget::Preview);
+    let new = PreviewDocumentContext::collect(new_text, RenderTarget::Preview);
+    old.headings == new.headings && old.heading_numbers == new.heading_numbers
 }
 
 /// Source bounded by explicit page breaks. A section may produce multiple rendered pages
@@ -582,6 +615,7 @@ enum CalloutMarkerParagraphState {
 struct ActiveCalloutContext {
     marker_line_end: usize,
     marker_paragraph: CalloutMarkerParagraphState,
+    text: KmarkTextParams,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -740,6 +774,9 @@ enum KmarkSizeValue {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct KmarkLayoutParams {
     layout: Option<KmarkLayout>,
+    text_align: Option<KmarkAlign>,
+    block_align: Option<KmarkAlign>,
+    layout_valign: Option<KmarkValign>,
     align: Option<KmarkAlign>,
     valign: Option<KmarkValign>,
     gap: Option<String>,
@@ -833,17 +870,6 @@ struct KmarkScopeContext {
     renders_wrapper: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum KmarkInlineScopeKind {
-    Span,
-    Ruby { text: String },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct KmarkInlineScopeContext {
-    kind: Option<KmarkInlineScopeKind>,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct KmarkScopeSyntaxConfig {
     directive_names: &'static [&'static str],
@@ -866,6 +892,7 @@ struct ActiveKmarkSingleBlock {
     layer: KmarkParamLayer,
     end: KmarkBlockEnd,
     nested_same_kind_count: usize,
+    media_target_line: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -1020,26 +1047,26 @@ struct PartialPageChromeRegionDirective {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct ActiveKmarkScopeLine {
-    lines: Vec<String>,
-    end_offset: usize,
-    page_directive: PartialPageDirective,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct ActiveKmarkPageDirectiveLine {
-    end_offset: usize,
-    scope_depth: usize,
-    page_directive: PartialPageDirective,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 struct PendingKmarkScopePrelude {
-    lines: Vec<String>,
-    page_directive: PartialPageDirective,
-    start_offset: usize,
-    end_offset: usize,
-    start_line: usize,
+    bundle: KmarkParamBundle,
+    start: usize,
+    line: usize,
+}
+
+impl PendingKmarkScopePrelude {
+    fn at(start: usize, line: usize) -> Self {
+        Self {
+            start,
+            line,
+            bundle: KmarkParamBundle::default(),
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+struct KmarkInheritedStyles {
+    presets: std::sync::Arc<HashMap<String, KmarkParams>>,
+    scopes: Vec<KmarkParamLayer>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1127,7 +1154,7 @@ struct HtmlEmitter<'a> {
     line_offset: usize,
     source_line_by_clean_line: &'a [usize],
     markdown_file_path: Option<&'a str>,
-    model_assets: &'a HashMap<String, KmarkModelAssetResolution>,
+    model_assets: &'a dyn ModelAssets,
     heading_document: &'a KmarkHeadingDocument,
     heading_number_document: &'a KmarkHeadingNumberDocument,
     line_starts: Vec<usize>,
@@ -1139,6 +1166,8 @@ struct HtmlEmitter<'a> {
     suppressed_html_text_depth: usize,
     table_section: TableSection,
     table_alignments: Vec<Alignment>,
+    table_text_align: Option<KmarkAlign>,
+    table_valign: Option<KmarkValign>,
     table_cell_index: usize,
     table_body_open: bool,
     table_html_start: Option<usize>,
@@ -1148,11 +1177,15 @@ struct HtmlEmitter<'a> {
     footnote_reference_render_counts: HashMap<String, usize>,
     footnote_definition_stack: Vec<FootnoteDefinitionContext>,
     paragraph_context: Option<ParagraphContext>,
-    kmark_presets: HashMap<String, KmarkParams>,
+    kmark_presets: std::sync::Arc<HashMap<String, KmarkParams>>,
     kmark_scope_stack: Vec<KmarkScopeContext>,
-    kmark_inline_scope_stack: Vec<KmarkInlineScopeContext>,
+    kmark_inline_scope_stack: Vec<KmarkTextParams>,
+    strike_depth: usize,
+    underline_depth: usize,
+    has_inline_styles: bool,
     pending_kmark_params: Option<PendingKmarkParams>,
     active_kmark_single_block: Option<ActiveKmarkSingleBlock>,
+    pending_item_media: Option<(usize, Box<KmarkParamLayer>)>,
     pending_kmark_block_style: Option<String>,
     pending_kmark_image_paragraph_style: Option<String>,
     pending_kmark_page_valign: Option<KmarkPageValign>,
@@ -1188,56 +1221,53 @@ pub fn render_markdown_preview(content: &str) -> RenderedMarkdownPreview {
     render_markdown_preview_with_file_path(content, None)
 }
 
-/// Indexes explicit page-break boundaries without materializing the whole Rope as a String.
-/// This follows the renderer's fence and multiline-comment rules. It does not include
-/// implicit page boundaries introduced by page-style directives.
+/// Standalone indexing skips implicit breaks. The preview cache already has
+/// the exact source break lines from its render and never rescans the Rope.
 pub fn index_explicit_source_sections(document: &EditorDocument) -> Vec<ExplicitSourceSection> {
     let rope = document.canonical_rope();
-    let mut sections = Vec::new();
-    let mut start_char = 0;
-    let mut start_line = 0;
-    let mut active_fence = None;
-    let mut inside_html_comment = false;
-
+    let mut candidates = Vec::new();
+    let mut needs_protection = false;
     for (line_index, line_slice) in rope.lines().enumerate() {
         let line_text = line_slice
             .as_str()
             .map(Cow::Borrowed)
             .unwrap_or_else(|| Cow::Owned(line_slice.to_string()));
         let line = line_text.trim_end_matches('\n');
-
-        if inside_html_comment {
-            if line.contains(PAGE_BREAK_TOKEN_CLOSE) {
-                inside_html_comment = false;
-            }
-            continue;
-        }
-        if let Some(fence) = active_fence {
-            if is_markdown_fence_close(line, fence) {
-                active_fence = None;
-            }
-            continue;
-        }
-        if let Some(fence) = parse_markdown_fence_open(line) {
-            active_fence = Some(fence);
-            continue;
-        }
         if is_page_break_line(line) {
-            let break_start_char = rope.line_to_char(line_index);
-            sections.push(ExplicitSourceSection {
-                revision: document.revision(),
-                char_range: start_char..break_start_char,
-                start_line,
-            });
-            start_char = break_start_char + line_slice.len_chars();
-            start_line = line_index + 1;
-            continue;
-        }
-        if is_unclosed_html_comment_line(line) {
-            inside_html_comment = true;
+            candidates.push(line_index);
+        } else if !needs_protection
+            && (line.contains(['`', '~', '$']) || line.contains(PAGE_BREAK_TOKEN_OPEN))
+        {
+            needs_protection = true;
         }
     }
+    if needs_protection && !candidates.is_empty() {
+        let comments = markdown_comment_index(&document.canonical_text());
+        candidates.retain(|line| {
+            protected_range_at(&comments.protected, rope.line_to_byte(*line)).is_none()
+        });
+    }
+    sections_from_break_lines(document, &candidates)
+}
 
+fn sections_from_break_lines(
+    document: &EditorDocument,
+    breaks: &[usize],
+) -> Vec<ExplicitSourceSection> {
+    let rope = document.canonical_rope();
+    let mut sections = Vec::with_capacity(breaks.len() + 1);
+    let mut start_char = 0;
+    let mut start_line = 0;
+    for &line in breaks {
+        let break_start = rope.line_to_char(line);
+        sections.push(ExplicitSourceSection {
+            revision: document.revision(),
+            char_range: start_char..break_start,
+            start_line,
+        });
+        start_char = break_start + rope.line(line).len_chars();
+        start_line = line + 1;
+    }
     sections.push(ExplicitSourceSection {
         revision: document.revision(),
         char_range: start_char..rope.len_chars(),
@@ -1278,10 +1308,20 @@ pub fn render_portable_markdown_preview(content: &str) -> RenderedMarkdownPrevie
     render_preview_parts(content, None, &HashMap::new(), RenderTarget::Portable).preview
 }
 
+/// Lazily resolve each effective conversion once, after Markdown scoping.
+pub fn render_markdown_preview_with_model_resolver(
+    content: &str,
+    markdown_file_path: Option<&str>,
+    resolve: impl Fn(Option<&str>, &KmarkModelReference) -> Option<KmarkModelAssetResolution>,
+) -> RenderedMarkdownPreview {
+    let assets = ModelResolver::new(|reference| resolve(markdown_file_path, reference));
+    render_preview_parts(content, markdown_file_path, &assets, RenderTarget::Preview).preview
+}
+
 fn render_preview_parts(
     content: &str,
     markdown_file_path: Option<&str>,
-    model_assets: &HashMap<String, KmarkModelAssetResolution>,
+    model_assets: &dyn ModelAssets,
     target: RenderTarget,
 ) -> PreviewRenderParts {
     let context = PreviewDocumentContext::collect(content, target);
@@ -1332,13 +1372,12 @@ fn render_page_segment(
     segment: &MarkdownPageSegment,
     context: &PreviewDocumentContext,
     markdown_file_path: Option<&str>,
-    model_assets: &HashMap<String, KmarkModelAssetResolution>,
+    model_assets: &dyn ModelAssets,
     next_mermaid_block_index: usize,
 ) -> (RenderedPage, usize) {
     let page_config = context.page_config.resolve_page(&segment.page_directive);
     let rendered = render_markdown_page(
-        &segment.content,
-        segment.line_offset,
+        segment,
         markdown_file_path,
         model_assets,
         context,
@@ -1357,24 +1396,27 @@ fn render_page_segment(
 }
 
 fn render_markdown_page(
-    content: &str,
-    line_offset: usize,
+    segment: &MarkdownPageSegment,
     markdown_file_path: Option<&str>,
-    model_assets: &HashMap<String, KmarkModelAssetResolution>,
+    model_assets: &dyn ModelAssets,
     context: &PreviewDocumentContext,
     next_mermaid_block_index: usize,
 ) -> HtmlRenderOutput {
-    let preprocessed = preprocess_markdown_comments(content, line_offset);
+    let line_offset = segment.line_offset;
+    let preprocessed = preprocess_markdown_comments(&segment.content, line_offset);
     let events = collect_preprocessed_markdown_events(&preprocessed);
     let mut emitter = HtmlEmitter::new(
-        &preprocessed.content,
+        &preprocessed,
         line_offset,
-        &preprocessed.source_line_by_clean_line,
         markdown_file_path,
         model_assets,
         context,
         next_mermaid_block_index,
     );
+    emitter.kmark_presets = segment.inherited.presets.clone();
+    for layer in &segment.inherited.scopes {
+        emitter.start_kmark_block_scope(layer.clone());
+    }
     emitter.prepare_footnotes(&events);
     emitter.render(events)
 }
@@ -1761,15 +1803,182 @@ fn markdown_options() -> Options {
     options
 }
 
+/// Byte ranges in the original source. A block directive can span lines
+/// only when its name follows the delimiter on the first physical line.
+#[derive(Default)]
+struct MarkdownCommentIndex {
+    protected: Vec<Range<usize>>,
+    standalone: Vec<Range<usize>>,
+}
+
+fn begins_named_kmark_comment(line: &str) -> bool {
+    line.trim_start_matches([' ', '\t'])
+        .strip_prefix(PAGE_BREAK_TOKEN_OPEN)
+        .and_then(|body| {
+            strip_named_kmark_prefix(
+                body.trim_start_matches([' ', '\t']),
+                &DEFAULT_KMARK_SCOPE_SYNTAX_CONFIG,
+            )
+        })
+        .is_some()
+}
+
+fn markdown_literal_ranges(content: &str) -> Vec<Range<usize>> {
+    // Ordinary prose and kMark comments need no second Markdown pass.
+    // Indented blocks count as code even without fence characters.
+    if !content.contains(['`', '~', '$', '\t']) && !content.contains("    ") {
+        return Vec::new();
+    }
+    let mut ranges = Vec::new();
+    for (event, range) in Parser::new_ext(content, markdown_options()).into_offset_iter() {
+        if matches!(
+            event,
+            Event::Start(Tag::CodeBlock(_))
+                | Event::Code(_)
+                | Event::InlineMath(_)
+                | Event::DisplayMath(_)
+        ) {
+            ranges.push(range);
+        }
+    }
+    // A column-zero HTML block interrupts a display formula in CommonMark.
+    // Probe only formulas with comment delimiters, preserving byte offsets
+    // and leaving fences inside unrelated comments invisible to Markdown.
+    if content.contains("$$") && content.contains(PAGE_BREAK_TOKEN_OPEN) {
+        let masked = content.replace(PAGE_BREAK_TOKEN_OPEN, "x!--");
+        let formulas: Vec<_> = Parser::new_ext(&masked, markdown_options())
+            .into_offset_iter()
+            .filter_map(|(event, range)| {
+                (matches!(event, Event::DisplayMath(_))
+                    && protected_range_at(&ranges, range.start).is_none()
+                    && content[range.clone()].contains(PAGE_BREAK_TOKEN_OPEN))
+                .then_some(range)
+            })
+            .collect();
+        if !formulas.is_empty() {
+            ranges.retain(|r| protected_range_at(&formulas, r.start).is_none());
+            ranges.extend(formulas);
+            ranges.sort_unstable_by_key(|r| r.start);
+        }
+    }
+    ranges
+}
+
+fn markdown_comment_index(content: &str) -> MarkdownCommentIndex {
+    let mut index = MarkdownCommentIndex {
+        protected: markdown_literal_ranges(content),
+        standalone: Vec::new(),
+    };
+    let mut cursor = 0;
+    let mut comments = Vec::new();
+    let mut ends = content.match_indices(PAGE_BREAK_TOKEN_CLOSE).peekable();
+    while let Some(offset) = content[cursor..].find(PAGE_BREAK_TOKEN_OPEN) {
+        let start = cursor + offset;
+        if let Some(code) = protected_range_at(&index.protected, start) {
+            cursor = code.end;
+            continue;
+        }
+        let escaped = content.as_bytes()[..start]
+            .iter()
+            .rev()
+            .take_while(|&&b| b == b'\\')
+            .count()
+            % 2
+            == 1;
+        let body = start + PAGE_BREAK_TOKEN_OPEN.len();
+        let before = content[..start].trim_end_matches([' ', '\t']);
+        let at_line_start = before.is_empty() || before.ends_with('\n');
+        let named = begins_named_kmark_comment(&content[start..]);
+        while ends.next_if(|(at, _)| *at < body).is_some() {}
+        let end = ends.peek().map(|(at, _)| at + PAGE_BREAK_TOKEN_CLOSE.len());
+        cursor = end.unwrap_or(content.len());
+        // Never use a subsequent directive's closing delimiter to execute
+        // an incomplete opener. Resume scanning at the next comment.
+        if named && (end.is_none() || content[body..cursor].contains(PAGE_BREAK_TOKEN_OPEN)) {
+            cursor = body;
+            comments.push(start..body);
+            continue;
+        }
+        let multiline = content[start..cursor].contains('\n');
+        let after = content[cursor..].trim_start_matches([' ', '\t', '\r']);
+        let standalone =
+            at_line_start && end.is_some() && (after.is_empty() || after.starts_with('\n'));
+        if standalone
+            && (named || !multiline && parse_kmark_comment_body(&content[start..cursor]).is_some())
+        {
+            index.standalone.push(start..cursor);
+        } else if escaped || multiline {
+            comments.push(start..cursor);
+        }
+    }
+    if !comments.is_empty() {
+        index
+            .protected
+            .retain(|code| protected_range_at(&comments, code.start).is_none());
+        index.protected.extend(comments);
+        index.protected.sort_unstable_by_key(|r| r.start);
+    }
+    index
+}
+
+/// Fold only recognized standalone comments. Offsets, line endings and source
+/// line numbers remain physical, including on the closing delimiter.
+fn logical_markdown_lines<'a>(
+    content: &'a str,
+    comments: &'a MarkdownCommentIndex,
+) -> impl Iterator<Item = (usize, usize, MarkdownLineSpan)> + 'a {
+    let mut spans = collect_markdown_line_spans(content).into_iter().enumerate();
+    let mut directives = comments.standalone.iter().peekable();
+    std::iter::from_fn(move || {
+        let (first, mut span) = spans.next()?;
+        let mut last = first;
+        if let Some(directive) = directives.next_if(|r| r.start < span.end) {
+            while span.content_end < directive.end {
+                let (line, tail) = spans.next()?;
+                last = line;
+                span.content_end = tail.content_end;
+                span.end = tail.end;
+            }
+        }
+        Some((first, last, span))
+    })
+}
+
+fn protected_range_at(ranges: &[Range<usize>], offset: usize) -> Option<&Range<usize>> {
+    ranges
+        .get(ranges.partition_point(|r| r.end <= offset))
+        .filter(|r| r.contains(&offset))
+}
+
+/// Inserting a synthetic blank before a media item would make the entire
+/// Markdown list loose, changing spacing even on untouched siblings.
+fn starts_media_list_item(line: &str) -> bool {
+    let line = line.trim_start();
+    let rest = line.strip_prefix(['-', '+', '*']).or_else(|| {
+        let marker = line.trim_start_matches(|ch: char| ch.is_ascii_digit());
+        if (1..=9).contains(&(line.len() - marker.len())) {
+            marker.strip_prefix(['.', ')'])
+        } else {
+            None
+        }
+    });
+    rest.is_some_and(|rest| rest.starts_with([' ', '\t']) && rest.trim_start().starts_with("!["))
+}
+
 fn preprocess_markdown_comments(content: &str, line_offset: usize) -> PreprocessedMarkdown {
-    let line_spans = collect_markdown_line_spans(content);
+    let comments = if content.contains(PAGE_BREAK_TOKEN_OPEN) {
+        markdown_comment_index(content)
+    } else {
+        MarkdownCommentIndex::default()
+    };
+    let protected = &comments.protected;
     let mut clean_content = String::new();
     let mut source_line_by_clean_line = Vec::new();
     let mut kmark_directives = Vec::new();
     let mut active_fence = None;
     let mut is_inside_html_comment_block = false;
 
-    for (line_index, line_span) in line_spans.iter().copied().enumerate() {
+    for (line_index, source_end, line_span) in logical_markdown_lines(content, &comments) {
         let source_line = line_offset + line_index;
         let line = &content[line_span.start..line_span.content_end];
         let line_with_ending = &content[line_span.start..line_span.end];
@@ -1805,13 +2014,56 @@ fn preprocess_markdown_comments(content: &str, line_offset: usize) -> Preprocess
             continue;
         }
 
+        // Preserve code as written, including an entire line that looks like
+        // a standalone directive. Fences are handled above.
+        let first = line_span.start + line.len() - line.trim_start().len();
+        if protected_range_at(protected, first).is_some_and(|r| {
+            r.end >= line_span.content_end
+                && (r.start < first || line.starts_with("    ") || line.starts_with('\t'))
+        }) {
+            push_preprocessed_markdown_line(
+                &mut clean_content,
+                &mut source_line_by_clean_line,
+                line_with_ending,
+                source_line,
+            );
+            continue;
+        }
+
         if let Some(comment) = standalone_html_comment_line(line) {
-            if parse_kmark_comment(comment).is_some() {
+            if parse_kmark_comment_body(comment).is_some() {
+                let next = content[line_span.end..].lines().next().unwrap_or_default();
+                let continues_images = (starts_media_list_item(next)
+                    || (clean_content
+                        .lines()
+                        .next_back()
+                        .is_some_and(|s| s.trim_start().starts_with("!["))
+                        && next.trim_start().starts_with("![")))
+                    && matches!(parse_kmark_comment(comment), Some(KmarkComment::Params(_)));
+                // Removing a directive must not concatenate two paragraphs and
+                // allow a block style to leak through its closing marker.
+                if !continues_images
+                    && !clean_content.is_empty()
+                    && !clean_content.ends_with("\n\n")
+                    && !clean_content.ends_with("\r\n\r\n")
+                    && kmark_directives
+                        .last()
+                        .is_none_or(|d: &PreprocessedKmarkDirective| {
+                            d.offset != clean_content.len()
+                        })
+                {
+                    push_preprocessed_markdown_line(
+                        &mut clean_content,
+                        &mut source_line_by_clean_line,
+                        "\n",
+                        source_line,
+                    );
+                }
                 kmark_directives.push(PreprocessedKmarkDirective {
                     html: comment.to_owned(),
                     offset: clean_content.len(),
                     source_line_start: source_line,
-                    source_line_end: source_line,
+                    source_line_end: line_offset + source_end,
                     is_inline: false,
                 });
             }
@@ -1819,7 +2071,7 @@ fn preprocess_markdown_comments(content: &str, line_offset: usize) -> Preprocess
         }
 
         if starts_standalone_html_comment_block(line) {
-            is_inside_html_comment_block = true;
+            is_inside_html_comment_block = !begins_named_kmark_comment(line);
             continue;
         }
 
@@ -1827,6 +2079,8 @@ fn preprocess_markdown_comments(content: &str, line_offset: usize) -> Preprocess
             &mut clean_content,
             &mut source_line_by_clean_line,
             &mut kmark_directives,
+            protected,
+            line_span.start,
             line_with_ending,
             source_line,
         );
@@ -1835,7 +2089,7 @@ fn preprocess_markdown_comments(content: &str, line_offset: usize) -> Preprocess
     if source_line_by_clean_line.is_empty() {
         source_line_by_clean_line.push(line_offset);
     } else if clean_content.ends_with('\n') {
-        source_line_by_clean_line.push(line_offset + line_spans.len());
+        source_line_by_clean_line.push(line_offset + content.lines().count());
     }
 
     PreprocessedMarkdown {
@@ -1861,6 +2115,8 @@ fn push_preprocessed_markdown_line_with_kmark_comments(
     clean_content: &mut String,
     source_line_by_clean_line: &mut Vec<usize>,
     kmark_directives: &mut Vec<PreprocessedKmarkDirective>,
+    protected: &[Range<usize>],
+    line_start: usize,
     line: &str,
     source_line: usize,
 ) {
@@ -1870,6 +2126,13 @@ fn push_preprocessed_markdown_line_with_kmark_comments(
 
     while let Some(open_offset) = line[search_start..].find(PAGE_BREAK_TOKEN_OPEN) {
         let token_start = search_start + open_offset;
+        if let Some(protected_range) = protected_range_at(protected, line_start + token_start) {
+            search_start = protected_range
+                .end
+                .saturating_sub(line_start)
+                .min(line.len());
+            continue;
+        }
         let Some(close_offset) =
             line[token_start + PAGE_BREAK_TOKEN_OPEN.len()..].find(PAGE_BREAK_TOKEN_CLOSE)
         else {
@@ -1879,7 +2142,7 @@ fn push_preprocessed_markdown_line_with_kmark_comments(
             token_start + PAGE_BREAK_TOKEN_OPEN.len() + close_offset + PAGE_BREAK_TOKEN_CLOSE.len();
         let comment = &line[token_start..token_end];
 
-        if parse_kmark_comment(comment).is_some() {
+        if parse_kmark_comment_body(comment).is_some() {
             if cursor < token_start {
                 push_preprocessed_markdown_line(
                     clean_content,
@@ -1939,16 +2202,19 @@ fn starts_standalone_html_comment_block(line: &str) -> bool {
 }
 
 pub(crate) fn first_markdown_heading_text(content: &str) -> Option<String> {
-    collect_kmark_heading_document(content)
+    let preprocessed = preprocess_markdown_comments(content, 0);
+    let events = collect_preprocessed_markdown_events(&preprocessed);
+    collect_kmark_heading_document(&preprocessed, &events)
         .headings
         .into_iter()
         .next()
         .map(|heading| heading.text)
 }
 
-fn collect_kmark_heading_document(content: &str) -> KmarkHeadingDocument {
-    let preprocessed = preprocess_markdown_comments(content, 0);
-    let events = collect_preprocessed_markdown_events(&preprocessed);
+fn collect_kmark_heading_document(
+    preprocessed: &PreprocessedMarkdown,
+    events: &[OwnedEvent],
+) -> KmarkHeadingDocument {
     let line_starts = collect_line_starts(&preprocessed.content);
     let mut headings = Vec::new();
     let mut pending_heading: Option<PendingKmarkHeading> = None;
@@ -1964,8 +2230,8 @@ fn collect_kmark_heading_document(content: &str) -> KmarkHeadingDocument {
                         0,
                         range.start,
                     ),
-                    level: heading_level_number(level),
-                    explicit_id: id.map(|value| value.to_string()),
+                    level: heading_level_number(*level),
+                    explicit_id: id.as_ref().map(|value| value.to_string()),
                     text: String::new(),
                 });
             }
@@ -2027,9 +2293,10 @@ fn collect_kmark_heading_document(content: &str) -> KmarkHeadingDocument {
     }
 }
 
-fn collect_kmark_heading_number_document(content: &str) -> KmarkHeadingNumberDocument {
-    let preprocessed = preprocess_markdown_comments(content, 0);
-    let events = collect_preprocessed_markdown_events(&preprocessed);
+fn collect_kmark_heading_number_document(
+    preprocessed: &PreprocessedMarkdown,
+    events: Vec<OwnedEvent>,
+) -> KmarkHeadingNumberDocument {
     let line_starts = collect_line_starts(&preprocessed.content);
     let mut text_by_source_line = HashMap::new();
     let mut scope_stack = Vec::new();
@@ -2037,9 +2304,15 @@ fn collect_kmark_heading_number_document(content: &str) -> KmarkHeadingNumberDoc
     let mut counters = [0u32; HEADING_NUMBER_MAX_LEVEL as usize];
 
     for owned_event in events {
-        let OwnedEvent { event, range, .. } = owned_event;
-        if let Event::Html(html) | Event::InlineHtml(html) = &event {
-            if let Some(comment) = parse_kmark_comment(html.as_ref()) {
+        let OwnedEvent {
+            event,
+            range,
+            source_line_range,
+        } = owned_event;
+        if let Event::Html(html) = &event {
+            if let Some(comment) =
+                source_line_range.and_then(|_| parse_kmark_comment(html.as_ref()))
+            {
                 apply_kmark_heading_number_comment(
                     comment,
                     range.clone(),
@@ -2055,7 +2328,16 @@ fn collect_kmark_heading_number_document(content: &str) -> KmarkHeadingNumberDoc
         }
 
         if let Event::Start(Tag::Heading { level, .. }) = event {
-            pending_kmark_params = None;
+            discard_pending_kmark_params_if_gap_is_incompatible_for_heading_numbers(
+                &mut pending_kmark_params,
+                &preprocessed.content,
+                &line_starts,
+                range.start,
+            );
+            let pending = pending_kmark_params.take();
+            if let Some(single) = &pending {
+                scope_stack.push(single.bundle.heading_number.clone());
+            }
             let source_line = resolve_source_line_number(
                 &line_starts,
                 &preprocessed.source_line_by_clean_line,
@@ -2066,6 +2348,9 @@ fn collect_kmark_heading_number_document(content: &str) -> KmarkHeadingNumberDoc
 
             if let Some(text) = next_kmark_heading_number_text(&scope_stack, &mut counters, level) {
                 text_by_source_line.insert(source_line, text);
+            }
+            if pending.is_some() {
+                scope_stack.pop();
             }
         } else if is_pending_heading_number_break_event(&event) {
             pending_kmark_params = None;
@@ -2311,409 +2596,185 @@ fn heading_level_number(level: HeadingLevel) -> u8 {
     }
 }
 
-fn split_markdown_pages(content: &str) -> MarkdownPageSegments {
-    let mut page_segments = Vec::new();
-    let mut source_section_page_ranges = Vec::new();
-    let mut section_start_page_index = 0;
-    let mut last_index = 0;
-    let mut line_offset = 0usize;
-    let mut active_fence = None;
-    let mut is_inside_html_comment_block = false;
-    let mut active_scope_lines: Vec<ActiveKmarkScopeLine> = Vec::new();
-    let mut active_page_directives: Vec<ActiveKmarkPageDirectiveLine> = Vec::new();
-    let mut pending_scope_prelude: Option<PendingKmarkScopePrelude> = None;
-    let mut segment_has_rendered_content = false;
+/// Keep inherited state separate from the source. Synthetic scope prefixes
+/// used to change source offsets, lose definitions and split purely visual
+/// scopes when a continuation page closed one.
+#[derive(Default)]
+struct PageSplitState {
+    segments: Vec<MarkdownPageSegment>,
+    start: usize,
+    start_line: usize,
+    has_content: bool,
+    page: PartialPageDirective,
+    parent_pages: Vec<PartialPageDirective>,
+    styles: KmarkInheritedStyles,
+    opening_styles: KmarkInheritedStyles,
+}
 
-    for (line_index, line_span) in collect_markdown_line_spans(content).into_iter().enumerate() {
-        let line = &content[line_span.start..line_span.content_end];
-
-        if is_inside_html_comment_block {
-            if line.contains(PAGE_BREAK_TOKEN_CLOSE) {
-                is_inside_html_comment_block = false;
-            }
-            continue;
-        }
-
-        if let Some(fence) = active_fence {
-            if is_markdown_fence_close(line, fence) {
-                active_fence = None;
-            }
-            continue;
-        }
-
-        if let Some(fence) = parse_markdown_fence_open(line) {
-            active_fence = Some(fence);
-            segment_has_rendered_content = true;
-            continue;
-        }
-
-        if let Some(scope_page_directive) = parse_kmark_scope_start_page_directive_line(line) {
-            let current_page_directive =
-                resolve_active_page_directive(&active_scope_lines, &active_page_directives);
-            let pending_scope_prelude = pending_scope_prelude.take();
-            let mut combined_scope_page_directive = pending_scope_prelude
-                .as_ref()
-                .map(|pending| pending.page_directive.clone())
-                .unwrap_or_default();
-            combined_scope_page_directive.merge(&scope_page_directive);
-            let mut scope_lines = pending_scope_prelude
-                .as_ref()
-                .map(|pending| pending.lines.clone())
-                .unwrap_or_default();
-            scope_lines.push(line.to_owned());
-            let mut next_scope_lines = active_scope_lines.clone();
-            next_scope_lines.push(ActiveKmarkScopeLine {
-                lines: scope_lines,
-                end_offset: line_span.end,
-                page_directive: combined_scope_page_directive,
+impl PageSplitState {
+    fn boundary(&mut self, source: &str, end: usize, start: usize, start_line: usize) {
+        if self.has_content {
+            self.segments.push(MarkdownPageSegment {
+                content: source[self.start..end].to_owned(),
+                line_offset: self.start_line,
+                page_directive: self.page.clone(),
+                inherited: std::mem::take(&mut self.opening_styles),
             });
-            let next_page_directive =
-                resolve_active_page_directive(&next_scope_lines, &active_page_directives);
-
-            if segment_has_rendered_content
-                && current_page_directive.has_different_page_config_than(&next_page_directive)
-            {
-                let split_start = pending_scope_prelude
-                    .as_ref()
-                    .map(|pending| pending.start_offset)
-                    .unwrap_or(line_span.start);
-                let split_line = pending_scope_prelude
-                    .as_ref()
-                    .map(|pending| pending.start_line)
-                    .unwrap_or(line_index);
-                push_markdown_page_segment(
-                    &mut page_segments,
-                    content,
-                    last_index,
-                    split_start,
-                    line_offset,
-                    &active_scope_lines,
-                    &active_page_directives,
-                );
-                last_index = split_start;
-                line_offset = split_line;
-                segment_has_rendered_content = false;
+            // Reset is a transition, not an inherited property.
+            self.page.page_number_reset = None;
+            for parent in &mut self.parent_pages {
+                parent.page_number_reset = None;
             }
+        }
+        self.opening_styles = self.styles.clone();
+        self.start = start;
+        self.start_line = start_line;
+        self.has_content = false;
+    }
 
-            active_scope_lines = next_scope_lines;
+    fn apply(&mut self, source: &str, pending: &PendingKmarkScopePrelude, open: bool) {
+        let directive = &pending.bundle.page_directive;
+        if directive.has_page_directive() && self.has_content {
+            let mut next = self.page.clone();
+            next.overlay(directive);
+            if self.page.has_different_page_config_than(&next)
+                || directive.page_number_reset == Some(true)
+            {
+                self.boundary(source, pending.start, pending.start, pending.line);
+            }
+        }
+        if open {
+            self.parent_pages.push(self.page.clone());
+            self.styles
+                .scopes
+                .push(pending.bundle.layer(&self.styles.presets));
+        }
+        self.page.overlay(directive);
+        if !open && pending.bundle.toc.enabled == Some(true) {
+            self.has_content = true;
+        }
+    }
+
+    fn close_scope(&mut self, source: &str, end_line: usize, span: MarkdownLineSpan) {
+        let Some(mut parent) = self.parent_pages.pop() else {
+            return;
+        };
+        self.styles.scopes.pop();
+        if self.has_content && self.page.has_different_page_config_than(&parent) {
+            self.boundary(source, span.start, span.end, end_line + 1);
+            parent.page_number_reset = None;
+        }
+        self.page = parent;
+    }
+}
+
+fn split_markdown_pages(content: &str) -> MarkdownPageSegments {
+    let mut state = PageSplitState::default();
+    let mut explicit_break_lines = Vec::new();
+    let mut source_section_page_ranges = Vec::new();
+    let mut section_start = 0;
+    let mut pending: Option<PendingKmarkScopePrelude> = None;
+    let mut fence = None;
+    let mut in_comment = false;
+    let comments = if content.contains(PAGE_BREAK_TOKEN_OPEN) {
+        markdown_comment_index(content)
+    } else {
+        MarkdownCommentIndex::default()
+    };
+    for (line_index, end_line, span) in logical_markdown_lines(content, &comments) {
+        let line = &content[span.start..span.content_end];
+        if in_comment {
+            in_comment = !line.contains(PAGE_BREAK_TOKEN_CLOSE);
             continue;
         }
-
-        if is_kmark_scope_end_line(line) {
-            pending_scope_prelude = None;
-            let current_page_directive =
-                resolve_active_page_directive(&active_scope_lines, &active_page_directives);
-            let mut next_scope_lines = active_scope_lines.clone();
-            let closing_scope_depth = next_scope_lines.len();
-            next_scope_lines.pop();
-            let mut next_page_directives = active_page_directives.clone();
-            next_page_directives
-                .retain(|directive_line| directive_line.scope_depth < closing_scope_depth);
-            let next_page_directive =
-                resolve_active_page_directive(&next_scope_lines, &next_page_directives);
-            let segment_uses_prefixed_scope = segment_has_rendered_content
-                && active_scope_lines
-                    .last()
-                    .is_some_and(|scope_line| scope_line.end_offset <= last_index);
-
-            if segment_has_rendered_content
-                && (current_page_directive.has_different_page_config_than(&next_page_directive)
-                    || segment_uses_prefixed_scope)
-            {
-                push_markdown_page_segment(
-                    &mut page_segments,
-                    content,
-                    last_index,
-                    line_span.start,
-                    line_offset,
-                    &active_scope_lines,
-                    &active_page_directives,
-                );
-                last_index = line_span.end;
-                line_offset = line_index + 1;
-                segment_has_rendered_content = false;
-                active_scope_lines = next_scope_lines;
-                active_page_directives = next_page_directives;
-                continue;
+        if let Some(marker) = fence {
+            if is_markdown_fence_close(line, marker) {
+                fence = None;
             }
-
-            active_scope_lines = next_scope_lines;
-            active_page_directives = next_page_directives;
-        }
-
-        if is_page_break_line(line) {
-            pending_scope_prelude = None;
-            if segment_has_rendered_content {
-                push_markdown_page_segment(
-                    &mut page_segments,
-                    content,
-                    last_index,
-                    line_span.start,
-                    line_offset,
-                    &active_scope_lines,
-                    &active_page_directives,
-                );
-            }
-
-            source_section_page_ranges.push(section_start_page_index..page_segments.len());
-            section_start_page_index = page_segments.len();
-
-            last_index = line_span.end;
-            line_offset = line_index + 1;
-            segment_has_rendered_content = false;
             continue;
         }
-
         if is_unclosed_html_comment_line(line) {
-            is_inside_html_comment_block = true;
+            in_comment = !begins_named_kmark_comment(line);
             continue;
         }
-
-        if is_kmark_toc_directive_line(line) {
-            pending_scope_prelude = None;
-            segment_has_rendered_content = true;
-            continue;
-        }
-
-        if let Some(comment) = parse_kmark_scope_prelude_comment(line) {
-            update_pending_kmark_scope_prelude(
-                &mut pending_scope_prelude,
-                comment,
-                line,
-                line_span.start,
-                line_span.end,
-                line_index,
-            );
-            continue;
-        }
-
-        if line.trim().is_empty() {
-            if pending_scope_prelude
-                .as_ref()
-                .is_some_and(|pending| pending.page_directive.has_standalone_page_directive())
+        let standalone = is_standalone_html_comment_line(line)
+            && protected_range_at(
+                &comments.protected,
+                span.start + line.len() - line.trim_start().len(),
+            )
+            .is_none();
+        let is_break = standalone && is_page_break_line(line);
+        if standalone && !is_break {
+            let Some(comment) = parse_kmark_comment(line) else {
+                continue;
+            };
+            if !matches!(comment, KmarkComment::Params(_))
+                && pending
+                    .as_ref()
+                    .is_some_and(|p| p.bundle.toc.enabled == Some(true))
             {
-                if !segment_has_rendered_content {
-                    apply_pending_page_directive_before_content(
-                        &mut page_segments,
-                        content,
-                        &mut last_index,
-                        &mut line_offset,
-                        &active_scope_lines,
-                        &mut active_page_directives,
-                        &mut pending_scope_prelude,
-                        false,
-                    );
+                if let Some(toc) = pending.take() {
+                    state.apply(content, &toc, false);
                 }
-            } else {
-                pending_scope_prelude = None;
+            }
+            match comment {
+                KmarkComment::ScopeEnd => {
+                    pending = None;
+                    state.close_scope(content, end_line, span);
+                }
+                KmarkComment::Params(bundle) => {
+                    pending
+                        .get_or_insert_with(|| PendingKmarkScopePrelude::at(span.start, line_index))
+                        .bundle
+                        .merge(&bundle);
+                }
+                KmarkComment::Define { name, bundle } => {
+                    let mut combined = pending.take().map(|p| p.bundle).unwrap_or_default();
+                    combined.merge(&bundle);
+                    let params = combined.layer(&state.styles.presets).resolved_params();
+                    std::sync::Arc::make_mut(&mut state.styles.presets).insert(name, params);
+                }
+                KmarkComment::ScopeStart(bundle) => {
+                    let mut opener = pending
+                        .take()
+                        .unwrap_or_else(|| PendingKmarkScopePrelude::at(span.start, line_index));
+                    opener.bundle.merge(&bundle);
+                    state.apply(content, &opener, true);
+                }
             }
             continue;
         }
-
-        if is_kmark_comment_line(line) {
-            pending_scope_prelude = None;
-            continue;
+        if let Some(directive) = pending.take() {
+            state.apply(content, &directive, false);
         }
-
-        if is_standalone_html_comment_line(line) {
-            continue;
+        if is_break {
+            explicit_break_lines.push(line_index);
+            state.boundary(content, span.start, span.end, line_index + 1);
+            source_section_page_ranges.push(section_start..state.segments.len());
+            section_start = state.segments.len();
+        } else if !line.trim().is_empty() {
+            fence = parse_markdown_fence_open(line);
+            state.has_content = true;
         }
-
-        if pending_scope_prelude
-            .as_ref()
-            .is_some_and(|pending| pending.page_directive.has_standalone_page_directive())
-        {
-            apply_pending_page_directive_before_content(
-                &mut page_segments,
-                content,
-                &mut last_index,
-                &mut line_offset,
-                &active_scope_lines,
-                &mut active_page_directives,
-                &mut pending_scope_prelude,
-                segment_has_rendered_content,
-            );
-        } else {
-            pending_scope_prelude = None;
-        }
-        segment_has_rendered_content = true;
     }
-
-    if segment_has_rendered_content {
-        push_markdown_page_segment(
-            &mut page_segments,
-            content,
-            last_index,
-            content.len(),
-            line_offset,
-            &active_scope_lines,
-            &active_page_directives,
-        );
+    if let Some(directive) = pending {
+        state.apply(content, &directive, false);
     }
-
-    if page_segments.is_empty() {
-        page_segments.push(MarkdownPageSegment {
+    state.boundary(content, content.len(), content.len(), 0);
+    if state.segments.is_empty() {
+        state.segments.push(MarkdownPageSegment {
             content: String::new(),
             line_offset: 0,
-            page_directive: PartialPageDirective::default(),
+            page_directive: state.page,
+            inherited: KmarkInheritedStyles::default(),
         });
     }
-
-    source_section_page_ranges.push(section_start_page_index..page_segments.len());
-
+    source_section_page_ranges.push(section_start..state.segments.len());
     MarkdownPageSegments {
-        segments: page_segments,
+        segments: state.segments,
+        explicit_break_lines,
         source_section_page_ranges,
     }
-}
-
-fn push_markdown_page_segment(
-    page_segments: &mut Vec<MarkdownPageSegment>,
-    content: &str,
-    start_index: usize,
-    end_index: usize,
-    line_offset: usize,
-    active_scope_lines: &[ActiveKmarkScopeLine],
-    active_page_directives: &[ActiveKmarkPageDirectiveLine],
-) {
-    let prefix_lines = active_scope_lines
-        .iter()
-        .filter(|scope_line| scope_line.end_offset <= start_index)
-        .flat_map(|scope_line| scope_line.lines.iter().map(String::as_str))
-        .collect::<Vec<_>>();
-    let mut segment_content = String::new();
-
-    for prefix_line in &prefix_lines {
-        segment_content.push_str(prefix_line);
-        segment_content.push('\n');
-    }
-    segment_content.push_str(&content[start_index..end_index]);
-
-    page_segments.push(MarkdownPageSegment {
-        content: segment_content,
-        line_offset: line_offset.saturating_sub(prefix_lines.len()),
-        page_directive: resolve_active_page_directive_for_segment(
-            active_scope_lines,
-            active_page_directives,
-            start_index,
-        ),
-    });
-}
-
-fn resolve_active_page_directive(
-    active_scope_lines: &[ActiveKmarkScopeLine],
-    active_page_directives: &[ActiveKmarkPageDirectiveLine],
-) -> PartialPageDirective {
-    resolve_active_page_directive_at(active_scope_lines, active_page_directives, None)
-}
-
-fn resolve_active_page_directive_at(
-    active_scope_lines: &[ActiveKmarkScopeLine],
-    active_page_directives: &[ActiveKmarkPageDirectiveLine],
-    segment_start: Option<usize>,
-) -> PartialPageDirective {
-    let mut page_directive = PartialPageDirective::default();
-
-    merge_page_directives_for_scope_depth(
-        &mut page_directive,
-        active_page_directives,
-        0,
-        segment_start,
-    );
-
-    for (scope_index, scope_line) in active_scope_lines.iter().enumerate() {
-        let mut scope_directive = scope_line.page_directive.clone();
-        if segment_start.is_some_and(|start| scope_line.end_offset <= start) {
-            scope_directive.page_number_reset = None;
-        }
-        page_directive.merge(&scope_directive);
-        merge_page_directives_for_scope_depth(
-            &mut page_directive,
-            active_page_directives,
-            scope_index + 1,
-            segment_start,
-        );
-    }
-
-    page_directive
-}
-
-fn resolve_active_page_directive_for_segment(
-    active_scope_lines: &[ActiveKmarkScopeLine],
-    active_page_directives: &[ActiveKmarkPageDirectiveLine],
-    segment_start: usize,
-) -> PartialPageDirective {
-    resolve_active_page_directive_at(
-        active_scope_lines,
-        active_page_directives,
-        Some(segment_start),
-    )
-}
-
-fn merge_page_directives_for_scope_depth(
-    target: &mut PartialPageDirective,
-    active_page_directives: &[ActiveKmarkPageDirectiveLine],
-    scope_depth: usize,
-    segment_start: Option<usize>,
-) {
-    for directive_line in active_page_directives
-        .iter()
-        .filter(|directive_line| directive_line.scope_depth == scope_depth)
-    {
-        let mut directive = directive_line.page_directive.clone();
-        if segment_start.is_some_and(|start| directive_line.end_offset <= start) {
-            directive.page_number_reset = None;
-        }
-        target.merge(&directive);
-    }
-}
-
-fn apply_pending_page_directive_before_content(
-    page_segments: &mut Vec<MarkdownPageSegment>,
-    content: &str,
-    last_index: &mut usize,
-    line_offset: &mut usize,
-    active_scope_lines: &[ActiveKmarkScopeLine],
-    active_page_directives: &mut Vec<ActiveKmarkPageDirectiveLine>,
-    pending_scope_prelude: &mut Option<PendingKmarkScopePrelude>,
-    segment_has_rendered_content: bool,
-) {
-    let Some(pending) = pending_scope_prelude.take() else {
-        return;
-    };
-
-    if !pending.page_directive.has_page_directive() {
-        return;
-    }
-
-    let current_page_directive =
-        resolve_active_page_directive(active_scope_lines, active_page_directives);
-    let mut next_page_directives = active_page_directives.clone();
-    next_page_directives.push(ActiveKmarkPageDirectiveLine {
-        end_offset: pending.end_offset,
-        scope_depth: active_scope_lines.len(),
-        page_directive: pending.page_directive,
-    });
-    let next_page_directive =
-        resolve_active_page_directive(active_scope_lines, &next_page_directives);
-
-    if segment_has_rendered_content
-        && current_page_directive.has_different_page_config_than(&next_page_directive)
-    {
-        push_markdown_page_segment(
-            page_segments,
-            content,
-            *last_index,
-            pending.start_offset,
-            *line_offset,
-            active_scope_lines,
-            active_page_directives,
-        );
-        *last_index = pending.start_offset;
-        *line_offset = pending.start_line;
-    }
-
-    *active_page_directives = next_page_directives;
 }
 
 fn collect_markdown_line_spans(content: &str) -> Vec<MarkdownLineSpan> {
@@ -2797,7 +2858,7 @@ fn is_markdown_fence_close(line: &str, fence: MarkdownFence) -> bool {
     length >= fence.length && rest[fence.marker.len_utf8() * length..].trim().is_empty()
 }
 
-fn is_page_break_line(line: &str) -> bool {
+pub(crate) fn is_page_break_line(line: &str) -> bool {
     let Some(remainder) = line.strip_prefix(PAGE_BREAK_TOKEN_OPEN) else {
         return false;
     };
@@ -2836,22 +2897,7 @@ fn is_standalone_html_comment_line(line: &str) -> bool {
     token_end == trimmed.len()
 }
 
-fn is_kmark_comment_line(line: &str) -> bool {
-    parse_kmark_comment(line.trim()).is_some()
-}
-
-fn is_kmark_toc_directive_line(line: &str) -> bool {
-    parse_kmark_comment_body(line).is_some_and(|body| {
-        if body.starts_with('{') || body == "}" {
-            return false;
-        }
-
-        let (_, bundle) = parse_kmark_param_bundle_parts(body);
-        bundle.toc.enabled == Some(true)
-    })
-}
-
-fn parse_kmark_comment_body(line: &str) -> Option<&str> {
+pub(crate) fn parse_kmark_comment_body(line: &str) -> Option<&str> {
     let trimmed = line.trim();
     let remainder = trimmed.strip_prefix(PAGE_BREAK_TOKEN_OPEN)?;
     let close_offset = remainder.find(PAGE_BREAK_TOKEN_CLOSE)?;
@@ -2859,77 +2905,36 @@ fn parse_kmark_comment_body(line: &str) -> Option<&str> {
     if token_end != trimmed.len() {
         return None;
     }
+    if let Some((first, _)) = trimmed.split_once('\n') {
+        if !begins_named_kmark_comment(first) {
+            return None;
+        }
+    }
     let body =
         trimmed[PAGE_BREAK_TOKEN_OPEN.len()..trimmed.len() - PAGE_BREAK_TOKEN_CLOSE.len()].trim();
 
     parse_kmark_directive_remainder(body, &DEFAULT_KMARK_SCOPE_SYNTAX_CONFIG)
 }
 
-fn parse_kmark_scope_start_page_directive_line(line: &str) -> Option<PartialPageDirective> {
-    let remainder = parse_kmark_comment_body(line)?;
-    let scope_body = remainder.strip_prefix('{')?.trim();
-
-    Some(parse_kmark_page_directive_tokens(scope_body).unwrap_or_default())
-}
-
-fn parse_kmark_scope_prelude_comment(line: &str) -> Option<PartialPageDirective> {
-    let remainder = parse_kmark_comment_body(line)?;
-
-    if remainder == "}" || remainder.starts_with('{') {
-        return None;
-    }
-
-    Some(parse_kmark_page_directive_tokens(remainder).unwrap_or_default())
-}
-
-fn update_pending_kmark_scope_prelude(
-    pending_scope_prelude: &mut Option<PendingKmarkScopePrelude>,
-    page_directive: PartialPageDirective,
-    line: &str,
-    start_offset: usize,
-    end_offset: usize,
-    line_index: usize,
-) {
-    if let Some(pending) = pending_scope_prelude.as_mut() {
-        pending.lines.push(line.to_owned());
-        pending.page_directive.merge(&page_directive);
-        pending.end_offset = end_offset;
-        return;
-    }
-
-    *pending_scope_prelude = Some(PendingKmarkScopePrelude {
-        lines: vec![line.to_owned()],
-        page_directive,
-        start_offset,
-        end_offset,
-        start_line: line_index,
-    });
-}
-
-fn is_kmark_scope_end_line(line: &str) -> bool {
-    parse_kmark_comment_body(line).is_some_and(|remainder| remainder == "}")
-}
-
 impl<'a> HtmlEmitter<'a> {
     fn new(
-        content: &'a str,
+        preprocessed: &'a PreprocessedMarkdown,
         line_offset: usize,
-        source_line_by_clean_line: &'a [usize],
         markdown_file_path: Option<&'a str>,
-        model_assets: &'a HashMap<String, KmarkModelAssetResolution>,
+        model_assets: &'a dyn ModelAssets,
         context: &'a PreviewDocumentContext,
         next_mermaid_block_index: usize,
     ) -> Self {
         Self {
-            content,
+            content: &preprocessed.content,
             line_offset,
-            source_line_by_clean_line,
+            source_line_by_clean_line: &preprocessed.source_line_by_clean_line,
             markdown_file_path,
             model_assets,
             target: context.target,
             heading_document: &context.headings,
             heading_number_document: &context.heading_numbers,
-            line_starts: collect_line_starts(content),
+            line_starts: collect_line_starts(&preprocessed.content),
             html: String::new(),
             blockquote_stack: Vec::new(),
             callout_stack: Vec::new(),
@@ -2938,6 +2943,8 @@ impl<'a> HtmlEmitter<'a> {
             suppressed_html_text_depth: 0,
             table_section: TableSection::Head,
             table_alignments: Vec::new(),
+            table_text_align: None,
+            table_valign: None,
             table_cell_index: 0,
             table_body_open: false,
             table_html_start: None,
@@ -2947,11 +2954,15 @@ impl<'a> HtmlEmitter<'a> {
             footnote_reference_render_counts: HashMap::new(),
             footnote_definition_stack: Vec::new(),
             paragraph_context: None,
-            kmark_presets: HashMap::new(),
+            kmark_presets: Default::default(),
             kmark_scope_stack: Vec::new(),
             kmark_inline_scope_stack: Vec::new(),
+            strike_depth: 0,
+            underline_depth: 0,
+            has_inline_styles: preprocessed.kmark_directives.iter().any(|d| d.is_inline),
             pending_kmark_params: None,
             active_kmark_single_block: None,
+            pending_item_media: None,
             pending_kmark_block_style: None,
             pending_kmark_image_paragraph_style: None,
             pending_kmark_page_valign: None,
@@ -3044,7 +3055,7 @@ impl<'a> HtmlEmitter<'a> {
             _ => return,
         };
 
-        if let Some(comment) = parse_kmark_comment(html.as_ref()) {
+        if let Some(comment) = source_line_range.and_then(|_| parse_kmark_comment(html.as_ref())) {
             self.apply_kmark_comment(comment, range.clone(), source_line_range, is_inline_context);
             return;
         }
@@ -3267,6 +3278,11 @@ impl<'a> HtmlEmitter<'a> {
                 self.push_raw(&format!("<ul{}>", attributes));
             }
             Tag::Item => {
+                // Markdown list markers precede the image event. Bind a direct
+                // setting here so the marker cannot invalidate its target.
+                self.pending_item_media = self
+                    .take_pending_kmark_layer_for_image(range.start)
+                    .map(|layer| (self.resolve_offset_clean_line(range.start), Box::new(layer)));
                 self.push_raw(&format!("<li{}>", self.source_line_attributes(range)));
             }
             Tag::FootnoteDefinition(label) => {
@@ -3330,26 +3346,52 @@ impl<'a> HtmlEmitter<'a> {
                     TableSection::Body => "td",
                 };
                 let mut html = format!("<{tag_name}");
-                if let Some(alignment) = self.table_alignments.get(self.table_cell_index) {
-                    let style = match alignment {
-                        Alignment::None => None,
-                        Alignment::Left => Some("left"),
-                        Alignment::Center => Some("center"),
-                        Alignment::Right => Some("right"),
-                    };
-                    if let Some(style) = style {
-                        html.push_str(" style=\"text-align: ");
-                        html.push_str(style);
-                        html.push('"');
+                let mut rules = Vec::new();
+                if self.table_text_align.is_none() {
+                    match self.table_alignments.get(self.table_cell_index) {
+                        Some(Alignment::Left) => rules.push("text-align: left"),
+                        Some(Alignment::Center) => rules.push("text-align: center"),
+                        Some(Alignment::Right) => rules.push("text-align: right"),
+                        _ => {}
                     }
+                }
+                match self.table_valign {
+                    Some(KmarkValign::Top) => rules.push("vertical-align: top"),
+                    Some(KmarkValign::Center) => rules.push("vertical-align: middle"),
+                    Some(KmarkValign::Bottom) => rules.push("vertical-align: bottom"),
+                    Some(KmarkValign::Stretch) | None => {}
+                }
+                if !rules.is_empty() {
+                    html.push_str(" style=\"");
+                    html.push_str(&rules.join(";"));
+                    html.push('"');
                 }
                 html.push('>');
                 self.table_cell_index += 1;
                 self.push_raw(&html);
             }
-            Tag::Emphasis => self.push_raw("<em>"),
-            Tag::Strong => self.push_raw("<strong>"),
-            Tag::Strikethrough => self.push_raw("<del>"),
+            Tag::Emphasis => {
+                self.push_raw(if self.active_block_text().font_style.is_some() {
+                    "<em style=\"font-style:inherit\">"
+                } else {
+                    "<em>"
+                });
+            }
+            Tag::Strong => {
+                self.push_raw(if self.active_block_text().font_weight.is_some() {
+                    "<strong style=\"font-weight:inherit\">"
+                } else {
+                    "<strong>"
+                });
+            }
+            Tag::Strikethrough => {
+                if self.has_inline_styles || self.active_block_text().strike.is_some() {
+                    self.strike_depth += 1;
+                    self.push_raw("<del style=\"text-decoration:none\">");
+                } else {
+                    self.push_raw("<del>");
+                }
+            }
             Tag::Superscript => self.push_raw("<sup>"),
             Tag::Subscript => self.push_raw("<sub>"),
             Tag::Link {
@@ -3385,6 +3427,18 @@ impl<'a> HtmlEmitter<'a> {
                         LINK_REL,
                     )
                 };
+                let base = self.active_block_text();
+                let mut rules = String::new();
+                if self.has_inline_styles || base.underline.is_some() {
+                    self.underline_depth += 1;
+                    rules.push_str("text-decoration:none;");
+                }
+                if base.color.is_some() {
+                    rules.push_str("color:inherit;");
+                }
+                if !rules.is_empty() {
+                    html.push_str(&format!(" style=\"{rules}\""));
+                }
                 if !title.is_empty() {
                     html.push_str(" title=\"");
                     html.push_str(&escape_html(&title));
@@ -3400,7 +3454,7 @@ impl<'a> HtmlEmitter<'a> {
                 self.mark_paragraph_image();
                 let source_line_attributes = self.source_line_attributes(range);
                 let single_layer = self.take_pending_kmark_layer_for_image(range.start);
-                let resolved_params = self.resolve_visual_params(single_layer.as_ref());
+                let resolved_params = self.take_visual_params(single_layer.as_ref(), range.start);
                 let raw_destination_url = dest_url.to_string();
                 let image_style = if is_model_destination_url(&raw_destination_url) {
                     resolved_params.to_model_style()
@@ -3440,6 +3494,19 @@ impl<'a> HtmlEmitter<'a> {
             return;
         }
 
+        if matches!(
+            tag_end,
+            TagEnd::Paragraph
+                | TagEnd::Heading(_)
+                | TagEnd::TableCell
+                | TagEnd::Item
+                | TagEnd::DefinitionListTitle
+                | TagEnd::DefinitionListDefinition
+        ) {
+            while !self.kmark_inline_scope_stack.is_empty() {
+                self.close_kmark_inline_scope();
+            }
+        }
         let should_close_kmark_single_block = self.should_close_active_kmark_single_block(&tag_end);
 
         match tag_end {
@@ -3515,13 +3582,17 @@ impl<'a> HtmlEmitter<'a> {
             }
             TagEnd::Emphasis => self.push_raw("</em>"),
             TagEnd::Strong => self.push_raw("</strong>"),
-            TagEnd::Strikethrough => self.push_raw("</del>"),
+            TagEnd::Strikethrough => {
+                self.strike_depth = self.strike_depth.saturating_sub(1);
+                self.push_raw("</del>");
+            }
             TagEnd::Superscript => self.push_raw("</sup>"),
             TagEnd::Subscript => self.push_raw("</sub>"),
             TagEnd::Link => {
                 if self.suppressed_link_depth > 0 {
                     self.suppressed_link_depth -= 1;
                 } else {
+                    self.underline_depth = self.underline_depth.saturating_sub(1);
                     self.push_raw("</a>");
                 }
             }
@@ -3551,11 +3622,7 @@ impl<'a> HtmlEmitter<'a> {
                 },
                 svg_style: params.to_generated_svg_style(params.mermaid.background.is_some()),
                 position: params.image.position.clone(),
-                align: params
-                    .layout
-                    .has_plain_text_align()
-                    .then_some(params.layout.align)
-                    .flatten(),
+                align: params.layout.media_align(),
                 has_image_params: params.image.has_image_directives(),
             },
             params: params.mermaid.clone(),
@@ -3614,11 +3681,7 @@ impl<'a> HtmlEmitter<'a> {
             },
             svg_style: params.to_generated_svg_style(false),
             position: params.image.position.clone(),
-            align: params
-                .layout
-                .has_plain_text_align()
-                .then_some(params.layout.align)
-                .flatten(),
+            align: params.layout.media_align(),
             has_image_params: params.image.has_image_directives(),
         };
         self.clear_pending_kmark_render_state();
@@ -3713,19 +3776,19 @@ impl<'a> HtmlEmitter<'a> {
             return;
         };
 
-        if is_video_destination_url(&destination_url) {
-            self.push_video(&image_context, &destination_url);
+        if is_video_destination_url(destination_url) {
+            self.push_video(&image_context, destination_url);
             return;
         }
 
-        if is_model_destination_url(&destination_url) {
-            self.push_model(&image_context, &destination_url);
+        if is_model_destination_url(destination_url) {
+            self.push_model(&image_context, destination_url);
             return;
         }
 
         let mut html = format!(
             "<img src=\"{}\" alt=\"{}\"{}",
-            escape_html(&destination_url),
+            escape_html(destination_url),
             escape_html(&image_context.alt_text),
             image_context.source_line_attributes,
         );
@@ -3818,21 +3881,26 @@ impl<'a> HtmlEmitter<'a> {
             return;
         }
 
-        if let Some(resolution) = self
-            .model_assets
-            .get(image_context.raw_destination_url.trim())
+        let resolution = if self.target == RenderTarget::Portable
+            || is_glb_model_destination_url(&image_context.raw_destination_url)
         {
-            if let Some(error) = &resolution.error {
-                self.push_model_error(image_context, &error.title, &error.details);
-                return;
-            }
+            None
+        } else {
+            self.model_assets.resolve(&KmarkModelReference::new(
+                &image_context.raw_destination_url,
+                &image_context.model,
+            ))
+        };
+        if let Some(error) = resolution.as_ref().and_then(|asset| asset.error.as_ref()) {
+            self.push_model_error(image_context, &error.title, &error.details);
+            return;
         }
 
         let display_url = if self.target == RenderTarget::Portable {
             Some(source_url.to_owned())
         } else {
-            self.model_assets
-                .get(image_context.raw_destination_url.trim())
+            resolution
+                .as_ref()
                 .and_then(|resolution| resolution.display_destination_url.as_deref())
                 .and_then(|display_destination_url| {
                     resolve_image_destination_url(display_destination_url, self.markdown_file_path)
@@ -4019,7 +4087,15 @@ impl<'a> HtmlEmitter<'a> {
             self.mark_paragraph_non_image_content();
         }
 
-        self.push_text_with_literal_line_breaks(text);
+        if let Some(style) = self.text_run_style() {
+            self.push_raw("<span class=\"kmark-inline\" style=\"");
+            self.push_raw(&escape_html(&style));
+            self.push_raw("\">");
+            self.push_text_with_literal_line_breaks(text);
+            self.push_raw("</span>");
+        } else {
+            self.push_text_with_literal_line_breaks(text);
+        }
     }
 
     fn push_code(&mut self, text: &str) {
@@ -4176,6 +4252,7 @@ impl<'a> HtmlEmitter<'a> {
         } else {
             callout_start.title.as_str()
         };
+        let text = self.active_block_text();
         let decoration = self.take_callout_root_decoration();
 
         self.push_raw(&format!(
@@ -4185,9 +4262,10 @@ impl<'a> HtmlEmitter<'a> {
             kind_name,
             self.source_line_attributes(range),
             decoration.data_and_style_attributes(),
-            escape_html(title),
+            text.decorated_html(&escape_html(title)),
         ));
         self.callout_stack.push(ActiveCalloutContext {
+            text,
             marker_line_end: callout_start.marker_line_end,
             marker_paragraph: CalloutMarkerParagraphState::Pending,
         });
@@ -4314,7 +4392,14 @@ impl<'a> HtmlEmitter<'a> {
     ) {
         self.discard_pending_kmark_params_if_gap_is_incompatible(range.start);
 
-        if !matches!(comment, KmarkComment::Params(_)) {
+        // A TOC is a standalone target. Only comments on consecutive
+        // source lines can contribute to the same target.
+        let separated = self
+            .pending_kmark_params
+            .as_ref()
+            .zip(source_line_range)
+            .is_some_and(|(pending, (start, _))| start > pending.end_line + 1);
+        if separated || !matches!(comment, KmarkComment::Params(_)) {
             self.flush_pending_kmark_toc();
         }
 
@@ -4345,8 +4430,10 @@ impl<'a> HtmlEmitter<'a> {
             KmarkComment::Define { name, bundle } => {
                 let mut final_bundle = self.take_pending_kmark_bundle().unwrap_or_default();
                 final_bundle.merge(&bundle);
-                self.kmark_presets
-                    .insert(name, self.resolve_kmark_bundle_params(&final_bundle));
+                if !is_inline_context {
+                    let params = self.resolve_kmark_bundle_params(&final_bundle);
+                    std::sync::Arc::make_mut(&mut self.kmark_presets).insert(name, params);
+                }
             }
             KmarkComment::ScopeStart(bundle) => {
                 let mut final_bundle = self.take_pending_kmark_bundle().unwrap_or_default();
@@ -4356,32 +4443,7 @@ impl<'a> HtmlEmitter<'a> {
                     return;
                 }
 
-                let layer = self.resolve_kmark_bundle_layer(&final_bundle);
-                let resolved_params = layer.resolved_params();
-                if !resolved_params.has_directives() {
-                    self.kmark_scope_stack.push(KmarkScopeContext {
-                        layer: None,
-                        renders_wrapper: false,
-                    });
-                    return;
-                }
-
-                let decoration = KmarkRootDecoration {
-                    style: resolved_params.to_scope_root_style(),
-                    page_valign: resolved_params.page.valign,
-                };
-                let renders_wrapper = !decoration.is_empty();
-                if renders_wrapper {
-                    self.push_raw(&format!(
-                        "<div class=\"kmark-scope{}\"{}>",
-                        decoration.class_suffix(),
-                        decoration.data_and_style_attributes(),
-                    ));
-                }
-                self.kmark_scope_stack.push(KmarkScopeContext {
-                    layer: Some(layer),
-                    renders_wrapper,
-                });
+                self.start_kmark_block_scope(self.resolve_kmark_bundle_layer(&final_bundle));
             }
             KmarkComment::ScopeEnd => {
                 self.pending_kmark_params = None;
@@ -4490,7 +4552,7 @@ impl<'a> HtmlEmitter<'a> {
             .heading_document
             .headings_after_line(pending.end_line, &config);
         let layer = self.resolve_kmark_bundle_layer(&pending.bundle);
-        let resolved_params = layer.resolved_params();
+        let resolved_params = self.resolve_scoped_single_block_params(&layer);
         let mut style = resolved_params.to_single_block_root_style();
         let number_width = headings
             .iter()
@@ -4534,7 +4596,7 @@ impl<'a> HtmlEmitter<'a> {
 
         if !title.is_empty() {
             html.push_str("<div class=\"kmark-toc__title\">");
-            html.push_str(&escape_html(title));
+            html.push_str(&resolved_params.text.decorated_html(&escape_html(title)));
             html.push_str("</div>");
         }
 
@@ -4543,8 +4605,8 @@ impl<'a> HtmlEmitter<'a> {
             push_kmark_toc_node_list(
                 &mut html,
                 &tree,
-                config.ordered,
-                config.links,
+                &config,
+                &resolved_params.text,
                 self.heading_number_document,
                 false,
             );
@@ -4563,13 +4625,31 @@ impl<'a> HtmlEmitter<'a> {
         Some(self.resolve_kmark_bundle_layer(&bundle))
     }
 
-    fn resolve_visual_params(&self, single_layer: Option<&KmarkParamLayer>) -> KmarkParams {
+    fn take_visual_params(
+        &mut self,
+        single_layer: Option<&KmarkParamLayer>,
+        image_start: usize,
+    ) -> KmarkParams {
+        // A paragraph, quote or list may contain several media targets. A direct
+        // media setting belongs to the first target on the attached line only.
+        // Explicit scopes still apply to every matching descendant.
+        let image_line = self.resolve_offset_clean_line(image_start);
+        let item_layer = self
+            .pending_item_media
+            .take()
+            .filter(|(line, _)| *line == image_line);
+        let targeted = self
+            .active_kmark_single_block
+            .as_mut()
+            .is_some_and(|active| active.media_target_line.take() == Some(image_line));
         let active_layer = self
             .active_kmark_single_block
             .as_ref()
+            .filter(|_| targeted)
             .map(|active_single| &active_single.layer);
 
-        self.resolve_params_with_layers(active_layer, single_layer)
+        let direct = single_layer.or_else(|| item_layer.as_ref().map(|(_, layer)| layer.as_ref()));
+        self.resolve_params_with_layers(active_layer, direct)
     }
 
     fn resolve_active_block_params(&self) -> KmarkParams {
@@ -4595,37 +4675,36 @@ impl<'a> HtmlEmitter<'a> {
     ) -> KmarkParams {
         let mut final_params = KmarkParams::default();
 
-        for scope in &self.kmark_scope_stack {
-            if let Some(layer) = &scope.layer {
-                final_params.merge(&layer.preset);
-            }
+        for layer in self
+            .kmark_scope_stack
+            .iter()
+            .filter_map(|scope| scope.layer.as_ref())
+        {
+            final_params.merge(&layer.preset);
+            final_params.merge(&layer.direct);
         }
+        // The containing group owns its own layout and page alignment. A
+        // local colour/size must never turn each child into another flexbox.
+        final_params.layout.layout = None;
+        final_params.layout.layout_valign = None;
+        final_params.layout.align = None;
+        final_params.layout.gap = None;
+        final_params.layout.wrap = None;
+        final_params.page.valign = None;
         for layer in [first_extra_layer, second_extra_layer]
             .into_iter()
             .flatten()
         {
             final_params.merge(&layer.preset);
-        }
-
-        for scope in &self.kmark_scope_stack {
-            if let Some(layer) = &scope.layer {
-                final_params.merge(&layer.direct);
-            }
-        }
-        for layer in [first_extra_layer, second_extra_layer]
-            .into_iter()
-            .flatten()
-        {
             final_params.merge(&layer.direct);
         }
-
         final_params
     }
 
     fn take_callout_root_decoration(&mut self) -> KmarkRootDecoration {
         let params = self.resolve_active_block_params();
         let decoration = KmarkRootDecoration {
-            style: params.to_callout_root_style(),
+            style: params.to_single_block_root_style(),
             page_valign: params.page.valign,
         };
         let should_consume_current_single_block = self
@@ -4645,17 +4724,7 @@ impl<'a> HtmlEmitter<'a> {
     }
 
     fn resolve_kmark_bundle_layer(&self, bundle: &KmarkParamBundle) -> KmarkParamLayer {
-        let preset = bundle
-            .preset_use
-            .as_ref()
-            .and_then(|preset_name| self.kmark_presets.get(preset_name))
-            .cloned()
-            .unwrap_or_default();
-
-        KmarkParamLayer {
-            preset,
-            direct: bundle.params.clone(),
-        }
+        bundle.layer(&self.kmark_presets)
     }
 
     fn resolve_kmark_bundle_params(&self, bundle: &KmarkParamBundle) -> KmarkParams {
@@ -4699,6 +4768,7 @@ impl<'a> HtmlEmitter<'a> {
             layer,
             end,
             nested_same_kind_count: 0,
+            media_target_line: Some(self.resolve_offset_clean_line(start_offset)),
         });
     }
 
@@ -4752,7 +4822,14 @@ impl<'a> HtmlEmitter<'a> {
             self.pending_kmark_table_fit = None;
             return KmarkParagraphDecorations {
                 block: self.active_scope_block_decoration(),
-                image_paragraph: KmarkRootDecoration::default(),
+                image_paragraph: KmarkRootDecoration {
+                    style: self
+                        .resolve_active_scope_block_params()
+                        .layout
+                        .block_align
+                        .map(|align| format!("text-align:{}", align.css_text_value())),
+                    page_valign: None,
+                },
             };
         }
 
@@ -4774,7 +4851,7 @@ impl<'a> HtmlEmitter<'a> {
         let params = self.resolve_active_scope_block_params();
 
         KmarkRootDecoration {
-            style: params.to_scoped_block_root_style(),
+            style: params.to_single_block_root_style(),
             page_valign: None,
         }
     }
@@ -4785,6 +4862,9 @@ impl<'a> HtmlEmitter<'a> {
     }
 
     fn take_pending_kmark_table_attributes(&mut self) -> String {
+        let layout = self.resolve_active_block_params().layout;
+        self.table_text_align = layout.text_align;
+        self.table_valign = layout.valign;
         let (decoration, fit) = if !self.has_pending_kmark_block_decoration() {
             let params = self.resolve_active_scope_block_params();
             (
@@ -4815,7 +4895,9 @@ impl<'a> HtmlEmitter<'a> {
     }
 
     fn has_pending_kmark_block_decoration(&self) -> bool {
-        self.pending_kmark_block_style.is_some() || self.pending_kmark_page_valign.is_some()
+        self.pending_kmark_block_style.is_some()
+            || self.pending_kmark_page_valign.is_some()
+            || self.pending_kmark_table_fit.is_some()
     }
 
     fn clear_pending_kmark_render_state(&mut self) {
@@ -4830,60 +4912,127 @@ impl<'a> HtmlEmitter<'a> {
         self.pending_kmark_table_fit = None;
     }
 
-    fn start_kmark_inline_scope(&mut self, bundle: KmarkParamBundle) {
-        let layer = self.resolve_kmark_bundle_layer(&bundle);
-        let params = layer.resolved_params();
-        let style = params.to_inline_style();
-        let kind = if let Some(ruby_text) = params.text.ruby.clone() {
-            Some(KmarkInlineScopeKind::Ruby { text: ruby_text })
-        } else if style.is_some() {
-            Some(KmarkInlineScopeKind::Span)
-        } else {
-            None
-        };
-
-        match &kind {
-            Some(KmarkInlineScopeKind::Ruby { .. }) => {
-                self.push_raw("<ruby class=\"kmark-ruby\"");
-                if let Some(style) = style {
-                    self.push_raw(" style=\"");
-                    self.push_raw(&style);
-                    self.push_raw("\"");
-                }
-                self.push_raw(">");
+    fn start_kmark_block_scope(&mut self, mut layer: KmarkParamLayer) {
+        // In legacy layouts "valign" positioned the children. Keep
+        // it out of the child blocks unless both keys are explicit.
+        for layout in [&mut layer.direct.layout, &mut layer.preset.layout] {
+            if layout.layout.is_some() && layout.layout_valign.is_none() {
+                layout.layout_valign = layout.valign.take();
             }
-            Some(KmarkInlineScopeKind::Span) => {
-                self.push_raw("<span class=\"kmark-inline\"");
-                if let Some(style) = style {
-                    self.push_raw(" style=\"");
-                    self.push_raw(&style);
-                    self.push_raw("\"");
-                }
-                self.push_raw(">");
-            }
-            None => {}
+        }
+        let resolved_params = layer.resolved_params();
+        if !resolved_params.has_directives() {
+            self.kmark_scope_stack.push(KmarkScopeContext {
+                layer: None,
+                renders_wrapper: false,
+            });
+            return;
         }
 
-        self.kmark_inline_scope_stack
-            .push(KmarkInlineScopeContext { kind });
+        let decoration = KmarkRootDecoration {
+            style: resolved_params.to_scope_root_style(),
+            page_valign: resolved_params.page.valign,
+        };
+        let renders_wrapper = !decoration.is_empty();
+        if renders_wrapper {
+            self.push_raw(&format!(
+                "<div class=\"kmark-scope{}\"{}>",
+                decoration.class_suffix(),
+                decoration.data_and_style_attributes(),
+            ));
+        }
+        self.kmark_scope_stack.push(KmarkScopeContext {
+            layer: Some(layer),
+            renders_wrapper,
+        });
+    }
+
+    fn start_kmark_inline_scope(&mut self, bundle: KmarkParamBundle) {
+        let mut params = self.resolve_kmark_bundle_params(&bundle);
+        if params.text.background_color.is_none() {
+            params.text.background_color = params.image.background;
+        }
+        if params.text.ruby.is_some() {
+            self.push_raw("<ruby class=\"kmark-ruby\"");
+            if let Some(style) = params.text.to_style() {
+                self.push_raw(" style=\"");
+                self.push_raw(&escape_html(&style));
+                self.push_raw("\"");
+            }
+            self.push_raw(">");
+        }
+        self.kmark_inline_scope_stack.push(params.text);
     }
 
     fn close_kmark_inline_scope(&mut self) {
-        let Some(context) = self.kmark_inline_scope_stack.pop() else {
-            return;
-        };
-
-        match context.kind {
-            Some(KmarkInlineScopeKind::Ruby { text }) => {
-                self.push_raw("<rt>");
-                self.push_raw(&escape_html(&text));
-                self.push_raw("</rt></ruby>");
-            }
-            Some(KmarkInlineScopeKind::Span) => {
-                self.push_raw("</span>");
-            }
-            None => {}
+        if let Some(text) = self.kmark_inline_scope_stack.pop().and_then(|t| t.ruby) {
+            self.push_raw("<rt>");
+            self.push_raw(&escape_html(&text));
+            self.push_raw("</rt></ruby>");
         }
+    }
+
+    fn active_block_text(&self) -> KmarkTextParams {
+        let mut text = self
+            .callout_stack
+            .last()
+            .map(|c| c.text.clone())
+            .unwrap_or_default();
+        for layer in self
+            .kmark_scope_stack
+            .iter()
+            .filter_map(|scope| scope.layer.as_ref())
+            .chain(
+                self.active_kmark_single_block
+                    .iter()
+                    .map(|block| &block.layer),
+            )
+        {
+            text.merge(&layer.preset.text);
+            text.merge(&layer.direct.text);
+        }
+        text
+    }
+
+    // CSS decorations on an ancestor cannot be switched off by a child.
+    // Emit them on leaf runs, preserving Markdown's structural elements and
+    // preventing crossing tags when a selection intersects emphasis or links.
+    fn text_run_style(&self) -> Option<String> {
+        if self.kmark_scope_stack.is_empty()
+            && self.callout_stack.is_empty()
+            && self.active_kmark_single_block.is_none()
+            && self.kmark_inline_scope_stack.is_empty()
+            && self.strike_depth == 0
+            && self.underline_depth == 0
+        {
+            return None;
+        }
+        let base = self.active_block_text();
+        let mut run = KmarkTextParams {
+            underline: base
+                .underline
+                .or((self.underline_depth > 0).then_some(true)),
+            strike: base.strike.or((self.strike_depth > 0).then_some(true)),
+            background_color: base.background_color,
+            ..Default::default()
+        };
+        for style in &self.kmark_inline_scope_stack {
+            if style.ruby.is_some() {
+                // Inheritable properties live on the ruby element itself.
+                run = KmarkTextParams {
+                    underline: style.underline.or(run.underline),
+                    strike: style.strike.or(run.strike),
+                    background_color: style.background_color.clone().or(run.background_color),
+                    ..Default::default()
+                };
+            } else {
+                run.merge(style);
+            }
+        }
+        let mut rules = Vec::new();
+        run.push_style_rules(&mut rules);
+        run.push_range_rules(&mut rules);
+        (!rules.is_empty()).then(|| format!("{};", rules.join(";")))
     }
 
     fn close_kmark_scope(&mut self) {
@@ -5185,7 +5334,7 @@ fn build_kmark_toc_tree<'a>(headings: &[&'a KmarkHeadingEntry]) -> Vec<KmarkTocR
         let siblings = kmark_toc_nodes_at_path_mut(&mut roots, &parent_path);
         let node_index = siblings.len();
         siblings.push(KmarkTocRenderNode {
-            heading: *heading,
+            heading,
             children: Vec::new(),
         });
 
@@ -5211,12 +5360,12 @@ fn kmark_toc_nodes_at_path_mut<'nodes, 'heading>(
 fn push_kmark_toc_node_list(
     html: &mut String,
     nodes: &[KmarkTocRenderNode<'_>],
-    ordered: bool,
-    links: bool,
+    config: &KmarkTocConfig,
+    text: &KmarkTextParams,
     heading_number_document: &KmarkHeadingNumberDocument,
     nested: bool,
 ) {
-    let tag_name = if ordered { "ol" } else { "ul" };
+    let tag_name = if config.ordered { "ol" } else { "ul" };
     let class_name = if nested {
         "kmark-toc__list kmark-toc__list--nested"
     } else {
@@ -5225,18 +5374,25 @@ fn push_kmark_toc_node_list(
 
     html.push_str(&format!("<{tag_name} class=\"{class_name}\">"));
 
-    for node in nodes {
+    for (index, node) in nodes.iter().enumerate() {
         html.push_str(&format!(
-            "<li class=\"kmark-toc__item kmark-toc__item--depth-{}\" data-toc-depth=\"{}\">",
-            node.heading.level, node.heading.level,
+            "<li class=\"kmark-toc__item kmark-toc__item--depth-{}\" data-toc-depth=\"{}\" data-kmark-toc-source-line=\"{}\">",
+            node.heading.level, node.heading.level, node.heading.source_line,
         ));
-        push_kmark_toc_node_label(html, node.heading, links, heading_number_document);
+        push_kmark_toc_node_label(
+            html,
+            node.heading,
+            config.links,
+            config.ordered.then_some(index + 1),
+            text,
+            heading_number_document,
+        );
         if !node.children.is_empty() {
             push_kmark_toc_node_list(
                 html,
                 &node.children,
-                ordered,
-                links,
+                config,
+                text,
                 heading_number_document,
                 true,
             );
@@ -5251,21 +5407,36 @@ fn push_kmark_toc_node_label(
     html: &mut String,
     heading: &KmarkHeadingEntry,
     links: bool,
+    order: Option<usize>,
+    text: &KmarkTextParams,
     heading_number_document: &KmarkHeadingNumberDocument,
 ) {
+    let order_attr = order
+        .map(|n| format!(" data-kmark-toc-order=\"{n}\""))
+        .unwrap_or_default();
+    let mut label = String::new();
+    push_kmark_toc_node_label_content(&mut label, heading, heading_number_document);
+    let label = text.decorated_html(&label);
     if links {
         if let Some(id) = heading.link_id() {
             html.push_str("<a class=\"kmark-toc__link kmark-toc__label\" href=\"#");
             html.push_str(&escape_html(id));
-            html.push_str("\">");
-            push_kmark_toc_node_label_content(html, heading, heading_number_document);
+            html.push('"');
+            html.push_str(&order_attr);
+            if text.underline.is_some() {
+                html.push_str(" style=\"text-decoration:none\"");
+            }
+            html.push('>');
+            html.push_str(&label);
             html.push_str("</a>");
             return;
         }
     }
 
-    html.push_str("<span class=\"kmark-toc__text kmark-toc__label\">");
-    push_kmark_toc_node_label_content(html, heading, heading_number_document);
+    html.push_str("<span class=\"kmark-toc__text kmark-toc__label\"");
+    html.push_str(&order_attr);
+    html.push('>');
+    html.push_str(&label);
     html.push_str("</span>");
 }
 
@@ -5286,6 +5457,19 @@ fn push_kmark_toc_node_label_content(
 }
 
 impl KmarkParamBundle {
+    fn layer(&self, presets: &HashMap<String, KmarkParams>) -> KmarkParamLayer {
+        let preset = self
+            .preset_use
+            .as_ref()
+            .and_then(|name| presets.get(name))
+            .cloned()
+            .unwrap_or_default();
+        KmarkParamLayer {
+            preset,
+            direct: self.params.clone(),
+        }
+    }
+
     fn merge(&mut self, other: &Self) {
         if let Some(preset_use) = &other.preset_use {
             self.preset_use = Some(preset_use.clone());
@@ -5374,28 +5558,12 @@ impl KmarkParams {
             || self.model.has_model_directives()
             || self.mermaid.has_mermaid_directives()
             || self.layout.has_layout_directives()
+            || self.layout.text_align.is_some()
+            || self.layout.block_align.is_some()
+            || self.layout.valign.is_some()
             || self.text.has_text_directives()
             || self.table.has_table_directives()
             || self.page.has_page_directives()
-    }
-
-    fn to_callout_root_style(&self) -> Option<String> {
-        let mut rules = Vec::new();
-
-        if let Some(image_style) = self.image.to_box_style() {
-            rules.push(image_style);
-        }
-        if let Some(width_style) = self.to_text_block_width_style(true) {
-            rules.push(width_style);
-        }
-        if let Some(text_style) = self.text.to_style() {
-            rules.push(text_style);
-        }
-        if let Some(layout_style) = self.layout.to_single_block_style() {
-            rules.push(layout_style);
-        }
-
-        (!rules.is_empty()).then(|| rules.join(""))
     }
 
     fn to_scope_root_style(&self) -> Option<String> {
@@ -5419,7 +5587,7 @@ impl KmarkParams {
         if let Some(image_style) = self.image.to_box_style() {
             rules.push(image_style);
         }
-        if let Some(width_style) = self.to_text_block_width_style(true) {
+        if let Some(width_style) = self.to_text_block_width_style() {
             rules.push(width_style);
         }
         if let Some(text_style) = self.text.to_style() {
@@ -5432,24 +5600,8 @@ impl KmarkParams {
         (!rules.is_empty()).then(|| rules.join(""))
     }
 
-    fn to_scoped_block_root_style(&self) -> Option<String> {
-        let mut rules = Vec::new();
-
-        if let Some(image_style) = self.image.to_box_style() {
-            rules.push(image_style);
-        }
-        if let Some(width_style) = self.to_text_block_width_style(false) {
-            rules.push(width_style);
-        }
-        if let Some(text_style) = self.text.to_style() {
-            rules.push(text_style);
-        }
-
-        (!rules.is_empty()).then(|| rules.join(""))
-    }
-
     fn to_mermaid_block_root_style(&self) -> Option<String> {
-        self.layout.to_single_block_style()
+        self.layout.to_media_block_style()
     }
 
     fn to_generated_svg_style(&self, prefer_engine_background: bool) -> Option<String> {
@@ -5479,20 +5631,20 @@ impl KmarkParams {
         if let Some(image_style) = self.image.to_box_style() {
             rules.push(image_style);
         }
-        if self.layout.has_plain_text_align()
-            && self.image.has_explicit_width()
-            && !self.image.has_page_fit_dimension()
-        {
-            match self.layout.align {
+        if self.layout.media_align().is_some() && !self.image.has_page_fit_dimension() {
+            match self.layout.block_align.or(self.layout.align) {
                 Some(KmarkAlign::Center) => {
-                    rules.push("margin-left:auto".to_owned());
-                    rules.push("margin-right:auto".to_owned());
+                    rules.push("margin-left:auto;".to_owned());
+                    rules.push("margin-right:auto;".to_owned());
                 }
                 Some(KmarkAlign::Right) => {
-                    rules.push("margin-left:auto".to_owned());
+                    rules.push("margin-left:auto;".to_owned());
                 }
                 Some(KmarkAlign::Left) | None => {}
             }
+        }
+        if let Some(align) = self.layout.text_align {
+            rules.push(format!("text-align:{};", align.css_text_value()));
         }
         if let Some(text_style) = self.text.to_style() {
             rules.push(text_style);
@@ -5515,28 +5667,21 @@ impl KmarkParams {
             image.height = Some(KmarkSizeValue::Length("360px".to_owned()));
         }
 
-        image.to_style(&self.layout)
-    }
-
-    fn to_inline_style(&self) -> Option<String> {
-        let mut rules = Vec::new();
-
-        self.text.push_style_rules(&mut rules);
-        if self.text.background_color.is_none() {
-            if let Some(background_color) = &self.image.background {
-                rules.push(format!("background-color:{background_color}"));
-            }
+        let mut style = image.to_style(&self.layout);
+        if image
+            .width
+            .as_ref()
+            .is_some_and(|w| !matches!(w,KmarkSizeValue::Length(value) if value == "auto"))
+        {
+            style.get_or_insert_with(String::new).push_str("flex:none;");
         }
-
-        (!rules.is_empty()).then(|| format!("{};", rules.join(";")))
+        style
     }
 
-    fn to_text_block_width_style(&self, fit_plain_align: bool) -> Option<String> {
+    fn to_text_block_width_style(&self) -> Option<String> {
         let mut rules = Vec::new();
         let should_fit_content = !self.image.has_explicit_width()
-            && (self.image.has_box_directives()
-                || self.text.has_text_box_directives()
-                || (fit_plain_align && self.layout.has_plain_text_align()));
+            && (self.image.has_box_directives() || self.layout.block_align.is_some());
 
         if should_fit_content {
             rules.push("display:table".to_owned());
@@ -5545,11 +5690,11 @@ impl KmarkParams {
             rules.push("box-sizing:border-box".to_owned());
         }
 
-        if self.layout.has_plain_text_align()
+        if self.layout.block_align.is_some()
             && !self.image.has_page_fit_dimension()
             && (should_fit_content || self.image.has_explicit_width())
         {
-            match self.layout.align {
+            match self.layout.block_align {
                 Some(KmarkAlign::Center) => {
                     rules.push("margin-left:auto".to_owned());
                     rules.push("margin-right:auto".to_owned());
@@ -5575,7 +5720,7 @@ impl KmarkParams {
                 rules.push(image_style);
             }
         }
-        if let Some(layout_style) = self.layout.to_single_block_style() {
+        if let Some(layout_style) = self.layout.to_media_block_style() {
             rules.push(layout_style);
         }
 
@@ -5872,6 +6017,15 @@ impl KmarkLayoutParams {
         if let Some(layout) = other.layout {
             self.layout = Some(layout);
         }
+        if let Some(align) = other.text_align {
+            self.text_align = Some(align);
+        }
+        if let Some(align) = other.block_align {
+            self.block_align = Some(align);
+        }
+        if let Some(valign) = other.layout_valign {
+            self.layout_valign = Some(valign);
+        }
         if let Some(align) = other.align {
             self.align = Some(align);
         }
@@ -5889,9 +6043,14 @@ impl KmarkLayoutParams {
     fn has_layout_directives(&self) -> bool {
         self.layout.is_some()
             || self.align.is_some()
-            || self.valign.is_some()
+            || self.layout_valign.is_some()
             || self.gap.is_some()
             || self.wrap.is_some()
+    }
+
+    fn media_align(&self) -> Option<KmarkAlign> {
+        self.block_align
+            .or_else(|| self.align.filter(|_| self.has_plain_text_align()))
     }
 
     fn has_plain_text_align(&self) -> bool {
@@ -5907,20 +6066,31 @@ impl KmarkLayoutParams {
             .unwrap_or_else(|| "display:flex;flex-direction:column;".to_owned())
     }
 
-    fn to_single_block_style(&self) -> Option<String> {
-        if self.layout.is_none()
-            && self.valign.is_none()
-            && self.gap.is_none()
-            && self.wrap.is_none()
-        {
-            return self
-                .align
-                .map(|align| format!("text-align:{}", align.css_text_value()));
+    fn to_media_block_style(&self) -> Option<String> {
+        if let Some(align) = self.block_align {
+            return Some(format!("text-align:{}", align.css_text_value()));
         }
+        self.to_single_block_style()
+    }
 
-        self.has_layout_directives()
-            .then(|| self.to_flex_style(true))
-            .flatten()
+    fn to_single_block_style(&self) -> Option<String> {
+        if self.layout.is_some() || self.gap.is_some() || self.wrap.is_some() {
+            return self.to_flex_style(true);
+        }
+        let mut rules = Vec::new();
+        if let Some(align) = self.text_align.or(self.align) {
+            rules.push(format!("text-align:{}", align.css_text_value()));
+        }
+        if let Some(valign) = self.valign {
+            let position = match valign {
+                KmarkValign::Top => "start",
+                KmarkValign::Center => "center",
+                KmarkValign::Bottom => "end",
+                KmarkValign::Stretch => "stretch",
+            };
+            rules.push(format!("align-content:{position}"));
+        }
+        (!rules.is_empty()).then(|| rules.join(";"))
     }
 
     fn to_flex_style(&self, force_layout: bool) -> Option<String> {
@@ -5937,7 +6107,7 @@ impl KmarkLayoutParams {
                 };
                 rules.push(format!("{property}:{}", align.css_flex_value()));
             }
-            if let Some(valign) = self.valign {
+            if let Some(valign) = self.layout_valign {
                 match layout {
                     KmarkLayout::Row => {
                         rules.push(format!("align-items:{}", valign.css_cross_axis_value()));
@@ -6026,18 +6196,6 @@ impl KmarkTextParams {
             || self.strike.is_some()
     }
 
-    fn has_text_box_directives(&self) -> bool {
-        self.color.is_some()
-            || self.background_color.is_some()
-            || self.font_size.is_some()
-            || self.font_weight.is_some()
-            || self.font_family.is_some()
-            || self.font_style.is_some()
-            || self.letter_spacing.is_some()
-            || self.underline.is_some()
-            || self.strike.is_some()
-    }
-
     fn to_style(&self) -> Option<String> {
         let mut rules = Vec::new();
 
@@ -6049,9 +6207,6 @@ impl KmarkTextParams {
     fn push_style_rules(&self, rules: &mut Vec<String>) {
         if let Some(color) = &self.color {
             rules.push(format!("color:{color}"));
-        }
-        if let Some(background_color) = &self.background_color {
-            rules.push(format!("background-color:{background_color}"));
         }
         if let Some(font_size) = &self.font_size {
             rules.push(format!("font-size:{font_size}"));
@@ -6071,6 +6226,23 @@ impl KmarkTextParams {
         if let Some(line_height) = &self.line_height {
             rules.push(format!("line-height:{line_height}"));
         }
+    }
+
+    /// Generated labels are not traversed as ordinary Markdown text runs.
+    fn decorated_html(&self, escaped: &str) -> String {
+        let mut rules = Vec::new();
+        self.push_range_rules(&mut rules);
+        if rules.is_empty() {
+            escaped.to_owned()
+        } else {
+            format!(
+                "<span class=\"kmark-inline\" style=\"{};\">{escaped}</span>",
+                escape_html(&rules.join(";"))
+            )
+        }
+    }
+
+    fn push_range_rules(&self, rules: &mut Vec<String>) {
         let mut text_decorations = Vec::new();
         if self.underline == Some(true) {
             text_decorations.push("underline");
@@ -6080,6 +6252,9 @@ impl KmarkTextParams {
         }
         if !text_decorations.is_empty() {
             rules.push(format!("text-decoration:{}", text_decorations.join(" ")));
+        }
+        if let Some(background_color) = &self.background_color {
+            rules.push(format!("background-color:{background_color}"));
         }
     }
 }
@@ -6518,6 +6693,35 @@ impl PageSizePreset {
 }
 
 impl PartialPageDirective {
+    // Consolidate shorthand and individual properties in a single layer before
+    // replacing the corresponding properties inherited from its parent.
+    fn overlay(&mut self, other: &Self) {
+        if other.page_size.is_some() {
+            self.page_width = None;
+            self.page_height = None;
+        }
+        if other.page_margin.is_some() {
+            self.page_margin_top = None;
+            self.page_margin_right = None;
+            self.page_margin_bottom = None;
+            self.page_margin_left = None;
+        }
+        if other.page_number_display.is_some() {
+            self.page_number_visible = None;
+        }
+        self.merge(other);
+        // Resolve show only after inheriting the current position. A later
+        // hide/show pair must preserve this position.
+        if self.page_number_display == Some(true)
+            && matches!(
+                self.page_number_position,
+                None | Some(PageNumberPosition::None)
+            )
+        {
+            self.page_number_position = Some(PageNumberPosition::BottomCenter);
+        }
+    }
+
     fn merge(&mut self, other: &Self) {
         if let Some(page_size) = other.page_size {
             self.page_size = Some(page_size);
@@ -6560,15 +6764,6 @@ impl PartialPageDirective {
         }
         if let Some(page_number_display) = other.page_number_display {
             self.page_number_display = Some(page_number_display);
-            if page_number_display
-                && other.page_number_position.is_none()
-                && matches!(
-                    self.page_number_position,
-                    None | Some(PageNumberPosition::None)
-                )
-            {
-                self.page_number_position = Some(PageNumberPosition::BottomCenter);
-            }
         }
         if let Some(page_number_format) = &other.page_number_format {
             self.page_number_format = Some(page_number_format.clone());
@@ -6627,23 +6822,6 @@ impl PartialPageDirective {
             || self.has_page_chrome_directive()
     }
 
-    fn has_standalone_page_directive(&self) -> bool {
-        self.page_size.is_some()
-            || self.page_orientation.is_some()
-            || self.page_width.is_some()
-            || self.page_height.is_some()
-            || self.page_margin.is_some()
-            || self.page_margin_top.is_some()
-            || self.page_margin_right.is_some()
-            || self.page_margin_bottom.is_some()
-            || self.page_margin_left.is_some()
-            || self.page_font_size.is_some()
-            || self.page_font_family.is_some()
-            || self.page_heading_font_family.is_some()
-            || self.has_page_number_directive()
-            || self.has_page_chrome_directive()
-    }
-
     fn has_page_number_directive(&self) -> bool {
         self.page_number_position.is_some()
             || self.page_number_display.is_some()
@@ -6666,34 +6844,18 @@ impl PartialPageDirective {
     }
 
     fn has_different_page_config_than(&self, other: &Self) -> bool {
-        self.page_size != other.page_size
-            || self.page_orientation != other.page_orientation
-            || self.page_width != other.page_width
-            || self.page_height != other.page_height
-            || self.page_margin != other.page_margin
-            || self.page_margin_top != other.page_margin_top
-            || self.page_margin_right != other.page_margin_right
-            || self.page_margin_bottom != other.page_margin_bottom
-            || self.page_margin_left != other.page_margin_left
-            || self.page_font_size != other.page_font_size
-            || self.page_font_family != other.page_font_family
-            || self.page_heading_font_family != other.page_heading_font_family
-            || self.page_number_position != other.page_number_position
-            || self.page_number_display != other.page_number_display
-            || self.page_number_format != other.page_number_format
-            || self.page_number_start != other.page_number_start
-            || self.page_number_reset != other.page_number_reset
-            || self.page_number_count != other.page_number_count
-            || self.page_number_visible != other.page_number_visible
-            || self.page_number_style != other.page_number_style
-            || self.page_number_font_size != other.page_number_font_size
-            || self.page_number_color != other.page_number_color
-            || self.page_number_margin_top != other.page_number_margin_top
-            || self.page_number_margin_bottom != other.page_number_margin_bottom
-            || self.page_number_margin_left != other.page_number_margin_left
-            || self.page_number_margin_right != other.page_number_margin_right
-            || self.page_header != other.page_header
-            || self.page_footer != other.page_footer
+        if self == other {
+            return false;
+        }
+        let defaults = DocumentPageConfig::default_config();
+        let mut a = defaults.resolve_page(self);
+        let mut b = defaults.resolve_page(other);
+        a.page_number_config.reset = false;
+        b.page_number_config.reset = false;
+        a.default_page_style != b.default_page_style
+            || a.default_text_style != b.default_text_style
+            || a.page_number_config != b.page_number_config
+            || a.page_chrome_config != b.page_chrome_config
     }
 }
 
@@ -7095,11 +7257,11 @@ impl KmarkImageParams {
     }
 
     fn push_page_fit_align_style_rules(&self, layout: &KmarkLayoutParams, rules: &mut Vec<String>) {
-        if !self.has_page_fit_dimension() || !layout.has_plain_text_align() {
+        if !self.has_page_fit_dimension() {
             return;
         }
 
-        match layout.align {
+        match layout.media_align() {
             Some(KmarkAlign::Center) => {
                 rules.push("margin-left:auto".to_owned());
                 rules.push("margin-right:auto".to_owned());
@@ -7540,23 +7702,23 @@ fn is_page_break_token(text: &str) -> bool {
 fn is_pending_kmark_target_event(event: &Event<'static>) -> bool {
     match event {
         Event::Start(Tag::HtmlBlock) | Event::End(TagEnd::HtmlBlock) => true,
-        Event::Start(Tag::Image { .. }) => true,
+        Event::Start(Tag::Image { .. } | Tag::Item) => true,
         Event::Start(tag) => KmarkBlockEnd::from_start_tag(tag).is_some(),
         _ => false,
     }
 }
 
-fn parse_kmark_page_directive_tokens(input: &str) -> Option<PartialPageDirective> {
+fn parse_kmark_page_directive_tokens(pairs: &[(String, String)]) -> Option<PartialPageDirective> {
     let mut directive = PartialPageDirective::default();
 
-    for (key, value) in split_kmark_param_pairs(input) {
-        let value = value.as_str();
+    for (key, value) in pairs {
+        let value = crate::kmark_param_schema::canonical_value(key, trim_kmark_quotes(value));
 
         if key == "page_scope" {
             return None;
         }
 
-        match key.as_str() {
+        match crate::kmark_param_schema::canonical_name(key) {
             "page_size" => {
                 if let Some(page_size) = parse_kmark_page_size_value(value) {
                     directive.page_size = Some(page_size);
@@ -7916,30 +8078,39 @@ fn parse_kmark_page_number_style_value(value: &str) -> Option<PageNumberStyle> {
     }
 }
 
-fn parse_kmark_comment(html: &str) -> Option<KmarkComment> {
-    let trimmed = html.trim();
-    let remainder = trimmed.strip_prefix(PAGE_BREAK_TOKEN_OPEN)?;
-    let close_offset = remainder.find(PAGE_BREAK_TOKEN_CLOSE)?;
-    let token_end = PAGE_BREAK_TOKEN_OPEN.len() + close_offset + PAGE_BREAK_TOKEN_CLOSE.len();
-    if token_end != trimmed.len() {
-        return None;
-    }
-    let body =
-        trimmed[PAGE_BREAK_TOKEN_OPEN.len()..trimmed.len() - PAGE_BREAK_TOKEN_CLOSE.len()].trim();
+/// Shared with the formatting index. The argument slice always points
+/// into the original comment so byte ranges survive nested comments.
+fn kmark_scope_body(body: &str) -> (&str, bool, bool) {
     let config = &DEFAULT_KMARK_SCOPE_SYNTAX_CONFIG;
-    let remainder = parse_kmark_directive_remainder(body, config)?;
+    let masked = if body.starts_with("//")
+        || body.starts_with("/*")
+        || body.starts_with(config.close_scope_token)
+    {
+        Cow::Owned(crate::kmark_syntax::mask_comments(body))
+    } else {
+        Cow::Borrowed(body)
+    };
+    let remainder = masked.trim();
+    if remainder.starts_with(config.open_scope_token) {
+        let start = body.len() - masked.trim_start().len() + config.open_scope_token.len();
+        (&body[start..], true, false)
+    } else {
+        (body, false, remainder == config.close_scope_token)
+    }
+}
 
-    if remainder == config.close_scope_token {
+fn parse_kmark_comment(html: &str) -> Option<KmarkComment> {
+    let (body, opens, closes) = kmark_scope_body(parse_kmark_comment_body(html)?);
+    if closes {
         return Some(KmarkComment::ScopeEnd);
     }
-
-    if let Some(scope_body) = remainder.strip_prefix(config.open_scope_token) {
+    if opens {
         return Some(KmarkComment::ScopeStart(parse_kmark_param_bundle(
-            scope_body.trim(),
+            body.trim(),
         )));
     }
 
-    let (define_name, bundle) = parse_kmark_param_bundle_parts(remainder);
+    let (define_name, bundle) = parse_kmark_param_bundle_parts(body);
 
     if let Some(name) = define_name {
         return Some(KmarkComment::Define { name, bundle });
@@ -7958,8 +8129,12 @@ fn parse_kmark_directive_remainder<'a>(
         return Some(trimmed);
     }
 
+    strip_named_kmark_prefix(trimmed, config).map(str::trim)
+}
+
+fn strip_named_kmark_prefix<'a>(body: &'a str, config: &KmarkScopeSyntaxConfig) -> Option<&'a str> {
     for directive_name in config.directive_names {
-        let Some(remainder) = trimmed.strip_prefix(directive_name) else {
+        let Some(remainder) = body.strip_prefix(directive_name) else {
             continue;
         };
 
@@ -7971,7 +8146,7 @@ fn parse_kmark_directive_remainder<'a>(
             continue;
         }
 
-        return Some(remainder.trim());
+        return Some(remainder);
     }
 
     None
@@ -7991,79 +8166,11 @@ fn normalize_kmark_preset_name(value: &str) -> Option<String> {
     .then(|| trimmed.to_owned())
 }
 
-fn split_kmark_tokens(input: &str) -> Vec<String> {
-    let mut tokens = Vec::new();
-    let mut token = String::new();
-    let mut quote = None;
-    let mut escaped = false;
-
-    for character in input.chars() {
-        if escaped {
-            token.push(character);
-            escaped = false;
-            continue;
-        }
-
-        if quote.is_some() && character == '\\' {
-            token.push(character);
-            escaped = true;
-            continue;
-        }
-
-        if matches!(quote, Some(active_quote) if character == active_quote) {
-            token.push(character);
-            quote = None;
-            continue;
-        }
-
-        if quote.is_none() && matches!(character, '"' | '\'') {
-            token.push(character);
-            quote = Some(character);
-            continue;
-        }
-
-        if quote.is_none() && character.is_whitespace() {
-            if !token.is_empty() {
-                tokens.push(std::mem::take(&mut token));
-            }
-            continue;
-        }
-
-        token.push(character);
-    }
-
-    if !token.is_empty() {
-        tokens.push(token);
-    }
-
-    tokens
+pub(crate) fn split_kmark_param_pairs(input: &str) -> Vec<(String, String)> {
+    crate::kmark_syntax::pairs(input)
 }
 
-fn split_kmark_param_pairs(input: &str) -> Vec<(String, String)> {
-    let mut pairs: Vec<(String, String)> = Vec::new();
-
-    for token in split_kmark_tokens(input) {
-        if token.chars().all(|character| character == '}') {
-            continue;
-        }
-
-        if let Some((key, value)) = token.split_once(':') {
-            pairs.push((key.to_owned(), value.to_owned()));
-            continue;
-        }
-
-        if let Some((_, value)) = pairs.last_mut() {
-            if !value.is_empty() {
-                value.push(' ');
-            }
-            value.push_str(&token);
-        }
-    }
-
-    pairs
-}
-
-fn trim_kmark_quotes(value: &str) -> &str {
+pub(crate) fn trim_kmark_quotes(value: &str) -> &str {
     let trimmed = value.trim();
 
     if trimmed.len() >= 2 {
@@ -8089,488 +8196,507 @@ fn parse_kmark_param_bundle(input: &str) -> KmarkParamBundle {
 
 fn parse_kmark_param_bundle_parts(input: &str) -> (Option<String>, KmarkParamBundle) {
     let mut define_name = None;
-    let mut bundle = KmarkParamBundle::default();
-    bundle.page_directive = parse_kmark_page_directive_tokens(input).unwrap_or_default();
+    let pairs = split_kmark_param_pairs(input);
+    let mut bundle = KmarkParamBundle {
+        page_directive: parse_kmark_page_directive_tokens(&pairs).unwrap_or_default(),
+        ..Default::default()
+    };
 
-    for (key, value) in split_kmark_param_pairs(input) {
-        match key.as_str() {
+    for (key, value) in pairs {
+        let value = trim_kmark_quotes(&value);
+        match crate::kmark_param_schema::canonical_name(&key) {
             "define" => {
-                if let Some(preset_name) = normalize_kmark_preset_name(&value) {
+                if let Some(preset_name) = normalize_kmark_preset_name(value) {
                     define_name = Some(preset_name);
                 }
             }
             "use" => {
-                if let Some(preset_name) = normalize_kmark_preset_name(&value) {
+                if let Some(preset_name) = normalize_kmark_preset_name(value) {
                     bundle.preset_use = Some(preset_name);
                 }
             }
             "toc" => {
-                if let Some(enabled) = parse_kmark_bool_value(&value) {
+                if let Some(enabled) = parse_kmark_bool_value(value) {
                     bundle.toc.enabled = Some(enabled);
                 }
             }
             "toc_depth" => {
-                if let Some(depth) = parse_kmark_toc_depth_value(&value) {
+                if let Some(depth) = parse_kmark_toc_depth_value(value) {
                     bundle.toc.max_depth = Some(depth);
                 }
             }
             "toc_min_depth" => {
-                if let Some(depth) = parse_kmark_toc_depth_value(&value) {
+                if let Some(depth) = parse_kmark_toc_depth_value(value) {
                     bundle.toc.min_depth = Some(depth);
                 }
             }
             "toc_title" => {
-                if let Some(title) = parse_kmark_toc_title_value(&value) {
+                if let Some(title) = parse_kmark_toc_title_value(value) {
                     bundle.toc.title = Some(title);
                 }
             }
             "toc_ordered" => {
-                if let Some(ordered) = parse_kmark_bool_value(&value) {
+                if let Some(ordered) = parse_kmark_bool_value(value) {
                     bundle.toc.ordered = Some(ordered);
                 }
             }
             "toc_links" => {
-                if let Some(links) = parse_kmark_bool_value(&value) {
+                if let Some(links) = parse_kmark_bool_value(value) {
                     bundle.toc.links = Some(links);
                 }
             }
             "heading_number" => {
-                if let Some(enabled) = parse_kmark_bool_value(&value) {
+                if let Some(enabled) = parse_kmark_bool_value(value) {
                     bundle.heading_number.enabled = Some(enabled);
                 }
             }
             "heading_number_from" => {
-                if let Some(from) = parse_kmark_heading_number_level_value(&value) {
+                if let Some(from) = parse_kmark_heading_number_level_value(value) {
                     bundle.heading_number.from = Some(from);
                 }
             }
             "heading_number_depth" => {
-                if let Some(depth) = parse_kmark_heading_number_level_value(&value) {
+                if let Some(depth) = parse_kmark_heading_number_level_value(value) {
                     bundle.heading_number.depth = Some(depth);
                 }
             }
             "heading_number_pattern" => {
-                if let Some(pattern) = parse_kmark_heading_number_pattern_value(&value) {
+                if let Some(pattern) = parse_kmark_heading_number_pattern_value(value) {
                     bundle.heading_number.pattern = Some(pattern);
                 }
             }
             "w" | "width" => {
-                if let Some(width) = parse_kmark_size_value(&value) {
+                if let Some(width) = parse_kmark_size_value(value) {
                     bundle.params.image.width = Some(width);
                 }
             }
             "h" | "height" => {
-                if let Some(height) = parse_kmark_size_value(&value) {
+                if let Some(height) = parse_kmark_size_value(value) {
                     bundle.params.image.height = Some(height);
                 }
             }
-            "pos" => {
-                if let Some(position) = parse_kmark_position_value(&value) {
+            "pos" | "object_position" => {
+                if let Some(position) = parse_kmark_position_value(value) {
                     bundle.params.image.position = Some(position);
                 }
             }
             "border_size" => {
-                if let Some(border_size) = parse_kmark_border_size_value(&value) {
+                if let Some(border_size) = parse_kmark_border_size_value(value) {
                     bundle.params.image.border_size = Some(border_size);
                 }
             }
             "border_color" => {
-                if let Some(border_color) = parse_kmark_border_color_value(&value) {
+                if let Some(border_color) = parse_kmark_border_color_value(value) {
                     bundle.params.image.border_color = Some(border_color);
                 }
             }
             "border_style" => {
-                if let Some(border_style) = parse_kmark_border_style_value(&value) {
+                if let Some(border_style) = parse_kmark_border_style_value(value) {
                     bundle.params.image.border_style = Some(border_style);
                 }
             }
             "radius" => {
-                if let Some(radius) = parse_kmark_radius_value(&value) {
+                if let Some(radius) = parse_kmark_radius_value(value) {
                     bundle.params.image.radius = Some(radius);
                 }
             }
-            "bg" | "background" => {
-                if let Some(background) = parse_kmark_background_value(&value) {
+            "bg" | "background" | "block_background" => {
+                if let Some(background) = parse_kmark_background_value(value) {
                     bundle.params.image.background = Some(background);
                 }
             }
-            "background_color" => {
-                if let Some(background_color) = parse_kmark_color_value(&value) {
+            "background_color" | "text_background" => {
+                if let Some(background_color) = parse_kmark_color_value(value) {
                     bundle.params.text.background_color = Some(background_color);
                 }
             }
             "opacity" => {
-                if let Some(opacity) = parse_kmark_opacity_value(&value) {
+                if let Some(opacity) = parse_kmark_opacity_value(value) {
                     bundle.params.image.opacity = Some(opacity);
                 }
             }
             "rotate" => {
-                if let Some(rotate) = parse_kmark_rotate_value(&value) {
+                if let Some(rotate) = parse_kmark_rotate_value(value) {
                     bundle.params.image.rotate = Some(rotate);
                 }
             }
             "shadow" => {
-                if let Some(shadow) = parse_kmark_shadow_value(&value) {
+                if let Some(shadow) = parse_kmark_shadow_value(value) {
                     bundle.params.image.shadow = Some(shadow);
                 }
             }
             "margin" => {
-                if let Some(margin) = parse_kmark_margin_value(&value) {
+                if let Some(margin) = parse_kmark_margin_value(value) {
                     bundle.params.image.margin = Some(margin);
                 }
             }
             "padding" => {
-                if let Some(padding) = parse_kmark_padding_value(&value) {
+                if let Some(padding) = parse_kmark_padding_value(value) {
                     bundle.params.image.padding = Some(padding);
                 }
             }
             "video_autoplay" => {
-                if let Some(autoplay) = parse_kmark_bool_value(&value) {
+                if let Some(autoplay) = parse_kmark_bool_value(value) {
                     bundle.params.video.autoplay = Some(autoplay);
                 }
             }
             "video_muted" => {
-                if let Some(muted) = parse_kmark_bool_value(&value) {
+                if let Some(muted) = parse_kmark_bool_value(value) {
                     bundle.params.video.muted = Some(muted);
                 }
             }
             "video_loop" => {
-                if let Some(loop_playback) = parse_kmark_bool_value(&value) {
+                if let Some(loop_playback) = parse_kmark_bool_value(value) {
                     bundle.params.video.loop_playback = Some(loop_playback);
                 }
             }
             "video_poster" => {
-                if let Some(poster) = parse_kmark_video_poster_value(&value) {
+                if let Some(poster) = parse_kmark_video_poster_value(value) {
                     bundle.params.video.poster = Some(poster);
                 }
             }
             "video_poster_time" => {
-                if let Some(poster_time_seconds) = parse_kmark_video_poster_time_value(&value) {
+                if let Some(poster_time_seconds) = parse_kmark_video_poster_time_value(value) {
                     bundle.params.video.poster_time_seconds = Some(poster_time_seconds);
                 }
             }
             "3d_view" => {
-                if let Some(view) = parse_kmark_model_view_value(&value) {
+                if let Some(view) = parse_kmark_model_view_value(value) {
                     bundle.params.model.view = Some(view);
                 }
             }
             "3d_projection" => {
-                if let Some(projection) = parse_kmark_model_projection_value(&value) {
+                if let Some(projection) = parse_kmark_model_projection_value(value) {
                     bundle.params.model.projection = Some(projection);
                 }
             }
             "3d_fov" => {
-                if let Some(fov) = parse_kmark_model_number_value(&value, 25.0, 60.0) {
+                if let Some(fov) = parse_kmark_model_number_value(value, 25.0, 60.0) {
                     bundle.params.model.fov = Some(fov);
                 }
             }
             "3d_camera_yaw" => {
-                if let Some(camera_yaw) = parse_kmark_model_angle_value(&value) {
+                if let Some(camera_yaw) = parse_kmark_model_angle_value(value) {
                     bundle.params.model.camera_yaw = Some(camera_yaw);
                 }
             }
             "3d_camera_pitch" => {
-                if let Some(camera_pitch) = parse_kmark_model_angle_value(&value) {
+                if let Some(camera_pitch) = parse_kmark_model_angle_value(value) {
                     bundle.params.model.camera_pitch = Some(camera_pitch);
                 }
             }
             "3d_camera_distance" => {
-                if let Some(camera_distance) = parse_kmark_model_positive_number_value(&value) {
+                if let Some(camera_distance) = parse_kmark_model_positive_number_value(value) {
                     bundle.params.model.camera_distance = Some(camera_distance);
                 }
             }
             "3d_camera_position" => {
-                if let Some(camera_position) = parse_kmark_model_vector_value(&value) {
+                if let Some(camera_position) = parse_kmark_model_vector_value(value) {
                     bundle.params.model.camera_position = Some(camera_position);
                 }
             }
             "3d_camera_target" => {
-                if let Some(camera_target) = parse_kmark_model_vector_value(&value) {
+                if let Some(camera_target) = parse_kmark_model_vector_value(value) {
                     bundle.params.model.camera_target = Some(camera_target);
                 }
             }
             "3d_camera_zoom" => {
-                if let Some(camera_zoom) = parse_kmark_model_positive_number_value(&value) {
+                if let Some(camera_zoom) = parse_kmark_model_positive_number_value(value) {
                     bundle.params.model.camera_zoom = Some(camera_zoom);
                 }
             }
             "3d_light_preset" => {
-                if let Some(light_preset) = parse_kmark_model_light_preset_value(&value) {
+                if let Some(light_preset) = parse_kmark_model_light_preset_value(value) {
                     bundle.params.model.light_preset = Some(light_preset);
                 }
             }
             "3d_controls" => {
-                if let Some(controls) = parse_kmark_bool_value(&value) {
+                if let Some(controls) = parse_kmark_bool_value(value) {
                     bundle.params.model.controls = Some(controls);
                 }
             }
             "3d_rotate" => {
-                if let Some(rotate) = parse_kmark_bool_value(&value) {
+                if let Some(rotate) = parse_kmark_bool_value(value) {
                     bundle.params.model.rotate = Some(rotate);
                 }
             }
             "3d_zoom" => {
-                if let Some(zoom) = parse_kmark_bool_value(&value) {
+                if let Some(zoom) = parse_kmark_bool_value(value) {
                     bundle.params.model.zoom = Some(zoom);
                 }
             }
             "3d_pan" => {
-                if let Some(pan) = parse_kmark_bool_value(&value) {
+                if let Some(pan) = parse_kmark_bool_value(value) {
                     bundle.params.model.pan = Some(pan);
                 }
             }
             "3d_auto_rotate" => {
-                if let Some(auto_rotate) = parse_kmark_bool_value(&value) {
+                if let Some(auto_rotate) = parse_kmark_bool_value(value) {
                     bundle.params.model.auto_rotate = Some(auto_rotate);
                 }
             }
             "3d_auto_rotate_speed" => {
-                if let Some(auto_rotate_speed) = parse_kmark_model_positive_number_value(&value) {
+                if let Some(auto_rotate_speed) = parse_kmark_model_positive_number_value(value) {
                     bundle.params.model.auto_rotate_speed = Some(auto_rotate_speed);
                 }
             }
             "3d_turn_table" => {
-                if let Some(turn_table) = parse_kmark_bool_value(&value) {
+                if let Some(turn_table) = parse_kmark_bool_value(value) {
                     bundle.params.model.turn_table = Some(turn_table);
                 }
             }
             "3d_turn_table_speed" => {
-                if let Some(turn_table_speed) = parse_kmark_model_positive_number_value(&value) {
+                if let Some(turn_table_speed) = parse_kmark_model_positive_number_value(value) {
                     bundle.params.model.turn_table_speed = Some(turn_table_speed);
                 }
             }
             "3d_turn_table_axis" => {
-                if let Some(turn_table_axis) = parse_kmark_model_turn_table_axis_value(&value) {
+                if let Some(turn_table_axis) = parse_kmark_model_turn_table_axis_value(value) {
                     bundle.params.model.turn_table_axis = Some(turn_table_axis);
                 }
             }
-            "3d_bg" => {
-                if let Some(background) = parse_kmark_model_background_value(&value) {
+            "3d_bg" | "3d_background" => {
+                if let Some(background) = parse_kmark_model_background_value(value) {
                     bundle.params.model.background = Some(background);
                 }
             }
             "3d_loading" => {
-                if let Some(loading) = parse_kmark_model_loading_value(&value) {
+                if let Some(loading) = parse_kmark_model_loading_value(value) {
                     bundle.params.model.loading = Some(loading);
                 }
             }
             "3d_poster" => {
-                if let Some(poster) = parse_kmark_video_poster_value(&value) {
+                if let Some(poster) = parse_kmark_video_poster_value(value) {
                     bundle.params.model.poster = Some(poster);
                 }
             }
             "3d_convert" => {
-                if let Some(convert) = parse_kmark_model_convert_value(&value) {
+                if let Some(convert) = parse_kmark_model_convert_value(value) {
                     bundle.params.model.convert = Some(convert);
                 }
             }
             "3d_convert_force" => {
-                if let Some(convert_force) = parse_kmark_bool_value(&value) {
+                if let Some(convert_force) = parse_kmark_bool_value(value) {
                     bundle.params.model.convert_force = Some(convert_force);
                 }
             }
             "3d_convert_scale" => {
-                if let Some(convert_scale) = parse_kmark_model_positive_number_value(&value) {
+                if let Some(convert_scale) = parse_kmark_model_positive_number_value(value)
+                    .filter(|s| s.parse::<f32>().is_ok_and(|n| n.is_finite() && n > 0.0))
+                {
                     bundle.params.model.convert_scale = Some(convert_scale);
                 }
             }
             "3d_convert_up" => {
-                if let Some(convert_up) = parse_kmark_model_convert_up_value(&value) {
+                if let Some(convert_up) = parse_kmark_model_convert_up_value(value) {
                     bundle.params.model.convert_up = Some(convert_up);
                 }
             }
             "3d_convert_center" => {
-                if let Some(convert_center) = parse_kmark_bool_value(&value) {
+                if let Some(convert_center) = parse_kmark_bool_value(value) {
                     bundle.params.model.convert_center = Some(convert_center);
                 }
             }
             "3d_shadow" => {
-                if let Some(shadow) = parse_kmark_bool_value(&value) {
+                if let Some(shadow) = parse_kmark_bool_value(value) {
                     bundle.params.model.shadow = Some(shadow);
                 }
             }
             "3d_grid" => {
-                if let Some(grid) = parse_kmark_bool_value(&value) {
+                if let Some(grid) = parse_kmark_bool_value(value) {
                     bundle.params.model.grid = Some(grid);
                 }
             }
             "3d_axes" => {
-                if let Some(axes) = parse_kmark_bool_value(&value) {
+                if let Some(axes) = parse_kmark_bool_value(value) {
                     bundle.params.model.axes = Some(axes);
                 }
             }
             "mermaid_font_size" => {
-                if let Some(font_size) = parse_kmark_mermaid_font_size_value(&value) {
+                if let Some(font_size) = parse_kmark_mermaid_font_size_value(value) {
                     bundle.params.mermaid.font_size = Some(font_size);
                 }
             }
             "mermaid_gantt_font_size" => {
-                if let Some(font_size) = parse_kmark_mermaid_font_size_value(&value) {
+                if let Some(font_size) = parse_kmark_mermaid_font_size_value(value) {
                     bundle.params.mermaid.gantt_font_size = Some(font_size);
                 }
             }
             "mermaid_gantt_section_font_size" => {
-                if let Some(font_size) = parse_kmark_mermaid_font_size_value(&value) {
+                if let Some(font_size) = parse_kmark_mermaid_font_size_value(value) {
                     bundle.params.mermaid.gantt_section_font_size = Some(font_size);
                 }
             }
             "mermaid_gantt_auto_bar_size" => {
-                if let Some(auto_bar_size) = parse_kmark_bool_value(&value) {
+                if let Some(auto_bar_size) = parse_kmark_bool_value(value) {
                     bundle.params.mermaid.gantt_auto_bar_size = Some(auto_bar_size);
                 }
             }
             "mermaid_gantt_bar_height" => {
-                if let Some(bar_height) = parse_kmark_mermaid_auto_or_positive_number_value(&value)
-                {
+                if let Some(bar_height) = parse_kmark_mermaid_auto_or_positive_number_value(value) {
                     bundle.params.mermaid.gantt_bar_height = Some(bar_height);
                 }
             }
             "mermaid_gantt_bar_gap" => {
-                if let Some(bar_gap) = parse_kmark_mermaid_auto_or_non_negative_number_value(&value)
+                if let Some(bar_gap) = parse_kmark_mermaid_auto_or_non_negative_number_value(value)
                 {
                     bundle.params.mermaid.gantt_bar_gap = Some(bar_gap);
                 }
             }
             "mermaid_gantt_text_line_height" => {
-                if let Some(line_height) = parse_kmark_mermaid_positive_number_value(&value) {
+                if let Some(line_height) = parse_kmark_mermaid_positive_number_value(value) {
                     bundle.params.mermaid.gantt_text_line_height = Some(line_height);
                 }
             }
             "mermaid_gantt_bar_padding_y" => {
-                if let Some(padding_y) = parse_kmark_mermaid_non_negative_number_value(&value) {
+                if let Some(padding_y) = parse_kmark_mermaid_non_negative_number_value(value) {
                     bundle.params.mermaid.gantt_bar_padding_y = Some(padding_y);
                 }
             }
             "mermaid_gantt_min_bar_height" => {
-                if let Some(min_bar_height) = parse_kmark_mermaid_positive_number_value(&value) {
+                if let Some(min_bar_height) = parse_kmark_mermaid_positive_number_value(value) {
                     bundle.params.mermaid.gantt_min_bar_height = Some(min_bar_height);
                 }
             }
             "mermaid_gantt_max_bar_height" => {
-                if let Some(max_bar_height) = parse_kmark_mermaid_positive_number_value(&value) {
+                if let Some(max_bar_height) = parse_kmark_mermaid_positive_number_value(value) {
                     bundle.params.mermaid.gantt_max_bar_height = Some(max_bar_height);
                 }
             }
             "mermaid_theme" => {
-                if let Some(theme) = parse_kmark_mermaid_theme_value(&value) {
+                if let Some(theme) = parse_kmark_mermaid_theme_value(value) {
                     bundle.params.mermaid.theme = Some(theme);
                 }
             }
             "mermaid_background" => {
-                if let Some(background) = parse_kmark_mermaid_background_value(&value) {
+                if let Some(background) = parse_kmark_mermaid_background_value(value) {
                     bundle.params.mermaid.background = Some(background);
                 }
             }
             "mermaid_init_merge" => {
-                if let Some(init_merge) = parse_kmark_mermaid_init_merge_value(&value) {
+                if let Some(init_merge) = parse_kmark_mermaid_init_merge_value(value) {
                     bundle.params.mermaid.init_merge = Some(init_merge);
                 }
             }
             "color" => {
-                if let Some(color) = parse_kmark_color_value(&value) {
+                if let Some(color) = parse_kmark_color_value(value) {
                     bundle.params.text.color = Some(color);
                 }
             }
             "font_size" => {
-                if let Some(font_size) = parse_kmark_font_size_value(&value) {
+                if let Some(font_size) = parse_kmark_font_size_value(value) {
                     bundle.params.text.font_size = Some(font_size);
                 }
             }
             "font_weight" => {
-                if let Some(font_weight) = parse_kmark_font_weight_value(&value) {
+                if let Some(font_weight) = parse_kmark_font_weight_value(value) {
                     bundle.params.text.font_weight = Some(font_weight);
                 }
             }
             "font_family" => {
-                if let Some(font_family) = parse_kmark_font_family_value(&value) {
+                if let Some(font_family) = parse_kmark_font_family_value(value) {
                     bundle.params.text.font_family = Some(font_family);
                 }
             }
             "font_style" => {
-                if let Some(font_style) = parse_kmark_font_style_value(&value) {
+                if let Some(font_style) = parse_kmark_font_style_value(value) {
                     bundle.params.text.font_style = Some(font_style);
                 }
             }
             "underline" => {
-                if let Some(underline) = parse_kmark_bool_value(&value) {
+                if let Some(underline) = parse_kmark_bool_value(value) {
                     bundle.params.text.underline = Some(underline);
                 }
             }
             "strike" => {
-                if let Some(strike) = parse_kmark_bool_value(&value) {
+                if let Some(strike) = parse_kmark_bool_value(value) {
                     bundle.params.text.strike = Some(strike);
                 }
             }
             "ruby" => {
-                if let Some(ruby) = parse_kmark_ruby_value(&value) {
+                if let Some(ruby) = parse_kmark_ruby_value(value) {
                     bundle.params.text.ruby = Some(ruby);
                 }
             }
             "letter_spacing" => {
-                if let Some(letter_spacing) = parse_kmark_letter_spacing_value(&value) {
+                if let Some(letter_spacing) = parse_kmark_letter_spacing_value(value) {
                     bundle.params.text.letter_spacing = Some(letter_spacing);
                 }
             }
             "line_height" => {
-                if let Some(line_height) = parse_kmark_line_height_value(&value) {
+                if let Some(line_height) = parse_kmark_line_height_value(value) {
                     bundle.params.text.line_height = Some(line_height);
                 }
             }
             "table_cell_padding" => {
                 if let Some((cell_padding_y, cell_padding_x)) =
-                    parse_kmark_table_cell_padding_value(&value)
+                    parse_kmark_table_cell_padding_value(value)
                 {
                     bundle.params.table.cell_padding_y = Some(cell_padding_y);
                     bundle.params.table.cell_padding_x = Some(cell_padding_x);
                 }
             }
             "table_cell_padding_x" => {
-                if let Some(cell_padding_x) = parse_kmark_table_cell_padding_axis_value(&value) {
+                if let Some(cell_padding_x) = parse_kmark_table_cell_padding_axis_value(value) {
                     bundle.params.table.cell_padding_x = Some(cell_padding_x);
                 }
             }
             "table_cell_padding_y" => {
-                if let Some(cell_padding_y) = parse_kmark_table_cell_padding_axis_value(&value) {
+                if let Some(cell_padding_y) = parse_kmark_table_cell_padding_axis_value(value) {
                     bundle.params.table.cell_padding_y = Some(cell_padding_y);
                 }
             }
             "table_fit" => {
-                if let Some(fit) = parse_kmark_table_fit_value(&value) {
+                if let Some(fit) = parse_kmark_table_fit_value(value) {
                     bundle.params.table.fit = Some(fit);
                 }
             }
             "table_layout" => {
-                if let Some(layout) = parse_kmark_table_layout_value(&value) {
+                if let Some(layout) = parse_kmark_table_layout_value(value) {
                     bundle.params.table.layout = Some(layout);
                 }
             }
             "layout" => {
-                if let Some(layout) = parse_kmark_layout_value(&value) {
+                if let Some(layout) = parse_kmark_layout_value(value) {
                     bundle.params.layout.layout = Some(layout);
                 }
             }
-            "align" => {
-                if let Some(align) = parse_kmark_align_value(&value) {
+            "text_align" => {
+                if let Some(align) = parse_kmark_align_value(value) {
+                    bundle.params.layout.text_align = Some(align);
+                }
+            }
+            "block_align" => {
+                if let Some(align) = parse_kmark_align_value(value) {
+                    bundle.params.layout.block_align = Some(align);
+                }
+            }
+            "align" | "layout_align" => {
+                if let Some(align) = parse_kmark_align_value(value) {
                     bundle.params.layout.align = Some(align);
                 }
             }
-            "valign" => {
-                if let Some(valign) = parse_kmark_valign_value(&value) {
-                    bundle.params.layout.valign = Some(valign);
+            "valign" | "layout_valign" => {
+                if let Some(valign) = parse_kmark_valign_value(value) {
+                    if key == "layout_valign" {
+                        bundle.params.layout.layout_valign = Some(valign);
+                    } else {
+                        bundle.params.layout.valign = Some(valign);
+                    }
                 }
             }
             "page_valign" => {
-                if let Some(valign) = parse_kmark_page_valign_value(&value) {
+                if let Some(valign) = parse_kmark_page_valign_value(value) {
                     bundle.params.page.valign = Some(valign);
                 }
             }
             "gap" => {
-                if let Some(gap) = parse_kmark_gap_value(&value) {
+                if let Some(gap) = parse_kmark_gap_value(value) {
                     bundle.params.layout.gap = Some(gap);
                 }
             }
             "wrap" => {
-                if let Some(wrap) = parse_kmark_wrap_value(&value) {
+                if let Some(wrap) = parse_kmark_wrap_value(value) {
                     bundle.params.layout.wrap = Some(wrap);
                 }
             }
@@ -8693,7 +8819,7 @@ fn parse_kmark_opacity_value(value: &str) -> Option<String> {
 fn parse_kmark_rotate_value(value: &str) -> Option<String> {
     let trimmed = trim_kmark_quotes(value).trim();
 
-    if trimmed.parse::<f64>().is_ok() {
+    if trimmed.parse::<f64>().is_ok_and(f64::is_finite) {
         return Some(format!("rotate({trimmed}deg)"));
     }
 
@@ -8701,7 +8827,7 @@ fn parse_kmark_rotate_value(value: &str) -> Option<String> {
         if let Some(number) = trimmed.strip_suffix(unit) {
             return number
                 .parse::<f64>()
-                .is_ok()
+                .is_ok_and(f64::is_finite)
                 .then(|| format!("rotate({trimmed})"));
         }
     }
@@ -8876,13 +9002,13 @@ fn parse_colon_video_time_seconds(value: &str) -> Option<f64> {
         [minutes, seconds] => {
             let minutes = parse_non_negative_integer_time_part(minutes)?;
             let seconds = parse_non_negative_float_time_part(seconds)?;
-            Some((minutes * 60) as f64 + seconds)
+            Some(minutes as f64 * 60.0 + seconds)
         }
         [hours, minutes, seconds] => {
             let hours = parse_non_negative_integer_time_part(hours)?;
             let minutes = parse_non_negative_integer_time_part(minutes)?;
             let seconds = parse_non_negative_float_time_part(seconds)?;
-            Some((hours * 3600 + minutes * 60) as f64 + seconds)
+            Some(hours as f64 * 3600.0 + minutes as f64 * 60.0 + seconds)
         }
         _ => None,
     }
@@ -9024,8 +9150,8 @@ fn parse_kmark_line_height_value(value: &str) -> Option<String> {
         return Some(trimmed.to_owned());
     }
 
-    if trimmed.parse::<f64>().is_ok() {
-        return Some(trimmed.to_owned());
+    if let Ok(number) = trimmed.parse::<f64>() {
+        return (number.is_finite() && number >= 0.0).then(|| trimmed.to_owned());
     }
 
     parse_css_length_value(trimmed, false)
@@ -9072,6 +9198,9 @@ fn parse_kmark_table_layout_value(value: &str) -> Option<KmarkTableLayout> {
 fn parse_css_length_value(value: &str, allow_auto: bool) -> Option<String> {
     let trimmed = trim_kmark_quotes(value).trim();
 
+    if trimmed.is_empty() {
+        return None;
+    }
     if allow_auto && trimmed.eq_ignore_ascii_case("auto") {
         return Some("auto".to_owned());
     }
@@ -9207,7 +9336,7 @@ fn parse_css_physical_length_value(value: &str) -> Option<String> {
     let unit = &trimmed[numeric_end..];
     let numeric_value = number.parse::<f64>().ok()?;
 
-    if numeric_value < 0.0 {
+    if !numeric_value.is_finite() || numeric_value < 0.0 {
         return None;
     }
 
@@ -9215,7 +9344,7 @@ fn parse_css_physical_length_value(value: &str) -> Option<String> {
 }
 
 fn parse_kmark_position_value(value: &str) -> Option<String> {
-    let normalized = value.trim().replace('_', " ");
+    let normalized = trim_kmark_quotes(value).trim().replace('_', " ");
     let parts = normalized.split_whitespace().collect::<Vec<_>>();
 
     if parts.is_empty() || parts.len() > 2 {
@@ -9236,7 +9365,7 @@ fn parse_kmark_color_value(value: &str) -> Option<String> {
     let trimmed = trim_kmark_quotes(value).trim();
     let lowercase = trimmed.to_ascii_lowercase();
 
-    if lowercase.contains("javascript") || lowercase.contains("script") {
+    if trimmed.is_empty() || lowercase.contains("javascript") || lowercase.contains("script") {
         return None;
     }
 
@@ -9246,44 +9375,18 @@ fn parse_kmark_color_value(value: &str) -> Option<String> {
         .then(|| trimmed.to_owned());
     }
 
-    if let Some(function_color) = parse_safe_css_color_function(trimmed) {
-        return Some(function_color);
+    if kmark_values::valid_color_function(trimmed) {
+        return Some(trimmed.to_owned());
     }
 
     if let Some(custom_property_color) = parse_safe_css_color_custom_property(trimmed) {
         return Some(custom_property_color);
     }
 
-    trimmed
-        .chars()
-        .all(|character| character.is_ascii_alphabetic())
+    crate::kmark_param_schema::CSS_COLOR_NAMES
+        .binary_search(&lowercase.as_str())
+        .is_ok()
         .then_some(lowercase)
-}
-
-fn parse_safe_css_color_function(value: &str) -> Option<String> {
-    let open = value.find('(')?;
-    let close = value.rfind(')')?;
-
-    if close + 1 != value.len() {
-        return None;
-    }
-
-    let name = &value[..open];
-    if !matches!(name, "rgb" | "rgba") {
-        return None;
-    }
-
-    let inner = &value[open + 1..close];
-    if inner.is_empty() {
-        return None;
-    }
-
-    inner
-        .chars()
-        .all(|character| {
-            character.is_ascii_digit() || matches!(character, ' ' | '\t' | ',' | '.' | '%' | '/')
-        })
-        .then(|| value.to_owned())
 }
 
 fn parse_safe_css_color_custom_property(value: &str) -> Option<String> {
@@ -10694,12 +10797,405 @@ mod tests {
     }
 
     #[test]
+    fn multiline_kmark_hierarchy_matches_flat_and_single_line_forms() {
+        let source = "<!-- kmark // active scope\n { page(size:A4 direction:horizontal margin:15mm(top:10mm) header:true(left:\"Header\" font(size:10pt color:#666)))\n// ignored\n font(size:12pt /* weight:bold */) color:rgb(0, 1, 2)\n-->\n# Title\n<!-- k } // end -->\nbody";
+        let equivalent = "<!-- k { page_size:A4 page_direction:horizontal page_margin:15mm page_margin_top:10mm page_header:true page_header_left:\"Header\" page_header_font_size:10pt page_header_font_color:#666 font_size:12pt color:rgb(0, 1, 2) -->\n# Title\n<!-- k } -->\nbody";
+        let result = render_markdown_preview(source);
+        let flat = render_markdown_preview(equivalent);
+        assert_eq!(result.pages.len(), 2, "{}", result.html);
+        assert_eq!(result.pages[0].page_style, flat.pages[0].page_style);
+        assert_eq!(
+            result.pages[0].page_chrome_config,
+            flat.pages[0].page_chrome_config
+        );
+        assert!(result.pages[0]
+            .html
+            .contains("data-source-line-start=\"5\""));
+        assert!(result.pages[0].html.contains("font-size:12pt;"));
+        assert!(result.pages[0].html.contains("color:rgb(0, 1, 2);"));
+        assert!(!result.pages[0].html.contains("font-weight:bold;"));
+        assert!(!result.pages[1].html.contains("font-size:12pt;"));
+        assert_eq!(
+            render_markdown_preview("<!-- k font(size:12pt weight:bold) -->\nbody").html,
+            render_markdown_preview("<!-- k font_size:12pt font_weight:bold -->\nbody").html
+        );
+    }
+
+    #[test]
+    fn multiline_kmark_scope_inherits_across_pages_and_resumes_after_close() {
+        let text = "start\r\n<!-- kmark {\r\n page_size:A5\r\n color:red\r\n -->\r\nA\r\n<!-- --- -->\r\nB\r\n<!-- k\r\n } -->\r\nC";
+        let preview = render_markdown_preview(text);
+        assert_eq!(preview.pages.len(), 4, "{}", preview.html);
+        assert_eq!(preview.source_section_page_ranges, vec![0..2, 2..4]);
+        for (page, line, width) in [
+            (0, 0, "210mm"),
+            (1, 5, "148mm"),
+            (2, 7, "148mm"),
+            (3, 10, "210mm"),
+        ] {
+            assert_eq!(preview.pages[page].page_style.width.value, width);
+            let html = &preview.pages[page].html;
+            assert_eq!(
+                html.contains("color:red;"),
+                page == 1 || page == 2,
+                "{html}"
+            );
+            assert!(
+                html.contains(&format!("data-source-line-start=\"{line}\"")),
+                "{html}"
+            );
+        }
+    }
+
+    #[test]
+    fn multiline_kmark_toc_and_adjacent_markers_share_source_spans() {
+        let text = "<!-- k\ntoc:true\ntoc_links:false\n-->\n<!-- k toc_links:true -->\n\n<!-- k heading_number:true\n-->\n# Label";
+        let html = render_markdown_preview(text).html;
+        assert!(
+            html.contains(
+                "<nav class=\"kmark-toc\" data-source-line-start=\"0\" data-source-line-end=\"4\""
+            ),
+            "{html}"
+        );
+        assert!(html.contains("href=\"#label\""));
+        assert!(html.contains("data-kmark-toc-source-line=\"8\""));
+        assert_eq!(html.matches("class=\"kmark-heading-number\"").count(), 2);
+    }
+
+    #[test]
+    fn multiline_kmark_grouped_model_conversion_matches_asset_resolution() {
+        let refs = std::cell::RefCell::new(Vec::new());
+        let source = "<!-- kmark define:small\n3d(convert(scale:0.5 up:y))\n-->\n# Intro\n<!-- --- -->\n<!-- k use:small\n3d(convert:force)\n-->\n![](a.obj)\n\n<!-- k\n3d(convert:never)\n-->\n![](b.obj)";
+        let preview =
+            super::render_markdown_preview_with_model_resolver(source, None, |_, reference| {
+                refs.borrow_mut().push(reference.clone());
+                Some(KmarkModelAssetResolution {
+                    display_destination_url: Some("a.glb".into()),
+                    error: None,
+                })
+            });
+        let refs = refs.into_inner();
+        assert_eq!(refs.len(), 1, "{refs:?}");
+        assert!(refs[0].force);
+        assert_eq!(refs[0].destination, "a.obj");
+        assert_eq!(refs[0].options.scale, 0.5);
+        assert_eq!(refs[0].options.up, super::KmarkModelUpAxis::Y);
+        assert!(preview.pages[1]
+            .html
+            .contains("data-kmark-model-display-src=\"a.glb\""));
+    }
+
+    #[test]
+    fn multiline_kmark_preset_and_model_view_apply_to_one_target() {
+        let text = "<!-- k define:view\n width:90mm\n 3d_fov:42\n-->\nA\n<!-- --- -->\n<!-- k\n use:view -->\n![](a.glb)\n![](b.glb)";
+        let html = render_markdown_preview(text).html;
+        assert_eq!(html.matches("width:90mm").count(), 1, "{html}");
+        assert_eq!(html.matches("fov=\"42\"").count(), 1, "{html}");
+        assert!(html.contains("data-source-line-start=\"8\""));
+    }
+
+    #[test]
+    fn multiline_kmark_requires_keyword_on_first_line_and_a_terminator() {
+        for text in [
+            "<!--\nkmark color:red\n-->\n# Title",
+            "<!-- note\nk color:red\n-->\n# Title",
+            "<!-- kmark color:red\n# Title",
+            "<!-- kmark color:red\n<!-- k color:blue -->\n# Title",
+        ] {
+            let html = render_markdown_preview(text).html;
+            assert!(
+                html.contains(">Title</h1>") && !html.contains("color:red;"),
+                "{text} rendered {html}"
+            );
+            assert_eq!(html.contains("color:blue;"), text.contains("color:blue"));
+        }
+    }
+
+    #[test]
+    fn multiline_kmark_only_executes_at_standalone_comment_boundary() {
+        for text in [
+            "$x<!-- k { color:red -->y<!-- } -->$\n\nbody",
+            "$$\n<!-- k\n page_size:A5\n color:red\n-->\n$$\n\nbody",
+            "A <!-- k\n page_size:A5\n color:red\n-->\n\nbody",
+            "<!-- k\n page_size:A5\n color:red\n--> suffix\n\nbody",
+            "    <!-- k\n    page_size:A5\n    color:red\n    -->\n\nbody",
+        ] {
+            let preview = render_markdown_preview(text);
+            assert_eq!(preview.pages.len(), 1, "{text}");
+            assert_eq!(preview.pages[0].page_style.width.value, "210mm", "{text}");
+            assert!(
+                !preview.html.contains("color:red;"),
+                "{text}: {}",
+                preview.html
+            );
+            assert!(
+                preview.html.contains(">body</p>"),
+                "{text}: {}",
+                preview.html
+            );
+        }
+    }
+
+    #[test]
+    fn multiline_kmark_does_not_run_in_code_or_between_blank_lines() {
+        let text = "~~~md\n<!-- kmark\n page_size:A5\n color:blue\n-->\n~~~\n<!-- k\n color:red\n-->\n\ntext";
+        let preview = render_markdown_preview(text);
+        assert_eq!(preview.pages.len(), 1);
+        assert_eq!(preview.pages[0].page_style.width.value, "210mm");
+        assert!(preview.html.contains("&lt;!-- kmark"));
+        assert!(!preview.html.contains("color:red;"));
+    }
+
+    #[test]
+    fn multiline_kmark_cache_index_agrees_with_literal_and_incomplete_markers() {
+        for source in [
+            "$$\n<!-- --- -->\n$$\n\nA\n<!-- --- -->\nB",
+            "<!-- kmark {\n/* literal\n~~~\n*/\ncolor:red\n-->\nA\n<!-- --- -->\nB",
+            "<!-- kmark\n# Title\n<!-- --- -->\nB",
+        ] {
+            let document = EditorDocument::from_external_text(source, 1, false);
+            let (cache, preview) =
+                PreviewRenderCache::new(&document, None, &std::collections::HashMap::new());
+            assert_eq!(preview.source_section_page_ranges.len(), 2, "{source}");
+            assert_eq!(cache.sections.len(), 2, "{source}");
+            assert_eq!(index_explicit_source_sections(&document), cache.sections);
+            assert_eq!(
+                cache.sections[1].canonical_text(&document).as_deref(),
+                Some("B")
+            );
+        }
+    }
+
+    #[test]
+    fn multiline_kmark_middle_line_change_invalidates_cached_inheritance() {
+        let source = "<!-- kmark {\n color:red\n-->\nfirst\n<!-- --- -->\nsecond\n<!-- } -->";
+        let mut document = EditorDocument::from_external_text(source, 1, false);
+        let assets = std::collections::HashMap::new();
+        let (mut cache, _) = PreviewRenderCache::new(&document, None, &assets);
+        let start = source.find("red").unwrap() as u64;
+        let mutation = EditorMutationBatch {
+            client_id: "multiline-kmark".to_owned(),
+            batch_id: 1,
+            expected_revision: 1,
+            transactions: vec![EditorTransaction {
+                before_length_utf16: source.len() as u64,
+                changes: vec![EditorTextChange {
+                    from_utf16: start,
+                    to_utf16: start + 3,
+                    insert: "blue".to_owned(),
+                }],
+            }],
+        };
+        let impact = document.single_change_impact(&mutation);
+        document.apply_mutation_batch(&mutation).unwrap();
+        let PreviewRenderChange::Full { preview, .. } =
+            cache.update(&document, impact.as_ref(), None, &assets)
+        else {
+            panic!("a changed scope must refresh subsequent pages");
+        };
+        assert!(preview.pages[1].html.contains("color:blue;"));
+        assert_eq!(preview, render_markdown_preview(&document.canonical_text()));
+    }
+
+    #[test]
+    fn consistency_table_cell_alignment_respects_explicit_overrides() {
+        let html = render_markdown_preview(
+            "<!-- k text_align:left block_align:right valign:center -->\n| A |\n| -: |\n| B |",
+        )
+        .html;
+        for rule in [
+            "margin-left:auto",
+            "text-align:left",
+            "vertical-align: middle",
+        ] {
+            assert!(html.contains(rule), "{html}");
+        }
+        assert!(!html.contains("text-align: right"));
+    }
+
+    #[test]
+    fn consistency_toc_targets_stay_separate_and_keep_their_own_format() {
+        let html = render_markdown_preview("<!-- k toc:true toc_ordered:true underline:true -->\n\n<!-- k toc:true toc_ordered:true toc_links:false text_background:yellow -->\n# One\n## Nested\n# Two").html;
+        assert_eq!(html.matches("<nav class=\"kmark-toc").count(), 2, "{html}");
+        assert_eq!(html.matches("data-kmark-toc-order=\"1\"").count(), 4);
+        assert_eq!(html.matches("data-kmark-toc-order=\"2\"").count(), 2);
+        assert_eq!(html.matches("background-color:yellow").count(), 4);
+        assert_eq!(html.matches("text-decoration:underline").count(), 4);
+    }
+
+    #[test]
+    fn consistency_single_callout_decorations_end_with_the_callout() {
+        let html =
+            render_markdown_preview("<!-- k underline:true -->\n> [!NOTE] test\n> body\n\nplain")
+                .html;
+        assert_eq!(
+            html.matches("text-decoration:underline").count(),
+            2,
+            "{html}"
+        );
+        assert!(html.contains(">plain</p>"));
+    }
+
+    #[test]
+    fn consistency_quoted_aliases_match_canonical_rendering() {
+        let original = render_markdown_preview("<!-- k page_size:\"16:9\" orientation:\"landscape\" -->\n<!-- k { layout:\"row\" align:right valign:top -->\n<!-- k w:\"60mm\" h:80 bg:blue -->\n![](a.png)\n<!-- } -->");
+        let canonical = render_markdown_preview("<!-- k page_size:16:9 page_direction:horizontal -->\n<!-- k { layout:row layout_align:right layout_valign:top -->\n<!-- k width:60mm height:80 block_background:blue -->\n![](a.png)\n<!-- } -->");
+        assert_eq!(original.pages, canonical.pages);
+        assert!(original
+            .html
+            .contains("justify-content:flex-end;align-items:flex-start"));
+        assert_eq!(original.html.matches("display:flex").count(), 1);
+    }
+
+    #[test]
+    fn large_video_timestamps_are_not_wrapped_in_integer_arithmetic() {
+        for time in ["18446744073709551615:00", "18446744073709551615:59:00"] {
+            assert!(
+                super::parse_colon_video_time_seconds(time).is_some_and(|v| v > u64::MAX as f64)
+            );
+        }
+    }
+
+    #[test]
+    fn consistency_table_fit_independent_of_css() {
+        let rendered = render_markdown_preview("<!-- k { table_fit:shrink -->\n<!-- k table_fit:off -->\n| A |\n| - |\n| B |\n\n| C |\n| - |\n| D |\n<!-- } -->");
+        assert!(rendered
+            .html
+            .starts_with("<table data-kmark-table-fit=\"off\">"));
+        assert_eq!(
+            rendered
+                .html
+                .matches("data-kmark-table-fit=\"shrink\"")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn consistency_scope_closing_on_continuation_page_does_not_split_or_lose_styles() {
+        let rendered = render_markdown_preview("<!-- k define:blue color:blue -->\n<!-- k { color:red -->\nA\n<!-- --- -->\nB\n<!-- } -->\n<!-- k use:blue -->\nC");
+        assert_eq!(rendered.pages.len(), 2);
+        let page = &rendered.pages[1].html;
+        assert!(
+            page.contains("color:red;\">B</p>") && page.contains("color:blue;\">C</p>"),
+            "{page}"
+        );
+        assert!(page.contains("data-source-line-start=\"7\""));
+    }
+
+    #[test]
+    fn consistency_fence_and_toc_begin_the_next_page_style() {
+        for target in ["~~~\nx\n~~~", "<!-- k toc:true -->", "# title"] {
+            let rendered =
+                render_markdown_preview(&format!("A\n<!-- k page_size:A5 -->\n{target}"));
+            assert_eq!(rendered.pages.len(), 2, "{target}");
+            assert_eq!(rendered.pages[1].page_style.width.value, "148mm");
+        }
+    }
+
+    #[test]
+    fn consistency_nested_page_settings_and_orphan_close() {
+        let rendered = render_markdown_preview("<!-- k page_width:100mm page_height:140mm page_number:top-left -->\nA\n<!-- k { page_size:A5 page_number:show -->\nB\n<!-- } -->\n<!-- } -->\nC");
+        assert_eq!(rendered.pages.len(), 3);
+        assert_eq!(rendered.pages[1].page_style.width.value, "148mm");
+        assert_eq!(
+            rendered.pages[1].page_number_config.position,
+            super::PageNumberPosition::TopLeft
+        );
+        assert_eq!(rendered.pages[2].page_style.width.value, "100mm");
+    }
+
+    #[test]
+    fn consistency_code_samples_are_literals() {
+        for text in [
+            r"\<!-- k { color:red -->x\<!-- } -->",
+            "a \u{60}<!-- k { color:red -->x<!-- } -->\u{60} b",
+            "    <!-- k { color:red -->x<!-- } -->",
+            "    <!-- k page_size:A5 -->\n    abc",
+        ] {
+            let rendered = render_markdown_preview(text);
+            assert!(rendered.html.contains("&lt;!-- k "), "{}", rendered.html);
+            assert!(!rendered.html.contains("kmark-inline"));
+            assert_eq!(rendered.pages[0].page_style.width.value, "210mm");
+        }
+    }
+
+    #[test]
+    fn consistency_toc_merges_comments_and_heading_number_applies_once() {
+        let rendered = render_markdown_preview("<!-- k toc:true toc_links:false -->\n<!-- k toc_links:true -->\n\n<!-- k heading_number:true -->\n# A\n# B");
+        assert!(rendered.html.contains("data-kmark-toc-source-line=\"4\""));
+        assert!(rendered.html.contains("href=\"#a\""));
+        assert!(rendered.html.contains("href=\"#b\""));
+        assert_eq!(
+            rendered
+                .html
+                .matches("class=\"kmark-heading-number\"")
+                .count(),
+            2,
+            "{}",
+            rendered.html
+        );
+    }
+
+    #[test]
+    fn consistency_neutral_run_overrides_outer_decoration() {
+        let html = render_markdown_preview(
+            "<!-- k underline:true -->\na<!-- k { underline:false -->b<!-- } -->c",
+        )
+        .html;
+        assert_eq!(
+            html.matches("text-decoration:underline").count(),
+            2,
+            "{html}"
+        );
+        assert!(!html.contains("display:table"));
+        let html = render_markdown_preview("~~abc<!-- k { strike:false -->x<!-- } -->def~~").html;
+        assert_eq!(
+            html.matches("text-decoration:line-through").count(),
+            2,
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn consistency_text_overrides_preserve_markdown_structure() {
+        let html =
+            render_markdown_preview("<!-- k font_weight:normal font_style:normal -->\n**a** *b*")
+                .html;
+        assert!(html.contains("<strong style=\"font-weight:inherit\">a</strong>"));
+        assert!(html.contains("<em style=\"font-style:inherit\">b</em>"));
+        let html = render_markdown_preview("**a<!-- k { font_weight:normal -->b<!-- } -->c**").html;
+        assert!(html.contains("<strong>a<span class=\"kmark-inline\" style=\"font-weight:normal;\">b</span>c</strong>"), "{html}");
+        let html = render_markdown_preview("<!-- k { color:red -->\nabc\n\nxyz").html;
+        assert_eq!(html.matches("color:red;").count(), 2);
+    }
+
+    #[test]
+    fn consistency_canonical_names_and_independent_alignments() {
+        let html = render_markdown_preview("<!-- k block_align:right text_align:left width:60mm block_background:blue text_background:yellow -->\nA").html;
+        for expected in [
+            "width:60mm",
+            "background:blue",
+            "background-color:yellow",
+            "margin-left:auto",
+            "text-align:left",
+        ] {
+            assert!(html.contains(expected), "{html}");
+        }
+        assert_eq!(
+            render_markdown_preview("<!-- k orientation:landscape -->\nx").pages[0]
+                .page_style
+                .width
+                .value,
+            "297mm"
+        );
+    }
+
+    #[test]
     fn kmark_comment_apply_and_hide() {
         let rendered_preview = render_markdown_preview("<!-- kmark align:right -->\ntext");
 
-        assert!(rendered_preview
-            .html
-            .contains("style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;margin-left:auto;text-align:right\""));
+        assert!(rendered_preview.html.contains("style=\"text-align:right\""));
         assert!(rendered_preview.html.contains(">text</p>"));
         assert!(!rendered_preview.html.contains("<!-- kmark"));
     }
@@ -10794,8 +11290,7 @@ mod tests {
         );
         let toc_html = extract_toc_html(&rendered_preview.html);
 
-        assert!(toc_html
-            .contains("style=\"width:80%;margin-left:auto;margin-right:auto;text-align:center\""));
+        assert!(toc_html.contains("style=\"width:80%;text-align:center\""));
         assert!(rendered_preview.html.contains(
             "<h1 data-source-line-start=\"1\" data-source-line-end=\"1\" id=\"title\">Title</h1>"
         ));
@@ -10983,12 +11478,12 @@ mod tests {
             rendered_preview.pages[0].text_style.font_size.as_str(),
             "10.5pt"
         );
-        assert!(rendered_preview.html.contains(
-            "style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;color:#c00000;font-size:14pt;font-weight:bold;\""
-        ));
-        assert!(rendered_preview.html.contains(
-            "style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;margin-left:auto;margin-right:auto;color:#0b3d91;font-size:18pt;text-align:center\""
-        ));
+        assert!(rendered_preview
+            .html
+            .contains("style=\"color:#c00000;font-size:14pt;font-weight:bold;\""));
+        assert!(rendered_preview
+            .html
+            .contains("style=\"color:#0b3d91;font-size:18pt;text-align:center\""));
     }
 
     #[test]
@@ -11440,9 +11935,9 @@ mod tests {
     }
 
     #[test]
-    fn ignores_page_chrome_keys_inside_multiline_html_comments() {
+    fn ignores_page_chrome_keys_inside_ordinary_multiline_html_comments() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark page_header_center:\"Hidden\"\n\
+            "<!-- note kmark page_header_center:\"Hidden\"\n\
              -->\n\
              # Body",
         );
@@ -11546,9 +12041,9 @@ mod tests {
     }
 
     #[test]
-    fn ignores_kmark_keys_inside_multiline_html_comments() {
+    fn ignores_kmark_names_after_first_physical_comment_line() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark {\n\
+            "<!--\nkmark {\n\
              page_number:show\n\
              page_number_font_size:18pt\n\
              } -->\n\
@@ -12267,7 +12762,7 @@ mod tests {
         );
 
         assert!(rendered_preview.html.contains(
-            "<div class=\"kmark-callout kmark-callout--important\" data-callout-type=\"important\" data-source-line-start=\"1\" data-source-line-end=\"2\" style=\"width:80%;margin-left:auto;margin-right:auto;text-align:center\">"
+            "<div class=\"kmark-callout kmark-callout--important\" data-callout-type=\"important\" data-source-line-start=\"1\" data-source-line-end=\"2\" style=\"width:80%;text-align:center\">"
         ));
         assert!(rendered_preview
             .html
@@ -12408,7 +12903,7 @@ mod tests {
         );
 
         assert!(rendered_preview.html.contains(
-            "<p data-source-line-start=\"1\" data-source-line-end=\"1\" class=\"kmark-page-valign kmark-page-valign--bottom\" data-page-valign=\"bottom\" style=\"width:80%;margin-left:auto;text-align:right\">作成者: 山口</p>"
+            "<p data-source-line-start=\"1\" data-source-line-end=\"1\" class=\"kmark-page-valign kmark-page-valign--bottom\" data-page-valign=\"bottom\" style=\"width:80%;text-align:right\">作成者: 山口</p>"
         ));
     }
 
@@ -12739,7 +13234,7 @@ mod tests {
             .contains("data-kmark-model-convert-scale=\"0.01\""));
         assert!(rendered_preview
             .html
-            .contains("style=\"width:600px;height:360px;\""));
+            .contains("style=\"width:600px;height:360px;flex:none;\""));
     }
 
     #[test]
@@ -12825,9 +13320,14 @@ mod tests {
         assert!(!rendered_preview
             .html
             .contains("style=\"display:contents;display:flex"));
-        assert!(rendered_preview
-            .html
-            .contains("style=\"display:flex;flex-direction:row;display:contents;\""));
+        assert_eq!(
+            count_occurrences(&rendered_preview.html, "display:flex;flex-direction:row;"),
+            1
+        );
+        assert_eq!(
+            count_occurrences(&rendered_preview.html, "display:contents"),
+            3
+        );
     }
 
     #[test]
@@ -12967,9 +13467,9 @@ mod tests {
 
         assert!(rendered_preview
             .html
-            .contains("<h1 data-source-line-start=\"1\" data-source-line-end=\"1\" id=\"赤い見出し\" style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;color:red;\">赤い見出し</h1>"));
+            .contains("<h1 data-source-line-start=\"1\" data-source-line-end=\"1\" id=\"赤い見出し\" style=\"color:red;\">赤い見出し</h1>"));
         assert!(rendered_preview.html.contains(
-            "<p data-source-line-start=\"3\" data-source-line-end=\"3\" style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;color:red;\">赤い本文</p>"
+            "<p data-source-line-start=\"3\" data-source-line-end=\"3\" style=\"color:red;\">赤い本文</p>"
         ));
         assert!(!rendered_preview.html.contains("<!-- k"));
         assert!(!rendered_preview.html.contains("<!-- }"));
@@ -12983,7 +13483,7 @@ mod tests {
 
         assert_eq!(
             rendered_preview.html,
-            "<p data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;color:#c00;font-size:14pt;font-weight:700;\">重要</p>"
+            "<p data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"color:#c00;font-size:14pt;font-weight:700;\">重要</p>"
         );
     }
 
@@ -13024,7 +13524,7 @@ mod tests {
             render_markdown_preview("<!-- kmark color:red align:right -->\n# 見出し\n\n本文");
 
         assert!(rendered_preview.html.contains(
-            "<h1 data-source-line-start=\"1\" data-source-line-end=\"1\" id=\"見出し\" style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;margin-left:auto;color:red;text-align:right\">見出し</h1>"
+            "<h1 data-source-line-start=\"1\" data-source-line-end=\"1\" id=\"見出し\" style=\"color:red;text-align:right\">見出し</h1>"
         ));
         assert!(rendered_preview
             .html
@@ -13034,16 +13534,14 @@ mod tests {
     #[test]
     fn applies_block_decoration_to_list_table_blockquote_and_code_roots() {
         let list = render_markdown_preview("<!-- kmark color:red -->\n- A\n- B");
-        assert!(list
-            .html
-            .contains("<ul style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;color:red;\">"));
+        assert!(list.html.contains("<ul style=\"color:red;\">"));
 
         let table = render_markdown_preview("<!-- kmark color:red -->\n| A |\n| - |\n| B |");
         assert!(table.html.contains("<table style=\"color:red;\">"));
 
         let blockquote = render_markdown_preview("<!-- kmark color:red -->\n> 引用");
         assert!(blockquote.html.contains(
-            "<blockquote data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;color:red;\">"
+            "<blockquote data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"color:red;\">"
         ));
 
         let code =
@@ -13062,9 +13560,9 @@ mod tests {
              |  |  | 2 | MOSFETリレー 1 OUT |",
         );
 
-        assert!(rendered_preview
-            .html
-            .contains("<table style=\"color:#333;font-size:12pt;\">"));
+        assert!(rendered_preview.html.contains(
+            "<table style=\"margin-left:auto;margin-right:auto;color:#333;font-size:12pt;\">"
+        ));
         assert!(!rendered_preview.html.contains("width:fit-content"));
         assert!(!rendered_preview.html.contains("text-align:center\"><thead"));
     }
@@ -13104,7 +13602,7 @@ mod tests {
 
         assert_eq!(
             rendered_preview.html,
-            "<p data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"width:40mm;margin-left:auto;margin-right:auto;color:red;text-align:center\">明示幅</p>"
+            "<p data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"width:40mm;color:red;text-align:center\">明示幅</p>"
         );
     }
 
@@ -13364,7 +13862,7 @@ mod tests {
 
         assert_eq!(
             rendered_preview.html,
-            "<p data-source-line-start=\"1\" data-source-line-end=\"4\" style=\"display:table;width:fit-content;max-width:100%;box-sizing:border-box;margin-left:auto;text-align:right\">text1<br />\ntext2<br />\ntext3<br />\ntext4</p><p data-source-line-start=\"6\" data-source-line-end=\"6\">text5</p>"
+            "<p data-source-line-start=\"1\" data-source-line-end=\"4\" style=\"text-align:right\">text1<br />\ntext2<br />\ntext3<br />\ntext4</p><p data-source-line-start=\"6\" data-source-line-end=\"6\">text5</p>"
         );
     }
 
@@ -13390,14 +13888,14 @@ mod tests {
     }
 
     #[test]
-    fn keeps_kmark_presets_lower_priority_than_scope_direct_params() {
+    fn nearer_preset_overrides_outer_scope_direct_params() {
         let rendered_preview = render_markdown_preview(
             "<!-- kmark define:thumb w:200 h:100 -->\n\n<!-- kmark { w:300 -->\n\n<!-- kmark { use:thumb -->\n![](image.png)\n<!-- kmark } -->\n\n<!-- kmark } -->",
         );
 
         assert_eq!(
             rendered_preview.html,
-            "<div class=\"kmark-scope\" style=\"display:flex;flex-direction:column;\"><div class=\"kmark-scope\" style=\"display:flex;flex-direction:column;\"><p data-source-line-start=\"5\" data-source-line-end=\"5\" style=\"display:contents\"><img src=\"image.png\" alt=\"\" data-source-line-start=\"5\" data-source-line-end=\"5\" style=\"width:300px;height:100px;\" /></p></div></div>"
+            "<div class=\"kmark-scope\" style=\"display:flex;flex-direction:column;\"><div class=\"kmark-scope\" style=\"display:flex;flex-direction:column;\"><p data-source-line-start=\"5\" data-source-line-end=\"5\" style=\"display:contents\"><img src=\"image.png\" alt=\"\" data-source-line-start=\"5\" data-source-line-end=\"5\" style=\"width:200px;height:100px;\" /></p></div></div>"
         );
     }
 

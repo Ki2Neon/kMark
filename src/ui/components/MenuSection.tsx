@@ -1,3 +1,5 @@
+import { LANGUAGES, setUiLanguage, t, useUiLanguage, type UiLanguage } from "../../i18n";
+import { useShortcuts } from "../shortcuts";
 import { memo, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { type LayoutMode } from "../../domain/editor";
 import {
@@ -39,6 +41,9 @@ import {
 } from "../../application/externalApi/externalApiPorts";
 
 type MenuSectionProps = {
+  readonly requestedPanel?: MenuPanel;
+  readonly onHelp?: () => void;
+  readonly onShortcuts?: () => void;
   readonly externalApiAvailable: boolean;
   readonly externalApiError: string | null;
   readonly externalApiIsSaving: boolean;
@@ -126,6 +131,9 @@ function clampInteger(value: number, minimum: number, maximum: number): number {
 }
 
 function MenuSectionComponent({
+  requestedPanel = "root",
+  onHelp,
+  onShortcuts,
   appFontId,
   appThemeId,
   canControlWindowsStartupTrayResident,
@@ -183,7 +191,11 @@ function MenuSectionComponent({
   onSubWindowPageTransitionFadeMsChange,
   onWindowsStartupTrayResidentChange,
 }: MenuSectionProps) {
-  const [menuPanel, setMenuPanel] = useState<MenuPanel>("root");
+  const language = useUiLanguage();
+  const { label } = useShortcuts();
+  const [menuPanel, setMenuPanel] = useState<MenuPanel>(requestedPanel);
+  useEffect(() => { setMenuPanel(requestedPanel); }, [requestedPanel]);
+  const hint = (id: string) => label(id) ? <kbd aria-hidden="true">{label(id)}</kbd> : null;
   const [menuSearchText, setMenuSearchText] = useState("");
   const [appFontDraft, setAppFontDraft] = useState(appFontId);
   const [editFontDraft, setEditFontDraft] = useState(editFontId);
@@ -203,7 +215,7 @@ function MenuSectionComponent({
       return true;
     }
 
-    return values.some((value) => normalizeMenuSearchValue(value).includes(normalizedMenuSearchText));
+    return values.some(value => [value, t(value)].some(key => normalizeMenuSearchValue(key).includes(normalizedMenuSearchText)));
   };
 
   const fileGroupVisible = matchesMenuSearch(
@@ -305,7 +317,9 @@ function MenuSectionComponent({
     layoutModeGroupVisible ||
     multiCursorGroupVisible;
     // Keep the empty state aware of the external API group.
-  const hasAnyVisibleMenuItems = hasVisibleMenuItems || externalApiGroupVisible;
+  const languageVisible = matchesMenuSearch("言語", "language", ...Object.values(LANGUAGES));
+  const helpVisible = matchesMenuSearch("説明書", "ヘルプ", "help", "ショートカット", "キーボードショートカット", "shortcuts");
+  const hasAnyVisibleMenuItems = hasVisibleMenuItems || externalApiGroupVisible || languageVisible || helpVisible;
 
   useEffect(() => {
     if (focusedFontField !== "app") {
@@ -725,21 +739,21 @@ function MenuSectionComponent({
 
   if (menuPanel === "recent-files") {
     return (
-      <section className="section section--menu menu-section" aria-label="最近開いたファイル">
+      <section className="section section--menu menu-section" aria-label={t("最近開いたファイル")}>
         <div className="menu-section__stack-header">
           <button type="button" className="menu-section__back-button" onClick={handleRootPanelReturn}>
             <MenuIcon name="arrow-left" />
-            <span>戻る</span>
+            <span>{t("戻る")}</span>
           </button>
           <div className="menu-section__stack-title-block">
-            <h2 className="menu-section__stack-title">最近開いたファイル</h2>
+            <h2 className="menu-section__stack-title">{t("最近開いたファイル")}</h2>
           </div>
         </div>
 
         {recentFiles.length === 0 ? (
-          <p className="menu-section__empty">履歴なし</p>
+          <p className="menu-section__empty">{t("履歴なし")}</p>
         ) : (
-          <ul className="menu-section__recent-list" aria-label="最近開いたファイル一覧">
+          <ul className="menu-section__recent-list" aria-label={t("最近開いたファイル一覧")}>
             {recentFiles.map((recentFile) => (
               <li key={recentFile.filePath}>
                 <button
@@ -763,54 +777,68 @@ function MenuSectionComponent({
   }
 
   return (
-    <section className="section section--menu menu-section" aria-label="メニュー">
+    <section className="section section--menu menu-section" aria-label={t("メニュー")}>
       <div className="menu-section__search" role="search">
         <input
           type="search"
           value={menuSearchText}
           onChange={handleMenuSearchInput}
           className="menu-section__search-input"
-          aria-label="メニュー項目を検索"
-          placeholder="設定を検索"
+          aria-label={t("メニュー項目を検索")}
+          placeholder={t("設定を検索")}
         />
       </div>
+
+      {languageVisible && <label className="menu-language">
+        <span>{t("言語")}</span>
+        <select aria-label={t("表示言語")} value={language}
+          onChange={event => setUiLanguage(event.currentTarget.value as UiLanguage)}>
+          {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key} lang={key}>{name}</option>)}
+        </select>
+      </label>}
+      {helpVisible && <div className="menu-section__actions menu-quick">
+        <button type="button" onClick={onHelp}><MenuIcon name="document" />
+          <span>{t("説明書")}</span>{hint("help.manual")}</button>
+        <button type="button" onClick={onShortcuts}><MenuIcon name="source" />
+          <span>{t("キーボードショートカット")}</span>{hint("help.shortcuts")}</button>
+      </div>}
 
       {fileGroupVisible ? (
         <div className="menu-section__group">
           <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">ファイル</h2>
-            <p className="menu-section__group-description">作成・保存・印刷まわり</p>
+            <h2 className="menu-section__group-title">{t("ファイル")}</h2>
+            <p className="menu-section__group-description">{t("作成・保存・印刷まわり")}</p>
           </div>
-          <div className="menu-section__actions" role="group" aria-label="ファイル操作">
+          <div className="menu-section__actions" role="group" aria-label={t("ファイル操作")}>
             <button type="button" onClick={onOpenDocument}>
               <MenuIcon name="open-file" />
-              <span>開く</span>
+              <span>{t("開く")}</span>{hint("file.open")}
             </button>
             <button type="button" onClick={onOverwriteSaveDocument}>
               <MenuIcon name="save" />
-              <span>上書き保存</span>
+              <span>{t("上書き保存")}</span>{hint("file.save")}
             </button>
             <button type="button" onClick={onSaveDocumentAs}>
               <MenuIcon name="save-as" />
-              <span>名前を付けて保存</span>
+              <span>{t("名前を付けて保存")}</span>{hint("file.saveAs")}
             </button>
             <button type="button" onClick={onNewDocument}>
               <MenuIcon name="new-file" />
-              <span>新規作成</span>
+              <span>{t("新規作成")}</span>{hint("file.new")}
             </button>
             <button type="button" onClick={onPrintDocument}>
               <MenuIcon name="print" />
-              <span>印刷</span>
+              <span>{t("印刷")}</span>{hint("file.print")}
             </button>
             {onPortableExport ? (
-              <button type="button" onClick={onPortableExport} title="ポータブルHTMLを書き出す">
+              <button type="button" onClick={onPortableExport} title={t("ポータブルHTMLを書き出す")}>
                 <MenuIcon name="source" />
-                <span>ポータブルHTMLを書き出す</span>
+                <span>{t("ポータブルHTMLを書き出す")}</span>{hint("file.exportHtml")}
               </button>
             ) : null}
             <button type="button" className="menu-section__action-spaced" onClick={handleRecentFilesOpen}>
               <MenuIcon name="history" />
-              <span>最近開いたファイル</span>
+              <span>{t("最近開いたファイル")}</span>{hint("file.recent")}
             </button>
             {savedMemosRevision !== undefined ? (
               <button
@@ -819,7 +847,7 @@ function MenuSectionComponent({
                 onClick={() => setMenuPanel("saved-memos")}
               >
                 <MenuIcon name="document" />
-                <span>保存したメモ</span>
+                <span>{t("保存したメモ")}</span>{hint("file.memos")}
               </button>
             ) : null}
             <button
@@ -828,7 +856,7 @@ function MenuSectionComponent({
               onClick={onOpenCurrentDocumentFolder}
             >
               <MenuIcon name="folder" />
-              <span>.mdのフォルダーを開く</span>
+              <span>{t(".mdのフォルダーを開く")}</span>{hint("file.folder")}
             </button>
           </div>
         </div>
@@ -837,23 +865,23 @@ function MenuSectionComponent({
       {previewGroupVisible ? (
         <div className="menu-section__group">
           <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">プレビュー</h2>
-            <p className="menu-section__group-description">表示形式と配色の設定</p>
+            <h2 className="menu-section__group-title">{t("プレビュー")}</h2>
+            <p className="menu-section__group-description">{t("表示形式と配色の設定")}</p>
           </div>
-          <div className="menu-section__actions" role="group" aria-label="プレビュー操作">
+          <div className="menu-section__actions" role="group" aria-label={t("プレビュー操作")}>
             <button type="button" onClick={onOpenSubWindow}>
               <MenuIcon name="subwindow" />
-              <span>サブウィンドウを開く</span>
+              <span>{t("サブウィンドウを開く")}</span>{hint("view.subwindow")}
             </button>
             <button type="button" onClick={onReloadPlantUml}>
               <MenuIcon name="reload" />
-              <span>PlantUMLを再生成</span>
+              <span>{t("PlantUMLを再生成")}</span>{hint("preview.regenerate")}
             </button>
           </div>
 
           {subWindowPageTransitionFadeVisible ? (
             <label className="menu-section__label">
-              <span className="menu-section__field-label">サブウィンドウ fade ms</span>
+              <span className="menu-section__field-label">{t("サブウィンドウ fade ms")}</span>
               <input
                 type="number"
                 value={subWindowPageTransitionFadeDraft}
@@ -865,7 +893,7 @@ function MenuSectionComponent({
                 onBlur={handleSubWindowPageTransitionFadeBlur}
                 onFocus={handleSubWindowPageTransitionFadeFocus}
                 onKeyDown={handleSubWindowPageTransitionFadeKeyDown}
-                aria-label="サブウィンドウのページ遷移フェード時間 ms"
+                aria-label={t("サブウィンドウのページ遷移フェード時間 ms")}
                 className="menu-section__select"
               />
             </label>
@@ -873,7 +901,7 @@ function MenuSectionComponent({
 
           {subWindowBrowserFadeVisible ? (
             <label className="menu-section__label">
-              <span className="menu-section__field-label">ブラウザ fade ms</span>
+              <span className="menu-section__field-label">{t("ブラウザ fade ms")}</span>
               <input
                 type="number"
                 value={subWindowBrowserFadeDraft}
@@ -885,7 +913,7 @@ function MenuSectionComponent({
                 onBlur={handleSubWindowBrowserFadeBlur}
                 onFocus={handleSubWindowBrowserFadeFocus}
                 onKeyDown={handleSubWindowBrowserFadeKeyDown}
-                aria-label="サブウィンドウ内ブラウザのフェード時間 ms"
+                aria-label={t("サブウィンドウ内ブラウザのフェード時間 ms")}
                 className="menu-section__select"
               />
             </label>
@@ -900,7 +928,7 @@ function MenuSectionComponent({
                   rows={3}
                   spellCheck={false}
                   placeholder="cdn.example.com"
-                  aria-label="PlantUML外部Resource許可Host"
+                  aria-label={t("PlantUML外部Resource許可Host")}
                   aria-invalid={plantumlHttpsHostsError !== null}
                   onChange={handlePlantUmlHttpsHostsInput}
                   onBlur={() => {
@@ -919,23 +947,21 @@ function MenuSectionComponent({
           {previewVisibilityVisible ? (
             <label className="menu-section__mode-switch">
               <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">表示</span>
+                <span className="menu-section__field-label">{t("表示")}</span>
               </span>
               <span className="menu-section__mode-switch-values">
                 <span className={!isPreviewVisible ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                  非表示
-                </span>
+                  {t("非表示")}</span>
                 <input
                   type="checkbox"
                   className="menu-section__switch-input"
                   checked={isPreviewVisible}
                   onChange={handlePreviewVisibilitySwitch}
-                  aria-label="プレビューの表示を切り替え"
+                  aria-label={t("プレビューの表示を切り替え")}
                 />
                 <span className="menu-section__switch" aria-hidden="true" />
                 <span className={isPreviewVisible ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                  表示
-                </span>
+                  {t("表示")}</span>
               </span>
             </label>
           ) : null}
@@ -943,7 +969,7 @@ function MenuSectionComponent({
           {previewDisplayModeVisible ? (
             <label className="menu-section__mode-switch">
               <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">表示形式</span>
+                <span className="menu-section__field-label">{t("表示形式")}</span>
               </span>
               <span className="menu-section__mode-switch-values">
                 <span
@@ -951,14 +977,13 @@ function MenuSectionComponent({
                     previewDisplayMode === "standard" ? "menu-section__mode-label is-active" : "menu-section__mode-label"
                   }
                 >
-                  通常
-                </span>
+                  {t("通常")}</span>
                 <input
                   type="checkbox"
                   className="menu-section__switch-input"
                   checked={previewDisplayMode === "a4"}
                   onChange={handlePreviewDisplayModeSwitch}
-                  aria-label="プレビュー表示形式を切り替え"
+                  aria-label={t("プレビュー表示形式を切り替え")}
                 />
                 <span className="menu-section__switch" aria-hidden="true" />
                 <span
@@ -966,8 +991,7 @@ function MenuSectionComponent({
                     previewDisplayMode === "a4" ? "menu-section__mode-label is-active" : "menu-section__mode-label"
                   }
                 >
-                  用紙
-                </span>
+                  {t("用紙")}</span>
               </span>
             </label>
           ) : null}
@@ -975,7 +999,7 @@ function MenuSectionComponent({
           {previewColorVisible ? (
             <label className="menu-section__mode-switch">
               <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">配色</span>
+                <span className="menu-section__field-label">{t("配色")}</span>
               </span>
               <span className="menu-section__mode-switch-values">
                 <span
@@ -983,14 +1007,13 @@ function MenuSectionComponent({
                     !previewUsesAppThemeColors ? "menu-section__mode-label is-active" : "menu-section__mode-label"
                   }
                 >
-                  固定色
-                </span>
+                  {t("固定色")}</span>
                 <input
                   type="checkbox"
                   className="menu-section__switch-input"
                   checked={previewUsesAppThemeColors}
                   onChange={handlePreviewUsesAppThemeColorsSwitch}
-                  aria-label="プレビューでアプリテーマ色を使うか切り替え"
+                  aria-label={t("プレビューでアプリテーマ色を使うか切り替え")}
                 />
                 <span className="menu-section__switch" aria-hidden="true" />
                 <span
@@ -998,8 +1021,7 @@ function MenuSectionComponent({
                     previewUsesAppThemeColors ? "menu-section__mode-label is-active" : "menu-section__mode-label"
                   }
                 >
-                  アプリテーマ色
-                </span>
+                  {t("アプリテーマ色")}</span>
               </span>
             </label>
           ) : null}
@@ -1010,28 +1032,26 @@ function MenuSectionComponent({
         <div className="menu-section__group">
           <div className="menu-section__group-header">
             <h2 className="menu-section__group-title">Edit</h2>
-            <p className="menu-section__group-description">起動時の内容と編集表示</p>
+            <p className="menu-section__group-description">{t("起動時の内容と編集表示")}</p>
           </div>
           {showLineNumbersVisible ? (
             <label className="menu-section__mode-switch">
               <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">行番号</span>
+                <span className="menu-section__field-label">{t("行番号")}</span>
               </span>
               <span className="menu-section__mode-switch-values">
                 <span className={!showLineNumbers ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                  非表示
-                </span>
+                  {t("非表示")}</span>
                 <input
                   type="checkbox"
                   className="menu-section__switch-input"
                   checked={showLineNumbers}
                   onChange={handleShowLineNumbersSwitch}
-                  aria-label="行番号の表示を切り替え"
+                  aria-label={t("行番号の表示を切り替え")}
                 />
                 <span className="menu-section__switch" aria-hidden="true" />
                 <span className={showLineNumbers ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                  表示
-                </span>
+                  {t("表示")}</span>
               </span>
             </label>
           ) : null}
@@ -1039,34 +1059,32 @@ function MenuSectionComponent({
           {lineWrappingVisible ? (
             <label className="menu-section__mode-switch">
               <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">長い行</span>
+                <span className="menu-section__field-label">{t("長い行")}</span>
               </span>
               <span className="menu-section__mode-switch-values">
                 <span
                   className={!lineWrappingEnabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}
                 >
-                  横スクロール
-                </span>
+                  {t("横スクロール")}</span>
                 <input
                   type="checkbox"
                   className="menu-section__switch-input"
                   checked={lineWrappingEnabled}
                   onChange={handleLineWrappingSwitch}
-                  aria-label="長い行の折り返しを切り替え"
+                  aria-label={t("長い行の折り返しを切り替え")}
                 />
                 <span className="menu-section__switch" aria-hidden="true" />
                 <span
                   className={lineWrappingEnabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}
                 >
-                  折り返し
-                </span>
+                  {t("折り返し")}</span>
               </span>
             </label>
           ) : null}
 
           {editFontSizeVisible ? (
             <label className="menu-section__label">
-              <span className="menu-section__field-label">エディタフォントサイズ</span>
+              <span className="menu-section__field-label">{t("エディタフォントサイズ")}</span>
               <input
                 type="text"
                 value={editFontSizeDraft}
@@ -1076,7 +1094,7 @@ function MenuSectionComponent({
                 onBlur={handleEditFontSizeBlur}
                 onFocus={handleEditFontSizeFocus}
                 onKeyDown={handleEditFontSizeKeyDown}
-                aria-label="Edit のフォントサイズ"
+                aria-label={t("Edit のフォントサイズ")}
                 className="menu-section__select"
               />
             </label>
@@ -1084,16 +1102,16 @@ function MenuSectionComponent({
 
           {startupEditModeVisible ? (
             <label className="menu-section__label">
-              <span className="menu-section__field-label">起動時の表示</span>
+              <span className="menu-section__field-label">{t("起動時の表示")}</span>
               <select
                 value={startupEditMode}
                 onChange={handleStartupEditModeSelect}
-                aria-label="起動時に Edit へ表示する内容"
+                aria-label={t("起動時に Edit へ表示する内容")}
                 className="menu-section__select"
               >
                 {STARTUP_EDIT_MODE_OPTIONS.map((startupEditModeOption) => (
                   <option key={startupEditModeOption.id} value={startupEditModeOption.id}>
-                    {startupEditModeOption.label}
+                    {t(startupEditModeOption.label)}
                   </option>
                 ))}
               </select>
@@ -1102,7 +1120,7 @@ function MenuSectionComponent({
 
           {startupDocumentModeVisible && memoSettings !== null ? (
             <label className="menu-section__label">
-              <span className="menu-section__field-label">起動時の文書</span>
+              <span className="menu-section__field-label">{t("起動時の文書")}</span>
               <select
                 value={memoSettings.startupDocumentMode}
                 onChange={(event) => {
@@ -1111,24 +1129,24 @@ function MenuSectionComponent({
                     memoSettings.onStartupDocumentModeChange(mode);
                   }
                 }}
-                aria-label="起動時の文書"
+                aria-label={t("起動時の文書")}
                 className="menu-section__select"
               >
                 <option value="untitled">untitled</option>
-                <option value="memo">メモ</option>
+                <option value="memo">{t("メモ")}</option>
               </select>
             </label>
           ) : null}
 
           {memoDirectoryVisible && memoSettings !== null ? (
             <div className="menu-section__label menu-section__label--multiline">
-              <span className="menu-section__field-label">メモ保存先</span>
+              <span className="menu-section__field-label">{t("メモ保存先")}</span>
               <div className="menu-section__field-stack">
                 <input
                   type="text"
-                  value={memoSettings.memoDirectory ?? memoSettings.defaultMemoDirectory ?? "実行ファイルと同じ階層の memo"}
+                  value={memoSettings.memoDirectory ?? memoSettings.defaultMemoDirectory ?? t("実行ファイルと同じ階層の memo")}
                   readOnly
-                  aria-label="メモ保存先"
+                  aria-label={t("メモ保存先")}
                   className="menu-section__select"
                 />
                 <div className="menu-section__actions">
@@ -1138,7 +1156,7 @@ function MenuSectionComponent({
                     onClick={memoSettings.onChooseMemoDirectory}
                   >
                     <MenuIcon name="folder" />
-                    <span>フォルダーを選択</span>
+                    <span>{t("フォルダーを選択")}</span>
                   </button>
                   <button
                     type="button"
@@ -1146,7 +1164,7 @@ function MenuSectionComponent({
                     onClick={memoSettings.onResetMemoDirectory}
                   >
                     <MenuIcon name="reset" />
-                    <span>既定に戻す</span>
+                    <span>{t("既定に戻す")}</span>
                   </button>
                 </div>
               </div>
@@ -1159,7 +1177,7 @@ function MenuSectionComponent({
           {windowsStartupTrayResidentVisible ? (
             <label className="menu-section__mode-switch">
               <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">Windows 起動時の常駐</span>
+                <span className="menu-section__field-label">{t("Windows 起動時の常駐")}</span>
               </span>
               <span className="menu-section__mode-switch-values">
                 <span
@@ -1169,14 +1187,13 @@ function MenuSectionComponent({
                       : "menu-section__mode-label"
                   }
                 >
-                  無効
-                </span>
+                  {t("無効")}</span>
                 <input
                   type="checkbox"
                   className="menu-section__switch-input"
                   checked={windowsStartupTrayResidentEnabled}
                   onChange={handleWindowsStartupTrayResidentSwitch}
-                  aria-label="Windows 起動時のタスクトレイ常駐を切り替え"
+                  aria-label={t("Windows 起動時のタスクトレイ常駐を切り替え")}
                 />
                 <span className="menu-section__switch" aria-hidden="true" />
                 <span
@@ -1186,8 +1203,7 @@ function MenuSectionComponent({
                       : "menu-section__mode-label"
                   }
                 >
-                  常駐
-                </span>
+                  {t("常駐")}</span>
               </span>
             </label>
           ) : null}
@@ -1197,12 +1213,12 @@ function MenuSectionComponent({
       {fontGroupVisible ? (
         <div className="menu-section__group">
           <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">フォント</h2>
-            <p className="menu-section__group-description">アプリ全体と Edit 本文</p>
+            <h2 className="menu-section__group-title">{t("フォント")}</h2>
+            <p className="menu-section__group-description">{t("アプリ全体と Edit 本文")}</p>
           </div>
           {systemFontSizeVisible ? (
             <label className="menu-section__label">
-              <span className="menu-section__field-label">システムフォントサイズ</span>
+              <span className="menu-section__field-label">{t("システムフォントサイズ")}</span>
               <input
                 type="text"
                 value={systemFontSizeDraft}
@@ -1212,7 +1228,7 @@ function MenuSectionComponent({
                 onBlur={handleSystemFontSizeBlur}
                 onFocus={handleSystemFontSizeFocus}
                 onKeyDown={handleSystemFontSizeKeyDown}
-                aria-label="システムフォントサイズ"
+                aria-label={t("システムフォントサイズ")}
                 className="menu-section__select"
               />
             </label>
@@ -1228,10 +1244,10 @@ function MenuSectionComponent({
                 onBlur={handleEditFontBlur}
                 onFocus={handleEditFontFocus}
                 onKeyDown={handleEditFontKeyDown}
-                aria-label="Edit フォント"
+                aria-label={t("Edit フォント")}
                 className="menu-section__select"
                 list={EDIT_FONT_DATALIST_ID}
-                placeholder='例: Iosevka Term, "Fira Code", monospace'
+                placeholder='Iosevka Term, "Fira Code", monospace'
                 spellCheck={false}
               />
               <datalist id={EDIT_FONT_DATALIST_ID}>
@@ -1244,7 +1260,7 @@ function MenuSectionComponent({
 
           {appFontVisible ? (
             <label className="menu-section__label">
-              <span className="menu-section__field-label">アプリ</span>
+              <span className="menu-section__field-label">{t("アプリ")}</span>
               <input
                 type="text"
                 value={appFontDraft}
@@ -1252,10 +1268,10 @@ function MenuSectionComponent({
                 onBlur={handleAppFontBlur}
                 onFocus={handleAppFontFocus}
                 onKeyDown={handleAppFontKeyDown}
-                aria-label="アプリフォント"
+                aria-label={t("アプリフォント")}
                 className="menu-section__select"
                 list={APP_FONT_DATALIST_ID}
-                placeholder='例: Aptos, "Segoe UI", sans-serif'
+                placeholder='Aptos, "Segoe UI", sans-serif'
                 spellCheck={false}
               />
               <datalist id={APP_FONT_DATALIST_ID}>
@@ -1271,20 +1287,20 @@ function MenuSectionComponent({
       {appThemeGroupVisible ? (
         <div className="menu-section__group">
           <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">アプリテーマ</h2>
-            <p className="menu-section__group-description">ウィンドウ全体の配色</p>
+            <h2 className="menu-section__group-title">{t("アプリテーマ")}</h2>
+            <p className="menu-section__group-description">{t("ウィンドウ全体の配色")}</p>
           </div>
           <label className="menu-section__label">
-            <span className="menu-section__field-label">配色テーマ</span>
+            <span className="menu-section__field-label">{t("配色テーマ")}</span>
             <select
               value={appThemeId}
               onChange={handleAppThemeSelect}
-              aria-label="アプリ表示テーマ"
+              aria-label={t("アプリ表示テーマ")}
               className="menu-section__select"
             >
               {APP_THEME_OPTIONS.map((themeOption) => (
                 <option key={themeOption.id} value={themeOption.id}>
-                  {themeOption.label}
+                  {t(themeOption.label)}
                 </option>
               ))}
             </select>
@@ -1295,12 +1311,12 @@ function MenuSectionComponent({
       {layoutModeGroupVisible ? (
         <div className="menu-section__group">
           <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">表示モード</h2>
-            <p className="menu-section__group-description">PC と Mobile のレイアウト切替</p>
+            <h2 className="menu-section__group-title">{t("表示モード")}</h2>
+            <p className="menu-section__group-description">{t("PC と Mobile のレイアウト切替")}</p>
           </div>
           <label className="menu-section__mode-switch">
             <span className="menu-section__mode-switch-meta">
-              <span className="menu-section__field-label">レイアウト</span>
+              <span className="menu-section__field-label">{t("レイアウト")}</span>
             </span>
             <span className="menu-section__mode-switch-values">
               <span className={layoutMode === "desktop" ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
@@ -1311,7 +1327,7 @@ function MenuSectionComponent({
                 className="menu-section__switch-input"
                 checked={layoutMode === "mobile"}
                 onChange={handleLayoutModeSwitch}
-                aria-label="PC モードとモバイルモードを切り替え"
+                aria-label={t("PC モードとモバイルモードを切り替え")}
               />
               <span className="menu-section__switch" aria-hidden="true" />
               <span className={layoutMode === "mobile" ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
@@ -1325,15 +1341,15 @@ function MenuSectionComponent({
       {multiCursorGroupVisible ? (
         <div className="menu-section__group">
           <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">マルチカーソル</h2>
-            <p className="menu-section__group-description">追加カーソルのクリック修飾キー</p>
+            <h2 className="menu-section__group-title">{t("マルチカーソル")}</h2>
+            <p className="menu-section__group-description">{t("追加カーソルのクリック修飾キー")}</p>
           </div>
           <label className="menu-section__label">
-            <span className="menu-section__field-label">追加カーソル</span>
+            <span className="menu-section__field-label">{t("追加カーソル")}</span>
             <select
               value={multiCursorModifier}
               onChange={handleMultiCursorModifierSelect}
-              aria-label="マルチカーソルのクリック修飾キー"
+              aria-label={t("マルチカーソルのクリック修飾キー")}
               className="menu-section__select"
             >
               {MULTI_CURSOR_MODIFIER_OPTIONS.map((modifierOption) => (
@@ -1349,7 +1365,7 @@ function MenuSectionComponent({
       {externalApiGroupVisible ? (
         <div className="menu-section__group">
           <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">外部API</h2>
+            <h2 className="menu-section__group-title">{t("外部API")}</h2>
             <p className="menu-section__group-description">localhost REST / MCP Adapter</p>
           </div>
           <label className="menu-section__mode-switch">
@@ -1357,17 +1373,17 @@ function MenuSectionComponent({
               <span className="menu-section__field-label">Server</span>
             </span>
             <span className="menu-section__mode-switch-values">
-              <span className={!externalApiPreferences?.enabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>停止</span>
+              <span className={!externalApiPreferences?.enabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>{t("停止")}</span>
               <input
                 type="checkbox"
                 className="menu-section__switch-input"
                 checked={externalApiPreferences?.enabled === true}
                 disabled={externalApiPreferences === null || externalApiIsSaving}
                 onChange={(event) => onExternalApiEnabledChange(event.currentTarget.checked)}
-                aria-label="外部API Serverを切り替え"
+                aria-label={t("外部API Serverを切り替え")}
               />
               <span className="menu-section__switch" aria-hidden="true" />
-              <span className={externalApiPreferences?.enabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>起動</span>
+              <span className={externalApiPreferences?.enabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>{t("起動")}</span>
             </span>
           </label>
           {externalApiStatus?.endpoint !== null && externalApiStatus?.endpoint !== undefined ? (
@@ -1381,8 +1397,8 @@ function MenuSectionComponent({
                   type="button"
                   disabled={externalApiIsSaving}
                   onClick={() => onExternalApiRemoveRoot(root.id)}
-                  aria-label={`${root.label}を公開Rootから削除`}
-                  title="Rootを削除"
+                  aria-label={t("Rootを削除") + " " + root.label}
+                  title={t("Rootを削除")}
                 >
                   ×
                 </button>
@@ -1392,14 +1408,14 @@ function MenuSectionComponent({
           <div className="menu-section__actions">
             <button type="button" disabled={externalApiIsSaving} onClick={onExternalApiAddRoot}>
               <MenuIcon name="folder" />
-              <span>公開Rootを追加</span>
+              <span>{t("公開Rootを追加")}</span>
             </button>
           </div>
           {externalApiError !== null ? <p className="menu-section__field-error" role="alert">{externalApiError}</p> : null}
         </div>
       ) : null}
 
-      {!hasAnyVisibleMenuItems ? <p className="menu-section__empty">一致する設定なし</p> : null}
+      {!hasAnyVisibleMenuItems ? <p className="menu-section__empty">{t("一致する設定なし")}</p> : null}
     </section>
   );
 }

@@ -52,7 +52,7 @@ function resolveImportPath(sourceFilePath, specifier) {
     path.join(resolvedBasePath, "index.tsx"),
   ];
 
-  return candidates.find((candidatePath) => fs.existsSync(candidatePath)) ?? null;
+  return candidates.find(candidatePath => fs.statSync(candidatePath, { throwIfNoEntry: false })?.isFile()) ?? null;
 }
 
 export function createImportGraph() {
@@ -141,6 +141,7 @@ export function getRepoRelativePath(absolutePath) {
 
 export function getLayerName(filePath) {
   const relativePath = getRepoRelativePath(filePath);
+  if (relativePath === "src/i18n.ts" || relativePath.startsWith("src/i18n/")) return "ui";
   const [, layerName = "unknown"] = relativePath.split("/");
 
   return layerName;

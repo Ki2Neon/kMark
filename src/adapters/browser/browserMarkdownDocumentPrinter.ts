@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { type MarkdownDocumentPrinter } from "../../application/editorSession/editorSessionPorts";
 import { createKmarkModelViewerScope, renderKmarkModelViewerNow } from "./browserModelRenderer";
 import { printMarkdownDocument, type PrepareA4PrintPreview } from "../../infra/printDocument";
@@ -96,7 +97,7 @@ function waitForPrintModelViewers(modelViewers: readonly HTMLElement[]): Promise
 
       if (performance.now() - startedAt >= PRINT_MODEL_RENDER_TIMEOUT_MS) {
         cleanup();
-        reject(new Error("3Dモデル印刷描画の準備に時間がかかりすぎています。"));
+        reject(new Error(t("3Dモデル印刷描画の準備に時間がかかりすぎています。")));
         return;
       }
 
@@ -130,7 +131,7 @@ async function freezePrintModelViewerCanvas(printWindow: Window, viewer: HTMLEle
   const canvas = viewer.querySelector<HTMLCanvasElement>(PRINT_MODEL_CANVAS_SELECTOR);
 
   if (canvasRoot === null || canvas === null || canvas.width <= 0 || canvas.height <= 0) {
-    throw new Error("3Dモデル印刷画像の生成に失敗しました。");
+    throw new Error(t("3Dモデル印刷画像の生成に失敗しました。"));
   }
 
   const dataUrl = await capturePrintModelCanvasDataUrl(printWindow, viewer, canvas);
@@ -171,14 +172,14 @@ async function capturePrintModelCanvasDataUrl(
           return dataUrl;
         }
       } catch {
-        throw new Error("3Dモデル印刷画像の生成に失敗しました。");
+        throw new Error(t("3Dモデル印刷画像の生成に失敗しました。"));
       }
     }
 
     await waitForAnimationFrames(1);
   } while (performance.now() - startedAt < PRINT_MODEL_CAPTURE_TIMEOUT_MS);
 
-  throw new Error("3Dモデル印刷画像が空白のままです。");
+  throw new Error(t("3Dモデル印刷画像が空白のままです。"));
 }
 
 function isCanvasVisiblyPainted(canvas: HTMLCanvasElement): boolean {
@@ -243,7 +244,7 @@ async function waitForPrintImage(image: HTMLImageElement): Promise<void> {
       return;
     }
 
-    throw new Error("3Dモデル印刷画像の生成に失敗しました。");
+    throw new Error(t("3Dモデル印刷画像の生成に失敗しました。"));
   }
 }
 

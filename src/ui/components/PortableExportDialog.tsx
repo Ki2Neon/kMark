@@ -1,4 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import type { PortableExportReview } from "../../adapters/tauri/portableExport";
+import { t, useUiLanguage } from "../../i18n";
 import type { ExportDialogState } from "../hooks/usePortableExport";
 import "./PortableExportDialog.css";
 
@@ -17,15 +19,45 @@ const KIND_LABELS: Record<string, string> = {
   attachment: "添付",
 };
 
-const decimal = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
+function AssetSource({ entry }: { entry: PortableExportReview["entries"][number] }) {
+  let { name, origin, location, issue } = entry;
+  // Only translate synthetic source labels supplied by the export resolver.
+  // File names and paths may themselves be identical to UI messages.
+  if (origin === "文書内データ" && name === "埋め込み素材") {
+    name = t("埋め込み素材");
+    origin = t("文書内データ");
+  } else if (origin === "文書内の図" && entry.kind === "diagram") {
+    origin = t("文書内の図");
+    name = name.replace(/^図(?= \d+$|$)/u, t("図"));
+  } else if (origin === "参照先不明" && issue) {
+    origin = t("参照先不明");
+  }
+  if (location && /^\d+行$/u.test(location)) {
+    location = t("{line}行").replace("{line}", location.slice(0, -1));
+  }
+  if (issue) {
+    issue = issue.startsWith("取得失敗 HTTP ")
+      ? issue.replace("取得失敗", t("取得失敗"))
+      : t(issue);
+  }
+  return (
+    <td>
+      {name}
+      <small>{[origin, location].filter(Boolean).join(" · ")}</small>
+      {issue && <span className="portable-export__issue">{issue}</span>}
+    </td>
+  );
+}
 
-function sizeLabel(bytes: number): string {
+function sizeLabel(bytes: number, decimal: Intl.NumberFormat): string {
   if (bytes < 1_000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${decimal.format(bytes / 1_000)} KB`;
   return `${decimal.format(bytes / 1_000_000)} MB`;
 }
 
 export function PortableExportDialog({ state, onCancel, onSave }: PortableExportDialogProps) {
+  const language = useUiLanguage();
+  const decimal = useMemo(() => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }), [language]);
   const dialog = useRef<HTMLDialogElement>(null);
   const saving = state.phase === "saving";
   const review = "review" in state ? state.review : null;
@@ -48,56 +80,52 @@ export function PortableExportDialog({ state, onCancel, onSave }: PortableExport
         if (!saving) onCancel();
       }}
     >
-      <h2 id="portable-export-title">ポータブルHTMLを書き出す</h2>
-      {state.phase === "preparing" ? <p role="status">図と同梱ファイルを準備中…</p> : null}
+      <h2 id="portable-export-title">{t("ポータブルHTMLを書き出す")}</h2>
+      {state.phase === "preparing" ? <p role="status">{t("図と同梱ファイルを準備中…")}</p> : null}
       {review ? (
         <>
           <div className="portable-export__sizes">
-            <span>素材合計（重複を除く） <strong>{sizeLabel(review.totalBytes)}</strong></span>
-            <span>推定HTMLサイズ <strong>{sizeLabel(review.estimatedHtmlBytes)}</strong></span>
+            <span>{t("素材合計（重複を除く）")} <strong>{sizeLabel(review.totalBytes, decimal)}</strong></span>
+            <span>{t("推定HTMLサイズ")} <strong>{sizeLabel(review.estimatedHtmlBytes, decimal)}</strong></span>
           </div>
           {review.entries.length > 0 ? (
             <div className="portable-export__inventory" tabIndex={0}>
-              <table aria-label="同梱ファイルと不足箇所">
+              <table aria-label={t("同梱ファイルと不足箇所")}>
                 <thead>
-                  <tr><th>種類</th><th>ファイル名・取得元</th><th>容量</th></tr>
+                  <tr><th>{t("種類")}</th><th>{t("ファイル名・取得元")}</th><th>{t("容量")}</th></tr>
                 </thead>
                 <tbody>
                   {review.entries.map((entry) => (
                     <tr key={entry.id}>
-                      <td>{KIND_LABELS[entry.kind] ?? entry.kind}</td>
-                      <td>
-                        {entry.name}
-                        <small>{[entry.origin, entry.location].filter(Boolean).join(" · ")}</small>
-                        {entry.issue && <span className="portable-export__issue">{entry.issue}</span>}
-                      </td>
-                      <td>{entry.size === null ? "—" : sizeLabel(entry.size)}</td>
+                      <td>{KIND_LABELS[entry.kind] ? t(KIND_LABELS[entry.kind]) : entry.kind}</td>
+                      <AssetSource entry={entry} />
+                      <td>{entry.size === null ? "—" : sizeLabel(entry.size, decimal)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <p>同梱する素材はありません。</p>}
+          ) : <p>{t("同梱する素材はありません。")}</p>}
           {review.large && (
             <p role="alert" className="portable-export__issue">
-              素材が100 MBを超えています（{decimal.format(review.totalBytes)} B）。開くときに時間がかかる場合があります。
+              {t("素材が100 MBを超えています（{bytes} B）。開くときに時間がかかる場合があります。").replace("{bytes}", decimal.format(review.totalBytes))}
             </p>
           )}
           {missing > 0 && (
             <p role="alert" className="portable-export__issue">
-              同梱できない項目が{missing}件あります。保存すると該当箇所に代替表示を入れます。
+              {t("同梱できない項目が{count}件あります。保存すると該当箇所に代替表示を入れます。").replace("{count}", String(missing))}
             </p>
           )}
         </>
       ) : null}
-      {error && <p role="alert" className="portable-export__issue">{error}</p>}
+      {error && <p role="alert" className="portable-export__issue">{t(error)}</p>}
       <div className="portable-export__actions">
         <button type="button" disabled={saving} onClick={onCancel}>
-          {state.phase === "failed" ? "閉じる" : "中止"}
+          {t(state.phase === "failed" ? "閉じる" : "中止")}
         </button>
         {review && (
           <button type="button" disabled={saving} onClick={onSave}>
-            {saving ? "保存中…" : missing > 0 ? "代替表示付きで保存" : review.large ? "続行して保存" : "保存先を選択"}
+            {t(saving ? "保存中…" : missing > 0 ? "代替表示付きで保存" : review.large ? "続行して保存" : "保存先を選択")}
           </button>
         )}
       </div>

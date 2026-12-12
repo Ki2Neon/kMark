@@ -68,6 +68,7 @@ function MarkdownInputComponent({
         <Suspense fallback={null}>
           <DesktopMarkdownInput
             appThemeId={appThemeId}
+            mobile={layoutMode === "mobile"}
             blurOnEscapeWhenSelectionEmpty={layoutMode === "mobile"}
             document={document}
             currentDocumentFilePath={currentDocumentFilePath}

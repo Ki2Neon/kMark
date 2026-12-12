@@ -110,12 +110,15 @@ test("A4 moves a width-fitted PlantUML diagram when the current page has no room
     `<p style="height:${height}px;margin:0">before</p>${diagram}`,
   );
 
-  const withRoom = paginateA4RenderedPage(withPrecedingContent(500));
-  expect(withRoom).toHaveLength(1);
-  expect(withRoom[0].html).toContain("<svg");
+  // The sheet outline is outside the printable area in both preview and print.
+  const contentHeight = parseFloat(PAGE_STYLE.height) - parseFloat(PAGE_STYLE.marginTop) - parseFloat(PAGE_STYLE.marginBottom);
+  for (const height of [500, contentHeight - 2]) {
+    const withRoom = paginateA4RenderedPage(withPrecedingContent(height));
+    expect(withRoom).toHaveLength(1);
+    expect(withRoom[0].html).toContain("<svg");
+  }
 
-  // The frame's two 1px borders leave 518px for content.
-  const fullPage = withPrecedingContent(518);
+  const fullPage = withPrecedingContent(contentHeight);
   const withoutRoom = paginateA4RenderedPage(fullPage);
   expect(withoutRoom).toHaveLength(2);
   expect(withoutRoom[0].html).toContain("before");

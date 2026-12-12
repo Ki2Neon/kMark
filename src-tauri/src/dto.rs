@@ -36,6 +36,7 @@ mod tests {
         assert!(payload.line_wrapping_enabled);
         assert_eq!(payload.startup_document_mode, "untitled");
         assert!(payload.memo_directory.is_none());
+        assert!(payload.shortcut_overrides.bindings.is_empty());
     }
 
     #[test]

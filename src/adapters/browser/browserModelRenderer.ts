@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -5,7 +6,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { type ModelViewpoint } from "../../domain/modelViewpoint";
+import type { ModelViewpoint } from "../../domain/modelViewpoint";
 
 type ModelViewerCleanup = () => void;
 type ModelEdgeOverlay = {
@@ -19,6 +20,7 @@ type ModelTurnTableInteraction = {
   dispose: () => void;
 };
 type ModelCameraSnapshot = {
+  attributeKey: string;
   fov: number | null;
   position: readonly [number, number, number];
   projection: "orthographic" | "perspective";
@@ -330,7 +332,7 @@ function persistKmarkModelViewerSnapshot(
     return;
   }
 
-  const snapshot = createModelCameraSnapshot(state);
+  const snapshot = createModelCameraSnapshot(state, viewer);
 
   if (snapshot === null) {
     return;
@@ -442,7 +444,7 @@ export function getKmarkModelViewerViewpoint(viewer: HTMLElement): ModelViewpoin
     return null;
   }
 
-  const snapshot = createModelCameraSnapshot(state);
+  const snapshot = createModelCameraSnapshot(state, viewer);
 
   if (snapshot === null) {
     return null;
@@ -457,7 +459,7 @@ export function getKmarkModelViewerViewpoint(viewer: HTMLElement): ModelViewpoin
   };
 }
 
-function createModelCameraSnapshot(state: ModelRenderState): ModelCameraSnapshot | null {
+function createModelCameraSnapshot(state: ModelRenderState, viewer: HTMLElement): ModelCameraSnapshot | null {
   const camera = state.camera;
 
   if (camera === null) {
@@ -467,6 +469,7 @@ function createModelCameraSnapshot(state: ModelRenderState): ModelCameraSnapshot
   const target = state.controls?.target ?? new THREE.Vector3(0, 0, 0);
 
   return {
+    attributeKey: getKmarkModelViewerCameraAttributeKey(viewer),
     fov: camera instanceof THREE.PerspectiveCamera ? camera.fov : null,
     position: vectorToTuple(camera.position),
     projection: camera instanceof THREE.OrthographicCamera ? "orthographic" : "perspective",
@@ -548,12 +551,12 @@ function mountKmarkModelViewer(
   const status = viewer.querySelector<HTMLElement>(".kmark-model-status");
 
   if (source.length === 0 || canvasRoot === null) {
-    showModelError(viewer, status, "3Dモデルを読み込めませんでした");
+    showModelError(viewer, status, t("3Dモデルを読み込めませんでした"));
     return () => {};
   }
 
   viewer.dataset.kmarkModelState = "loading";
-  setModelStatus(status, "3Dモデルを読み込み中");
+  setModelStatus(status, t("3Dモデルを読み込み中"));
 
   const scene = new THREE.Scene();
   let renderer: THREE.WebGLRenderer;
@@ -564,16 +567,15 @@ function mountKmarkModelViewer(
       preserveDrawingBuffer: options.preserveDrawingBuffer === true,
     });
   } catch {
-    showModelError(viewer, status, "WebGLを初期化できないため3Dモデルを表示できません");
+    showModelError(viewer, status, t("WebGLを初期化できないため3Dモデルを表示できません"));
     return () => {};
   }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   canvasRoot.replaceChildren(renderer.domElement);
 
-  const background = viewer.dataset.kmarkModelBg ?? "transparent";
-  if (background !== "transparent") {
-    scene.background = new THREE.Color(background);
-  }
+  // Keep CSS colors (including alpha and custom properties) on the canvas
+  // container. It survives the canvas-to-image replacement used for printing.
+  canvasRoot.style.backgroundColor = viewer.dataset.kmarkModelBg ?? "transparent";
 
   configureLighting(scene, viewer.dataset.kmarkModelLightPreset ?? "default");
 
@@ -619,7 +621,9 @@ function mountKmarkModelViewer(
 
     const bounds = new THREE.Box3().setFromObject(model);
     const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-    if (Number.isFinite(sphere.radius) && sphere.radius > 0) {
+    const meshConversion = ["obj", "stl"].includes(viewer.dataset.kmarkModelFormat ?? "");
+    const center = !meshConversion || getBooleanDataset(viewer.dataset.kmarkModelConvertCenter, true);
+    if (center && Number.isFinite(sphere.radius) && sphere.radius > 0) {
       model.position.sub(sphere.center);
       bounds.setFromObject(model);
     }
@@ -646,10 +650,15 @@ function mountKmarkModelViewer(
     state.outlinePass = outlinePass;
     state.controls = configureControls(viewer, renderer.domElement, state.camera);
     state.turnTableInteraction = configureModelTurnTableInteraction(viewer, state, state.controls);
-    state.keyboardMovement = configureViewerKeyboardMovement(renderer.domElement);
+    if (state.controls.enabled && state.controls.enablePan) {
+      state.keyboardMovement = configureViewerKeyboardMovement(renderer.domElement);
+    }
     resizeRenderer(viewer, renderer, state.camera, state);
     if (options.restoreCameraSnapshots !== false) {
-      restoreModelCameraSnapshot(state, modelCameraSnapshots.get(snapshotKey) ?? modelCameraSnapshots.get(identityKey));
+      const snapshot = modelCameraSnapshots.get(snapshotKey) ?? modelCameraSnapshots.get(identityKey);
+      if (snapshot?.attributeKey === getKmarkModelViewerCameraAttributeKey(viewer)) {
+        restoreModelCameraSnapshot(state, snapshot);
+      }
     }
 
     viewer.dataset.kmarkModelState = "ready";
@@ -659,7 +668,7 @@ function mountKmarkModelViewer(
 
     renderModelFrame(scene, renderer, state, viewer);
   }, undefined, () => {
-    showModelError(viewer, status, "3Dモデルを読み込めませんでした");
+    showModelError(viewer, status, t("3Dモデルを読み込めませんでした"));
   });
 
   return () => {
@@ -714,21 +723,11 @@ function drawModelFrame(
     return;
   }
 
-  if (getBooleanDataset(viewer.dataset.kmarkModelAutoRotate, false)) {
-    const speed = getNumberDataset(viewer.dataset.kmarkModelAutoRotateSpeed, 1.0);
-    if (state.controls !== null && state.controls.enabled) {
-      state.controls.autoRotate = true;
-      state.controls.autoRotateSpeed = speed;
-    } else if (state.model !== null) {
-      state.model.rotation.z += deltaSeconds * speed;
-    }
-  }
-
   applyModelTurnTable(viewer, state, deltaSeconds);
   resizeRenderer(viewer, renderer, camera, state);
   applyKeyboardMovement(state, deltaSeconds);
   updateModelEdgeOverlay(viewer, state);
-  state.controls?.update();
+  state.controls?.update(deltaSeconds);
   if (state.composer !== null) {
     state.composer.render(deltaSeconds);
   } else {
@@ -992,7 +991,7 @@ function fitCameraToModel(
   const hasExplicitDistance = hasFiniteNumberDataset(viewer.dataset.kmarkModelCameraDistance);
 
   if (camera instanceof THREE.PerspectiveCamera) {
-    camera.fov = clampModelFov(camera.fov);
+    camera.fov = clampModelFov(getNumberDataset(viewer.dataset.kmarkModelFov, 45));
 
     if (explicitPosition === null && !hasExplicitDistance) {
       const direction = camera.position.clone().sub(target);
@@ -1006,7 +1005,7 @@ function fitCameraToModel(
       lookAtModelTarget(camera, target);
     }
 
-    const radius = getBoundsRadius(bounds);
+    const radius = getBoundsRadius(bounds) + bounds.getCenter(new THREE.Vector3()).distanceTo(target);
     const distance = Math.max(camera.position.distanceTo(target), radius);
     camera.near = Math.max(0.001, distance - (radius * 4));
     camera.far = Math.max(distance + (radius * 6), 1000);
@@ -1072,7 +1071,7 @@ function fitOrthographicCamera(
   camera.top = fittedHalfHeight;
   camera.bottom = -fittedHalfHeight;
 
-  const radius = getBoundsRadius(bounds);
+  const radius = getBoundsRadius(bounds) + bounds.getCenter(new THREE.Vector3()).distanceTo(target);
   const distance = Math.max(camera.position.distanceTo(target), radius);
   camera.near = Math.max(0.001, distance - (radius * 4));
   camera.far = Math.max(distance + (radius * 6), 1000);
@@ -1117,11 +1116,15 @@ function configureControls(
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
 ): OrbitControls {
   const controls = new OrbitControls(camera, canvas);
-  const panEnabled = getBooleanDataset(viewer.dataset.kmarkModelPan, false);
+  const panEnabled = getBooleanDataset(viewer.dataset.kmarkModelPan, true);
   controls.enabled = getBooleanDataset(viewer.dataset.kmarkModelControls, true);
+  // Controls.enabled gates input. Automatic camera motion and model turntable
+  // motion are independent and both use frame time.
+  controls.autoRotate = getBooleanDataset(viewer.dataset.kmarkModelAutoRotate, false);
+  controls.autoRotateSpeed = getNumberDataset(viewer.dataset.kmarkModelAutoRotateSpeed, 1.0);
   controls.enableRotate = getBooleanDataset(viewer.dataset.kmarkModelRotate, true);
   controls.enableZoom = getBooleanDataset(viewer.dataset.kmarkModelZoom, true);
-  controls.enablePan = true;
+  controls.enablePan = panEnabled;
   controls.mouseButtons = {
     LEFT: THREE.MOUSE.ROTATE,
     MIDDLE: THREE.MOUSE.PAN,
@@ -1162,9 +1165,8 @@ function configureViewerKeyboardMovement(canvas: HTMLCanvasElement): ModelKeyboa
     pressedKeys.add(event.code);
   };
   const handleKeyUp = (event: KeyboardEvent) => {
-    if (MODEL_KEYBOARD_MOVE_KEYS.has(event.code)) {
+    if (pressedKeys.delete(event.code)) {
       event.preventDefault();
-      pressedKeys.delete(event.code);
     }
   };
   const handleBlur = () => {
@@ -1202,6 +1204,7 @@ function applyKeyboardMovement(state: ModelRenderState, deltaSeconds: number): v
     || state.camera === null
     || state.controls === null
     || !state.controls.enabled
+    || !state.controls.enablePan
     || state.keyboardMovement.pressedKeys.size === 0
   ) {
     return;
@@ -1311,7 +1314,7 @@ function showModelError(
   viewer.dataset.kmarkModelState = "failed";
   const alt = viewer.dataset.kmarkModelAlt?.trim() ?? "";
   const source = viewer.dataset.kmarkModelSource?.trim() ?? "";
-  const lines = [message, alt.length > 0 ? `説明: ${alt}` : "", source.length > 0 ? `対象: ${source}` : ""]
+  const lines = [message, alt.length > 0 ? t("説明") + ": " + alt : "", source.length > 0 ? t("対象") + ": " + source : ""]
     .filter((line) => line.length > 0);
 
   setModelStatus(status, lines.join("\n"));
@@ -1355,9 +1358,9 @@ function applyModelCameraZoom(
   viewer: HTMLElement,
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
 ): void {
-  const zoom = getNumberDataset(viewer.dataset.kmarkModelCameraZoom, camera.zoom);
+  const zoom = getNumberDataset(viewer.dataset.kmarkModelCameraZoom, 1);
 
-  camera.zoom = Number.isFinite(zoom) && zoom > 0 ? zoom : camera.zoom;
+  camera.zoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
   camera.updateProjectionMatrix();
 }
 

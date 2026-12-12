@@ -46,7 +46,7 @@ export function useExternalMarkdownRequests({
     }
 
     void loadPendingExternalDocumentEvent(false);
-  }, [enabled, loadPendingExternalDocumentEvent]);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) {
@@ -71,5 +71,5 @@ export function useExternalMarkdownRequests({
       isDisposed = true;
       unlisten?.();
     };
-  }, [enabled, loadPendingExternalDocumentEvent, subscribeToExternalDocumentRequests]);
+  }, [enabled, subscribeToExternalDocumentRequests]);
 }

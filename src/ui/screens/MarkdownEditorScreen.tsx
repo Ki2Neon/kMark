@@ -1,3 +1,5 @@
+import { planModelViewpointSave } from "../../adapters/browser/browserModelViewpointEdit";
+import { t, useUiLanguage } from "../../i18n";
 import {
   startTransition,
   useCallback,
@@ -32,7 +34,8 @@ import { useDesktopWorkspaceSplit } from "../hooks/useDesktopWorkspaceSplit";
 import { type MemoSettings } from "../hooks/useEditorPreferences";
 import { useExternalMarkdownRequests } from "../hooks/useExternalMarkdownRequests";
 import { type EditorSearchMode, type InitialEditorDocumentMode, useMarkdownEditor } from "../hooks/useMarkdownEditor";
-import { useMarkdownEditorShortcuts } from "../hooks/useMarkdownEditorShortcuts";
+import { MenuExpandedContext, useShortcutCommands, useShortcuts } from "../shortcuts";
+import { useHelpWindow } from "../hooks/useHelpWindow";
 import { usePortableExport } from "../hooks/usePortableExport";
 import { type MobileSectionId, useMobileSectionNavigation } from "../hooks/useMobileSectionNavigation";
 import { MAX_PREVIEW_ZOOM_SCALE, MIN_PREVIEW_ZOOM_SCALE, usePreviewInteraction } from "../hooks/usePreviewInteraction";
@@ -48,7 +51,6 @@ import {
   DEFAULT_SUB_WINDOW_BROWSER_FADE_MS,
   DEFAULT_SUB_WINDOW_PAGE_TRANSITION_FADE_MS,
 } from "../../application/subWindow/subWindowPorts";
-import { saveModelViewpointToMarkdown } from "../../domain/modelViewpoint";
 import { type RecentFile } from "../../domain/recentFiles";
 
 const ACCEPTED_MARKDOWN_FILES = ".md,.markdown,.mdown,.mkd,.txt,text/markdown,text/plain";
@@ -144,6 +146,7 @@ export function MarkdownEditorScreen({
   onWindowsStartupTrayResidentChange,
   previewUsesAppThemeColors,
 }: MarkdownEditorScreenProps) {
+  useUiLanguage();
   const [activeEditCursorLine, setActiveEditCursorLine] = useState<number | null>(1);
   const externalApi = useExternalApiPreferences();
   const {
@@ -181,9 +184,10 @@ export function MarkdownEditorScreen({
     defaultPreviewTextStyle,
     confirmDiscard,
     endManagedMemo,
-    getContentSnapshot,
     getPortableExportSource,
     openEditorSearch,
+    applyPreviewEdit,
+    insertHelpExample,
     handleEditorHandleChange,
     handleEditorTransaction,
     handleCancelStagedFileOperation,
@@ -202,7 +206,6 @@ export function MarkdownEditorScreen({
     handlePrintDocument,
     handleSaveDocumentAs,
     handleTakePendingExternalDocuments,
-    replaceEditorContent,
     subscribeToExternalDocumentRequests,
     handleErrorClear,
     handleErrorRaise,
@@ -218,6 +221,8 @@ export function MarkdownEditorScreen({
   });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { openSettings } = useShortcuts();
+  const [requestedPanel, setRequestedPanel] = useState<"root" | "recent-files" | "saved-memos">("root");
   const editSelectionRequestIdRef = useRef(0);
   const lastPreviewCursorFollowAtRef = useRef(0);
   const pendingPreviewCursorLineRef = useRef<number | null>(null);
@@ -245,7 +250,6 @@ export function MarkdownEditorScreen({
   const {
     closeDesktopMenu,
     closeDesktopMenuImmediately,
-    handleOverlayClick,
     isDesktopMenuMounted,
     isDesktopMenuVisible,
     toggleDesktopMenu,
@@ -291,23 +295,16 @@ export function MarkdownEditorScreen({
     const viewpoint = getKmarkModelViewerViewpoint(modelViewer);
 
     if (!Number.isFinite(sourceLineStart) || viewpoint === null) {
-      handleErrorRaise("3Dモデルの画角を保存できませんでした。");
+      handleErrorRaise(t("3Dモデルの画角を保存できませんでした。"));
       return;
     }
 
-    const saveResult = saveModelViewpointToMarkdown({
-      markdown: getContentSnapshot(),
-      modelSourceLineNumber: sourceLineStart + 1,
-      viewpoint,
-    });
-
-    if (saveResult === null) {
-      handleErrorRaise("3Dモデルの対応行を特定できませんでした。");
-      return;
+    if (!modelViewer.isConnected || !applyPreviewEdit(
+      (source) => planModelViewpointSave(source, sourceLineStart, viewpoint),
+    )) {
+      handleErrorRaise(t("3Dモデルの対象を特定できません。プレビュー更新後、1行に1モデルを指定して再試行してください。"));
     }
-
-    replaceEditorContent(saveResult.markdown);
-  }, [getContentSnapshot, handleErrorRaise, replaceEditorContent]);
+  }, [applyPreviewEdit, handleErrorRaise]);
   const {
     contextMenuRef: previewContextMenuRef,
     contextMenuState: previewContextMenuState,
@@ -565,7 +562,7 @@ export function MarkdownEditorScreen({
     }
 
     void subWindowControllerRef.current?.open().catch((error) => {
-      handleErrorRaise(error instanceof Error ? error.message : "サブウィンドウを開けませんでした。");
+      handleErrorRaise(error instanceof Error ? error.message : t("サブウィンドウを開けませんでした。"));
     });
   }, [
     closeDesktopMenu,
@@ -712,7 +709,7 @@ export function MarkdownEditorScreen({
 
   const handlePreviewExternalLinkOpen = useCallback((url: string) => {
     void openExternalLink(url).catch((error) => {
-      handleErrorRaise(error instanceof Error ? error.message : "外部リンクを開けませんでした。");
+      handleErrorRaise(error instanceof Error ? error.message : t("外部リンクを開けませんでした。"));
     });
   }, [handleErrorRaise]);
 
@@ -735,36 +732,8 @@ export function MarkdownEditorScreen({
     takePendingExternalDocuments: handleTakePendingExternalDocuments,
   });
 
-  const handleShortcutOpenDocument = useCallback(() => {
-    if (!confirmDiscard()) {
-      return;
-    }
-
-    if (layoutMode === "desktop") {
-      closeDesktopMenu();
-    }
-
-    if (canOpenDocumentWithNativePicker) {
-      void handleOpenDocumentFromPicker();
-      return;
-    }
-
-    fileInputRef.current?.click();
-  }, [canOpenDocumentWithNativePicker, closeDesktopMenu, confirmDiscard, handleOpenDocumentFromPicker, layoutMode]);
-
-  const handleShortcutNewDocument = useCallback(() => {
-    if (!confirmDiscard()) {
-      return;
-    }
-
-    if (layoutMode === "desktop") {
-      closeDesktopMenu();
-    }
-
-    handleResetDocument();
-  }, [closeDesktopMenu, confirmDiscard, handleResetDocument, layoutMode]);
-
   const handleShortcutMenuToggle = useCallback(() => {
+    setRequestedPanel("root");
     if (layoutMode === "desktop") {
       toggleDesktopMenu();
       return;
@@ -773,14 +742,22 @@ export function MarkdownEditorScreen({
     requestMobileSection("menu");
   }, [layoutMode, requestMobileSection, toggleDesktopMenu]);
 
+  const focusSidebar = useCallback((node: HTMLDivElement | null) => {
+    node?.focus({ preventScroll: true });
+  }, []);
+
   const handleShortcutDismissMenu = useCallback(() => {
     if (layoutMode === "desktop") {
+      if (!isDesktopMenuVisible) return;
       closeDesktopMenu();
+      requestAnimationFrame(() => {
+        desktopWorkspaceRef.current?.querySelector<HTMLElement>(".cm-content")?.focus({ preventScroll: true });
+      });
       return;
     }
 
     dismissMobileMenu();
-  }, [closeDesktopMenu, dismissMobileMenu, layoutMode]);
+  }, [closeDesktopMenu, desktopWorkspaceRef, dismissMobileMenu, isDesktopMenuVisible, layoutMode]);
 
   const handleShortcutSearch = useCallback((mode: EditorSearchMode) => {
     if (layoutMode === "desktop") {
@@ -791,21 +768,49 @@ export function MarkdownEditorScreen({
     openEditorSearch(mode);
   }, [closeDesktopMenu, layoutMode, openEditorSearch, requestMobileSection]);
 
-  useMarkdownEditorShortcuts({
-    enabled: isEditorReady && !confirmSaveOnExit.isOpen && exportDialog === null,
-    onDismissMenu: handleShortcutDismissMenu,
-    onFindDocument: () => handleShortcutSearch("find"),
-    onMenuToggle: handleShortcutMenuToggle,
-    onNewDocument: handleShortcutNewDocument,
-    onOpenDocument: handleShortcutOpenDocument,
-    onPrintDocument: () => {
-      closeDesktopMenu();
-      void handlePrintDocument(previewDisplayMode);
+  const help = useHelpWindow(editorDocument.key, insertHelpExample, handleErrorRaise);
+  const showHelp = () => {
+    closeDesktopMenu();
+    help("start");
+  };
+  useShortcutCommands({
+    "view.dismiss": handleShortcutDismissMenu,
+    "view.menu": isDesktopMenuVisible ? handleShortcutDismissMenu : handleShortcutMenuToggle,
+    "edit.find": () => handleShortcutSearch("find"),
+    "edit.replace": () => handleShortcutSearch("replace"),
+    "file.new": handleRequestNew,
+    "file.open": handleRequestOpen,
+    "file.print": handleRequestPrint,
+    "file.save": handleRequestOverwriteSave,
+    "file.saveAs": handleRequestSaveAs,
+    "file.folder": handleRequestOpenCurrentDocumentFolder,
+    "file.exportHtml": handleRequestPortableExport,
+    "file.recent": () => {
+      setRequestedPanel("recent-files");
+      if (layoutMode === "mobile") requestMobileSection("menu");
+      else if (!isDesktopMenuVisible) toggleDesktopMenu();
     },
-    onReplaceDocument: () => handleShortcutSearch("replace"),
-    onSaveDocument: () => {
-      void handleOverwriteSaveDocument();
+    "file.memos": () => {
+      setRequestedPanel("saved-memos");
+      if (layoutMode === "mobile") requestMobileSection("menu");
+      else if (!isDesktopMenuVisible) toggleDesktopMenu();
     },
+    "view.preview": () => handlePreviewVisibilityChange(!isPreviewVisible),
+    "view.paper": () => onPreviewDisplayModeChange(previewDisplayMode === "a4" ? "standard" : "a4"),
+    "view.lineNumbers": () => onShowLineNumbersChange(!showLineNumbers),
+    "view.lineWrapping": () => onLineWrappingEnabledChange(!lineWrappingEnabled),
+    "view.colors": () => onPreviewUsesAppThemeColorsChange(!previewUsesAppThemeColors),
+    "view.layout": () => handleLayoutModeChange(layoutMode === "desktop" ? "mobile" : "desktop"),
+    "view.subwindow": handleRequestOpenSubWindow,
+    "preview.fit": handlePreviewZoomFit,
+    "preview.fitAll": handlePreviewZoomFullFit,
+    "preview.regenerate": handleReloadPlantUml,
+    "help.manual": showHelp,
+  }, isEditorReady && !confirmSaveOnExit.isOpen && exportDialog === null, id => {
+    if (id === "file.memos") return memoSettings != null;
+    if (id === "file.exportHtml" || id === "file.folder") return isDesktopRuntime;
+    if (id === "preview.fitAll") return isPreviewVisible && previewDisplayMode === "a4";
+    return id !== "preview.fit" || isPreviewVisible;
   });
 
   if (!isEditorReady) {
@@ -813,6 +818,12 @@ export function MarkdownEditorScreen({
   }
 
   const menuSectionProps = {
+    requestedPanel,
+    onHelp: showHelp,
+    onShortcuts: () => {
+      closeDesktopMenuImmediately();
+      openSettings();
+    },
     appFontId,
     appThemeId,
     canControlWindowsStartupTrayResident,
@@ -872,151 +883,81 @@ export function MarkdownEditorScreen({
   };
 
   return (
-    <main
-      className={`editor-shell editor-shell--${layoutMode}`}
-      data-resizing={isDesktopResizing ? "true" : "false"}
-      style={layoutMode === "desktop" && isPreviewVisible ? desktopLayoutStyle : undefined}
-    >
-      <DirtyIndicator isDirty={isDirty} />
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={ACCEPTED_MARKDOWN_FILES}
-        className="visually-hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={handleFileSelection}
-      />
+    <MenuExpandedContext.Provider value={layoutMode === "desktop" ? isDesktopMenuVisible : mobileSection === "menu"}>
+      <main
+        className={`editor-shell editor-shell--${layoutMode}`}
+        data-resizing={isDesktopResizing ? "true" : "false"}
+        style={layoutMode === "desktop" && isPreviewVisible ? desktopLayoutStyle : undefined}
+      >
+        <DirtyIndicator isDirty={isDirty} />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={ACCEPTED_MARKDOWN_FILES}
+          className="visually-hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={handleFileSelection}
+        />
 
-      {errorMessage !== null ? (
-        <aside
-          className={`editor-shell__toast editor-shell__toast--${layoutMode}`}
-          role="alert"
-          onClick={handleErrorClear}
-        >
-          {errorMessage}
-        </aside>
-      ) : null}
-
-      {layoutMode === "desktop" ? (
-        <>
-          <section
-            ref={desktopWorkspaceRef}
-            className={isPreviewVisible ? "workspace-grid" : "workspace-grid workspace-grid--preview-hidden"}
-            aria-label="メインワークスペース"
+        {errorMessage !== null ? (
+          <aside
+            className={`editor-shell__toast editor-shell__toast--${layoutMode}`}
+            role="alert"
+            onClick={handleErrorClear}
           >
-            <div className="workspace-grid__panel workspace-grid__panel--edit">
-              <MarkdownInput
-                appThemeId={appThemeId}
-                document={editorDocument}
-                currentDocumentFilePath={currentDocumentFilePath}
-                editFontId={editFontId}
-                layoutMode={layoutMode}
-                lineWrappingEnabled={lineWrappingEnabled}
-                multiCursorModifier={multiCursorModifier}
-                showLineNumbers={showLineNumbers}
-                onAssetDrop={handleImportDroppedAssets}
-                onAssetPaste={handleImportPastedAssets}
-                onEditorHandleChange={handleEditorHandleChange}
-                onTransaction={handleEditorTransaction}
-                onCursorLineChange={handleEditCursorLineChange}
-                onFocusChange={handleEditFocusChange}
-                requestedLineSelection={editSelectionRequest}
-              />
-            </div>
+            {t(errorMessage)}
+          </aside>
+        ) : null}
 
-            {isPreviewVisible ? (
-              <>
-                <div
-                  className="workspace-grid__divider"
-                  role="separator"
-                  aria-label="Edit と Preview の幅を調整"
-                  aria-orientation="vertical"
-                  aria-valuemin={minimumDesktopSplitRatio}
-                  aria-valuemax={maximumDesktopSplitRatio}
-                  aria-valuenow={Math.round(desktopSplitRatio)}
-                  tabIndex={0}
-                  onKeyDown={handleDividerKeyDown}
-                  onPointerDown={handleDividerPointerDown}
-                  onPointerMove={handleDividerPointerMove}
-                  onPointerUp={handleDividerPointerEnd}
-                  onPointerCancel={handleDividerPointerEnd}
-                  onDoubleClick={handleDividerDoubleClick}
-                />
-
-                <div className="workspace-grid__panel workspace-grid__panel--preview">
-                  <MarkdownPreview
-                    activeSourceLine={previewHighlightSourceLine}
-                    displayMode={renderedPreviewMode}
-                    enableInteractiveViewportNavigation
-                    html={previewHtml}
-                    maximumZoomScale={MAX_PREVIEW_ZOOM_SCALE}
-                    minimumZoomScale={MIN_PREVIEW_ZOOM_SCALE}
-                    onOpenExternalLink={handlePreviewExternalLinkOpen}
-                    onPreviewContextMenu={handlePreviewContextMenu}
-                    onSourceLineDoubleClick={handlePreviewSourceLineDoubleClick}
-                    onZoomScaleChange={handlePreviewZoomScaleChange}
-                    defaultPageStyle={defaultPreviewPageStyle}
-                    defaultTextStyle={defaultPreviewTextStyle}
-                    pages={previewPages}
-                    sectionHtmls={previewSectionHtmls}
-                    previewFitMode={previewFitMode}
-                    suppressTextSelectionOnDoubleClick
-                    zoomScale={previewZoomScale}
-                  />
-                </div>
-              </>
-            ) : null}
-          </section>
-          {isDesktopMenuMounted ? (
-            <div
-              className="editor-shell__overlay"
-              data-visible={isDesktopMenuVisible ? "true" : "false"}
-              onClick={handleOverlayClick}
+        {layoutMode === "desktop" ? (
+          <>
+            <section
+              ref={desktopWorkspaceRef}
+              inert={isDesktopMenuVisible}
+              className={isPreviewVisible ? "workspace-grid" : "workspace-grid workspace-grid--preview-hidden"}
+              aria-label={t("メインワークスペース")}
             >
-              <div className="editor-shell__sidebar" role="dialog" aria-modal="true" aria-label="メニュー">
-                <MenuSection {...menuSectionProps} />
+              <div className="workspace-grid__panel workspace-grid__panel--edit">
+                <MarkdownInput
+                  appThemeId={appThemeId}
+                  document={editorDocument}
+                  currentDocumentFilePath={currentDocumentFilePath}
+                  editFontId={editFontId}
+                  layoutMode={layoutMode}
+                  lineWrappingEnabled={lineWrappingEnabled}
+                  multiCursorModifier={multiCursorModifier}
+                  showLineNumbers={showLineNumbers}
+                  onAssetDrop={handleImportDroppedAssets}
+                  onAssetPaste={handleImportPastedAssets}
+                  onEditorHandleChange={handleEditorHandleChange}
+                  onTransaction={handleEditorTransaction}
+                  onCursorLineChange={handleEditCursorLineChange}
+                  onFocusChange={handleEditFocusChange}
+                  requestedLineSelection={editSelectionRequest}
+                />
               </div>
-            </div>
-          ) : null}
-        </>
-      ) : (
-        <>
-          <section
-            ref={mobileTrackRef}
-            className="editor-shell__mobile-track"
-            data-dragging={isMobileDragging ? "true" : "false"}
-            aria-label="モバイルワークスペース"
-            onPointerDown={handleMobileTrackPointerDown}
-            onPointerMove={handleMobileTrackPointerMove}
-            onPointerUp={handleMobileTrackPointerEnd}
-            onPointerCancel={handleMobileTrackPointerEnd}
-          >
-            <div className="editor-shell__mobile-track-inner" style={mobileTrackInnerStyle}>
-              {mobileSectionOrder.map((section) => (
-                <div key={section} className="editor-shell__mobile-slide">
-                  {section === "menu" ? (
-                    <MenuSection {...menuSectionProps} />
-                  ) : section === "edit" ? (
-                    <MarkdownInput
-                      appThemeId={appThemeId}
-                      document={editorDocument}
-                      currentDocumentFilePath={currentDocumentFilePath}
-                      editFontId={editFontId}
-                      layoutMode={layoutMode}
-                      lineWrappingEnabled={lineWrappingEnabled}
-                      multiCursorModifier={multiCursorModifier}
-                      showLineNumbers={showLineNumbers}
-                      onAssetDrop={handleImportDroppedAssets}
-                      onAssetPaste={handleImportPastedAssets}
-                      onEditorHandleChange={handleEditorHandleChange}
-                      onTransaction={handleEditorTransaction}
-                      onCursorLineChange={handleEditCursorLineChange}
-                      onFocusChange={handleEditFocusChange}
-                      requestedLineSelection={editSelectionRequest}
-                      showMobileInputHelperBar={mobileSection === "edit"}
-                    />
-                  ) : (
+
+              {isPreviewVisible ? (
+                <>
+                  <div
+                    className="workspace-grid__divider"
+                    role="separator"
+                    aria-label={t("Edit と Preview の幅を調整")}
+                    aria-orientation="vertical"
+                    aria-valuemin={minimumDesktopSplitRatio}
+                    aria-valuemax={maximumDesktopSplitRatio}
+                    aria-valuenow={Math.round(desktopSplitRatio)}
+                    tabIndex={0}
+                    onKeyDown={handleDividerKeyDown}
+                    onPointerDown={handleDividerPointerDown}
+                    onPointerMove={handleDividerPointerMove}
+                    onPointerUp={handleDividerPointerEnd}
+                    onPointerCancel={handleDividerPointerEnd}
+                    onDoubleClick={handleDividerDoubleClick}
+                  />
+
+                  <div className="workspace-grid__panel workspace-grid__panel--preview">
                     <MarkdownPreview
                       activeSourceLine={previewHighlightSourceLine}
                       displayMode={renderedPreviewMode}
@@ -1036,92 +977,165 @@ export function MarkdownEditorScreen({
                       suppressTextSelectionOnDoubleClick
                       zoomScale={previewZoomScale}
                     />
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <nav className="editor-shell__mobile-nav" style={mobileNavStyle} aria-label="セクション移動">
-            {mobileSectionOrder.map((section) => (
-              <button
-                key={section}
-                type="button"
-                className={mobileSection === section ? "is-active" : undefined}
-                onClick={() => requestMobileSection(section)}
+                  </div>
+                </>
+              ) : null}
+            </section>
+            {isDesktopMenuMounted ? (
+              <div
+                className="editor-shell__overlay"
+                data-visible={isDesktopMenuVisible ? "true" : "false"}
+                onClick={event => { if (event.target === event.currentTarget) handleShortcutDismissMenu(); }}
               >
-                {getMobileSectionLabel(section)}
-              </button>
-            ))}
-          </nav>
-        </>
-      )}
+                <div className="editor-shell__sidebar" ref={focusSidebar} tabIndex={-1}
+                  role="dialog" aria-modal={isDesktopMenuVisible} aria-label={t("メニュー")}>
+                  <MenuSection {...menuSectionProps} />
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <section
+              ref={mobileTrackRef}
+              className="editor-shell__mobile-track"
+              data-dragging={isMobileDragging ? "true" : "false"}
+              aria-label={t("モバイルワークスペース")}
+              onPointerDown={handleMobileTrackPointerDown}
+              onPointerMove={handleMobileTrackPointerMove}
+              onPointerUp={handleMobileTrackPointerEnd}
+              onPointerCancel={handleMobileTrackPointerEnd}
+            >
+              <div className="editor-shell__mobile-track-inner" style={mobileTrackInnerStyle}>
+                {mobileSectionOrder.map((section) => (
+                  <div key={section} className="editor-shell__mobile-slide">
+                    {section === "menu" ? (
+                      <MenuSection {...menuSectionProps} />
+                    ) : section === "edit" ? (
+                      <MarkdownInput
+                        appThemeId={appThemeId}
+                        document={editorDocument}
+                        currentDocumentFilePath={currentDocumentFilePath}
+                        editFontId={editFontId}
+                        layoutMode={layoutMode}
+                        lineWrappingEnabled={lineWrappingEnabled}
+                        multiCursorModifier={multiCursorModifier}
+                        showLineNumbers={showLineNumbers}
+                        onAssetDrop={handleImportDroppedAssets}
+                        onAssetPaste={handleImportPastedAssets}
+                        onEditorHandleChange={handleEditorHandleChange}
+                        onTransaction={handleEditorTransaction}
+                        onCursorLineChange={handleEditCursorLineChange}
+                        onFocusChange={handleEditFocusChange}
+                        requestedLineSelection={editSelectionRequest}
+                        showMobileInputHelperBar={mobileSection === "edit"}
+                      />
+                    ) : (
+                      <MarkdownPreview
+                        activeSourceLine={previewHighlightSourceLine}
+                        displayMode={renderedPreviewMode}
+                        enableInteractiveViewportNavigation
+                        html={previewHtml}
+                        maximumZoomScale={MAX_PREVIEW_ZOOM_SCALE}
+                        minimumZoomScale={MIN_PREVIEW_ZOOM_SCALE}
+                        onOpenExternalLink={handlePreviewExternalLinkOpen}
+                        onPreviewContextMenu={handlePreviewContextMenu}
+                        onSourceLineDoubleClick={handlePreviewSourceLineDoubleClick}
+                        onZoomScaleChange={handlePreviewZoomScaleChange}
+                        defaultPageStyle={defaultPreviewPageStyle}
+                        defaultTextStyle={defaultPreviewTextStyle}
+                        pages={previewPages}
+                        sectionHtmls={previewSectionHtmls}
+                        previewFitMode={previewFitMode}
+                        suppressTextSelectionOnDoubleClick
+                        zoomScale={previewZoomScale}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
 
-      {previewContextMenuState !== null ? (
-        <PreviewContextMenu
-          ariaLabel="本体プレビューのコンテキストメニュー"
-          hasModelCameraTarget={previewContextMenuHasModelCameraTarget}
-          hasModelCameraTargets={previewContextMenuHasModelCameraTargets}
-          menuRef={previewContextMenuRef}
-          onAllModelCamerasReset={handlePreviewAllModelCamerasReset}
-          onFit={handlePreviewZoomFit}
-          onFullFit={previewDisplayMode === "a4" ? handlePreviewZoomFullFit : undefined}
-          onModelCameraReset={handlePreviewModelCameraReset}
-          onModelViewpointSave={handlePreviewModelViewpointSaveRequest}
-          style={previewContextMenuStyle}
-        />
-      ) : null}
+            <nav className="editor-shell__mobile-nav" style={mobileNavStyle} aria-label={t("セクション移動")}>
+              {mobileSectionOrder.map((section) => (
+                <button
+                  key={section}
+                  type="button"
+                  className={mobileSection === section ? "is-active" : undefined}
+                  onClick={() => requestMobileSection(section)}
+                >
+                  {getMobileSectionLabel(section)}
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
 
-      {exportDialog !== null && !confirmSaveOnExit.isOpen && (
-        <PortableExportDialog state={exportDialog} onCancel={cancelExport} onSave={saveExport} />
-      )}
-      {exportSaved && errorMessage === null && (
-        <aside className="editor-shell__toast editor-shell__toast--export" role="status">
-          ポータブルHTMLを保存しました。
-        </aside>
-      )}
+        {previewContextMenuState !== null ? (
+          <PreviewContextMenu
+            ariaLabel={t("本体プレビューのコンテキストメニュー")}
+            hasModelCameraTarget={previewContextMenuHasModelCameraTarget}
+            hasModelCameraTargets={previewContextMenuHasModelCameraTargets}
+            menuRef={previewContextMenuRef}
+            onAllModelCamerasReset={handlePreviewAllModelCamerasReset}
+            onFit={handlePreviewZoomFit}
+            onFullFit={previewDisplayMode === "a4" ? handlePreviewZoomFullFit : undefined}
+            onModelCameraReset={handlePreviewModelCameraReset}
+            onModelViewpointSave={handlePreviewModelViewpointSaveRequest}
+            style={previewContextMenuStyle}
+          />
+        ) : null}
 
-      {confirmSaveOnExit.isOpen ? (
-        <UnsavedExitDialog
-          fileName={normalizedFileName}
-          isSaving={confirmSaveOnExit.isSaving}
-          onCancel={confirmSaveOnExit.onCancel}
-          onDiscard={confirmSaveOnExit.onDiscard}
-          onSave={confirmSaveOnExit.onSave}
-        />
-      ) : null}
+        {exportDialog !== null && !confirmSaveOnExit.isOpen && (
+          <PortableExportDialog state={exportDialog} onCancel={cancelExport} onSave={saveExport} />
+        )}
+        {exportSaved && errorMessage === null && (
+          <aside className="editor-shell__toast editor-shell__toast--export" role="status">
+            {t("ポータブルHTMLを保存しました。")}</aside>
+        )}
 
-      {externalFileConflict !== null ? (
-        <ExternalFileConflictDialog
-          fileName={normalizedFileName}
-          errorMessage={externalFileError}
-          isBusy={isExternalFileBusy}
-          onCancel={handleExternalFileCancel}
-          onDiscard={handleExternalFileDiscard}
-          onOverwrite={handleExternalFileOverwrite}
-        />
-      ) : null}
+        {confirmSaveOnExit.isOpen ? (
+          <UnsavedExitDialog
+            fileName={normalizedFileName}
+            isSaving={confirmSaveOnExit.isSaving}
+            onCancel={confirmSaveOnExit.onCancel}
+            onDiscard={confirmSaveOnExit.onDiscard}
+            onSave={confirmSaveOnExit.onSave}
+          />
+        ) : null}
 
-      <ExternalProposalReviewDialog />
+        {externalFileConflict !== null ? (
+          <ExternalFileConflictDialog
+            fileName={normalizedFileName}
+            errorMessage={externalFileError}
+            isBusy={isExternalFileBusy}
+            onCancel={handleExternalFileCancel}
+            onDiscard={handleExternalFileDiscard}
+            onOverwrite={handleExternalFileOverwrite}
+          />
+        ) : null}
 
-      {externalSession?.stagedFileOperation != null ? (
-        <div className="external-operation__overlay">
-          <section className="external-operation" role="alertdialog" aria-modal="true" aria-label="File操作の確定">
-            <div>
-              <h2>File操作を確定</h2>
-              <p>
-                {externalSession?.stagedFileOperation.kind === "delete"
-                  ? `${externalSession.stagedFileOperation.sourceRelativePath} をRecycle Binへ移動`
-                  : `${externalSession?.stagedFileOperation.sourceRelativePath} を ${externalSession?.stagedFileOperation.targetRelativePath ?? ""} へ変更`}
-              </p>
-            </div>
-            <div className="external-operation__actions">
-              <button type="button" onClick={() => void handleCancelStagedFileOperation()}>取消</button>
-              <button type="button" onClick={() => void handleCommitStagedFileOperation()}>確定</button>
-            </div>
-          </section>
-        </div>
-      ) : null}
-    </main>
+        <ExternalProposalReviewDialog />
+
+        {externalSession?.stagedFileOperation != null ? (
+          <div className="external-operation__overlay">
+            <section className="external-operation" role="alertdialog" aria-modal="true" aria-label={t("File操作の確定")}>
+              <div>
+                <h2>{t("File操作を確定")}</h2>
+                <p>
+                  {externalSession?.stagedFileOperation.kind === "delete"
+                    ? `${externalSession.stagedFileOperation.sourceRelativePath} · ${t("ごみ箱へ移動")}`
+                    : `${externalSession?.stagedFileOperation.sourceRelativePath} → ${externalSession?.stagedFileOperation.targetRelativePath ?? ""}`}
+                </p>
+              </div>
+              <div className="external-operation__actions">
+                <button type="button" onClick={() => void handleCancelStagedFileOperation()}>{t("取消")}</button>
+                <button type="button" onClick={() => void handleCommitStagedFileOperation()}>{t("確定")}</button>
+              </div>
+            </section>
+          </div>
+        ) : null}
+      </main>
+    </MenuExpandedContext.Provider>
   );
 }

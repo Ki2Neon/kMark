@@ -31,6 +31,11 @@ jobs:
         run: pnpm lint
       - name: Prepare desktop sidecar
         run: pnpm build:mcp-sidecar
+      - name: Check README links, reference and IPC contracts
+        run: |
+          pnpm check:docs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm check:contracts
       - name: Rust formatting and Clippy
         run: |
           cargo fmt --all -- --check
@@ -43,8 +48,12 @@ jobs:
         run: pnpm exec playwright install chromium
       - name: Browser integration from fresh WASM
         run: pnpm test:browser
+      - name: Verify offline HTML after moving the exported file
+        run: pnpm test:portable
       - name: Real Tauri WebView2 smoke
         run: pnpm test:tauri:smoke
+      - name: Exercise the bundled handbook and shortcuts in Chromium
+        run: node tests/help/handbook.mjs
       - name: Failure artifacts
         if: failure()
         uses: actions/upload-artifact@v6

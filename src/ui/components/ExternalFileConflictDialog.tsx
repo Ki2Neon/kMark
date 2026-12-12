@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { t, useUiLanguage } from "../../i18n";
 
 type ExternalFileConflictDialogProps = {
   readonly fileName: string;
@@ -17,11 +18,12 @@ export function ExternalFileConflictDialog({
   onCancel,
   errorMessage,
 }: ExternalFileConflictDialogProps) {
+  useUiLanguage();
   const dialogRef = useRef<HTMLElement | null>(null);
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const onCancelRef = useRef(onCancel);
   const isBusyRef = useRef(isBusy);
-  const displayName = fileName.trim().length > 0 ? fileName.trim() : "現在のファイル";
+  const displayName = fileName.trim().length > 0 ? fileName.trim() : t("現在のファイル");
 
   onCancelRef.current = onCancel;
   isBusyRef.current = isBusy;
@@ -88,22 +90,22 @@ export function ExternalFileConflictDialog({
         tabIndex={-1}
       >
         <div className="external-file-conflict-dialog__body">
-          <h2 id="external-file-conflict-dialog-title">ファイルが外部で変更された</h2>
+          <h2 id="external-file-conflict-dialog-title">{t("ファイルが外部で変更された")}</h2>
           <div className="external-file-conflict-dialog__file" id="external-file-conflict-dialog-file">
-            <span className="external-file-conflict-dialog__file-label">対象ファイル</span>
+            <span className="external-file-conflict-dialog__file-label">{t("対象ファイル")}</span>
             <strong>{displayName}</strong>
           </div>
-          <p id="external-file-conflict-dialog-description">現在の編集は未保存。残す内容を選択。</p>
-          {errorMessage ? <p className="external-file-conflict-dialog__error" role="alert">{errorMessage}</p> : null}
+          <p id="external-file-conflict-dialog-description">{t("現在の編集は未保存。残す内容を選択。")}</p>
+          {errorMessage ? <p className="external-file-conflict-dialog__error" role="alert">{t(errorMessage)}</p> : null}
         </div>
         <div className="external-file-conflict-dialog__actions">
           <button type="button" className="external-file-conflict-dialog__discard" onClick={onDiscard} disabled={isBusy}>
-            <span className="external-file-conflict-dialog__action-title">外部の内容を読み込む</span>
-            <span className="external-file-conflict-dialog__action-detail">未保存の編集を破棄</span>
+            <span className="external-file-conflict-dialog__action-title">{t("外部の内容を読み込む")}</span>
+            <span className="external-file-conflict-dialog__action-detail">{t("未保存の編集を破棄")}</span>
           </button>
           <button type="button" className="external-file-conflict-dialog__overwrite" onClick={onOverwrite} disabled={isBusy}>
-            <span className="external-file-conflict-dialog__action-title">現在の編集を保存</span>
-            <span className="external-file-conflict-dialog__action-detail">外部の変更内容を上書き</span>
+            <span className="external-file-conflict-dialog__action-title">{t("現在の編集を保存")}</span>
+            <span className="external-file-conflict-dialog__action-detail">{t("外部の変更内容を上書き")}</span>
           </button>
         </div>
         <button
@@ -113,7 +115,7 @@ export function ExternalFileConflictDialog({
           onClick={onCancel}
           disabled={isBusy}
         >
-          キャンセル
+          {t("キャンセル")}
         </button>
       </section>
     </div>

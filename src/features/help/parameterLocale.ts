@@ -1,0 +1,64 @@
+import schema from "../kmark-completion/schema/kmark-param-schema.json";
+import { referenceCopy } from "./referenceContent";
+import { translations } from "./referenceTranslations";
+import type { HelpLanguage } from "./types";
+
+type ParameterText = { readonly label: string; readonly description: string; readonly constraints: string };
+const constraintText: Readonly<Record<string, Record<"en" | "zh" | "ko", string>>> = {
+  valign: { en: "The block needs extra height for vertical alignment to be visible.", zh: "仅在块内有额外高度时生效。", ko: "블록 안에 남는 높이가 있어야 한다." },
+  page_valign: { en: "Placement is relative to the current sheet’s text area.", zh: "相对于当前纸张的正文区定位。", ko: "현재 용지의 본문 영역을 기준으로 한다." },
+  toc: { en: "Only headings after the directive are included.", zh: "只收录指令之后的标题。", ko: "지시문 다음에 있는 제목만 포함한다." },
+  toc_depth: { en: "Must be at least toc_min_depth.", zh: "不得低于 toc_min_depth。", ko: "toc_min_depth 이상이어야 한다." },
+  toc_min_depth: { en: "Must not exceed toc_depth.", zh: "不得高于 toc_depth。", ko: "toc_depth 이하여야 한다." },
+  toc_title: { en: 'Use an empty string "" to hide the title.', zh: "空字符串可隐藏标题。", ko: "빈 문자열로 제목을 숨긴다." },
+  video_autoplay: { en: "Some browsers require muted playback.", zh: "部分浏览器要求静音。", ko: "일부 브라우저에서는 음소거가 필요하다." },
+  video_poster_time: { en: "An explicit video_poster takes precedence.", zh: "优先使用 video_poster。", ko: "video_poster가 우선한다." },
+  "3d_fov": { en: "Applies to perspective projection.", zh: "仅在透视投影中生效。", ko: "원근 투영에서만 적용된다." },
+  "3d_camera_position": { en: "Overrides view direction, angles and distance.", zh: "优先于视角方向、角度和距离。", ko: "방향, 각도, 거리보다 우선한다." },
+  "3d_auto_rotate_speed": { en: "Requires 3d_auto_rotate:true.", zh: "需开启 3d_auto_rotate:true。", ko: "3d_auto_rotate:true가 필요하다." },
+  "3d_turn_table_speed": { en: "Requires 3d_turn_table:true.", zh: "需开启 3d_turn_table:true。", ko: "3d_turn_table:true가 필요하다." },
+  "3d_turn_table_axis": { en: "Requires 3d_turn_table:true.", zh: "需开启 3d_turn_table:true。", ko: "3d_turn_table:true가 필요하다." },
+  "3d_convert": { en: "GLB files already have the target format. Use never to skip automatic conversion.", zh: "GLB 无需转换。never 关闭自动转换。", ko: "GLB는 변환할 필요가 없다. never는 자동 변환을 끈다." },
+  "3d_convert_force": { en: "3d_convert:never takes precedence.", zh: "3d_convert:never 优先。", ko: "3d_convert:never가 우선한다." },
+  "3d_convert_scale": { en: "OBJ and STL only. The value must remain positive and finite at single precision.", zh: "仅限 OBJ 和 STL。必须为有限的正单精度数。", ko: "OBJ와 STL만 지원한다. 유한한 양의 단정밀도 수여야 한다." },
+  "3d_convert_up": { en: "OBJ and STL only.", zh: "仅限 OBJ 和 STL。", ko: "OBJ와 STL만 지원한다." },
+  "3d_convert_center": { en: "OBJ and STL only.", zh: "仅限 OBJ 和 STL。", ko: "OBJ와 STL만 지원한다." },
+  layout: { en: "Applies to the entire scope.", zh: "应用于整个范围。", ko: "범위 전체에 적용된다." },
+  gap: { en: "Sets spacing between items inside the scope.", zh: "设置范围内子项的间距。", ko: "범위 안의 요소 사이 간격이다." },
+  wrap: { en: "Use within a layout that may need to wrap.", zh: "在布局内换行。", ko: "레이아웃 안에서 줄을 바꾼다." },
+  page_size: { en: "Supply both dimensions for custom paper. Aspect ratio presets initially use landscape orientation.", zh: "custom 必须同时设置宽高。比例预设默认为横向。", ko: "custom에는 너비와 높이가 모두 필요하다. 비율로 지정하면 처음에 가로 방향이 된다." },
+  page_direction: { en: "Use vertical for portrait and horizontal for landscape.", zh: "vertical 为纵向，horizontal 为横向。", ko: "vertical은 세로, horizontal은 가로이다." },
+  page_width: { en: "Specify page_height as well.", zh: "与 page_height 一起设置。", ko: "page_height와 함께 지정한다." },
+  page_height: { en: "Specify page_width as well.", zh: "与 page_width 一起设置。", ko: "page_width와 함께 지정한다." },
+  mermaid_theme: { en: "Use 1–64 ASCII letters, digits, hyphens or underscores.", zh: "1 至 64 个 ASCII 字母、数字、连字符或下划线。", ko: "영문자, 숫자, 붙임표, 밑줄을 1~64자 사용한다." },
+  mermaid_background: { en: "Overrides block_background.", zh: "优先于 block_background。", ko: "block_background보다 우선한다." },
+  page_header: { en: "Setting false also clears header text.", zh: "false 同时清除页眉文字。", ko: "false는 머리글 내용도 지운다." },
+  page_footer: { en: "Setting false also clears footer text.", zh: "false 同时清除页脚文字。", ko: "false는 바닥글 내용도 지운다." },
+  page_number_format: { en: "Use {page} and {total}. The format cannot be empty.", zh: "支持 {page} 和 {total}，不可为空。", ko: "{page}와 {total}을 사용할 수 있다. 빈 문자열은 허용하지 않는다." },
+  page_number_start: { en: "Used at the start of the document or when page_number_reset:true begins a new sequence.", zh: "用于文档开头或 page_number_reset:true 的区间。", ko: "문서 시작이나 page_number_reset:true인 구간에 사용한다." },
+  page_number_reset: { en: "Applied once at the start of the range.", zh: "仅在范围开头执行一次。", ko: "범위 시작에서 한 번만 적용한다." },
+  page_number_visible: { en: "The position stays in place when visibility changes.", zh: "保留原位置并切换显示状态。", ko: "위치를 유지하고 표시 여부만 전환한다." },
+  define: { en: "Use a standalone comment. Redefinitions affect later uses.", zh: "使用独立注释定义，重新定义只影响后续引用。", ko: "별도 주석에 정의한다. 다시 정의하면 이후 참조에 적용된다." },
+  use: { en: "The definition must precede this use. Explicit fields take priority.", zh: "需先定义再引用。直接指定的值优先。", ko: "먼저 정의해야 한다. 직접 지정한 값이 우선한다." },
+};
+
+const byName = new Map<string, typeof schema.params[number]>();
+for (const spec of schema.params) {
+  byName.set(spec.name, spec);
+  for (const alias of spec.aliases) byName.set(alias, spec);
+}
+
+/** Shared wording for help, the details panel and parameter completion. */
+export function parameterLocale(name: string, language: HelpLanguage): ParameterText | undefined {
+  const spec = byName.get(name);
+  if (!spec) return undefined;
+  if (language === "ja") return { label: spec.label, description: spec.description, constraints: spec.constraints };
+  const key = spec.name;
+  const constraints = spec.constraints ? constraintText[key][language] : "";
+  if (language === "en") {
+    const { name: label, description } = referenceCopy[key];
+    return { label, description, constraints };
+  }
+  const { label, description } = translations[key][language];
+  return { label, description, constraints };
+}

@@ -13,11 +13,26 @@ import {
   type TableDiagnosticPayload as GeneratedTableDiagnosticPayload,
 } from "../contracts/generated";
 import { type RecentFile } from "../domain/recentFiles";
+import { bindKmarkValueValidator } from "../features/kmark-completion/schema/kmarkValueValidator";
+import { bindKmarkParser } from "../domain/kmarkScopeSyntax";
 
 type KmarkWebModule = typeof import("./pkg/kmark_web");
 
 let loadedModule: KmarkWebModule | null = null;
 let pendingModule: Promise<KmarkWebModule> | null = null;
+
+// Keep one immutable source index per active editor. A caret move sends only ranges.
+let formatIndex: { source: string; index: InstanceType<KmarkWebModule["WebKmarkFormat"]> } | null = null;
+
+export function kmarkFormatWithWasmSync(source: string, request: string): string {
+  if (formatIndex?.source !== source) {
+    const { WebKmarkFormat } = loadKmarkWebModuleSync();
+    const index = new WebKmarkFormat(source);
+    formatIndex?.index.free();
+    formatIndex = { source, index };
+  }
+  return formatIndex.index.query(request);
+}
 
 export type RenderedMarkdownPreviewPayload = Readonly<RenderedPreviewPayload>;
 
@@ -85,6 +100,11 @@ export function markWebEditorDocumentSaved(document: WebEditorDocumentHandle): v
   document.mark_saved();
 }
 
+export function createHelpIndex(json: string) {
+  const { WebHelpIndex } = loadKmarkWebModuleSync();
+  return new WebHelpIndex(json);
+}
+
 function loadKmarkWebModuleSync(): KmarkWebModule {
   if (loadedModule === null) {
     throw new Error("kmark wasm module is not initialized");
@@ -101,6 +121,8 @@ export async function initializeKmarkWeb(): Promise<void> {
   if (pendingModule === null) {
     pendingModule = import("./pkg/kmark_web").then(async (module) => {
       await module.default();
+      bindKmarkValueValidator(module.is_valid_kmark_value);
+      bindKmarkParser(module.kmark_parse_directive_json);
       loadedModule = module;
       return module;
     });
@@ -151,7 +173,8 @@ export async function normalizeThemePreferencesWithWasm(input: string | null): P
 }
 
 export function normalizeEditorPreferencesJsonWithWasmSync(input: string | null): string {
-  return loadKmarkWebModuleSync().normalize_editor_preferences_json(input);
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform);
+  return loadKmarkWebModuleSync().normalize_editor_preferences_json(input, mac);
 }
 
 export async function normalizeEditorPreferencesWithWasm(input: string | null): Promise<string> {
@@ -213,8 +236,9 @@ export async function recordRecentFileWithWasm(
 export function createStartupEditorStateJsonWithWasmSync(
   startupEditMode: string | null,
   storedEditJson: string | null,
+  language: string,
 ): string {
-  return loadKmarkWebModuleSync().create_startup_editor_state_json(startupEditMode, storedEditJson);
+  return loadKmarkWebModuleSync().create_startup_editor_state_json(startupEditMode, storedEditJson, language);
 }
 
 export function reduceEditorStateJsonWithWasmSync(

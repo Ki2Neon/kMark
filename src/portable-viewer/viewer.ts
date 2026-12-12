@@ -1,4 +1,5 @@
 import { prepareKmarkVideoPosterFrame } from "../adapters/browser/browserVideoPosterFrame";
+import { t } from "./viewerI18n";
 
 /** Indexed metadata emitted by portable_export::writer, separate from the deduplicated payloads. */
 type Resource = {
@@ -58,7 +59,7 @@ function resourceUrl(resource: Resource | undefined, download = false): string |
 function missing(resource?: Resource, reason?: string): HTMLElement {
   const label = document.createElement("span");
   label.className = "kmark-portable-missing";
-  label.textContent = [resource?.fileName, reason ?? resource?.error ?? "素材を表示できません"]
+  label.textContent = [resource?.fileName, t(reason ?? resource?.error ?? "素材を表示できません")]
     .filter(Boolean).join(" — ");
   return label;
 }
@@ -165,7 +166,7 @@ function setupTheme() {
   const toggle = document.querySelector<HTMLButtonElement>("body > header > #kmark-theme-toggle")!;
   const setDark = (dark: boolean) => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    const label = dark ? "ライト表示" : "ダーク表示";
+    const label = t(dark ? "ライト表示" : "ダーク表示");
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
   };

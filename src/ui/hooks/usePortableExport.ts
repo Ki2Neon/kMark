@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   discardPortableExport,
@@ -14,7 +15,7 @@ export type ExportDialogState =
   | { phase: "saving"; review: PortableExportReview };
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "HTMLの書き出しに失敗しました。";
+  return error instanceof Error ? error.message : t("HTMLの書き出しに失敗しました。");
 }
 
 export function usePortableExport() {

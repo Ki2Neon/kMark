@@ -1,5 +1,7 @@
 import type { RenderedPreviewPage } from "../../domain/preview";
+import { prepareA4TocRows } from "./browserA4Toc";
 import { syncA4PageLayout } from "./browserPageLayout";
+import { fitPreviewTables } from "./browserTableLayout";
 
 const OVERFLOW_TOLERANCE_PX = 1;
 const INLINE_TAGS = new Set(["a", "abbr", "b", "cite", "del", "em", "i", "ins", "mark", "small", "span", "strong", "sub", "sup", "u"]);
@@ -148,17 +150,20 @@ function appendUnits(
     clone.parentNode?.removeChild(clone);
     if (!hasContent(shell.slot)) {
       shell.root.remove();
+    } else {
+      // A first row pushed intact to a new sheet still needs its original title and header.
+      continuation = true;
     }
     if (hasContent(measure.body)) {
       commit(measure);
     }
-    continuation = true;
-    shell = makeShell(true);
+    shell = makeShell(continuation);
     measure.body.append(shell.root);
     shell.slot.append(clone);
     if (overflowing(measure)) {
       // An indivisible unit larger than a page must remain visible once.
       commit(measure);
+      continuation = true;
       shell = null;
     }
   }
@@ -305,8 +310,18 @@ function splitList(measure: PageMeasure, element: HTMLElement): void {
   }
 }
 
+function tableShell(table: HTMLElement, continuation: boolean): Shell {
+  const root = table.cloneNode(false) as HTMLElement;
+  if (continuation) root.removeAttribute("id");
+  for (const child of table.children) {
+    if (child.matches("caption,colgroup,thead")) root.append(child.cloneNode(true));
+  }
+  const slot = document.createElement("tbody");
+  root.append(slot);
+  return { root, slot };
+}
+
 function splitTable(measure: PageMeasure, table: HTMLElement): void {
-  const headers = Array.from(table.children).filter((child) => /^(CAPTION|COLGROUP|THEAD)$/u.test(child.tagName));
   const footers = Array.from(table.children).filter((child) => child.tagName === "TFOOT");
   const rows = Array.from(table.children)
     .filter((child) => child.tagName === "TBODY")
@@ -315,14 +330,7 @@ function splitTable(measure: PageMeasure, table: HTMLElement): void {
     appendAtomic(measure, table);
     return;
   }
-  appendUnits(measure, rows, (continuation) => {
-    const root = table.cloneNode(false) as HTMLElement;
-    if (continuation) root.removeAttribute("id");
-    for (const header of headers) root.append(header.cloneNode(true));
-    const slot = document.createElement("tbody");
-    root.append(slot);
-    return { root, slot };
-  });
+  appendUnits(measure, rows, (continuation) => tableShell(table, continuation));
   if (footers.length === 0) return;
   const activeTable = measure.body.lastElementChild;
   if (activeTable?.tagName !== "TABLE") {
@@ -347,59 +355,41 @@ function codeLines(text: string): string[] {
   return lines.flatMap((line, index) => index < lines.length - 1 ? [`${line}\n`] : line ? [line] : []);
 }
 
-function splitPre(measure: PageMeasure, pre: HTMLElement): void {
+function codeShell(pre: HTMLElement, continuation: boolean): Shell {
+  const root = pre.cloneNode(false) as HTMLElement;
+  const slot = pre.querySelector(":scope > code")?.cloneNode(false) as HTMLElement | undefined ?? document.createElement("code");
+  if (continuation) {
+    root.removeAttribute("id");
+    slot.removeAttribute("id");
+  }
+  root.append(slot);
+  return { root, slot };
+}
+
+function* codeUnits(pre: HTMLElement): Generator<Node, void> {
+  // The renderer emits either plain text or decorated text runs inside code.
   const code = pre.querySelector(":scope > code");
-  const lines = codeLines(code?.textContent ?? pre.textContent ?? "");
-  appendUnits(measure, lines.map((line) => document.createTextNode(line)), (continuation) => {
-    const root = pre.cloneNode(false) as HTMLElement;
-    if (continuation) root.removeAttribute("id");
-    const slot = code?.cloneNode(false) as HTMLElement | undefined ?? document.createElement("code");
-    if (continuation) slot.removeAttribute("id");
-    root.append(slot);
-    return { root, slot };
-  });
+  for (const run of (code ?? pre).childNodes) {
+    for (const line of codeLines(run.textContent ?? "")) {
+      const unit = run.cloneNode(false);
+      unit.textContent = line;
+      yield unit;
+    }
+  }
+}
+
+function splitPre(measure: PageMeasure, pre: HTMLElement): void {
+  appendUnits(measure, Array.from(codeUnits(pre)), (continuation) => codeShell(pre, continuation));
 }
 
 function splitToc(measure: PageMeasure, toc: HTMLElement): void {
   const sourceList = Array.from(toc.children).find((child) => child.matches("ul,ol"));
-  let rowIndex = 0;
   const items = Array.from(toc.querySelectorAll<HTMLElement>(".kmark-toc__item"), (item) => {
     const flatItem = item.cloneNode(false) as HTMLElement;
-    const depth = Number(item.dataset.tocNestDepth ?? item.dataset.tocDepth ?? "0");
-    const indent = Number.isFinite(depth) ? Math.max(0, depth) * 1.25 : 0;
-    const row = Array.from(item.children).find((child) => child.classList.contains("kmark-toc__row"));
-    let flatRow: HTMLElement | null = null;
-    if (row) {
-      flatRow = row.cloneNode(true) as HTMLElement;
-    } else {
-      const label = Array.from(item.children).find((child) => child.matches(".kmark-toc__link,.kmark-toc__text"));
-      const directText = Array.from(item.childNodes)
-        .filter((node) => node.nodeType === Node.TEXT_NODE)
-        .map((node) => node.textContent ?? "")
-        .join("").trim();
-      if (label || directText) {
-        flatRow = document.createElement("div");
-        flatRow.className = "kmark-toc__row";
-        if (label) {
-          flatRow.append(label.cloneNode(true));
-        } else {
-          const text = document.createElement("span");
-          text.className = "kmark-toc__text";
-          text.textContent = directText;
-          flatRow.append(text);
-        }
-        const page = document.createElement("span");
-        page.className = "kmark-toc__page";
-        flatRow.append(page);
-      }
+    for (const child of item.childNodes) {
+      if (child instanceof Element && child.matches("ul,ol")) continue;
+      flatItem.append(child.cloneNode(true));
     }
-    if (flatRow) {
-      flatRow.classList.remove("kmark-toc__row--odd", "kmark-toc__row--even");
-      flatRow.classList.add(rowIndex % 2 === 0 ? "kmark-toc__row--odd" : "kmark-toc__row--even");
-      flatRow.style.setProperty("--kmark-toc-row-indent", `${indent.toFixed(2)}em`);
-      flatItem.append(flatRow);
-    }
-    rowIndex += 1;
     return flatItem;
   });
   if (sourceList === undefined || items.length === 0) {
@@ -415,14 +405,7 @@ function splitToc(measure: PageMeasure, toc: HTMLElement): void {
       const title = toc.querySelector(":scope > .kmark-toc__title");
       const header = toc.querySelector(":scope > .kmark-toc__header");
       if (title) root.append(title.cloneNode(true));
-      if (header) {
-        root.append(header.cloneNode(true));
-      } else {
-        const createdHeader = document.createElement("div");
-        createdHeader.className = "kmark-toc__header";
-        createdHeader.innerHTML = '<span class="kmark-toc__header-item">項目名</span><span class="kmark-toc__header-page">ページ番号</span>';
-        root.append(createdHeader);
-      }
+      if (header) root.append(header.cloneNode(true));
     }
     const slot = sourceList.cloneNode(false) as HTMLElement;
     if (continuation) {
@@ -489,19 +472,17 @@ function minimumNextNode(node: Node): Node {
     return shell;
   }
   if (node.tagName === "TABLE") {
-    const shell = node.cloneNode(false);
-    const first = node.querySelector("tbody > tr");
-    if (first) {
-      const body = document.createElement("tbody");
-      body.append(first.cloneNode(true));
-      shell.appendChild(body);
-    }
-    return shell;
+    const first = node.querySelector(":scope > tbody > tr");
+    if (!first) return node.cloneNode(true);
+    const { root, slot } = tableShell(node, false);
+    slot.append(first.cloneNode(true));
+    return root;
   }
   if (node.tagName === "PRE") {
-    const shell = document.createElement("pre");
-    shell.textContent = codeLines(node.textContent ?? "")[0] ?? "";
-    return shell;
+    const { root, slot } = codeShell(node, false);
+    const first = codeUnits(node).next().value;
+    if (first) slot.append(first);
+    return root;
   }
   return node.cloneNode(true);
 }
@@ -527,8 +508,16 @@ export function paginateA4RenderedPage(page: RenderedPreviewPage): readonly Rend
   try {
     const template = document.createElement("template");
     template.innerHTML = page.html;
+    if (page.html.includes("kmark-toc")) prepareA4TocRows(template.content);
     const nodes = Array.from(template.content.childNodes)
       .filter((node) => node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim()));
+    if (template.content.querySelector("table")) {
+      // Persist the fit of the whole table before measuring any row. Fitting
+      // separate fragments would change their font size and page breaks.
+      measure.body.append(template.content);
+      fitPreviewTables(measure.body);
+      measure.body.replaceChildren();
+    }
     for (let index = 0; index < nodes.length; index += 1) {
       const node = nodes[index];
       if (node === undefined) continue;

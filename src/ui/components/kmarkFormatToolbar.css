@@ -1,0 +1,396 @@
+.kmark-editor-column {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  position: relative;
+}
+
+.kmark-editor-host {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.kmark-tools,
+.kmark-tools > div,
+.kmark-tools button,
+.kmark-format-panel header,
+.kmark-field__heading,
+.kmark-field__value,
+.kmark-field__scope,
+.kmark-field__buttons,
+.kmark-format-panel__footer {
+  display: flex;
+  align-items: center;
+}
+
+.kmark-tools {
+  --tool-size: 28px;
+  flex: none;
+  padding: 5px 6px 5px 18px;
+  gap: 5px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.kmark-tools > div {
+  gap: 1px;
+  padding-right: 5px;
+  border-right: 1px solid var(--border);
+}
+
+.kmark-tools button,
+.kmark-format-panel button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+  border-radius: 4px;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.kmark-tools button {
+  position: relative;
+  justify-content: center;
+  padding: 0 4px;
+  min-width: var(--tool-size);
+  height: var(--tool-size);
+  gap: 4px;
+}
+
+.kmark-tools button:disabled,
+.kmark-format-panel :disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.kmark-tools button:enabled:hover,
+.kmark-format-panel button:enabled:hover {
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+.kmark-tools button:focus-visible,
+.kmark-format-panel :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.kmark-tools button[aria-pressed="true"],
+.kmark-tools button[aria-expanded="true"],
+.kmark-format-panel button[aria-pressed="true"] {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--focus) 65%, var(--border));
+  background: var(--selection);
+}
+
+.kmark-tools button[aria-pressed="mixed"] {
+  border: 1px dashed var(--focus);
+  background: linear-gradient(135deg, var(--selection) 50%, transparent 50%);
+}
+
+.kmark-tools button[data-pending]::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 5px;
+  height: 5px;
+  background: var(--focus);
+  border-radius: 50%;
+}
+
+.kmark-tools button.kmark-tools__field {
+  justify-content: space-between;
+  border-color: var(--border-strong);
+  padding: 0 5px 0 7px;
+}
+
+.kmark-tools__field span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.kmark-tools__field svg {
+  flex: none;
+}
+
+.kmark-tools > .kmark-tools__fonts {
+  gap: 4px;
+}
+
+.kmark-tools__font_family {
+  width: clamp(94px, 16cqi, 168px);
+}
+
+.kmark-tools__font_size {
+  width: 69px;
+}
+
+.kmark-tools__swatch {
+  position: absolute;
+  height: 3px;
+  width: 16px;
+  bottom: 2px;
+  border-radius: 1px;
+  outline: 1px solid var(--border);
+}
+
+.kmark-tools__swatch[data-mixed="true"] {
+  background: linear-gradient(90deg, var(--text) 50%, var(--focus) 50%);
+}
+
+.kmark-tools .kmark-tools__details {
+  margin-left: auto;
+}
+
+.kmark-tools .kmark-tools__menu {
+  order: -2;
+}
+
+.kmark-tools:not(.kmark-tools--mobile) .kmark-tools__paragraph {
+  display: none;
+}
+
+.kmark-tools__notice {
+  position: absolute;
+  z-index: 3;
+  top: 40px;
+  right: 6px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 5px;
+  box-shadow: 0 4px 12px var(--overlay);
+  overflow-wrap: anywhere;
+}
+
+@container (width < 840px) {
+  .kmark-tools__styles span { display: none; }
+}
+@container (width < 780px) {
+  .kmark-tools { --tool-size: 26px; gap: 3px; }
+  .kmark-tools button { padding-inline: 3px; }
+  .kmark-tools > div { padding-right: 3px; }
+  .kmark-tools .kmark-tools__styles { display: none; }
+  .kmark-tools__details span, .kmark-tools__details svg:last-child { display: none; }
+}
+@container (width < 650px) {
+  .kmark-tools .kmark-tools__history { display: none; }
+}
+@container (width < 580px) {
+  .kmark-tools__font_family { width: 76px; }
+}
+@container (width < 555px) {
+  .kmark-tools .kmark-tools__alignment { display: none; }
+  .kmark-tools:not(.kmark-tools--mobile) .kmark-tools__paragraph { display: flex; }
+}
+@container (width < 500px) {
+  .kmark-tools .kmark-tools__font_family { display: none; }
+}
+@container (width < 400px) {
+  .kmark-tools .kmark-tools__fonts, .kmark-tools .kmark-tools__extras { display: none; }
+}
+@container (width < 310px) {
+  .kmark-tools .kmark-tools__colors { display: none; }
+}
+@container (width < 240px) {
+  .kmark-tools .kmark-tools__emphasis button:last-child { display: none; }
+}
+@container (width < 210px) {
+  .kmark-tools { --tool-size: 23px; padding-left: 12px; gap: 1px; }
+  .kmark-tools button { padding-inline: 1px; }
+}
+
+.mobile-input-helper-bar .kmark-tools--mobile {
+  --tool-size: 34px;
+  flex: none;
+  gap: 3px;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-right: 1px solid var(--border-strong);
+  background: transparent;
+}
+.kmark-tools--mobile .kmark-tools__history,
+.kmark-tools--mobile .kmark-tools__fonts,
+.kmark-tools--mobile .kmark-tools__alignment,
+.kmark-tools--mobile .kmark-tools__extras,
+.kmark-tools--mobile .kmark-tools__details span,
+.kmark-tools--mobile .kmark-tools__details svg:last-child {
+  display: none;
+}
+.kmark-tools--mobile .kmark-tools__details {
+  order: -1;
+}
+
+.kmark-format-panel {
+  position: fixed;
+  z-index: 1010;
+  box-sizing: border-box;
+  width: min(354px, calc(100vw - 12px));
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px var(--overlay);
+  font: 13px/1.45 var(--app-font-family);
+  outline: none;
+}
+
+.kmark-format-panel header,
+.kmark-field__heading,
+.kmark-field__buttons,
+.kmark-field__scope,
+.kmark-format-panel__footer {
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kmark-format-panel header {
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.kmark-format-panel header strong { margin-right: auto; }
+
+.kmark-format-panel button {
+  font: inherit;
+  padding: 5px 8px;
+}
+
+.kmark-format-panel header button {
+  font-size: 21px;
+  line-height: 1;
+  padding: 1px 6px 3px;
+  color: var(--text-soft);
+}
+
+.kmark-format-panel select,
+.kmark-format-panel input {
+  height: 34px;
+  border-radius: 4px;
+  background: var(--app-bg);
+  border: 1px solid var(--border-strong);
+  padding: 0 7px;
+  min-width: 0;
+  user-select: text;
+}
+
+.kmark-format-panel__picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.kmark-format-panel__picker select:last-child {
+  grid-column: span 2;
+}
+
+.kmark-field__heading label { font-weight: 600; }
+.kmark-field__heading span,
+.kmark-field__scope > span:first-child {
+  flex: none;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.kmark-field__key {
+  color: var(--text-soft);
+  font: 12px/1.5 var(--edit-font-family);
+  overflow-wrap: anywhere;
+}
+
+.kmark-field__value { gap: 8px; margin: 10px 0; }
+.kmark-field__value :where(input, select) { flex: 1; }
+.kmark-field__value input[type="color"] {
+  flex: none;
+  width: 38px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.kmark-field__value input[aria-invalid="true"] { border-color: var(--danger); }
+.kmark-field__palette {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.kmark-field__palette button {
+  height: 24px;
+  border-color: var(--border);
+}
+
+.kmark-field__palette button[aria-pressed="true"],
+.kmark-field__palette button:hover {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.kmark-field__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.kmark-field__presets button {
+  border-color: var(--border);
+  padding: 4px 7px;
+}
+
+.kmark-field__scope {
+  padding-block: 5px;
+}
+
+.kmark-field__hint,
+.kmark-field__error {
+  color: var(--text-soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+
+.kmark-field__error { color: var(--danger); }
+.kmark-field__buttons { margin-top: 12px; }
+.kmark-field__buttons button {
+  border-color: var(--border-strong);
+}
+
+.kmark-field__buttons .kmark-field__apply {
+  background: var(--selection);
+  border-color: var(--focus);
+  padding-inline: 24px;
+  font-weight: 600;
+}
+
+.kmark-format-panel__footer {
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.kmark-format-panel__footer button {
+  padding-inline: 3px;
+  font-size: 12px;
+}
+
+@media (pointer: coarse) {
+  .kmark-format-panel :where(select, input) { font-size: 16px; height: 38px; }
+  .kmark-format-panel button { min-height: 34px; }
+}

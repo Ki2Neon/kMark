@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { isTauri } from "../runtime/runtime";
 import { invokeTauriCommand } from "./tauriCommand";
 
@@ -17,7 +18,7 @@ export async function openExternalLink(url: string): Promise<void> {
   const normalizedUrl = url.trim();
 
   if (!isSupportedExternalLink(normalizedUrl)) {
-    throw new Error("未対応の外部リンクです。");
+    throw new Error(t("未対応の外部リンクです。"));
   }
 
   if (isTauri()) {
@@ -30,12 +31,12 @@ export async function openExternalLink(url: string): Promise<void> {
   }
 
   if (typeof window === "undefined") {
-    throw new Error("この環境では外部リンクを開けません。");
+    throw new Error(t("この環境では外部リンクを開けません。"));
   }
 
   const openedWindow = window.open(normalizedUrl, "_blank", "noopener,noreferrer");
 
   if (openedWindow === null) {
-    throw new Error("外部リンクを開けませんでした。");
+    throw new Error(t("外部リンクを開けませんでした。"));
   }
 }

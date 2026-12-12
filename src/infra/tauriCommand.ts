@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { type CommandErrorPayload } from "../contracts/generated";
 import { isTauri, invokeRuntimeCommand, listenRuntimeEvent } from "../runtime/runtime";
 
@@ -40,7 +41,7 @@ function createCommandError(payload: unknown, fallbackMessage: string): CommandE
   const commandErrorPayload = resolveCommandErrorPayload(payload);
 
   if (commandErrorPayload !== null) {
-    const error = new Error(commandErrorPayload.message) as CommandError;
+    const error = new Error(t(commandErrorPayload.message)) as CommandError;
     Object.defineProperties(error, {
       code: {
         value: commandErrorPayload.code,
@@ -63,7 +64,7 @@ function createCommandError(payload: unknown, fallbackMessage: string): CommandE
     return new Error(payload) as CommandError;
   }
 
-  return new Error(fallbackMessage) as CommandError;
+  return new Error(t(fallbackMessage)) as CommandError;
 }
 
 export function toCommandErrorMessage(payload: unknown, fallbackMessage: string): string {
@@ -76,7 +77,7 @@ export async function invokeTauriCommand<T>(
   fallbackMessage: string,
 ): Promise<T> {
   if (!isTauri()) {
-    throw new Error("Tauri 環境が必要です。");
+    throw new Error(t("Tauri 環境が必要です。"));
   }
 
   const request = args.request as {
@@ -115,7 +116,7 @@ export async function listenTauriEvent<T>(
   callback: (payload: T) => void,
 ): Promise<() => void> {
   if (!isTauri()) {
-    throw new Error("Tauri 環境が必要です。");
+    throw new Error(t("Tauri 環境が必要です。"));
   }
 
   return listenRuntimeEvent<T>(eventName, callback);

@@ -1,5 +1,6 @@
 import { StateEffect, type Extension } from "@codemirror/state";
 import { EditorView, GutterMarker, ViewPlugin, gutter, type ViewUpdate } from "@codemirror/view";
+import { getUiLanguage } from "../../../i18n";
 import {
   collectKmarkScopeDisplayLines,
   type KmarkScopeDisplayDocument,
@@ -15,6 +16,7 @@ const SCOPE_MAX_VISIBLE_DEPTH_INDEX = 15;
 const SCOPE_BAR_EDGE_INSET_PX = 6;
 const SCOPE_BAR_MIN_HEIGHT_PX = 2;
 const refreshKmarkScopeDisplay = StateEffect.define<void>();
+const unnamedScope = { ja: "範囲", en: "Scope", zh: "范围", ko: "범위" };
 
 type KmarkScopeBarMeasure = {
   readonly className: string;
@@ -37,6 +39,7 @@ const kmarkScopeDisplayPlugin = ViewPlugin.fromClass(class KmarkScopeDisplayPlug
   gutterWidth: number;
   #timer: number | null = null;
   #revision = 0;
+  #language = getUiLanguage();
 
   constructor(view: EditorView) {
     this.displayDocument = { lines: [], scopes: [] };
@@ -45,7 +48,11 @@ const kmarkScopeDisplayPlugin = ViewPlugin.fromClass(class KmarkScopeDisplayPlug
   }
 
   update(update: ViewUpdate): void {
-    if (update.docChanged) {
+    const language = getUiLanguage();
+    if (language !== this.#language) {
+      this.#language = language;
+      this.#schedule(update.view, 0);
+    } else if (update.docChanged) {
       this.#schedule(update.view, 250);
     }
   }
@@ -64,7 +71,7 @@ const kmarkScopeDisplayPlugin = ViewPlugin.fromClass(class KmarkScopeDisplayPlug
     }
     this.#timer = window.setTimeout(() => {
       this.#timer = null;
-      const displayDocument = collectKmarkScopeDisplayLines(view.state.doc.toString());
+      const displayDocument = collectKmarkScopeDisplayLines(view.state.doc.toString(), undefined, unnamedScope[this.#language]);
       if (revision !== this.#revision) {
         return;
       }

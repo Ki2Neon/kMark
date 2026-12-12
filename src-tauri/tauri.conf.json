@@ -12,7 +12,7 @@
   "app": {
     "windows": [],
     "security": {
-      "capabilities": ["default", "preview-capture"],
+      "capabilities": ["default", "preview-capture", "help"],
       "assetProtocol": {
         "enable": true,
         "scope": [

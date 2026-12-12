@@ -29,15 +29,6 @@ export type StoredEdit = {
 
 export const DEFAULT_FILE_NAME = "untitled.md";
 
-export const DEFAULT_MARKDOWN = `## 操作説明
-
-- 左で書く
-- 右で読む
-- Ctrl / Cmd + S で保存
-- Ctrl / Cmd + O で開く
-- Ctrl / Cmd + Shift + B でメニューを開閉
-- Ctrl / Cmd + P で印刷`;
-
 export function selectStartupLayoutMode(options: {
   readonly isMobileDevice: boolean;
 }): LayoutMode {

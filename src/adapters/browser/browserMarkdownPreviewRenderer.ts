@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { invokeTauriCommand } from "../../infra/tauriCommand";
 import { convertRuntimeFileSrc, isTauri } from "../../runtime/runtime";
 import { renderMarkdownPreviewWithWasm } from "../../wasm/kmarkWeb";
@@ -491,7 +492,7 @@ function handlePreviewWorkerMessage(event: MessageEvent<BrowserMarkdownPreviewWo
   pendingPreviewWorkerRequests.delete(event.data.id);
 
   if (event.data.type === "failed") {
-    pendingRequest.reject(new Error(event.data.message));
+    pendingRequest.reject(new Error(t(event.data.message)));
     return;
   }
 
@@ -509,10 +510,10 @@ function getPreviewWorker(): Worker {
 
   nextPreviewWorker.onmessage = handlePreviewWorkerMessage;
   nextPreviewWorker.onerror = (event) => {
-    resetPreviewWorker(event instanceof ErrorEvent ? event.error : new Error("プレビュー描画Workerでエラーが発生しました。"));
+    resetPreviewWorker(event instanceof ErrorEvent ? event.error : new Error(t("プレビュー描画Workerでエラーが発生しました。")));
   };
   nextPreviewWorker.onmessageerror = () => {
-    resetPreviewWorker(new Error("プレビュー描画Workerの通信に失敗しました。"));
+    resetPreviewWorker(new Error(t("プレビュー描画Workerの通信に失敗しました。")));
   };
   previewWorker = nextPreviewWorker;
 
@@ -540,7 +541,7 @@ export async function bootstrapBrowserPreviewSession(input: {
 }): Promise<void> {
   const response = await sendPreviewWorkerRequest({ ...input, type: "bootstrap" });
   if (response.type !== "ready") {
-    throw new Error("Preview Worker bootstrap応答が不正です。");
+    throw new Error(t("Preview Worker bootstrap応答が不正です。"));
   }
 }
 
@@ -557,7 +558,7 @@ export async function applyBrowserPreviewMutation(
 ): Promise<EditorMutationAckPayload> {
   const response = await sendPreviewWorkerRequest({ batch, sessionId, type: "mutation" });
   if (response.type !== "acknowledged") {
-    throw new Error("Preview Worker mutation応答が不正です。");
+    throw new Error(t("Preview Worker mutation応答が不正です。"));
   }
   return response.ack;
 }
@@ -589,7 +590,7 @@ async function renderMarkdownPreviewWithWorker(
     response = await sendPreviewWorkerRequest(request);
   }
   if (response.type !== "rendered") {
-    throw new Error("Preview Worker render応答が不正です。");
+    throw new Error(t("Preview Worker render応答が不正です。"));
   }
   return response.renderedPreview;
 }
@@ -630,7 +631,7 @@ export async function renderMarkdownPreview(
       next = applySessionPreviewResponse(null, response);
     }
     if (next === null || next.revision !== documentRevision) {
-      throw new Error("Preview Sectionのrevisionが一致しません。");
+      throw new Error(t("Preview Sectionのrevisionが一致しません。"));
     }
     if (options.signal?.aborted) {
       throw new DOMException("Preview request aborted", "AbortError");
@@ -679,7 +680,7 @@ export async function renderMarkdownPreview(
 
   if (!isTauri()) {
     if (content === null) {
-      throw new Error("Web Preview Sessionまたは本文Snapshotがありません。");
+      throw new Error(t("Web Preview Sessionまたは本文Snapshotがありません。"));
     }
     return normalizeRenderedMarkdownPreview(
       await renderMarkdownPreviewWithWasm(content, filePath, displayMode),

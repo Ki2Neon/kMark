@@ -22,6 +22,6 @@ pub use list_markdown_path_suggestions::{
 pub use pending_markdown_open_requests::{
     clear_pending_markdown_open_requests, take_pending_markdown_open_path,
 };
-pub use prepare_markdown_model_assets::prepare_markdown_model_assets;
+pub use prepare_markdown_model_assets::prepare_markdown_model_asset;
 pub use read_markdown_document::read_markdown_document;
 pub use write_markdown_document::{write_editor_document_snapshot, write_markdown_document};

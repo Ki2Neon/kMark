@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t, useUiLanguage } from "../../i18n";
 import { searchSavedMemos, type MemoFile } from "../../adapters/tauri/tauriMemoGateway";
 import { MenuIcon } from "./MenuIcon";
 
@@ -10,6 +11,7 @@ type SavedMemosPanelProps = {
 };
 
 export function SavedMemosPanel({ directory, revision, onBack, onOpen }: SavedMemosPanelProps) {
+  useUiLanguage();
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{
     readonly requestKey: string;
@@ -44,34 +46,34 @@ export function SavedMemosPanel({ directory, revision, onBack, onOpen }: SavedMe
   }, [normalizedQuery, requestKey]);
 
   return (
-    <section className="section section--menu menu-section" aria-label="保存したメモ">
+    <section className="section section--menu menu-section" aria-label={t("保存したメモ")}>
       <div className="menu-section__stack-header">
         <button type="button" className="menu-section__back-button" onClick={onBack}>
           <MenuIcon name="arrow-left" />
-          <span>戻る</span>
+          <span>{t("戻る")}</span>
         </button>
         <div className="menu-section__stack-title-block">
-          <h2 className="menu-section__stack-title">保存したメモ</h2>
+          <h2 className="menu-section__stack-title">{t("保存したメモ")}</h2>
         </div>
       </div>
       <div className="menu-section__search" role="search">
         <input
           type="search"
           className="menu-section__search-input"
-          aria-label="メモのファイル名と本文を検索"
-          placeholder="ファイル名・本文を検索"
+          aria-label={t("メモのファイル名と本文を検索")}
+          placeholder={t("ファイル名・本文を検索")}
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       </div>
       {currentResult === null ? (
-        <p className="menu-section__empty" role="status">検索中</p>
+        <p className="menu-section__empty" role="status">{t("検索中")}</p>
       ) : currentResult.error !== null ? (
-        <p className="menu-section__empty" role="alert">{currentResult.error}</p>
+        <p className="menu-section__empty" role="alert">{t(currentResult.error)}</p>
       ) : currentResult.memos.length === 0 ? (
-        <p className="menu-section__empty">{normalizedQuery === "" ? "保存したメモなし" : "一致するメモなし"}</p>
+        <p className="menu-section__empty">{t(normalizedQuery === "" ? "保存したメモなし" : "一致するメモなし")}</p>
       ) : (
-        <ul className="menu-section__recent-list" aria-label="保存したメモ一覧">
+        <ul className="menu-section__recent-list" aria-label={t("保存したメモ一覧")}>
           {currentResult.memos.map((memo) => (
             <li key={memo.filePath}>
               <button

@@ -8,6 +8,7 @@ import {
   type StartupEditMode,
   type SystemFontSizePx,
 } from "../../domain/editorPreferences";
+import { type ShortcutOverrides } from "../../domain/shortcuts";
 import {
   type EditorPreferencesGateway,
   type WindowsStartupTrayResidentGateway,
@@ -59,6 +60,14 @@ export class EditorPreferencesController {
     callback: (editorPreferences: EditorPreferences) => void,
   ): Promise<() => void> {
     return this.#preferencesGateway.listen(callback);
+  }
+
+  changeShortcutOverrides(
+    currentPreferences: EditorPreferences,
+    shortcutOverrides: ShortcutOverrides,
+  ): EditorPreferences {
+    if (currentPreferences.shortcutOverrides === shortcutOverrides) return currentPreferences;
+    return this.#preferencesGateway.normalize({ ...currentPreferences, shortcutOverrides });
   }
 
   changeMultiCursorModifier(

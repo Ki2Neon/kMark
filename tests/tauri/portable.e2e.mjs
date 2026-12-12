@@ -17,7 +17,7 @@ async function snapshot() {
 async function clickButton(selector, label) {
   assert.equal(await browser.execute((container, text) => {
     const button = [...document.querySelectorAll(container + ' button')].find(
-      (candidate) => candidate.textContent.trim() === text && !candidate.disabled,
+      (candidate) => (candidate.querySelector(':scope > span') ?? candidate).textContent.trim() === text && !candidate.disabled,
     );
     button?.click();
     return Boolean(button);

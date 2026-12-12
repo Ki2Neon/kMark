@@ -13,20 +13,6 @@ function hasPrimaryModifier(event: KeyboardEvent): boolean {
   return event.ctrlKey || event.metaKey;
 }
 
-function isApplicationShortcut(event: KeyboardEvent): boolean {
-  if (!hasPrimaryModifier(event) || event.altKey) {
-    return false;
-  }
-
-  const key = normalizeKey(event);
-
-  if (!event.shiftKey && (key === "s" || key === "p" || key === "o" || key === "n")) {
-    return true;
-  }
-
-  return event.shiftKey && key === "b";
-}
-
 function isReloadShortcut(event: KeyboardEvent): boolean {
   const key = normalizeKey(event);
 
@@ -128,10 +114,16 @@ function isBrowserDocumentShortcut(event: KeyboardEvent): boolean {
 }
 
 function shouldPreventBrowserShortcut(event: KeyboardEvent): boolean {
-  if (event.defaultPrevented || isApplicationShortcut(event)) {
+  if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.getModifierState("AltGraph")) {
     return false;
   }
 
+  if (hasPrimaryModifier(event) && !event.altKey) {
+    const key = normalizeKey(event);
+    if (["s", "p", "n", "o"].includes(key)) return true;
+    if (event.target instanceof Element && event.target.closest(".cm-content")
+        && ["b", "i", "u", "z", "y"].includes(key)) return true;
+  }
   return isReloadShortcut(event)
     || isHistoryNavigationShortcut(event)
     || isTabOrWindowShortcut(event)
@@ -152,10 +144,12 @@ export function useBrowserShortcutGuard(): void {
       event.preventDefault();
     };
 
-    window.addEventListener("keydown", handleKeyDown, { capture: true });
+    // The shortcut provider gets first refusal during capture. Only suppress
+    // unhandled browser defaults after local editing commands have run.
+    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      window.removeEventListener("keydown", handleKeyDown, { capture: true });
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 }

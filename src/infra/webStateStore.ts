@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { type StateEnvelope } from "../contracts/generated";
 import { reportStateStorageIssue } from "./stateRecovery";
 
@@ -56,8 +57,8 @@ let quarantineSequence = 0;
 class UnsupportedStateSchemaError extends Error {
   constructor(location: string, found: number) {
     super(
-      `保存データは新しい版の kMark で作成されています。データを上書きせず停止します: ${location} `
-      + `(schema ${found} > ${STATE_SCHEMA_VERSION})`,
+      t("保存データは新しい版の kMark で作成されています。データを上書きせず停止します")
+      + `: ${location} (schema ${found} > ${STATE_SCHEMA_VERSION})`,
     );
     this.name = "UnsupportedStateSchemaError";
   }
@@ -156,7 +157,7 @@ async function writeStateText(fileName: string, storageKey: string, text: string
   }
 
   if (typeof window === "undefined") {
-    throw new Error("ブラウザー永続化を利用できません。");
+    throw new Error(t("ブラウザー永続化を利用できません。"));
   }
 
   window.localStorage.setItem(storageKey, text);
@@ -229,7 +230,7 @@ async function quarantineCorruptState(
   pruneLocalStorageQuarantineKeys(quarantineStoragePrefix);
   reportStateStorageIssue({
     fatal: false,
-    message: `破損した保存データを隔離し 保存済み世代から復旧しました: ${fileName}`,
+    message: t("破損した保存データを隔離し 保存済み世代から復旧しました") + ": " + fileName,
   });
 }
 
@@ -309,7 +310,7 @@ async function writeEnvelope<T>(
     || !("payload" in verified)
     || JSON.stringify(verified.payload) !== JSON.stringify(envelope.payload)
   ) {
-    throw new Error(`保存データの書込検証に失敗しました: ${currentFileName}`);
+    throw new Error(t("保存データの書込検証に失敗しました") + ": " + currentFileName);
   }
 }
 
@@ -422,7 +423,7 @@ export function createWebJsonStateStore<T>({
         0,
       );
       if (currentRevision >= Number.MAX_SAFE_INTEGER) {
-        throw new Error(`保存データのrevision上限へ到達しました: ${fileName}`);
+        throw new Error(t("保存データのrevision上限へ到達しました") + ": " + fileName);
       }
 
       const occupiedIndexes = new Set(candidates.map((candidate) => candidate.index));

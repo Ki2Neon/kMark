@@ -1,4 +1,5 @@
 import type { PortableExportRequest, PortableExportReview } from "../../contracts/generated";
+import { getUiLanguage } from "../../i18n";
 import { invokeTauriCommand } from "../../infra/tauriCommand";
 
 export type { PortableExportReview };
@@ -16,6 +17,7 @@ export async function preparePortableExport(
   source: PortableExportSource,
   signal: AbortSignal,
 ): Promise<PortableExportReview | null> {
+  const language = getUiLanguage();
   const [{ renderPortableDocument }, { loadPortableViewerAssets }] = await Promise.all([
     import("../browser/portableDocumentRenderer"),
     import("../../portable-viewer/loadPortableViewerAssets"),
@@ -24,7 +26,7 @@ export async function preparePortableExport(
   const { html, resources } = await renderPortableDocument(source, signal);
   signal.throwIfAborted();
   const hasModels = resources.some((resource) => resource.kind === "model");
-  const { css, script } = await loadPortableViewerAssets(hasModels, signal);
+  const { css, script } = await loadPortableViewerAssets(hasModels, signal, language);
   signal.throwIfAborted();
   const request: PortableExportRequest = {
     title: source.title,
