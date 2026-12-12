@@ -113,14 +113,14 @@ test("toolbar commands survive shortcut removal, rebound actions preserve select
   });
   view.dispatch({ selection: { anchor: 4, head: 0 } });
   await userEvent.keyboard("{Control>}b{/Control}");
-  expect(handle.getSnapshot()).toContain("font_style:italic");
+  expect(handle.getSnapshot()).toBe("*word*!");
   await userEvent.keyboard("{F4}u");
   expect(handle.getSnapshot()).toContain("underline:true");
   await userEvent.click(button("太字"));
-  expect(handle.getSnapshot()).toContain("font_weight:bold");
+  expect(handle.getSnapshot()).toContain("**word**");
   expect(button("太字").title).not.toContain("Ctrl+B");
   await userEvent.keyboard("{Control>}z{/Control}");
-  expect(handle.getSnapshot()).not.toContain("font_weight");
+  expect(handle.getSnapshot()).not.toContain("**word**");
   const before = handle.getSnapshot();
   expect(handle.insertHelpExample("例\r\n次")).toBe(true);
   expect(handle.getSnapshot()).toBe(before.replace("word", "word例\n次"));
@@ -193,7 +193,7 @@ test("live language changes preserve the editor, selection, query, replacement, 
   await userEvent.keyboard("{Control>}bf{/Control}");
   const before = handle.getSnapshot();
   const selection = view.state.selection;
-  expect(before).toContain("font_weight:bold");
+  expect(before).toBe("e**xamp**le");
   await userEvent.keyboard("amp{Control>}{Shift>}f{/Shift}{/Control}new");
   const field = (name: string) => view.dom.querySelector<HTMLInputElement>(`.cm-search input[name=${name}]`)!;
   field("replace").setSelectionRange(1, 3, "backward");

@@ -1,4 +1,10 @@
 export const editorLabels: Record<string, readonly [string, string, string]> = {
+  "表の列幅": ["Table columns", "表格列宽", "표 열 너비"],
+  "横に分割": ["Split horizontally", "横向分割", "가로로 나누기"],
+  "縦に分割": ["Split vertically", "纵向分割", "세로로 나누기"],
+  "均等分割": ["Equal sizes", "均分", "균등 분할"],
+  "対象数 {count}": ["Tracks · {count}", "目标数 {count}", "대상 수 {count}"],
+  "対象数と比率の数を一致させる": ["Enter one size per track", "每个目标须指定一个尺寸", "대상마다 크기를 하나씩 지정하세요"],
   "次のキーを入力": ["Press the next key", "按下一个键", "다음 키 입력"],
   "Esc でキャンセル": ["Esc to cancel", "Esc 取消", "Esc로 취소"],
   "表示設定": ["View", "视图", "보기"],
@@ -58,6 +64,7 @@ export const editorLabels: Record<string, readonly [string, string, string]> = {
   "右揃え": ["Align right", "右对齐", "오른쪽 맞춤"],
   "行間": ["Line spacing", "行距", "줄 간격"],
   "段落の配置": ["Paragraph alignment", "段落对齐", "단락 맞춤"],
+  "列の配置": ["Column alignment", "列对齐", "열 맞춤"],
   "直接書式をクリア": ["Clear direct formatting", "清除直接格式", "직접 서식 지우기"],
   "継承された書式に戻す": ["Revert to inherited formatting", "恢复继承的格式", "상속된 서식으로 복원"],
   "スタイル": ["Styles", "样式", "스타일"],

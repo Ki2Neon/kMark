@@ -7,7 +7,9 @@ export type KmarkFormatInput = {
 };
 export type KmarkFormatScope = "auto" | "inline" | "block" | "scope" | "page" | "section" | "document" | "selection";
 export type KmarkFormatEdit = KmarkFormatInput & {
-  readonly action: "set" | "toggle" | "clear" | "migrate" | "wrap" | "insert";
+  readonly action: "set" | "toggle" | "clear" | "migrate" | "wrap" | "insert" | "tableColumns";
+  /** Previous column indices in new order, null for an inserted column. */
+  readonly columns?: readonly (number | null)[];
   readonly scope?: KmarkFormatScope;
   readonly values?: Readonly<Record<string, string>>;
   readonly keys?: readonly string[];
@@ -19,7 +21,16 @@ export type KmarkFormatParam = {
   readonly source: "direct" | "scope" | "parent" | "preset" | "markdown" | "default" | "mixed";
   readonly applicable: boolean;
 };
+export type RatioTarget = {
+  readonly count: number;
+  readonly value: string | null;
+  readonly source: KmarkFormatParam["source"];
+  readonly direction: string | null;
+  readonly wrap: boolean;
+};
 export type KmarkFormatInspection = {
+  readonly ratioTable?: RatioTarget | null;
+  readonly ratioLayout?: RatioTarget;
   readonly target: string;
   readonly targets: readonly string[];
   readonly params: Readonly<Record<string, KmarkFormatParam>>;

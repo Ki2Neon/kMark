@@ -86,3 +86,25 @@ test("every example ID resolves to its original source and demonstrations can be
     expect(exampleText(id)).toBeUndefined();
   }
 });
+
+test("ratio examples keep column widths and both grid directions in the offline viewer", async () => {
+  const preview = async (id: string) => {
+    const template = document.createElement("template");
+    template.innerHTML = await renderHelpContent(exampleText(id)!);
+    return template.content;
+  };
+  const table = await preview("formatting.ratio:0");
+  const columns = table.querySelectorAll("colgroup col");
+  expect(columns).toHaveLength(3);
+  expect(columns[0].getAttribute("style")).toContain("80px");
+  for (const [id, property] of [
+    ["formatting.ratio:1", "grid-template-columns"],
+    ["formatting.ratio:2", "grid-template-rows"],
+    ["param.ratio:0", "grid-template-columns"],
+  ] as const) {
+    const result = await preview(id);
+    const layout = result.querySelector<HTMLElement>(".kmark-scope");
+    expect(layout?.style.getPropertyValue(property), id).toMatch(/1fr.*2fr/u);
+    expect(result.querySelectorAll(".kmark-ratio-slot"), id).toHaveLength(2);
+  }
+});

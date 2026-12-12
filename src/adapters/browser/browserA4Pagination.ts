@@ -1,6 +1,7 @@
 import type { RenderedPreviewPage } from "../../domain/preview";
 import { prepareA4TocRows } from "./browserA4Toc";
 import { syncA4PageLayout } from "./browserPageLayout";
+import { PAGE_COLUMN } from "./browserPageRatio";
 import { fitPreviewTables } from "./browserTableLayout";
 
 const OVERFLOW_TOLERANCE_PX = 1;
@@ -44,7 +45,7 @@ function createMeasure(page: RenderedPreviewPage): PageMeasure {
   document.body.append(root);
   const style = getComputedStyle(frame);
   const height = frame.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  const needsPageLayout = /data-kmark-page-fit|data-kmark-generated-svg-page-fit|data-page-valign/u.test(page.html);
+  const needsPageLayout = /data-kmark-page-fit|data-kmark-generated-svg-page-fit|data-page-valign|data-kmark-ratio="column"/u.test(page.html);
   return { root, frame, body, height, html: [], needsPageLayout };
 }
 
@@ -64,9 +65,9 @@ function contentHeight(body: HTMLElement): number {
 }
 
 function overflowing(measure: PageMeasure): boolean {
-  // page_fit and page_valign change geometry, so measure their settled layout.
+  // Page-local sizing and alignment change geometry, so measure the settled layout.
   if (measure.needsPageLayout && syncA4PageLayout(measure.root)) {
-    // A zero-size SVG does not increase the measured height. Retry it on a new page.
+    // A zero-size SVG or column does not increase the measured height. Retry it on a new page.
     return true;
   }
   return contentHeight(measure.body) > measure.height + OVERFLOW_TOLERANCE_PX;
@@ -438,7 +439,7 @@ function appendNode(measure: PageMeasure, node: Node): void {
     appendAtomic(measure, node);
     return;
   }
-  if (node.classList.contains("kmark-generated-svg-block")) {
+  if (node.classList.contains("kmark-generated-svg-block") || node.matches(PAGE_COLUMN)) {
     appendAtomic(measure, node);
   } else if (node.classList.contains("kmark-toc")) {
     splitToc(measure, node);
@@ -489,6 +490,7 @@ function minimumNextNode(node: Node): Node {
 
 function headingNeedsNextPage(measure: PageMeasure, heading: HTMLElement, next: Node): boolean {
   if (!hasContent(measure.body)) return false;
+  if (next instanceof HTMLElement && next.matches(PAGE_COLUMN)) return false;
   const headingClone = heading.cloneNode(true);
   const nextClone = minimumNextNode(next);
   measure.body.append(headingClone, nextClone);

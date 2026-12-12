@@ -4,7 +4,7 @@
 
 **Aus Markdown-Notizen wird ein Handout mit Tabellen, Diagrammen und Seitenzahlen.**
 
-In kMark steht die Druckvorschau direkt neben dem Quelltext. Formatierungen aus der Symbolleiste und Seiteneinstellungen bleiben als Kommentare in der `.md`-Datei erhalten. So lassen sich einzelne Werte anpassen und Änderungen zwischen Versionen nachvollziehen.
+In kMark steht die Druckvorschau direkt neben dem Quelltext. Die Symbolleiste schreibt `**Fettdruck**` direkt in die `.md`-Datei und speichert Farben und Seiteneinstellungen in kMark-Kommentaren. So lassen sich einzelne Werte anpassen und Versionen vergleichen.
 
 [Im Browser testen](https://ki2neon.github.io/kMark/) · [Desktop-App herunterladen](https://github.com/Ki2Neon/kMark/releases) · [Englische Hilfe](https://ki2neon.github.io/kMark/help.html?lang=en)
 
@@ -24,9 +24,10 @@ Füge das Beispiel in den Editor ein. In der Vorschau erscheinen eine blaue, fet
 ```markdown
 # Versandcheckliste
 
-<!-- kmark font(size:14pt weight:bold) color:#1769aa -->
-Vor dem Verschließen den Inhalt prüfen.
+<!-- kmark font(size:14pt) color:#1769aa -->
+**Vor dem Verschließen den Inhalt prüfen.**
 
+<!-- kmark ratio:1,2 -->
 | Schritt | Nächster Schritt |
 | --- | --- |
 | Prüfen | Verpacken |
@@ -41,7 +42,7 @@ Mit `Ctrl+F` suchst du im Dokument, mit `Ctrl+Shift+F` ersetzt du Text. `[Zur Pr
 | **Auswahl formatieren** | **Quelltext bearbeiten** |
 | --- | --- |
 | ![Markierter Satz mit geöffneter Farbpalette für die Schrift](docs/screenshots/toolbar.png) | ![Vorschläge für die Schriftstärke im Quelltext](docs/screenshots/completion.png) |
-| Fettdruck und Farbe wirken auf die Auswahl oder die nächste Eingabe. Die Ausrichtung gilt für ganze Absätze. Entferne die direkte Formatierung, um den geerbten Stil wiederherzustellen. | `font(size:14pt)` entspricht `font_size:14pt`. Klicke in einen Wert, um Alternativen zu sehen. Mit `Tab` übernimmst du einen Vorschlag. |
+| `**Fett**`, `*kursiv*` und `~~durchgestrichen~~` gelten für die Auswahl oder die nächste Eingabe. Beim Löschen der direkten Formatierung entfallen diese Zeichen und die kMark-Formatierung der Textstelle. Der geerbte Stil gilt wieder. `Ctrl+Z` macht dies rückgängig. | `font(size:14pt)` entspricht `font_size:14pt`. Klicke in einen Wert, um Alternativen zu sehen. Mit `Tab` übernimmst du einen Vorschlag. |
 
 ## Tabellen und Diagramme
 
@@ -56,6 +57,20 @@ flowchart LR
   A[Prüfen] --> B[Verpacken]
 ```
 ````
+
+Mit `ratio:1,2` wird die zweite Spalte der ersten Tabelle doppelt so breit wie die erste. Für drei gleich breite Spalten verwende `ratio:1,1,1`, für eine feste erste Spalte `ratio:80px,1,1`. Das Beispiel stellt zwei Blöcke nebeneinander. Ersetze in der Papieransicht `layout:row` durch `layout:col`, um die verbleibende Seitenhöhe aufzuteilen. Zu große Inhalte werden verkleinert.
+
+```markdown
+<!-- kmark { layout:row ratio:1,2 gap:4mm -->
+Prüfen
+
+Verpacken
+<!-- kmark } -->
+```
+
+[A5-Beispiel öffnen](docs/ratio-example.md)
+
+![Die restliche Seitenhöhe im Verhältnis 1 zu 2 mit einer 82 px breiten Zeitspalte](docs/screenshots/ratio.png)
 
 ## 3D und Druck
 

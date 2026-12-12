@@ -58,7 +58,7 @@ fn edit(
 }
 
 #[test]
-fn markdown_mixed_override_and_clear_preserve_selection() {
+fn markdown_mixed_toggle_and_clear_preserve_selection() {
     let source = "**機器** ABC";
     let doc = FormatDocument::new(source.to_owned());
     let range = selected(source, "機器");
@@ -72,10 +72,286 @@ fn markdown_mixed_override_and_clear_preserve_selection() {
         &[],
         &["font_weight"],
     );
-    assert!(styled.contains("font_weight:normal"), "{styled}");
+    assert_eq!(styled, "機器 ABC");
     assert_eq!(r, selected(&styled, "機器"));
-    let (unwrapped, restored) = edit(&styled, r, FormatAction::Clear, FormatScope::Auto, &[], &[]);
-    assert_eq!((unwrapped, restored), (source.to_owned(), range));
+    let (unwrapped, restored) = edit(
+        source,
+        range,
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &[],
+    );
+    assert_eq!((unwrapped, restored), (styled, r));
+    let (whole, _) = edit(
+        source,
+        selected(source, "機器** ABC"),
+        FormatAction::Toggle,
+        FormatScope::Auto,
+        &[],
+        &["font_weight"],
+    );
+    assert_eq!(whole, "**機器 ABC**");
+}
+
+#[test]
+fn markdown_outer_whitespace_neither_breaks_delimiters_nor_prevents_toggle_off() {
+    let toggle = |s: &str, r| {
+        edit(
+            s,
+            r,
+            FormatAction::Toggle,
+            FormatScope::Auto,
+            &[],
+            &["font_weight"],
+        )
+    };
+    let source = "A word B";
+    let range = selected(source, " word ");
+    let (styled, r) = toggle(source, range);
+    assert_eq!(styled, "A **word** B");
+    assert_eq!(toggle(&styled, r), (source.to_owned(), range));
+    let separated = "**one** **two**";
+    assert_eq!(
+        toggle(separated, selected(separated, separated)).0,
+        "one two"
+    );
+    let (spaces, _) = toggle(source, selected(source, " "));
+    assert!(spaces.contains("font_weight:bold"), "{spaces}");
+}
+
+#[test]
+fn markdown_toolbar_round_trip_and_partial_split() {
+    for (key, token) in [("font_weight", "**"), ("font_style", "*"), ("strike", "~~")] {
+        let source = "前a中c後";
+        let range = selected(source, "a中c");
+        let toggle = |s: &str, r| edit(s, r, FormatAction::Toggle, FormatScope::Auto, &[], &[key]);
+        let (styled, r) = toggle(source, range);
+        assert_eq!(styled, format!("前{token}a中c{token}後"));
+        assert_eq!(r, selected(&styled, "a中c"));
+        assert_eq!(toggle(&styled, r), (source.to_owned(), range));
+        let (partial, part) = toggle(&styled, selected(&styled, "中"));
+        assert_eq!(partial, format!("前{token}a{token}中{token}c{token}後"));
+        assert_eq!(part, selected(&partial, "中"));
+    }
+}
+
+#[test]
+fn markdown_nested_clear_and_explicit_parameter_edits_are_distinct() {
+    let s = "***本文***";
+    let r = selected(s, "本文");
+    let (bold, _) = edit(
+        s,
+        r,
+        FormatAction::Toggle,
+        FormatScope::Auto,
+        &[],
+        &["font_style"],
+    );
+    assert_eq!(bold, "**本文**");
+    let (italic, _) = edit(
+        s,
+        r,
+        FormatAction::Toggle,
+        FormatScope::Auto,
+        &[],
+        &["font_weight"],
+    );
+    assert_eq!(italic, "*本文*");
+    let (plain, _) = edit(s, r, FormatAction::Clear, FormatScope::Auto, &[], &[]);
+    assert_eq!(plain, "本文");
+    let (panel, range) = edit(
+        s,
+        r,
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("font_weight", "normal")],
+        &[],
+    );
+    assert!(panel.contains("font_weight:normal"));
+    let (original, _) = edit(
+        &panel,
+        range,
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &["font_weight"],
+    );
+    assert_eq!(original, s);
+    let (cleared, _) = edit(
+        &panel,
+        range,
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &[],
+    );
+    assert_eq!(cleared, "本文");
+}
+
+#[test]
+fn markdown_selection_preserves_syntax_escapes_and_direction() {
+    let source = "前😀 [link](https://a) `code` 後";
+    let doc = FormatDocument::new(source.into());
+    let range = FormatRange {
+        anchor: source.encode_utf16().count(),
+        head: 0,
+    };
+    let output = doc
+        .edit(
+            &[range],
+            0,
+            FormatAction::Toggle,
+            FormatScope::Auto,
+            Values::new(),
+            vec!["font_weight".into()],
+        )
+        .unwrap();
+    assert_eq!(
+        apply(source, &output),
+        "**前😀** [**link**](https://a) `code` **後**"
+    );
+    assert!(output.ranges[0].anchor > output.ranges[0].head);
+}
+
+#[test]
+fn markdown_falls_back_when_delimiters_or_inherited_style_prevent_formatting() {
+    for (s, part) in [
+        ("a,b", ","),
+        ("<!-- k font_weight:normal -->\n本文", "本文"),
+    ] {
+        let (styled, r) = edit(
+            s,
+            selected(s, part),
+            FormatAction::Toggle,
+            FormatScope::Auto,
+            &[],
+            &["font_weight"],
+        );
+        assert!(styled.contains("font_weight:bold"), "{styled}");
+        assert_eq!(
+            FormatDocument::new(styled).inspect(&[r], 0).unwrap().params["font_weight"]
+                .value
+                .as_deref(),
+            Some("bold")
+        );
+    }
+}
+
+#[test]
+fn markdown_typing_keeps_carets_inside_and_respects_explicit_values() {
+    let source = "前後";
+    let r = FormatRange { anchor: 1, head: 1 };
+    let insert = |keys: &[&str]| {
+        edit(
+            source,
+            r,
+            FormatAction::Insert("仮名".into()),
+            FormatScope::Auto,
+            &[
+                ("font_weight", "bold"),
+                ("font_style", "italic"),
+                ("underline", "true"),
+            ],
+            keys,
+        )
+    };
+    let (styled, caret) = insert(&[]);
+    assert_eq!(
+        styled,
+        "前<!-- kmark { underline:true -->***仮名***<!-- kmark } -->後"
+    );
+    assert_eq!(caret.head, selected(&styled, "仮名").head);
+    assert_eq!(caret.head, caret.anchor);
+    let (panel, _) = insert(&["font_weight"]);
+    assert_eq!(
+        panel,
+        "前<!-- kmark { font_weight:bold underline:true -->*仮名*<!-- kmark } -->後"
+    );
+}
+
+#[test]
+fn markdown_pending_off_splits_or_moves_the_existing_delimiter() {
+    for (pos, expected) in [(2, "x**ab**"), (3, "**a**x**b**"), (4, "**ab**x")] {
+        let r = FormatRange {
+            anchor: pos,
+            head: pos,
+        };
+        let (actual, cursor) = edit(
+            "**ab**",
+            r,
+            FormatAction::Insert("x".into()),
+            FormatScope::Auto,
+            &[("font_weight", "normal")],
+            &[],
+        );
+        assert_eq!(actual, expected);
+        assert_eq!(cursor.head, selected(&actual, "x").head);
+        assert_eq!(cursor.anchor, cursor.head);
+    }
+}
+
+#[test]
+fn markdown_toggle_combines_marks_and_joins_around_a_selection() {
+    let mut source = "**a**b**c**".to_string();
+    let mut r = selected(&source, "b");
+    for (key, expected) in [
+        ("font_weight", "**abc**"),
+        ("font_style", "***abc***"),
+        ("strike", "***~~abc~~***"),
+    ] {
+        (source, r) = edit(
+            &source,
+            r,
+            FormatAction::Toggle,
+            FormatScope::Auto,
+            &[],
+            &[key],
+        );
+        assert_eq!(source, expected);
+        if key == "font_weight" {
+            assert_eq!(r, selected(&source, "b"));
+            r = selected(&source, "abc");
+        } else {
+            assert_eq!(r, selected(&source, "abc"));
+        }
+    }
+    let (plain, range) = edit(&source, r, FormatAction::Clear, FormatScope::Auto, &[], &[]);
+    assert_eq!(plain, "abc");
+    assert_eq!(range, selected(&plain, "abc"));
+}
+
+#[test]
+fn markdown_partial_clear_preserves_neighbors_even_next_to_punctuation() {
+    for (source, word, remainder) in [
+        ("**a,b**", "a", ",b"),
+        ("__abc__", "b", "c"),
+        ("***abc***", "b", "a"),
+    ] {
+        let (actual, r) = edit(
+            source,
+            selected(source, word),
+            FormatAction::Clear,
+            FormatScope::Auto,
+            &[],
+            &[],
+        );
+        let doc = FormatDocument::new(actual.clone());
+        assert_eq!(
+            doc.inspect(&[r], 0).unwrap().params["font_weight"].source,
+            "default",
+            "{actual}"
+        );
+        assert_eq!(
+            doc.inspect(&[selected(&actual, remainder)], 0)
+                .unwrap()
+                .params["font_weight"]
+                .value
+                .as_deref(),
+            Some("bold"),
+            "{actual}"
+        );
+    }
 }
 
 #[test]
@@ -541,11 +817,11 @@ fn clear_full_direct_paragraph_preserves_outer_style_and_unrelated_keys() {
         &[],
         &[],
     );
-    assert_eq!(result, s.replace(" underline:false", ""));
+    assert_eq!(result, s.replace(" underline:false", "").replace("**", ""));
     assert_eq!(r, selected(&result, "本文"));
     let state = FormatDocument::new(result).inspect(&[r], 0).unwrap();
     assert_eq!(state.params["underline"].value.as_deref(), Some("true"));
-    assert_eq!(state.params["font_weight"].source, "markdown");
+    assert_eq!(state.params["font_weight"].source, "default");
 }
 
 #[test]

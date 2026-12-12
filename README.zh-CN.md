@@ -4,7 +4,7 @@
 
 **把 Markdown 笔记整理成带图表和页码的讲义。**
 
-在 kMark 中，可以一边编辑源文，一边查看打印版式。工具栏设置的格式和页面选项会以注释形式保存在 `.md` 文件中，方便微调数值或比较修改前后的差异。
+在 kMark 中，可以一边编辑源文，一边查看打印版式。工具栏会将 `**粗体**` 直接写入 `.md` 文件，文字颜色和页面设置则保存在 kMark 注释中，方便微调数值或对比版本。
 
 [在浏览器中试用](https://ki2neon.github.io/kMark/) · [下载桌面版](https://github.com/Ki2Neon/kMark/releases) · [中文帮助](https://ki2neon.github.io/kMark/help.html?lang=zh)
 
@@ -24,9 +24,10 @@
 ```markdown
 # 发货检查单
 
-<!-- kmark font(size:14pt weight:bold) color:#1769aa -->
-封箱前核对物品。
+<!-- kmark font(size:14pt) color:#1769aa -->
+**封箱前核对物品。**
 
+<!-- kmark ratio:1,2 -->
 | 工序 | 下一步 |
 | --- | --- |
 | 验货 | 包装 |
@@ -41,7 +42,7 @@
 | **设置选中文字的格式** | **直接编辑源文** |
 | --- | --- |
 | ![选中文字后打开工具栏的文字颜色面板](docs/screenshots/toolbar.png) | ![在源码中补全字体粗细的候选值](docs/screenshots/completion.png) |
-| 粗体和颜色作用于选区。若未选择文字，则从下一次输入开始生效。对齐方式按段落设置。清除直接格式可恢复继承的样式。 | `font(size:14pt)` 与 `font_size:14pt` 含义相同。点击现有值的中间位置查看候选项，按 `Tab` 确认。 |
+| `**粗体**`、`*斜体*`、`~~删除线~~` 作用于选区或接下来输入的文字。清除直接格式会移除这些标记和行内 kMark 样式，恢复继承的样式。按 `Ctrl+Z` 撤销。 | `font(size:14pt)` 与 `font_size:14pt` 含义相同。点击现有值的中间位置查看候选项，按 `Tab` 确认。 |
 
 ## 表格与图示
 
@@ -56,6 +57,20 @@ flowchart LR
   A[验货] --> B[包装]
 ```
 ````
+
+第一个表格中的 `ratio:1,2` 让第二列宽度为第一列的两倍。三列等宽用 `ratio:1,1,1`，固定首列宽度用 `ratio:80px,1,1`。下例左右排列两个区块。在纸张视图中将 `layout:row` 改为 `layout:col`，即可按比例上下分配当前页的剩余空间，放不下的内容会自动缩小。
+
+```markdown
+<!-- kmark { layout:row ratio:1,2 gap:4mm -->
+验货
+
+包装
+<!-- kmark } -->
+```
+
+[打开 A5 示例](docs/ratio-example.md)
+
+![将页面剩余高度按 1 比 2 上下分配，时间列固定为 82px](docs/screenshots/ratio.png)
 
 ## 3D 与打印
 

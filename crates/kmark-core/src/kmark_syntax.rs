@@ -235,6 +235,13 @@ impl DirectiveSyntax {
                     let name = begin..i;
                     let parent = stack.last().copied();
                     let key = match parent {
+                        // The same ratio key can be nested in either group.
+                        Some(id)
+                            if matches!(self.nodes[id].key.as_str(), "layout" | "table")
+                                && &text[name.clone()] == "ratio" =>
+                        {
+                            "ratio".to_owned()
+                        }
                         Some(id) if self.nodes[id].key.len() < 128 => {
                             format!("{}_{}", self.nodes[id].key, &text[name.clone()])
                         }
@@ -357,6 +364,20 @@ mod tests {
             "{src}"
         );
     }
+    #[test]
+    fn ratio_has_one_key_in_layout_and_table_groups() {
+        check(
+            "layout:col(ratio:1, 80px, 2 align:left)",
+            &[
+                ("layout", "col"),
+                ("ratio", "1, 80px, 2"),
+                ("layout_align", "left"),
+            ],
+        );
+        check("table(ratio:1, /* disabled */ 2)", &[("ratio", "1, 2")]);
+        check("font(ratio:1,1)", &[]);
+    }
+
     #[test]
     fn markup_flattens_without_losing_order_or_compound_values() {
         check(" { page(size:16:9 margin:15mm(top:10mm) header:true(font(size:10pt) left:\"{page} / {total}\"))\r\n3d(camera(position:1, 2, 3)) padding:1px 2px color:rgb(10, 20, 30)",&[

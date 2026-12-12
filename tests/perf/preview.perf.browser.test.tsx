@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 
 import "../../src/App.css";
 import { paginateA4RenderedPage } from "../../src/adapters/browser/browserA4Pagination";
+import { renderMarkdownPreview } from "../../src/adapters/browser/browserMarkdownPreviewRenderer";
 import { MarkdownPreview } from "../../src/ui/components/MarkdownPreview";
 import {
   DEFAULT_PAGE_CHROME_CONFIG,
@@ -24,6 +25,29 @@ function makePage(html: string): RenderedPreviewPage {
     pageChromeConfig: DEFAULT_PAGE_CHROME_CONFIG,
   };
 }
+
+test("vertical grids fit the current page even with a long table in every section", async () => {
+  const pageCount = 20;
+  const rows = Array.from({ length: 55 }, (_, i) => "| Row | " + i + " |").join("\n");
+  const source = Array.from({ length: pageCount }, (_, i) => [
+    "# Page " + i, "", "<!-- k { layout:col ratio:1,2 gap:4mm -->", "First track", "",
+    "<!-- k ratio:1,2 -->", "| Name | Value |", "| --- | --- |", rows, "<!-- } -->",
+  ].join("\n")).join("\n<!-- --- -->\n");
+  const start = performance.now();
+  const preview = await renderMarkdownPreview(source, null, "a4");
+  if (preview.mode !== "a4") throw new Error("Expected an A4 preview");
+  const renderMs = elapsedMilliseconds(start);
+  const paginate = performance.now();
+  const pages = preview.pages.flatMap(page => paginateA4RenderedPage(page));
+  const paginationMs = elapsedMilliseconds(paginate);
+  expect(pages).toHaveLength(pageCount);
+  pages.forEach((page, index) => {
+    expect(page.html).toContain("Page " + index);
+    expect(page.html).toContain('data-kmark-ratio="column"');
+    expect(page.html).toContain(">54</td>");
+  });
+  reportPerformance("a4-ratio-tables", "chromium-headless", { pageCount, renderMs, paginationMs });
+});
 
 function makePages(count: number): RenderedPreviewPage[] {
   return Array.from({ length: count }, (_, index) => makePage(

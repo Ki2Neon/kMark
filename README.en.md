@@ -4,7 +4,7 @@
 
 **Turn Markdown notes into a handout with diagrams, tables and page numbers.**
 
-Write in kMark and check the printed layout alongside your source. Toolbar edits and page settings stay in the `.md` file as comments, so you can fine-tune a value or review a change in a diff.
+Write in kMark and check the printed layout alongside your source. The toolbar writes `**bold**` directly in the `.md` file and stores colors and page settings in kMark comments. Edit a value or compare versions at any time.
 
 [Try it in your browser](https://ki2neon.github.io/kMark/) · [Download the desktop app](https://github.com/Ki2Neon/kMark/releases) · [English help](https://ki2neon.github.io/kMark/help.html?lang=en)
 
@@ -24,9 +24,10 @@ Paste this into the editor. Look for a bold blue line and a table in the preview
 ```markdown
 # Shipping checklist
 
-<!-- kmark font(size:14pt weight:bold) color:#1769aa -->
-Check the contents before sealing the box.
+<!-- kmark font(size:14pt) color:#1769aa -->
+**Check the contents before sealing the box.**
 
+<!-- kmark ratio:1,2 -->
 | Step | Next step |
 | --- | --- |
 | Inspect | Pack |
@@ -41,7 +42,7 @@ Find text with `Ctrl+F` and replace it with `Ctrl+Shift+F`. Link to `## Inspecti
 | **Format a selection** | **Edit the source** |
 | --- | --- |
 | ![Text selection with the toolbar color palette open](docs/screenshots/toolbar.png) | ![Completion choices for font weight in the source](docs/screenshots/completion.png) |
-| Bold and color affect the selection, or the next text you type if nothing is selected. Alignment applies to paragraphs. Clear direct formatting to restore inherited styles. | `font(size:14pt)` and `font_size:14pt` mean the same thing. Click inside a value to see alternatives, then press `Tab` to accept one. |
+| Apply `**bold**`, `*italics*` or `~~strikethrough~~` to a selection or your next input. Clear direct formatting removes these markers and inline kMark styles, restoring inherited styles. Undo with `Ctrl+Z`. | `font(size:14pt)` and `font_size:14pt` mean the same thing. Click inside a value to see alternatives, then press `Tab` to accept one. |
 
 ## Tables and diagrams
 
@@ -56,6 +57,20 @@ flowchart LR
   A[Inspect] --> B[Pack]
 ```
 ````
+
+In the first table, `ratio:1,2` makes the second column twice as wide as the first. For three equal columns use `ratio:1,1,1`. To fix the first width, use `ratio:80px,1,1`. The example below places two blocks side by side. Switch `layout:row` to `layout:col` in paper view to split the space left on this page vertically. Oversized content shrinks to fit.
+
+```markdown
+<!-- kmark { layout:row ratio:1,2 gap:4mm -->
+Inspect
+
+Pack
+<!-- kmark } -->
+```
+
+[Open the A5 sample](docs/ratio-example.md)
+
+![The remaining page split 1 to 2 vertically, with an 82 px time column](docs/screenshots/ratio.png)
 
 ## 3D and printing
 

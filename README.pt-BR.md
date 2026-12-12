@@ -4,7 +4,7 @@
 
 **Transforme anotações em Markdown em um documento com tabelas, diagramas e páginas numeradas.**
 
-No kMark, você escreve e confere ao lado como ficará a página impressa. A formatação da barra de ferramentas e os ajustes de página ficam em comentários no arquivo `.md`. Assim fica fácil ajustar um valor ou comparar versões.
+No kMark, você escreve e confere ao lado como ficará a página impressa. A barra de ferramentas grava `**negrito**` diretamente no arquivo `.md` e salva as cores e os ajustes da página em comentários do kMark. Assim fica fácil ajustar um valor ou comparar versões.
 
 [Testar no navegador](https://ki2neon.github.io/kMark/) · [Baixar o aplicativo](https://github.com/Ki2Neon/kMark/releases) · [Ajuda em inglês](https://ki2neon.github.io/kMark/help.html?lang=en)
 
@@ -24,9 +24,10 @@ Cole o exemplo no editor. Confira a linha azul em negrito e a tabela na prévia.
 ```markdown
 # Conferência de envios
 
-<!-- kmark font(size:14pt weight:bold) color:#1769aa -->
-Confira o conteúdo antes de fechar a caixa.
+<!-- kmark font(size:14pt) color:#1769aa -->
+**Confira o conteúdo antes de fechar a caixa.**
 
+<!-- kmark ratio:1,2 -->
 | Etapa | Próxima etapa |
 | --- | --- |
 | Conferir | Embalar |
@@ -41,7 +42,7 @@ Use `Ctrl+F` para localizar e `Ctrl+Shift+F` para substituir. O link `[Ver confe
 | **Formatar o trecho selecionado** | **Editar o código** |
 | --- | --- |
 | ![Frase selecionada com a paleta de cores do texto aberta](docs/screenshots/toolbar.png) | ![Sugestões de preenchimento para o peso da fonte](docs/screenshots/completion.png) |
-| O negrito e a cor afetam a seleção ou o próximo texto digitado. O alinhamento vale para o parágrafo. Limpe a formatação direta para restaurar o estilo herdado. | `font(size:14pt)` equivale a `font_size:14pt`. Clique no meio de um valor para ver as opções e pressione `Tab` para confirmar. |
+| `**Negrito**`, `*itálico*` e `~~tachado~~` valem para a seleção ou o próximo texto digitado. Ao limpar a formatação direta, você remove essas marcas e os estilos em linha do kMark e restaura o estilo herdado. Desfaça com `Ctrl+Z`. | `font(size:14pt)` equivale a `font_size:14pt`. Clique no meio de um valor para ver as opções e pressione `Tab` para confirmar. |
 
 ## Tabelas e diagramas
 
@@ -56,6 +57,20 @@ flowchart LR
   A[Conferir] --> B[Embalar]
 ```
 ````
+
+Na primeira tabela, `ratio:1,2` deixa a segunda coluna com o dobro da largura da primeira. Use `ratio:1,1,1` para três colunas iguais ou `ratio:80px,1,1` para fixar a largura da primeira. O exemplo coloca dois blocos lado a lado. Na visualização em papel, troque `layout:row` por `layout:col` para dividir a altura restante da página. O conteúdo que excede o espaço é reduzido automaticamente.
+
+```markdown
+<!-- kmark { layout:row ratio:1,2 gap:4mm -->
+Conferir
+
+Embalar
+<!-- kmark } -->
+```
+
+[Abrir o exemplo em A5](docs/ratio-example.md)
+
+![Altura restante dividida em um e dois terços com a coluna de horários fixa em 82 px](docs/screenshots/ratio.png)
 
 ## 3D e impressão
 

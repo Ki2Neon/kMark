@@ -90,7 +90,8 @@
   background: var(--selection);
 }
 
-.kmark-tools button[aria-pressed="mixed"] {
+.kmark-tools button[aria-pressed="mixed"],
+.kmark-format-panel button[aria-pressed="mixed"] {
   border: 1px dashed var(--focus);
   background: linear-gradient(135deg, var(--selection) 50%, transparent 50%);
 }

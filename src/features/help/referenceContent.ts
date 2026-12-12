@@ -102,6 +102,7 @@ export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
   table_layout: item("Column sizing", "Choose whether content or a fixed layout determines column widths.", "fixed", "列幅を固定レイアウトで計算し、長い文字列による幅の変化を抑える。", "Fixed column sizing keeps long entries from changing the column widths."),
 
   layout: item("Layout direction", "Arrange the blocks of a scope in a row or a column.", "row", "A と B が横に並ぶ。", "A and B appear side by side."),
+  ratio: item("Split proportions", "Set table column widths, widths in a row or heights in a column using weights and fixed lengths.", "1,2", "間隔を除いた幅を1対2に分け、B の枠が A の2倍になる。", "After spacing, B gets twice as much width as A."),
   gap: item("Gap between blocks", "Set the distance between children of the layout.", "12px", "A と B の間に 12 px の間隔が空く。", "A 12 px gap separates A and B."),
   wrap: item("Wrap a row", "Allow a row to continue on the next line when the items do not fit.", "true", "横幅が足りないと B が次の行に移る。", "B moves to the next line when the row runs out of space."),
 

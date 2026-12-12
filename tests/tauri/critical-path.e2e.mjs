@@ -124,23 +124,23 @@ async function verifyToolbarRoundTrip(before, original) {
   await bold.click({ button: 0 });
   const formatted = await afterEdit('Toolbar edit did not reach the Rust preview', before, true);
   await waitForDom('Formatted word or pressed button missing', () => {
-    const word = document.querySelector('.section--preview p .kmark-inline');
+    const word = document.querySelector('.section--preview p strong');
     return word?.textContent === 'Ordinary' && getComputedStyle(word).fontWeight === '700'
       && Boolean(document.querySelector('[aria-label="太字"][aria-pressed="true"]'));
   });
-  const expected = original.replace('Ordinary paragraph', '<!-- kmark { font_weight:bold -->Ordinary<!-- kmark } --> paragraph');
+  const expected = original.replace('Ordinary paragraph', '**Ordinary** paragraph');
   assert.notEqual(expected, original);
-  assert.ok((await editorText()).includes('font_weight:bold -->Ordinary<!-- kmark } --> paragraph'));
+  assert.ok((await editorText()).includes('**Ordinary** paragraph'));
   await saveRevision(formatted, expected);
 
   await waitForDom('Toolbar click or save lost editor focus or changed the selection', () =>
     document.activeElement?.classList.contains('cm-content') && window.getSelection()?.toString() === 'Ordinary');
   await browser.keys([Key.Ctrl, 'z']);
   const reverted = await afterEdit('Keyboard undo after save did not reach the Rust preview', formatted, true);
-  assert.doesNotMatch(await editorText(), /font_weight:bold/u);
+  assert.doesNotMatch(await editorText(), /\*\*Ordinary\*\*|font_weight:bold/u);
   await browser.keys([Key.Ctrl, 'y']);
   const reapplied = await afterEdit('Keyboard redo failed to restore the saved revision', reverted, false);
-  assert.ok((await editorText()).includes('font_weight:bold -->Ordinary<!-- kmark } --> paragraph'));
+  assert.ok((await editorText()).includes('**Ordinary** paragraph'));
 
   const undo = await $('[role="toolbar"][aria-label="書式設定"] button[aria-label="元に戻す"]');
   await undo.waitForDisplayed();
@@ -148,23 +148,13 @@ async function verifyToolbarRoundTrip(before, original) {
   await undo.click({ button: 0 });
   const undone = await afterEdit('Toolbar undo did not reach the Rust preview', reapplied, true);
   await waitForDom('Undo left a formatted word or an active toolbar button', () =>
-    !document.querySelector('.section--preview p .kmark-inline')
+    !document.querySelector('.section--preview p strong')
     && Boolean(document.querySelector('[aria-label="太字"][aria-pressed="false"]')));
-  assert.doesNotMatch(await editorText(), /font_weight:bold/u);
+  assert.doesNotMatch(await editorText(), /\*\*Ordinary\*\*|font_weight:bold/u);
   return saveRevision(undone, original);
 }
 
-async function verifyHierarchicalCompletion(before, original) {
-  const paragraph = 'Ordinary paragraph between the diagrams.';
-  const block = [
-    '<!-- kmark {',
-    '  font(size:18pt /* weight:bold */)',
-    '  // strike:true',
-    '  underline:true',
-    '-->',
-    paragraph,
-    '<!-- kmark } -->',
-  ].join('\n');
+async function replaceParagraph(paragraph, block) {
   const inserted = await browser.execute((selector, originalLine, source) => {
     const editor = document.querySelector(selector);
     const line = [...editor.querySelectorAll('.cm-line')].find((node) => node.textContent === originalLine);
@@ -178,6 +168,54 @@ async function verifyHierarchicalCompletion(before, original) {
     return document.execCommand('insertText', false, source);
   }, editorSelector, paragraph, block);
   assert.equal(inserted, true);
+}
+
+async function verifyPaperRatio(before) {
+  const paragraph = 'Ordinary paragraph between the diagrams.';
+  const block = [
+    '<!-- --- -->',
+    '# Ratio heading',
+    '',
+    '<!-- k { layout:col ratio:1,2 gap:4mm -->',
+    'First track',
+    '',
+    '<!-- k ratio:1,2 -->',
+    '| Name | Value |',
+    '| --- | --- |',
+    ...Array.from({ length: 55 }, (_, i) => '| Row | ' + i + ' |'),
+    '<!-- } -->',
+    '<!-- --- -->',
+  ].join('\n');
+  await replaceParagraph(paragraph, block);
+  const formatted = await afterEdit('Paper ratio did not reach Rust', before, true);
+  await waitForDom('The heading, both tracks and all table rows must fit on one sheet', () => {
+    const grid = document.querySelector('.section--preview [data-kmark-ratio="column"]');
+    const frame = grid?.closest('.preview-section__page-frame');
+    const table = grid?.querySelector('table');
+    if (!frame?.textContent.includes('Ratio heading') || table?.tBodies[0]?.rows.length !== 55) return false;
+    const [first, second] = Array.from(grid.children, node => node.getBoundingClientRect());
+    const [a, b] = Array.from(table.rows[0].cells, cell => cell.getBoundingClientRect().width);
+    return first.height > 0 && Math.abs(second.height - 2 * first.height) < 1
+      && a > 0 && Math.abs(b - 2 * a) < 2
+      && table.getBoundingClientRect().bottom <= second.bottom + 1
+      && second.bottom <= frame.getBoundingClientRect().bottom + 1;
+  });
+  await browser.keys([Key.Ctrl, 'z']);
+  return afterEdit('Undo left ratio markup in the saved document', formatted, false);
+}
+
+async function verifyHierarchicalCompletion(before, original) {
+  const paragraph = 'Ordinary paragraph between the diagrams.';
+  const block = [
+    '<!-- kmark {',
+    '  font(size:18pt /* weight:bold */)',
+    '  // strike:true',
+    '  underline:true',
+    '-->',
+    paragraph,
+    '<!-- kmark } -->',
+  ].join('\n');
+  await replaceParagraph(paragraph, block);
   const formatted = await afterEdit('Multiline settings did not reach Rust', before, true);
   await waitForDom('Nested font size, comments or underline rendered incorrectly', () => {
     const text = document.querySelector('.section--preview p .kmark-inline');
@@ -423,7 +461,8 @@ describe('real Tauri critical path', () => {
     }
 
     const restored = await verifyToolbarRoundTrip(fitted, savedContent);
-    await verifyHierarchicalCompletion(restored, savedContent);
+    const afterRatio = await verifyPaperRatio(restored);
+    await verifyHierarchicalCompletion(afterRatio, savedContent);
 
     const cleanExternalContent = `${savedContent}\nexternal-clean-marker\n`;
     writeFileSync(documentPath, cleanExternalContent, 'utf8');

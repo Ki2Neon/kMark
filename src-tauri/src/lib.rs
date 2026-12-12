@@ -182,6 +182,9 @@ fn create_main_window<R: tauri::Runtime>(
         .title("untitled")
         .inner_size(1280.0, 860.0)
         .min_inner_size(50.0, 50.0)
+        // WebView2 can reject MoveFocus during creation on a locked Windows
+        // desktop. focus_main_window requests focus after the window is shown.
+        .focused(false)
         .visible(false)
         .build()
 }

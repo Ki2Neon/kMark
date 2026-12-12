@@ -9,28 +9,40 @@ export const formattingTopics: readonly HelpTopic[] = [
 2. 太字・斜体・下線を切り替える。既定のキーは \`Ctrl+B\`、\`Ctrl+I\`、\`Ctrl+U\`。複数の状態を含む選択は **混在** と表示される。
 3. 表、画像、図、用紙などは **詳細** から分類を選ぶかキーを検索し、対象・範囲・値を確認して **適用**。対象外なら編集欄で対象のブロックを選び直す。
 
+## Markdown で書式を付ける
+ボタンは \`**太字**\`、\`*斜体*\`、\`***太字と斜体***\`、\`~~取り消し線~~\` を優先する。手入力した記号も状態に反映する。色・下線・継承の打ち消しや、前後の記号で Markdown の解釈が変わる場合は kMark を使う。
+
 ## オフとクリアの違い
-下の例で B を選ぶ。**下線** をオンにすると下線が付き、オフにすると親の下線を打ち消す。**直接書式をクリア** は親や Markdown の書式に戻す。1項目だけ戻すには **詳細 → 指定を削除**。操作後も \`**B**\` が原文に残る。`,
+下の例で B を選ぶ。**太字** をオフにすると \`**\` が外れ、下線の打ち消しは残る。**直接書式をクリア** は選択した文字の Markdown の太字・斜体・取り消し線と文字単位の kMark 指定を外す。B は親の下線を継承する。1項目だけ外すには **詳細 → 指定を削除**。操作を戻すには \`Ctrl+Z\`。`,
       en: `1. Select text. With an empty selection, character formatting applies to the next text you type. Paragraph controls affect the current paragraph.
 2. Toggle bold, italic or underline with the buttons or the default keys \`Ctrl+B\`, \`Ctrl+I\` and \`Ctrl+U\`. **Mixed** indicates that the selection contains different styles.
 3. For a table, image, diagram or page, open **More**. Choose a category or search for a key. Check the target, scope and value, then **Apply**. If a control is unavailable, select the relevant block in the source.
 
+## Format with Markdown
+The toolbar prefers \`**bold**\`, \`*italics*\`, \`***both***\` and \`~~strikethrough~~\`. Buttons reflect marks you type by hand. Colors, underlines and overrides of inherited styles use kMark, as do cases where nearby punctuation would change how Markdown is read.
+
 ## Turn off or clear
-Select B below. Switching underline on adds the line. Switching it off overrides the surrounding underline. **Clear direct formatting** restores inherited and Markdown styles. To remove one override, choose **More → Remove setting**. The original \`**B**\` stays in the source.`,
+Select B below. Turning off **Bold** removes \`**\` and keeps the underline override. **Clear direct formatting** removes Markdown bold, italics and strikethrough along with inline kMark styles on the selection. B inherits the underline again. For a single kMark field, choose **More → Remove setting**. Undo with \`Ctrl+Z\`.`,
       zh: `1. 选中正文。没有选区时，字符格式从接下来输入的文字开始生效，段落格式作用于当前段落。
 2. 用按钮或默认快捷键 \`Ctrl+B\`、\`Ctrl+I\`、\`Ctrl+U\` 切换粗体、斜体和下划线。选区包含不同样式时显示 **混合**。
 3. 对于表格、图片、图表或纸张，打开 **详细**，按类别或键名查找。确认对象、范围和值后选择 **应用**。如果不可用，请在源文档中重新选择相关块。
 
+## 使用 Markdown 设置格式
+工具栏优先使用 \`**粗体**\`、\`*斜体*\`、\`***粗斜体***\` 和 \`~~删除线~~\`。按钮也会反映手动输入的标记。颜色、下划线、覆盖继承样式以及相邻符号会影响 Markdown 解析的情况使用 kMark。
+
 ## 关闭与清除
-选中下面的 B。打开下划线会加线，关闭则会覆盖父级下划线。**清除直接格式** 可恢复继承的样式和 Markdown 效果。只想撤销一项时，在详细中删除该项。原文保留 \`**B**\`。`,
+选中下例中的 B。关闭 **粗体** 会移除 \`**\`，保留取消下划线的设置。**清除直接格式** 会移除选区中的 Markdown 粗体、斜体、删除线和行内 kMark 样式。B 将重新继承下划线。若只想移除一项 kMark 设置，可在 **详细** 中删除该项。按 \`Ctrl+Z\` 撤销操作。`,
       ko: `1. 본문을 선택한다. 선택 영역이 없으면 문자 서식은 다음 입력부터, 단락 서식은 현재 단락에 적용된다.
 2. 버튼이나 기본 단축키 \`Ctrl+B\`, \`Ctrl+I\`, \`Ctrl+U\`로 굵게, 기울임꼴, 밑줄을 전환한다. 서로 다른 서식이 섞이면 **혼합**으로 표시된다.
 3. 표, 이미지, 다이어그램, 용지는 **상세**에서 분류를 고르거나 키를 검색한다. 대상, 범위, 값을 확인하고 **적용**한다. 비활성 상태라면 원문에서 해당 블록을 다시 선택한다.
 
+## Markdown으로 서식 지정하기
+도구 모음은 \`**굵게**\`, \`*기울임꼴*\`, \`***굵은 기울임꼴***\`, \`~~취소선~~\`을 우선 사용한다. 직접 입력한 기호도 버튼에 반영된다. 색상, 밑줄, 상위 서식 무효화에는 kMark를 사용한다. 주변 기호가 Markdown 해석에 영향을 줄 때도 kMark를 사용한다.
+
 ## 끄기와 지우기
-아래 B를 선택한다. 밑줄을 켜면 선이 생기고 끄면 상위 밑줄을 무효화한다. **직접 서식 지우기**로 상위 서식과 Markdown 효과를 복원한다. 한 항목만 되돌리려면 상세에서 해당 지정만 삭제한다. 원문의 \`**B**\`는 유지된다.`,
+아래 B를 선택한다. **굵게**를 끄면 \`**\`가 사라지고 밑줄 해제 설정은 남는다. **직접 서식 지우기**는 선택한 글자의 Markdown 굵게, 기울임꼴, 취소선과 인라인 kMark 서식을 제거한다. B는 상위 밑줄을 다시 상속한다. kMark 설정 한 항목만 지울 때는 **상세**에서 해당 설정을 삭제한다. \`Ctrl+Z\`로 실행을 취소한다.`,
     },
-    keywords: ["文字", "段落", "ツールバー", "混在", "解除", "clear", "direct", "toolbar", "override", "格式", "서식"],
+    keywords: ["文字", "段落", "ツールバー", "太字", "斜体", "取り消し線", "bold", "italic", "strikethrough", "混在", "解除", "clear", "direct", "toolbar", "override", "格式", "서식"],
     related: ["formatting.syntax", "formatting.input", "formatting.layout", "paper.scope", "reference"],
     examples: [
       {

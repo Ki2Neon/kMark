@@ -9,7 +9,7 @@ const languages = {
 };
 const fileName = lang => lang === "ja" ? "README.md" : `README.${lang}.md`;
 const readmes = Object.keys(languages).map(fileName);
-const screenshots = ["editor", "toolbar", "completion", "table", "diagrams", "model", "paper", "shortcuts", "help"]
+const screenshots = ["editor", "toolbar", "completion", "table", "diagrams", "model", "paper", "ratio", "shortcuts", "help"]
   .map(name => `docs/screenshots/${name}.png`);
 const errors = new Set();
 const documents = new Map();
@@ -86,7 +86,7 @@ for (const [lang, name] of Object.entries(languages)) {
   const help = lang.startsWith("zh") ? "zh" : ["ja", "ko"].includes(lang) ? lang : "en";
   for (const href of [
     "https://ki2neon.github.io/kMark/", "https://github.com/Ki2Neon/kMark/releases",
-    `https://ki2neon.github.io/kMark/help.html?lang=${help}`, "docs/usage.md", "docs/development.md",
+    `https://ki2neon.github.io/kMark/help.html?lang=${help}`, "docs/usage.md", "docs/development.md", "docs/ratio-example.md",
     "Manual/kmark-user-manual.md", "Manual/kmark-parameter-reference.md", "Manual/kmark-parameter-reference.md#旧記法からの移行",
     "docs/external-api-mcp.md", "docs/testing.md", "LICENSE", "THIRD-PARTY-NOTICES.md",
   ]) check(links.some(link => link.href === href), file, `Missing link: ${href}`);

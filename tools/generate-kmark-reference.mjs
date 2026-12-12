@@ -20,6 +20,7 @@ const effects = { preview: "表示", print: "印刷", paper: "用紙表示", con
 const code = value => "`" + value + "`";
 const names = (keys, table) => keys.map(key => table[key]).filter(Boolean).join("・");
 const rules = {
+  ratio: "正の整数または固定長をカンマ区切り",
   physicalLength: "物理長", size: "寸法", length: "長さ", angle: "角度", shadow: "影",
   margin: "長さまたは `auto` を1〜4個", padding: "長さを1〜4個", tablePadding: "長さを1〜2個",
   time: "秒数または時刻", color: "色", vector3: "`x,y,z`", font: "フォント名",
@@ -42,6 +43,7 @@ function valueDescription(spec) {
 
 function nameAndPath(spec) {
   if (spec.path.join("_") !== spec.name) throw new Error("Invalid parameter path for " + spec.name);
+  if (spec.name === "ratio") return ["ratio", "layout:row(ratio:値)", "table(ratio:値)"].map(code).join("<br>");
   if (spec.path.length === 1) return code(spec.name);
   const grouped = spec.path.reduceRight((child, key) => child ? key + "(" + child + ")" : key + ":値", "");
   return code(spec.name) + "<br>" + code(grouped);
@@ -50,7 +52,8 @@ function nameAndPath(spec) {
 function row(spec) {
   const placements = names(spec.contexts, modes);
   const targetNames = spec.contexts.filter(key => key in targets);
-  const elements = targetNames.length === Object.keys(targets).length ? "全ブロック" : names(targetNames, targets);
+  const elements = spec.name === "ratio" ? "表の列・配置範囲直下のブロック"
+    : targetNames.length === Object.keys(targets).length ? "全ブロック" : names(targetNames, targets);
   const columns = [
     nameAndPath(spec), spec.label, valueDescription(spec), spec.defaultValue ? code(spec.defaultValue) : "—",
     placements + (elements ? " → " + elements : ""), names(spec.effects, effects), spec.constraints || "—",

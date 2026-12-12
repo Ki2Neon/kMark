@@ -13,7 +13,7 @@ import {
   type TableDiagnosticPayload as GeneratedTableDiagnosticPayload,
 } from "../contracts/generated";
 import { type RecentFile } from "../domain/recentFiles";
-import { bindKmarkValueValidator } from "../features/kmark-completion/schema/kmarkValueValidator";
+import { bindKmarkRatioWarnings, bindKmarkValueValidator } from "../features/kmark-completion/schema/kmarkValueValidator";
 import { bindKmarkParser } from "../domain/kmarkScopeSyntax";
 
 type KmarkWebModule = typeof import("./pkg/kmark_web");
@@ -122,6 +122,7 @@ export async function initializeKmarkWeb(): Promise<void> {
     pendingModule = import("./pkg/kmark_web").then(async (module) => {
       await module.default();
       bindKmarkValueValidator(module.is_valid_kmark_value);
+      bindKmarkRatioWarnings(kmarkFormatWithWasmSync);
       bindKmarkParser(module.kmark_parse_directive_json);
       loadedModule = module;
       return module;

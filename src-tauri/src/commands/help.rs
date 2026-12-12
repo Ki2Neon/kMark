@@ -39,6 +39,8 @@ pub async fn open_help_window(
         .initialization_script(format!("window.__KMARK_HELP_ID__ = '{channel}';"))
         .inner_size(1030.0, 790.0)
         .min_inner_size(340.0, 340.0)
+        // Request focus once, after the WebView2 controller exists.
+        .focused(false)
         .build()
         .map_err(failure)?
     };

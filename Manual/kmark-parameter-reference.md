@@ -2,7 +2,7 @@
 
 [書式ツールバーと入力例](kmark-user-manual.md) / [グループ記法](#グループ記法) / [旧記法からの移行](#旧記法からの移行) / [全項目](#全項目)
 
-行の先頭に `<!-- kmark キー:値 -->` と書くと直後のブロックに適用される。`kmark` は `k` と省略できる。ツールバーも同じコメントを編集する。
+行の先頭に `<!-- kmark キー:値 -->` と書くと直後のブロックに適用される。`kmark` は `k` と省略できる。ツールバーでは太字・斜体・取り消し線と表の列揃えに Markdown を優先し、色や用紙設定などは kMark コメントを編集する。
 
 ```markdown
 <!-- kmark { font_family:"Yu Gothic" color:#193e68 -->
@@ -23,7 +23,7 @@
 - **定義**　`define` で再利用できる項目。`use` は同じ文書の前方で定義した書式を参照する。定義は改ページ後も有効。
 - **用紙**　単独指定はその位置以降、範囲指定はその範囲内の用紙に適用。自動改ページで書式は変わらない。書式だけの範囲は改ページを生じさせない。
 - **優先順**　同一キーは最後の有効な指定が優先。対象に近い階層から解決し、同じ階層では直接指定が `use` より優先する。
-- **解除**　ボタンのオフは明示的な無効化。直接指定を削除すると、範囲・スタイル・Markdownによる書式に戻る。
+- **解除**　ボタンのオフは対象の Markdown 記号を外し、継承を打ち消すときは kMark で無効化する。「直接書式をクリア」は選択範囲の太字・斜体・取り消し線の Markdown 記号と文字単位の kMark 指定を外す。「詳細 → 指定を削除」は選んだ kMark 項目だけを外す。
 - **見出しリンク**　目次の有無にかかわらず見出しにIDが付く。同じ見出しが続く場合は、2つ目から末尾に `-1`、`-2` と連番が付く。
 
 コード内、通常の複数行コメント内の記述は処理しない。無効値・未知のキーは描画に使わない。コメント内に `-->` を含めない。
@@ -38,6 +38,9 @@
 | `page(header_font_size:10pt)` | `page_header_font_size:10pt` |
 | `page(margin:15mm(top:10mm bottom:20mm))` | `page_margin:15mm page_margin_top:10mm page_margin_bottom:20mm` |
 | `layout:row(align:center valign:top)` | `layout:row layout_align:center layout_valign:top` |
+| `layout:row(ratio:1,2)` | `layout:row ratio:1,2` |
+| `layout:col(ratio:1,2)` | `layout:column ratio:1,2` |
+| `table(ratio:80px,1,1)` | `ratio:80px,1,1` |
 | `table(cell(padding:1mm(x:2mm)))` | `table_cell_padding:1mm table_cell_padding_x:2mm` |
 | `3d(camera(position:1,2,3 target:0,0,0))` | `3d_camera_position:1,2,3 3d_camera_target:0,0,0` |
 
@@ -49,8 +52,11 @@
 
 ## 値の規則
 
+`ratio` は [表の列幅](kmark-user-manual.md#表の列幅と揃え方を変える) または [範囲内の各ブロックの幅・高さ](kmark-user-manual.md#画像や表を比率で並べる) をカンマ区切りで指定する。`layout_ratio` と `table_ratio` は同じキーの別名。範囲に `ratio` だけを書くと横並びになる。`layout:col` は [用紙の残りを上下に分ける](kmark-user-manual.md#用紙の残りを上下に分ける) 場合に使える。
+
 | 種類 | 形式と例 |
 | --- | --- |
+| 比率 | 単位なしは正の整数。固定長は正の数に `px` `pt` `pc` `mm` `cm` `in` を付ける。`ratio:1,1,1` は3等分、`ratio:10.5mm,1,2` は固定長と間隔を引いた残りを1対2で配分 |
 | 長さ | `px` `%` `em` `rem` `vw` `vh` `vmin` `vmax` `mm` `cm` `in` `pt` `pc` の付いた非負値。単位のない整数は px |
 | 物理長 | `px` `mm` `cm` `in` `pt` `pc` の付いた非負値。`page_margin:12mm` |
 | 寸法 | 長さ、`auto`、内容に合わせる `fit`、用紙の残り領域を使う `page_fit`、縦横比を保って収める `page_fit_contain` |
@@ -90,7 +96,7 @@
 
 <!-- generated-parameters -->
 
-定義バージョン 23　公開パラメータ 147 件　グループ 56 件
+定義バージョン 24　公開パラメータ 148 件　グループ 56 件
 
 ### 文字
 
@@ -135,7 +141,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `layout_align`<br>`layout(align:値)` | 横方向の配置 | `left` `center` `right` | — | 範囲・定義 | 表示・印刷 | — |
 | `layout_valign`<br>`layout(valign:値)` | 縦方向の配置 | `top` `center` `bottom` `stretch` | — | 範囲・定義 | 表示・印刷 | — |
-| `layout` | 並べ方 | `row` `column` | — | 範囲・定義 | 表示・印刷 | スコープ全体に適用 |
+| `layout` | 並べ方 | `row` `column` `col` | — | 範囲・定義 | 表示・印刷 | スコープ全体に適用 |
+| `ratio`<br>`layout:row(ratio:値)`<br>`table(ratio:値)` | 分割比率 | 正の整数または固定長をカンマ区切り | — | 単発・範囲・定義 → 表の列・配置範囲直下のブロック | 表示・印刷 | 正整数または固定寸法をカンマ区切りで指定 |
 | `gap` | 要素間の余白 | 長さ | — | 範囲・定義 | 表示・印刷 | スコープ内の要素間隔 |
 | `wrap` | 折り返し | `true` / `false` | `false` | 範囲・定義 | 表示・印刷 | レイアウトの折り返し |
 

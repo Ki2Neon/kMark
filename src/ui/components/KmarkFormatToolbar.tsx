@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { currentParam, isFormatOn, type KmarkFormatting } from "../../adapters/editor/codeMirrorKmarkFormatting";
 import { t, useUiLanguage } from "../../i18n";
-import { KmarkFormatPanel } from "./KmarkFormatPanel";
+import { ALIGNMENT_CHOICES, KmarkFormatPanel } from "./KmarkFormatPanel";
 import { MenuExpandedContext, useShortcutCommands, useShortcuts } from "../shortcuts";
 import "./kmarkFormatToolbar.css";
 
@@ -77,9 +77,14 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
     const field = button ?? bar?.querySelector<HTMLElement>(`[data-panel="${name}"]`);
     const anchor = field?.offsetWidth ? field : bar?.querySelector<HTMLElement>(".kmark-tools__details");
     if (!anchor || field?.matches(":disabled")) return;
-    setPanel(name === panel?.name ? null : { name, anchor, revision: formatting.currentRevision() });
+    const revision = formatting.currentRevision();
+    if (name === "text_align" || name === "column-align") {
+      name = formatting.getSnapshot()?.columnAlignment ? "column-align" : "text_align";
+    }
+    setPanel(name === panel?.name ? null : { name, anchor, revision });
   }
-  function alignBlock(value: string) {
+  function alignBlock(value: "left" | "center" | "right") {
+    if (formatting.alignTable(value)) return;
     formatting.run({ action: "set", values: { text_align: value }, scope: "block" });
   }
   useShortcutCommands({
@@ -172,7 +177,7 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
     });
   }
 
-  const align = currentParam(state, "text_align");
+  const align = state.columnAlignment ?? currentParam(state, "text_align");
   return (
     <>
       <div className={mobile ? "kmark-tools kmark-tools--mobile" : "kmark-tools"}
@@ -206,15 +211,17 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
           })}
         </div>
         <div className="kmark-tools__alignment">
-          {([["left", "左揃え"], ["center", "中央揃え"], ["right", "右揃え"]] as const).map(([value, label]) =>
+          {ALIGNMENT_CHOICES.map(([value, label]) =>
             button(label, <Icon name={value} />, {
               name: "text_align", pressed: align?.mixed ? "mixed" : align?.value === value,
+              title: state.columnAlignment ? "列の配置" : undefined,
               command: "format.align" + value[0].toUpperCase() + value.slice(1),
             }))}
           {button("行間", <Icon name="leading" />, { panelName: "line_height", name: "line_height" })}
         </div>
-        {button("段落の配置", <Icon name={align?.value === "center" || align?.value === "right" ? align.value : "left"} />, {
-          panelName: "text_align", name: "text_align", className: "kmark-tools__paragraph",
+        {button(state.columnAlignment ? "列の配置" : "段落の配置",
+          <Icon name={align?.value === "center" || align?.value === "right" ? align.value : "left"} />, {
+          panelName: state.columnAlignment ? "column-align" : "text_align", name: "text_align", className: "kmark-tools__paragraph",
         })}
         <div className="kmark-tools__extras">
           {button("直接書式をクリア", <Icon name="clear" />, {

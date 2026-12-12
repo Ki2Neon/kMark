@@ -1,0 +1,307 @@
+import { expect, test, vi } from "vitest";
+import "../../../src/App.css";
+import { paginateA4RenderedPage } from "../../../src/adapters/browser/browserA4Pagination";
+import { renderMarkdownPreview } from "../../../src/adapters/browser/browserMarkdownPreviewRenderer";
+import { syncA4PageLayout } from "../../../src/adapters/browser/browserPageLayout";
+import {
+  DEFAULT_PAGE_CHROME_CONFIG,
+  DEFAULT_PAGE_NUMBER_CONFIG,
+  DEFAULT_PREVIEW_TEXT_STYLE,
+  type RenderedPreviewPage,
+} from "../../../src/domain/preview";
+import { printMarkdownDocument } from "../../../src/infra/printDocument";
+import { mountPreview } from "../support/mountPreview";
+
+const pageStyle = {
+  width: "600px", height: "600px",
+  marginTop: "40px", marginRight: "40px", marginBottom: "40px", marginLeft: "40px",
+};
+
+function page(html: string): RenderedPreviewPage {
+  return {
+    html, pageStyle, textStyle: DEFAULT_PREVIEW_TEXT_STYLE,
+    pageNumberConfig: DEFAULT_PAGE_NUMBER_CONFIG, pageChromeConfig: DEFAULT_PAGE_CHROME_CONFIG,
+  };
+}
+
+function before(height: number): string {
+  return `<p style="height:${height}px;margin:0">before</p>`;
+}
+
+/** Fixed HTML fixtures exercise the pagination adapter independently of the source parser. */
+function column(items: string[], tracks = "1,2", explicitHeight = ""): string {
+  const rows = tracks.split(",");
+  const fixed = rows.filter((row) => row.endsWith("px"));
+  const template = rows.map((row) => row.endsWith("px")
+    ? `calc(${row} * var(--kmark-ratio-shrink,1))`
+    : `minmax(0,${row}fr)`).join(" ");
+  return `<div class="kmark-scope" data-kmark-ratio="column" data-kmark-tracks="${tracks}"
+    data-kmark-static-height="${fixed.reduce((sum, row) => sum + parseFloat(row), 0)}"
+    data-kmark-ratio-fixed="${rows.length === fixed.length}" data-kmark-ratio-height="${explicitHeight}"
+    style="display:grid;grid-template-rows:${template};--kmark-ratio-shrink:1;
+      gap:calc(10px * var(--kmark-ratio-shrink,1));height:${explicitHeight || "auto"}">${items.map((item) =>
+      `<div class="kmark-ratio-slot"><div class="kmark-ratio-content">${item}</div></div>`).join("")}</div>`;
+}
+
+function mountMeasured(html: string, zoom = 1, style: RenderedPreviewPage["pageStyle"] = pageStyle): HTMLElement {
+  const host = document.createElement("div");
+  host.style.transform = `scale(${zoom})`;
+  host.innerHTML = `<div class="preview-section__page-frame" style="width:${style.width};height:${style.height};
+    padding:${style.marginTop} ${style.marginRight} ${style.marginBottom} ${style.marginLeft}">
+    <main class="preview-section__page markdown-body markdown-body--a4">${html}</main></div>`;
+  document.body.append(host);
+  return host;
+}
+
+function heights(root: ParentNode, zoom = 1): number[] {
+  return Array.from(root.querySelectorAll(".kmark-ratio-slot"), (slot) =>
+    Math.round(slot.getBoundingClientRect().height / zoom));
+}
+
+test("rendered 1:2 grid after 40mm on A4 allocates 72mm and 144mm with one 7mm gap", async () => {
+  const rendered = await renderMarkdownPreview(
+    "<!-- k { layout:col ratio:1,2 gap:7mm -->\nOne\n\nTwo\n<!-- } -->", null, "a4",
+  );
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const mm = 96 / 25.4;
+  const parts = paginateA4RenderedPage({
+    ...rendered.pages[0],
+    html: before(40 * mm) + rendered.pages[0].html,
+    pageStyle: {
+      width: "210mm", height: "297mm",
+      marginTop: "16mm", marginRight: "16mm", marginBottom: "18mm", marginLeft: "16mm",
+    },
+  });
+  expect(parts).toHaveLength(1);
+  const host = mountMeasured(parts[0].html, 0.75, parts[0].pageStyle);
+  try {
+    expect(syncA4PageLayout(host)).toBe(false);
+    expect(heights(host, mm * 0.75)).toEqual([72, 144]);
+    const grid = host.querySelector(".kmark-scope")!.getBoundingClientRect();
+    expect(grid.height / (mm * 0.75)).toBeCloseTo(223, 1);
+  } finally {
+    host.remove();
+  }
+});
+
+test("the first and continuation sheets of a long table retain its fixed and weighted columns", async () => {
+  const rows = Array.from({ length: 55 }, (_, i) => "| " + i + " | name | notes |");
+  const rendered = await renderMarkdownPreview([
+    "<!-- k ratio:80px,1,3 -->", "| # | Item | Notes |", "| --- | :---: | ---: |", ...rows,
+  ].join("\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const parts = paginateA4RenderedPage({ ...rendered.pages[0], pageStyle });
+  expect(parts.length).toBeGreaterThan(1);
+  let total = 0;
+  for (const part of parts) {
+    const host = mountMeasured(part.html, 1);
+    try {
+      const table = host.querySelector("table")!;
+      expect(table.querySelectorAll("colgroup col")).toHaveLength(3);
+      const [fixed, second, third] = Array.from(table.rows[0].cells, c => c.getBoundingClientRect().width);
+      expect(Math.abs(fixed - 80)).toBeLessThan(1);
+      expect(Math.abs(second * 3 - third)).toBeLessThan(2);
+      total += table.tBodies[0].rows.length;
+    } finally {
+      host.remove();
+    }
+  }
+  expect(total).toBe(rows.length);
+});
+
+test("paper reserves the current page remainder and shrinks prose and tables without losing rows", () => {
+  const rows = Array.from({ length: 90 }, (_, i) => `<tr><td>row ${i}</td></tr>`).join("");
+  const group = column([`<p>${"content ".repeat(350)}</p>`, `<table><tbody>${rows}</tbody></table>`]);
+  const pages = paginateA4RenderedPage(page(before(120) + group + "<p>after</p>"));
+  expect(pages).toHaveLength(2);
+  expect(pages[0].html).toContain("before");
+  expect(pages[0].html).toContain("row 89");
+  expect(pages[1].html).toContain("after");
+  for (const zoom of [1, 0.65, 1.5]) {
+    const host = mountMeasured(pages[0].html, zoom);
+    try {
+      for (let pass = 0; pass < 2; pass += 1) {
+        expect(syncA4PageLayout(host)).toBe(false);
+        expect(heights(host, zoom)).toEqual([130, 260]);
+        expect(host.querySelectorAll("tr")).toHaveLength(90);
+        for (const slot of host.querySelectorAll(".kmark-ratio-slot")) {
+          const item = slot.querySelector("p, table")!.getBoundingClientRect();
+          expect(item.height).toBeGreaterThan(0);
+          expect(item.bottom).toBeLessThanOrEqual(slot.getBoundingClientRect().bottom + 0.1);
+        }
+      }
+    } finally {
+      host.remove();
+    }
+  }
+});
+
+test("wrapping repeats vertical tracks across columns and preserves alignment after shrinking", async () => {
+  for (const align of ["center", "right"]) {
+    const rendered = await renderMarkdownPreview(
+      `<!-- k { layout:col ratio:1,2 gap:10px wrap:true align:${align} -->\n`
+      + "content ".repeat(250) + "\n\nSecond\n\nThird\n<!-- } -->", null, "a4",
+    );
+    if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+    const parts = paginateA4RenderedPage(page(before(120) + rendered.pages[0].html));
+    expect(parts).toHaveLength(1);
+    const host = mountMeasured(parts[0].html);
+    try {
+      expect(heights(host)).toEqual([130, 260, 130]);
+      const slots = host.querySelectorAll(".kmark-ratio-slot");
+      const first = slots[0].getBoundingClientRect();
+      const third = slots[2].getBoundingClientRect();
+      expect(third.top).toBeCloseTo(first.top, 1);
+      expect(third.left).toBeGreaterThan(first.right);
+      const content = slots[0].querySelector("p")!.getBoundingClientRect();
+      const anchor = (rect: DOMRect) => align === "center" ? rect.left + rect.width / 2 : rect.right;
+      expect(anchor(content)).toBeCloseTo(anchor(first), 0);
+    } finally {
+      host.remove();
+    }
+  }
+});
+
+test("a ratio column advances intact only when the current sheet has no space", () => {
+  const group = column(["<p>first</p>", "<p>second</p>"]);
+  const full = paginateA4RenderedPage(page(before(490) + '<h3 style="height:30px;margin:0">title</h3>' + group));
+  expect(full).toHaveLength(2);
+  expect(full[0].html).toContain("title");
+  expect(full[0].html).not.toContain("first");
+  expect(full[1].html).toContain("second");
+  const tiny = paginateA4RenderedPage(page(before(518) + group));
+  expect(tiny).toHaveLength(1);
+  const host = mountMeasured(tiny[0].html);
+  try {
+    for (const item of host.querySelectorAll(".kmark-ratio-content p")) {
+      expect(item.getBoundingClientRect().height).toBeGreaterThan(0);
+      expect(item.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.querySelector("main")!.getBoundingClientRect().top + 520.1);
+    }
+  } finally {
+    host.remove();
+  }
+});
+
+test("column height limits, fixed lengths and nested slots use the nearest available box", () => {
+  const items = ["<p>one</p>", "<p>two</p>"];
+  const cases: [string, number[]][] = [
+    [column(items, "90px,1"), [90, 300]],
+    [column(items, "1,2", "310px"), [100, 200]],
+    [column(items, "1,2", "900px"), [130, 260]],
+    [column(items, "90px,50px"), [90, 50]],
+    [column(items, "290px,500px"), [145, 250]],
+    [column([column(items, "1,1"), "two"]), [130, 60, 60, 260]],
+  ];
+  for (const [group, expected] of cases) {
+    const parts = paginateA4RenderedPage(page(before(120) + group));
+    expect(parts).toHaveLength(1);
+    const host = mountMeasured(parts[0].html);
+    try {
+      expect(heights(host)).toEqual(expected);
+      expect(syncA4PageLayout(host)).toBe(false);
+      expect(heights(host)).toEqual(expected);
+    } finally {
+      host.remove();
+    }
+  }
+});
+
+const svg = '<div data-kmark-generated-svg-page-fit="contain"><div class="kmark-generated-svg-rendered">'
+  + '<svg viewBox="0 0 100 200" style="display:block;width:var(--kmark-page-fit-contain-width,100%);height:auto">'
+  + '<rect width="100" height="200"/></svg></div></div>';
+
+test("fixed overflow with a fitted diagram has stable positive fractional space on repeated reflows", () => {
+  const host = mountMeasured(before(120) + column([svg, "second"], "1,800px"));
+  try {
+    expect(syncA4PageLayout(host)).toBe(false);
+    const initial = heights(host);
+    expect(initial[0]).toBeGreaterThan(0);
+    expect(initial[1]).toBeGreaterThan(0);
+    for (let pass = 0; pass < 3; pass += 1) {
+      expect(syncA4PageLayout(host)).toBe(false);
+      expect(heights(host)).toEqual(initial);
+    }
+  } finally {
+    host.remove();
+  }
+});
+
+test("fixed tracks account for borders and padding, and wide code fits without horizontal clipping", async () => {
+  const rendered = await renderMarkdownPreview(
+    "<!-- k { layout:col ratio:180px,90px gap:10px padding:8px border_size:2px -->\n"
+    + "\n```text\n" + "wide".repeat(140) + "\n```\n\nTwo\n<!-- } -->", null, "a4",
+  );
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const parts = paginateA4RenderedPage(page(before(120) + rendered.pages[0].html + "<p>after</p>"));
+  expect(parts).toHaveLength(1);
+  const host = mountMeasured(parts[0].html);
+  try {
+    expect(heights(host)).toEqual([180, 90]);
+    const grid = host.querySelector(".kmark-scope")!.getBoundingClientRect();
+    expect(grid.height).toBeCloseTo(300, 0);
+    const code = host.querySelector("code")!.getBoundingClientRect();
+    const slot = host.querySelector(".kmark-ratio-slot")!.getBoundingClientRect();
+    expect(code.width).toBeGreaterThan(0);
+    expect(code.right).toBeLessThanOrEqual(slot.right + 0.1);
+  } finally {
+    host.remove();
+  }
+});
+
+test("page_fit_contain follows its slot in both live preview and the print document", async () => {
+  const source = page(before(120) + column([svg, "second"]));
+  const preview = mountPreview();
+  function assertLayout(root: ParentNode): void {
+    const slots = root.querySelectorAll(".kmark-ratio-slot");
+    expect(slots).toHaveLength(2);
+    const bounds = slots[0].getBoundingClientRect();
+    const image = slots[0].querySelector("svg")!.getBoundingClientRect();
+    expect(image.height).toBeCloseTo(bounds.height, 0);
+    expect(image.width).toBeCloseTo(bounds.height / 2, 0);
+    expect(root.querySelectorAll(".preview-section__page-frame")).toHaveLength(1);
+  }
+  try {
+    preview.render({ mode: "a4", pages: [source], defaultPageStyle: pageStyle, defaultTextStyle: DEFAULT_PREVIEW_TEXT_STYLE });
+    await vi.waitFor(() => {
+      expect(preview.host.querySelector('[data-kmark-a4-pagination-ready="true"]')).not.toBeNull();
+      assertLayout(preview.host);
+    });
+    await printMarkdownDocument({ displayMode: "a4", title: "Ratio", pages: [source] }, {
+      async printWindow(printWindow) {
+        assertLayout(printWindow.document);
+      },
+    });
+  } finally {
+    preview.dispose();
+  }
+});
+
+test("an image loaded after initial layout is refitted without changing its aspect or the slot heights", async () => {
+  const source = page(before(120) + column(['<img style="display:block" alt="late">', "second"]));
+  const preview = mountPreview();
+  try {
+    preview.render({ mode: "a4", pages: [source], defaultPageStyle: pageStyle, defaultTextStyle: DEFAULT_PREVIEW_TEXT_STYLE });
+    await vi.waitFor(() => {
+      expect(preview.host.querySelector('[data-kmark-a4-pagination-ready="true"]')).not.toBeNull();
+    });
+    const image = preview.host.querySelector("img")!;
+    const initial = heights(preview.host);
+    image.src = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%221200%22/%3E";
+    await image.decode();
+    await vi.waitFor(() => {
+      expect(heights(preview.host)).toEqual(initial);
+      const slot = preview.host.querySelector(".kmark-ratio-slot")!.getBoundingClientRect();
+      const bounds = image.getBoundingClientRect();
+      expect(bounds.height).toBeCloseTo(slot.height, 0);
+      expect(bounds.width).toBeCloseTo(slot.height / 6, 0);
+    });
+    // A style-only change does not dispatch another load event.
+    image.style.width = "10px";
+    await vi.waitFor(() => {
+      const frame = preview.host.querySelector(".preview-section__page-frame")!.getBoundingClientRect();
+      expect(image.getBoundingClientRect().width).toBeCloseTo(10 * frame.width / 600, 1);
+    });
+  } finally {
+    preview.dispose();
+  }
+});

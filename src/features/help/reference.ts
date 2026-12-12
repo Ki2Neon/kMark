@@ -86,7 +86,7 @@ const categories: readonly HelpTopic[] = [
     id: "category.blocks", parent: "reference", title: pair("段落・表・レイアウト", "Paragraphs, tables and layout", "段落、表格与布局", "문단, 표 및 레이아웃"),
     body: pair("文字の位置は text_align、枠の位置は block_align、並べた子要素の位置は layout_align で指定する。",
       "Use text_align for text inside a block, block_align for the block itself and layout_align for items in a layout.", "text_align 控制框内文字对齐，block_align 控制块的位置，layout_align 控制布局中的子项。", "text_align은 글자, block_align은 블록, layout_align은 레이아웃 안의 하위 요소를 정렬한다."),
-    related: ["param.text_align", "param.block_align", "param.layout_align", "param.layout", "group.table"],
+    related: ["param.text_align", "param.block_align", "param.layout_align", "param.layout", "param.ratio", "group.table"],
   },
   {
     id: "category.paper", parent: "reference", title: pair("用紙・目次・見出し番号", "Paper, contents and numbering", "纸张、目录与编号", "용지, 목차 및 번호"),
@@ -147,6 +147,7 @@ function groupTopic(key: string): HelpTopic {
   const flat = tick(spec.name + ":" + value);
   const short = tick(groupedPath(spec, value));
   const links = [...subgroups.map(groupId), ...direct.map(s => paramId(s.name))];
+  if (key === "layout" || key === "table") links.push(paramId("ratio"));
   if (params.has(key)) links.unshift(paramId(key));
   const body = (lang: HelpLanguage) => {
     const labels = links.map(id => {
@@ -186,7 +187,7 @@ function parameterTopic(spec: KmarkParamSpec): HelpTopic {
     body: all(lang => parameterBody(spec, lang)),
     keywords: [key, spec.label, title, ...spec.aliases ?? [], ...spec.values ?? []],
     examples: [parameterExample(spec, false)],
-    related: [owner],
+    related: key === "ratio" ? [owner, "formatting.ratio", "param.layout", "param.gap", "param.wrap", "group.table"] : [owner],
   };
 }
 

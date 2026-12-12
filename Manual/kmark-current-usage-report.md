@@ -14,6 +14,8 @@
 | Schema | kmark parameter定義 JSON生成 | `crates/kmark-core/src/kmark_param_schema.rs` |
 | 構文解析 | キー・値の原文位置、括弧、コメント、構文エラーを解析し、有効な設定を出現順に展開 | `crates/kmark-core/src/kmark_syntax.rs` |
 | 書式編集 | 実効値・適用範囲と編集差分 | `crates/kmark-core/src/kmark_format.rs` |
+| 比率 | 固定長と比率の検証・表の列幅と配置用グリッドの生成 | `crates/kmark-core/src/kmark_ratio.rs`、`crates/kmark-core/src/kmark_ratio_render.rs` |
+| 対象の判定 | 表の列数と外側の配置範囲を分離し、比率の個数を照合 | `crates/kmark-core/src/kmark_format_ratio.rs` |
 | 値の検証 | 描画時の値パーサーを再利用 | `crates/kmark-core/src/kmark_values.rs` |
 | WASM Adapter | browser実行用renderer wrapper | `crates/kmark-web/src/lib.rs` |
 | Tauri Adapter | Rust command DTO変換 | `src-tauri/src/commands/markdown_render.rs` |
@@ -21,6 +23,7 @@
 | UI | preview描画 A4 pagination page番号 TOC page補完 table fit | `src/ui/components/MarkdownPreview.tsx` |
 | Editor Feature | kmark補完 validation | `src/features/kmark-completion/*` |
 | 書式ツールバー | 選択・操作・編集履歴を CodeMirror に接続 | `src/adapters/editor/codeMirrorKmarkFormatting.ts` |
+| 用紙内の縦分割 | 本文領域の残量を計測し、各枠の描画寸法を調整 | `src/adapters/browser/browserPageRatio.ts` |
 
 ## Tauri Adapter
 
@@ -70,7 +73,7 @@
 
 正規名を `_` で分けた配列を各項目の `path` に、正規名の先頭から各区切りまでを `paramGroups` に出力する。たとえば `page_number_font_size` のグループは `page`、`page_number`、`page_number_font`。ツールバーの分類に使う `group` とは独立している。
 
-- `page(number(font_size:10pt))` と `page_number_font_size:10pt` は同じキーへ展開する。グループ内は正規名のみ使用する。
+- `page(number(font_size:10pt))` と `page_number_font_size:10pt` は同じキーへ展開する。`ratio` は `layout:row(ratio:1,2)` と `table(ratio:1,2)` の両方で共通の正規名へ展開する。
 - `page(margin:15mm(top:10mm))` は親と子の順で `page_margin:15mm page_margin_top:10mm` に展開する。
 - 未知または閉じていないグループ内の指定は描画に使わない。入力途中の位置と未完のグループは補完・警告のため保持する。
 - 文字範囲・段落・用紙などの適用先、重複判定、継承は展開後の正規名を基準にする。
@@ -123,6 +126,9 @@
 | `page_valign` | A4 paginationでspacer挿入し上/中央/下配置 |
 | `table_fit:auto` | overflow時 padding縮小後 font縮小 |
 | `table_fit:shrink` | 最小paddingからfont縮小 |
+| 表の `ratio` | 区切り行の列数と一致したとき `colgroup` で幅を指定する |
+| 配置範囲の `ratio` | 直下の要素をグリッドに割り当てる。`wrap:true` なら同じ並びを繰り返す |
+| `layout:col ratio:1,2` | `column` と同じ縦分割。用紙では先行する本文の下に残った領域を分け、収まらない内容を縮小する |
 | 目次ページ列 | 自動改ページ後に見出しを参照。リンクの有無に依存しない |
 | ページ番号 | 用紙表示・用紙印刷で有効。用紙端からの距離は `page_number_margin_*` |
 
@@ -136,7 +142,7 @@
 | グループ補完 | 入れ子の位置までの接頭辞を除いたキー名・グループ名を提示 |
 | 既存指定の編集 | クリック・カーソル停止・手動補完で候補表示。`Tab` で確定、`Esc` で閉じる |
 | 一時無効化 | `Ctrl+/` で設定単位にコメント化・解除 |
-| value候補 | enum boolean length color size preset font family |
+| value候補 | enum boolean length color size preset font family ratio |
 | style補完 | その位置より前の有効な `define` を `use:` の候補にする |
 | warning | 未知キー、重複、値なし、不正値、対象外、未定義の参照、範囲の不一致 |
 

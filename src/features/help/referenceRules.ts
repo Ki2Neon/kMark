@@ -31,6 +31,7 @@ const lengths = pair("非負の長さ。単位なしの整数は px", "Nonnegati
 const boxes = pair("1〜4 個。全辺、上下・左右、上・左右・下、上・右・下・左の順", "Use 1–4 lengths for all sides, vertical and horizontal, top and sides and bottom, or clockwise from the top.", "1 至 4 个长度。依次表示四边、上下和左右、上和左右和下，或从上方顺时针指定四边", "길이 1~4개. 전체, 상하와 좌우, 위와 좌우와 아래 또는 위쪽부터 시계 방향으로 지정한다.");
 const valueTypes: Record<string, LocalText> = {
   length: lengths, size: lengths,
+  ratio: pair("単位なしの正整数は比率。単位付きの正の長さは固定寸法で小数も可。", "Positive integers are weights. Positive lengths with units are fixed and may include decimals.", "无单位的正整数表示比例。带单位的正数表示固定长度，可含小数。", "단위 없는 양의 정수는 비율이다. 단위를 붙인 양수는 고정 길이이며 소수도 허용한다."),
   physicalLength: pair("単位付きの非負の長さ", "Nonnegative length with a unit", "带单位的非负长度", "단위가 있는 음이 아닌 길이"),
   angle: pair("角度。単位なしは度", "Angle. A bare number means degrees.", "角度。省略单位时使用度", "각도. 단위가 없으면 도 단위로 해석한다."),
   margin: pair(boxes.ja + "。auto も可", boxes.en + " Each side also accepts auto.", boxes.zh + "。也允许 auto", boxes.ko + " auto도 허용한다."),
@@ -67,13 +68,19 @@ function values(spec: KmarkParamSpec, lang: HelpLanguage): string {
     default: {
       const rule = valueTypes[spec.rule][lang];
       if (!options || spec.rule === "lineHeight") return rule;
-      const qualifier = spec.rule === "theme" ? pair("例", "Examples", "示例", "예") : pair("指定可", "Also accepted", "也可使用", "추가 허용 값");
+      const qualifier = ["theme", "ratio"].includes(spec.rule) ? pair("例", "Examples", "示例", "예") : pair("指定可", "Also accepted", "也可使用", "추가 허용 값");
       return rule + " · " + qualifier[lang] + " " + options;
     }
   }
 }
 
 function inheritance(spec: KmarkParamSpec): LocalText {
+  if (spec.name === "ratio") return pair(
+    "表または範囲の直下だけに適用。入れ子の表や配置は別に指定する。",
+    "Only the current table or direct children of the layout use these proportions. Set nested layouts and tables separately.",
+    "仅作用于当前表格或布局的直接子项。嵌套布局和表格单独设置。",
+    "현재 표 또는 레이아웃의 바로 아래 요소에 적용한다. 중첩 레이아웃과 표는 따로 지정한다.",
+  );
   switch (spec.group) {
     case "toc": return pair("この目次だけに適用。別の目次には引き継がれない。", "Applies to this contents list only. Other lists keep their own settings.", "仅应用于此目录，不传递到其他目录。", "이 목차에만 적용하며 다른 목차에는 상속되지 않는다.");
     case "page": return pair("次の変更まで有効。範囲内では未指定の用紙設定を外側から引き継ぎ、範囲を閉じると元に戻る。", "Page settings continue until changed. A scope inherits unspecified fields and restores its parent settings when closed.", "持续到下次更改。范围内从外层继承未指定的页面设置，范围结束时恢复。", "변경할 때까지 유지된다. 지정하지 않은 용지 설정은 상위 범위에서 상속하며 범위를 닫으면 원래 설정으로 돌아간다.");
@@ -106,7 +113,8 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
   const list = (keys: readonly string[], items: Record<string, LocalText>) =>
     keys.flatMap(key => items[key]?.[lang] ? [items[key][lang]] : []).join(lang === "ja" ? "・" : lang === "zh" ? "、" : ", ");
   const flat = tick(spec.name + ":" + copy.value);
-  const short = spec.path.length > 1 ? " / " + tick(groupedPath(spec, copy.value)) : "";
+  const short = spec.name === "ratio" ? " / " + tick("layout:row(ratio:1,2)") + " / " + tick("table(ratio:1,2)")
+    : spec.path.length > 1 ? " / " + tick(groupedPath(spec, copy.value)) : "";
   row(pair("書き方", "Syntax", "书写方式", "표기법")[lang], flat + short);
   row(pair("許容値", "Values", "允许值", "허용 값")[lang], values(spec, lang));
   if (spec.units.length) row(pair("単位", "Units", "单位", "단위")[lang], spec.units.map(tick).join(" · "));
@@ -115,14 +123,26 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
   const fallback = spec.group === "page" ? pair("用紙", "Pages", "纸张", "용지") : spec.group === "layout"
     ? pair("囲んだ子要素", "Child blocks", "范围内子项", "범위 안의 하위 요소") : spec.name === "define"
     ? pair("後続の参照", "Subsequent uses", "后续引用", "이후 참조") : pair("スタイルの適用先", "Styled elements", "应用样式的元素", "스타일을 적용할 요소");
-  row(pair("対象", "Targets", "适用对象", "적용 대상")[lang], list(spec.contexts, targets) || fallback[lang]);
+  const target = spec.name === "ratio"
+    ? pair("表の列・配置範囲直下のブロック", "Table columns and direct child blocks", "表格列和布局的直接子块", "표의 열과 레이아웃 바로 아래 블록")[lang]
+    : list(spec.contexts, targets) || fallback[lang];
+  row(pair("対象", "Targets", "适用对象", "적용 대상")[lang], target);
   row(pair("反映先", "Output", "输出", "출력")[lang], list(spec.effects, destinations));
   row(pair("継承", "Inheritance", "继承", "상속")[lang], inheritance(spec)[lang]);
   if (spec.constraints) row(pair("条件", "Conditions", "条件", "조건")[lang], labels.constraints);
-  if (spec.aliases?.length) row(pair("旧名", "Legacy names", "旧名称", "이전 이름")[lang], spec.aliases.map(tick).join(" · "));
+  if (spec.aliases?.length) {
+    const label = spec.name === "ratio" ? pair("別名", "Aliases", "别名", "별칭") : pair("旧名", "Legacy names", "旧名称", "이전 이름");
+    row(label[lang], spec.aliases.map(tick).join(" · "));
+  }
   if (migration[spec.name]) row(pair("移行", "Migration", "迁移", "이전")[lang], migration[spec.name][lang]);
   const intro = labels.description;
   const notes: string[] = [];
+  if (spec.name === "layout" || spec.name === "ratio") notes.push(pair(
+    "範囲で ratio だけを指定すると横並び。layout:col と layout:column は同じ縦並び。用紙では ratio を加えると現在ページの残りを上下に分け、入りきらない内容を縮小する。",
+    "A scope with just ratio defaults to a horizontal row. Both layout:col and layout:column stack items vertically. Add ratio in paper view to divide the rest of the page and shrink oversized content to fit.",
+    "在范围中只设置 ratio 时默认横排。layout:col 和 layout:column 都表示竖排。在纸张视图中添加 ratio 即可上下分配当前页的剩余空间，超出时自动缩小内容。",
+    "범위에 ratio만 지정하면 가로로 배치된다. layout:col과 layout:column은 같은 세로 배치다. 용지 보기에서 ratio를 추가하면 현재 페이지의 남은 높이를 나누고 넘치는 내용을 축소한다.",
+  )[lang]);
   if (["image", "video", "model"].includes(spec.group)) notes.push(pair(
     "例のファイル名を手元のファイルに置き換えてプレビューで確認する。",
     "Replace the sample paths with your local files and check the preview.",
@@ -142,10 +162,10 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
     "merge와 user-first는 도표 설정을, kmark-first는 kMark 설정을 우선한다. replace는 도표 초기 설정을 기준으로 한다.",
   )[lang]);
   if (spec.contexts.includes("inline") && spec.name !== "ruby" && spec.name !== "use") notes.push(pair(
-    "「直接書式をクリア」で文字への指定を外すと、親や Markdown の書式に戻る。",
-    "Clear direct formatting removes the inline override and restores the enclosing or Markdown formatting.",
-    "清除直接格式会移除文字范围内的覆盖值，恢复外层或 Markdown 格式。",
-    "직접 서식 지우기로 글자에 덮어쓴 설정을 제거하면 상위 범위나 Markdown 서식으로 돌아간다.",
+    "「直接書式をクリア」は文字単位の kMark 指定と Markdown の太字・斜体・取り消し線を外し、親の書式に戻す。",
+    "Clear direct formatting removes inline kMark styles and Markdown bold, italics and strikethrough, restoring inherited styles.",
+    "清除直接格式会移除行内 kMark 样式以及 Markdown 粗体、斜体和删除线，恢复继承的样式。",
+    "직접 서식 지우기는 인라인 kMark 서식과 Markdown의 굵게, 기울임꼴, 취소선을 제거하여 상위 서식으로 되돌린다.",
   )[lang]);
   return [intro, rows.join("\n"), ...notes].join("\n\n");
 }

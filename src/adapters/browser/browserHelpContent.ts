@@ -55,7 +55,7 @@ const tags = new Set((
   "dd dt dl table thead tbody tr th td tfoot caption colgroup col ruby rt rp kbd hr div sup sub mark"
 ).split(" "));
 const attributes = new Set(["title", "colspan", "rowspan", "start", "align", "scope", "class", "dir", "lang", "data-checked"]);
-const styleProperty = /^(?:color|font(?:-.+)?|text-.+|line-height|letter-spacing|white-space|background(?:-color)?|border(?:-.+)?|(?:max-|min-)?(?:width|height)|padding(?:-.+)?|margin(?:-.+)?|display|flex(?:-.+)?|align-.+|justify-.+|gap|opacity|vertical-align|table-layout|box-shadow)$/u;
+const styleProperty = /^(?:color|font(?:-.+)?|text-.+|line-height|letter-spacing|white-space|background(?:-color)?|border(?:-.+)?|(?:max-|min-)?(?:width|height)|padding(?:-.+)?|margin(?:-.+)?|display|flex(?:-.+)?|grid-(?:template-(?:rows|columns)|auto-flow)|align-.+|justify-.+|gap|opacity|vertical-align|table-layout|box-shadow)$/u;
 
 export async function renderHelpContent(source: string): Promise<string> {
   const rendered = await renderMarkdownPreviewWithWasm(source);

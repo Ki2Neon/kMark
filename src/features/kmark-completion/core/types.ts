@@ -5,6 +5,7 @@ export type KmarkParamType =
   | "color"
   | "boolean"
   | "vector3"
+  | "ratio"
   | "string"
   | "identifier";
 

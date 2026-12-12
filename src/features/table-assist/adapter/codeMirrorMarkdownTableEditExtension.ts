@@ -1,6 +1,7 @@
+import { isolateHistory } from "@codemirror/commands";
 import { EditorSelection, Transaction, type EditorState, type Extension, type Text } from "@codemirror/state";
 import { EditorView, ViewPlugin, type Command, type ViewUpdate } from "@codemirror/view";
-import { formatMarkdownTablesInLineRanges } from "../../../adapters/browser/browserRustCore";
+import { editKmarkFormat, formatMarkdownTablesInLineRanges } from "../../../adapters/browser/browserRustCore";
 import { commandLabel, COMMANDS } from "../../../domain/shortcuts";
 import { getUiLanguage, t } from "../../../i18n";
 import { buildInsertedMarkdownTable } from "../core/markdownTableInsert";
@@ -29,6 +30,7 @@ type MarkdownTable = {
   readonly columnCount: number;
   readonly endLineNumber: number;
   readonly rows: readonly MarkdownTableRow[];
+  readonly separatorCells: readonly MarkdownTableCell[];
   readonly separatorLineNumber: number;
   readonly startLineNumber: number;
 };
@@ -739,23 +741,15 @@ function getActiveTableCell(state: EditorState): ActiveTableCell | null {
 }
 
 function resolveSelectionTableLineRange(state: EditorState): MarkdownTableLineRange | null {
-  if (state.selection.ranges.length !== 1) {
-    return null;
-  }
-
-  const range = state.selection.main;
-  const anchorCell = getTableCellAtPosition(state, range.anchor);
-  const headCell = getTableCellAtPosition(state, range.head);
-
-  if (
-    anchorCell === null
-    || headCell === null
-    || anchorCell.table.startLineNumber !== headCell.table.startLineNumber
-  ) {
-    return null;
-  }
-
-  return tableLineRangeFromTable(headCell.table);
+  // Adding a cursor or moving onto a delimiter must not trigger exit formatting.
+  const ranges = state.selection.ranges;
+  const table = findMarkdownTableAtPosition(state, ranges[0].from);
+  if (!table) return null;
+  const last = ranges[ranges.length - 1];
+  const position = Math.max(last.from, last.to - 1);
+  const line = state.doc.lineAt(position).number;
+  if (line !== table.separatorLineNumber && !findCellInTable(state, table, position)) return null;
+  return tableLineRangeFromTable(table);
 }
 
 function tableLineRangeFromTable(table: MarkdownTable): MarkdownTableLineRange {
@@ -779,9 +773,15 @@ function getTableCellAtPosition(state: EditorState, position: number): ActiveTab
   return findCellInTable(state, table, position);
 }
 
+function rowIndexAtLine(table: MarkdownTable, lineNumber: number): number {
+  if (lineNumber === table.startLineNumber) return 0;
+  if (lineNumber <= table.separatorLineNumber || lineNumber > table.endLineNumber) return -1;
+  return lineNumber - table.separatorLineNumber;
+}
+
 function findCellInTable(state: EditorState, table: MarkdownTable, position: number): ActiveTableCell | null {
   const lineNumber = state.doc.lineAt(clamp(position, 0, state.doc.length)).number;
-  const rowIndex = table.rows.findIndex((row) => row.lineNumber === lineNumber);
+  const rowIndex = rowIndexAtLine(table, lineNumber);
 
   if (rowIndex === -1) {
     return null;
@@ -831,8 +831,16 @@ function findCellInTable(state: EditorState, table: MarkdownTable, position: num
   };
 }
 
+// CodeMirror Text is immutable. Reuse one parsed table per snapshot for
+// selection changes and toolbar inspection. Any edit creates a fresh key.
+const activeTableByDocument = new WeakMap<Text, MarkdownTable>();
+
 function findMarkdownTableAtPosition(state: EditorState, position: number): MarkdownTable | null {
   const currentLineNumber = state.doc.lineAt(clamp(position, 0, state.doc.length)).number;
+  const cached = activeTableByDocument.get(state.doc);
+  if (cached && currentLineNumber >= cached.startLineNumber && currentLineNumber <= cached.endLineNumber) {
+    return cached;
+  }
   let blockStartLineNumber = currentLineNumber;
 
   while (blockStartLineNumber > 1 && hasTableDelimiterPipe(state.doc.line(blockStartLineNumber - 1).text)) {
@@ -862,7 +870,9 @@ function findMarkdownTableAtPosition(state: EditorState, position: number): Mark
       continue;
     }
 
-    return parseMarkdownTable(state.doc, candidateStartLineNumber, tableEndLineNumber);
+    const table = parseMarkdownTable(state.doc, candidateStartLineNumber, tableEndLineNumber);
+    if (table) activeTableByDocument.set(state.doc, table);
+    return table;
   }
 
   return null;
@@ -911,6 +921,7 @@ function parseMarkdownTable(doc: Text, startLineNumber: number, endLineNumber: n
     columnCount,
     endLineNumber,
     rows,
+    separatorCells,
     separatorLineNumber: startLineNumber + 1,
     startLineNumber,
   };
@@ -951,13 +962,13 @@ function splitTableRowCells(lineText: string, lineFrom: number): readonly Markdo
   }
 
   const cells: MarkdownTableCell[] = [];
-  const hasLeadingPipe = pipeOffsets[0] === 0;
-  const hasTrailingPipe = pipeOffsets[pipeOffsets.length - 1] === lineText.length - 1;
+  const hasLeadingPipe = !lineText.slice(0, pipeOffsets[0]).trim();
+  const hasTrailingPipe = !lineText.slice(pipeOffsets[pipeOffsets.length - 1] + 1).trim();
   let contentStart = hasLeadingPipe ? pipeOffsets[0] + 1 : 0;
   let columnIndex = 0;
 
   for (const pipeOffset of pipeOffsets) {
-    if (hasLeadingPipe && pipeOffset === 0) {
+    if (hasLeadingPipe && pipeOffset === pipeOffsets[0]) {
       continue;
     }
 
@@ -1120,21 +1131,34 @@ function replaceTable(
   alignments: readonly TableAlignment[],
   targetRowIndex: number,
   targetColumnIndex: number,
+  columns?: readonly (number | null)[],
 ): boolean {
+  if (view.state.readOnly) return false;
   const startLine = view.state.doc.line(table.startLineNumber);
   const endLine = view.state.doc.line(table.endLineNumber);
   const lines = buildTableLines(cells, alignments);
   const source = view.state.doc.toString();
+  // Both changes refer to the original document. Rust resolves the direct
+  // ratio, leaving inherited layout settings and shared definitions alone.
+  const ratio = columns && editKmarkFormat({
+    markdown: source,
+    ranges: [{ anchor: startLine.from, head: startLine.from }],
+    mainIndex: 0,
+    action: "tableColumns",
+    columns,
+  });
+  if (ratio?.error) return false;
   const replacedSource = `${source.slice(0, startLine.from)}${lines.join("\n")}${source.slice(endLine.to)}`;
   const result = formatMarkdownTablesInLineRanges(replacedSource, [{
     endLine: table.startLineNumber + lines.length - 1,
     startLine: table.startLineNumber,
   }]);
-  const changes = resolveMarkdownTableFormatTextChanges(source, result.text);
+  const changes = [...(ratio?.changes ?? []), ...resolveMarkdownTableFormatTextChanges(source, result.text)];
 
   if (changes.length > 0) {
     view.dispatch({
-      changes: [...changes],
+      changes,
+      annotations: isolateHistory.of("full"),
     });
   }
 
@@ -1371,6 +1395,18 @@ function moveTableRow(view: EditorView, direction: "up" | "down"): boolean {
   return replaceTable(view, activeCell.table, cells, activeCell.table.alignments, targetRowIndex, activeCell.columnIndex);
 }
 
+/** One permutation keeps cells, Markdown alignment and kMark widths in lockstep. */
+function replaceTableColumns(
+  view: EditorView,
+  { table, rowIndex }: ActiveTableCell,
+  columns: readonly (number | null)[],
+  target: number,
+): boolean {
+  const cells = table.rows.map(row => columns.map(i => i === null ? "" : row.cells[i].text));
+  const alignments = columns.map(i => i === null ? "default" : table.alignments[i]);
+  return replaceTable(view, table, cells, alignments, rowIndex, target, columns);
+}
+
 function insertTableColumn(view: EditorView, position: "left" | "right"): boolean {
   const activeCell = getActiveTableCell(view.state);
 
@@ -1379,15 +1415,9 @@ function insertTableColumn(view: EditorView, position: "left" | "right"): boolea
   }
 
   const insertIndex = position === "left" ? activeCell.columnIndex : activeCell.columnIndex + 1;
-  const cells = matrixFromTable(activeCell.table).map((row) => {
-    const nextRow = [...row];
-    nextRow.splice(insertIndex, 0, "");
-    return nextRow;
-  });
-  const alignments = [...activeCell.table.alignments];
-
-  alignments.splice(insertIndex, 0, "default");
-  return replaceTable(view, activeCell.table, cells, alignments, activeCell.rowIndex, insertIndex);
+  const columns: (number | null)[] = activeCell.table.alignments.map((_, index) => index);
+  columns.splice(insertIndex, 0, null);
+  return replaceTableColumns(view, activeCell, columns, insertIndex);
 }
 
 function deleteTableColumn(view: EditorView): boolean {
@@ -1397,11 +1427,10 @@ function deleteTableColumn(view: EditorView): boolean {
     return false;
   }
 
-  const cells = matrixFromTable(activeCell.table).map((row) => row.filter((_cell, index) => index !== activeCell.columnIndex));
-  const alignments = activeCell.table.alignments.filter((_alignment, index) => index !== activeCell.columnIndex);
   const targetColumnIndex = Math.min(activeCell.columnIndex, activeCell.table.columnCount - 2);
+  const columns = activeCell.table.alignments.map((_, index) => index).filter(index => index !== activeCell.columnIndex);
 
-  return replaceTable(view, activeCell.table, cells, alignments, activeCell.rowIndex, targetColumnIndex);
+  return replaceTableColumns(view, activeCell, columns, targetColumnIndex);
 }
 
 function moveTableColumn(view: EditorView, direction: "left" | "right"): boolean {
@@ -1417,23 +1446,65 @@ function moveTableColumn(view: EditorView, direction: "left" | "right"): boolean
     return false;
   }
 
-  const cells = matrixFromTable(activeCell.table).map((row) => swapArrayItems(row, activeCell.columnIndex, targetColumnIndex));
-  const alignments = swapArrayItems([...activeCell.table.alignments], activeCell.columnIndex, targetColumnIndex);
+  const columns = swapArrayItems(activeCell.table.alignments.map((_, index) => index), activeCell.columnIndex, targetColumnIndex);
 
-  return replaceTable(view, activeCell.table, cells, alignments, activeCell.rowIndex, targetColumnIndex);
+  return replaceTableColumns(view, activeCell, columns, targetColumnIndex);
 }
 
-function setTableColumnAlignment(view: EditorView, alignment: TableAlignment): boolean {
-  const activeCell = getActiveTableCell(view.state);
-
-  if (activeCell === null) {
-    return false;
+/** Match rectangular cell selections and deduplicate columns across cursors. */
+function selectedColumnMarkers(state: EditorState): readonly MarkdownTableCell[] {
+  const markers = new Map<number, MarkdownTableCell>();
+  for (const range of state.selection.ranges) {
+    const table = findMarkdownTableAtPosition(state, range.from);
+    const last = Math.max(range.from, range.to - 1);
+    if (!table || state.doc.lineAt(last).number > table.endLineNumber) return [];
+    const columnAt = (position: number) => {
+      const row = rowIndexAtLine(table, state.doc.lineAt(position).number);
+      const cells = row < 0 ? table.separatorCells : table.rows[row].cells;
+      return cells.find(cell => position <= cell.rawTo)?.columnIndex ?? table.columnCount - 1;
+    };
+    const start = columnAt(range.from);
+    const end = columnAt(last);
+    for (let i = Math.min(start, end); i <= Math.max(start, end); i++) {
+      const marker = table.separatorCells[i];
+      if (!marker) return [];
+      markers.set(marker.contentFrom, marker);
+    }
   }
+  return [...markers.values()].sort((a, b) => a.contentFrom - b.contentFrom);
+}
 
-  const alignments = [...activeCell.table.alignments];
-  alignments[activeCell.columnIndex] = alignment;
+export function inspectTableColumnAlignment(state: EditorState, fallback?: string | null) {
+  const values = selectedColumnMarkers(state).map(cell => {
+    const alignment = parseAlignmentCell(cell.text);
+    return alignment === "default" ? fallback ?? "left" : alignment;
+  });
+  if (!values.length) return undefined;
+  const mixed = values.some(value => value !== values[0]);
+  return { value: mixed ? null : values[0], mixed };
+}
 
-  return replaceTable(view, activeCell.table, matrixFromTable(activeCell.table), alignments, activeCell.rowIndex, activeCell.columnIndex);
+export const TABLE_ALIGNMENT_EVENT = "input.format.tableAlignment";
+
+/** Touch only the delimiter row. CodeMirror maps all original ranges through the edit. */
+export function setTableColumnAlignment(view: EditorView, alignment: TableAlignment): boolean {
+  if (view.state.readOnly) return false;
+  const markers = selectedColumnMarkers(view.state);
+  if (!markers.length) return false;
+  const pattern = formatAlignmentCell(alignment);
+  const changes = [];
+  for (const cell of markers) {
+    if (cell.text.startsWith(":") !== pattern.startsWith(":")) {
+      const from = cell.contentFrom;
+      changes.push(pattern.startsWith(":") ? { from, insert: ":" } : { from, to: from + 1 });
+    }
+    if (cell.text.endsWith(":") !== pattern.endsWith(":")) {
+      const to = cell.contentTo;
+      changes.push(pattern.endsWith(":") ? { from: to, insert: ":" } : { from: to - 1, to });
+    }
+  }
+  if (changes.length) view.dispatch({ changes, annotations: isolateHistory.of("full"), userEvent: TABLE_ALIGNMENT_EVENT });
+  return true;
 }
 
 function clearSelectedTableCells(view: EditorView): boolean {
@@ -1712,6 +1783,8 @@ function pasteTabularText(event: ClipboardEvent, view: EditorView): boolean {
     alignments,
     activeCell.rowIndex + pastedCells.length - 1,
     activeCell.columnIndex + pastedCells[pastedCells.length - 1].length - 1,
+    requiredColumnCount > activeCell.table.columnCount
+      ? alignments.map((_, index) => index < activeCell.table.columnCount ? index : null) : undefined,
   );
 }
 

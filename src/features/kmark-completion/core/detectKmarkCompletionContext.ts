@@ -36,7 +36,15 @@ function editingRange(body: string, cursor: number, nodes: readonly KmarkParsedN
       return { from: node.nameStart, to: node.nameEnd, name: node };
     }
     const { valueStart: from, valueEnd: to } = node;
-    if (from === undefined || to === undefined || cursor < from || cursor > to) continue;
+    if (from === undefined || to === undefined || cursor < from) continue;
+    if (cursor > to) {
+      // A new track after a trailing comma and spaces has no value span yet.
+      if (body[to - 1] === "," && resolveKmarkSpec(node.key, [])?.rule === "ratio"
+        && /^[ \t]+$/u.test(body.slice(to, cursor))) {
+        return { from: cursor, to: cursor, value: node, component: true };
+      }
+      continue;
+    }
     // Individual length presets replace just one component of a compound box.
     const rule = resolveKmarkSpec(node.key, [])?.rule;
     const raw = body.slice(from, to);
@@ -61,6 +69,15 @@ function editingRange(body: string, cursor: number, nodes: readonly KmarkParsedN
         ? before.length > 1 && before.endsWith(raw[0])
         : raw.includes("(") ? before.endsWith(")") : !["shadow", "position", "vector3"].includes(rule ?? "");
       if (finished) return { from: to - partial.length, to };
+    }
+    const outerQuote = /^["']/u.test(raw) && (cursor === from || (cursor === to && raw.endsWith(raw[0])));
+    if (rule === "ratio" && raw.includes(",") && !outerQuote) {
+      // Preserve sibling tracks, quotes, comments and the user's separator spacing.
+      const left = body.slice(from, cursor);
+      const right = body.slice(cursor, to);
+      const before = left.slice(left.lastIndexOf(",") + 1).replace(/^["']?\s*/u, "");
+      const after = right.split(",", 1)[0].replace(/\s*["']?$/u, "");
+      return { from: cursor - before.length, to: cursor + after.length, value: node, component: true };
     }
     return { from, to, value: node };
   }
@@ -116,7 +133,8 @@ export function detectKmarkCompletionContext(input: {
     const targets: Record<string, KmarkParamContext> = {
       "3d": "model", video: "video", table: "table", mermaid: "mermaid", heading: "heading", toc: "toc",
     };
-    contexts.push(targets[target] ?? "text");
+    const ratio = (target.length >= 2 && "ratio".startsWith(target)) || resolveKmarkSpec(full, contexts)?.name === "ratio";
+    contexts.push(targets[target] ?? (ratio ? "table" : "text"));
   }
 
   const lineStart = markdown.lastIndexOf("\n", cursor - 1) + 1;
@@ -127,7 +145,7 @@ export function detectKmarkCompletionContext(input: {
     cursorInLine: cursor - lineStart,
     directiveText: body.slice(0, relative),
     group, contexts, usedParamNames, definitions,
-    explicit: input.explicit === true || cursor < end,
+    explicit: input.explicit === true || cursor < end || (component === true && resolveKmarkSpec(value?.key ?? "", contexts)?.name === "ratio"),
     replaceRange: { start, end },
     suffixAfterCursor: markdown.slice(end, occurrence.commentEnd),
   };

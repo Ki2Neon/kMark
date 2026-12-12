@@ -2,6 +2,8 @@
   ["3d_fov", ["25", "42.5", "60"], ["24.99", "60.01", "NaN", "Infinity"]],
   ["3d_convert_scale", ["0.001", "5"], ["0", "-1", "1e-50", "1e40"]],
   ["3d_camera_position", ["-2, 1, 4.5"], ["1, 2", "1,NaN,3", "1,2,3,4"]],
+  ["layout", ["row", "col", "column"], ["cols", "columns", "vertical"]],
+  ["ratio", ["1", "1, 1,1", "80px, 1, 2", "72pt,1pc,1in", ".5mm,2.54cm"], ["1,", "1,,1", "1.5,1", "0,1", "-1,2", "+1,2", "0px,1", "1e2px", "1.pt", "1,2em", "50%,50%", "4294967296"]],
   ["mermaid_gantt_bar_height", ["auto", "20.5"], ["0", "-2"]],
   ["mermaid_gantt_bar_gap", ["auto", "0"], ["-1"]],
   ["mermaid_theme", ["clean-2", "custom_theme"], ["theme id", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]],

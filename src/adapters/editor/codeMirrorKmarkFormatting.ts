@@ -7,6 +7,9 @@ import type {
   KmarkFormatEdit, KmarkFormatInspection, KmarkFormatParam, KmarkFormatResult,
 } from "../../domain/kmarkFormat";
 import { findKmarkParamSpec } from "../../features/kmark-completion/schema/kmarkParamSpecs";
+import {
+  inspectTableColumnAlignment, setTableColumnAlignment, TABLE_ALIGNMENT_EVENT,
+} from "../../features/table-assist/adapter/codeMirrorMarkdownTableEditExtension";
 
 export type FormatCommand = Omit<KmarkFormatEdit, "markdown" | "ranges" | "mainIndex">;
 type Pending = Readonly<Record<string, string>>;
@@ -18,6 +21,7 @@ const TYPING_IDLE_MS = 180;
 
 export type ToolbarState = {
   readonly inspection: KmarkFormatInspection;
+  readonly columnAlignment?: { readonly value: string | null; readonly mixed: boolean };
   readonly pending: Pending;
   readonly hasSelection: boolean;
   readonly canUndo: boolean;
@@ -75,6 +79,8 @@ export class KmarkFormatting {
   private revision = 0;
   private listeners = new Set<() => void>();
   private pending: Pending = {};
+  // A value chosen in the parameter panel must keep its explicit kMark syntax.
+  private explicitKeys: readonly string[] = [];
   private message = "";
   private frame: number | null = null;
   private idle: number | null = null;
@@ -114,6 +120,7 @@ export class KmarkFormatting {
 
   private endPending() {
     this.pending = {};
+    this.explicitKeys = [];
     this.composition = null;
     if (this.commitFrame !== null) cancelAnimationFrame(this.commitFrame);
     this.commitFrame = null;
@@ -146,6 +153,8 @@ export class KmarkFormatting {
       }
       this.snapshot = {
         inspection,
+        columnAlignment: inspection.target === "table"
+          ? inspectTableColumnAlignment(state, inspection.params.text_align?.value) : undefined,
         pending: this.pending,
         hasSelection: state.selection.ranges.some(range => !range.empty),
         canUndo: undoDepth(state) > 0,
@@ -169,7 +178,8 @@ export class KmarkFormatting {
       !tr.annotation(Transaction.remote) && (!tr.docChanged || tr.isUserEvent("input.type")),
     )) {
       composing.latest = update.state;
-    } else {
+    } else if (!update.transactions.every(tr => tr.isUserEvent(TABLE_ALIGNMENT_EVENT))) {
+      // A column edit only moves the caret along with the Markdown separator.
       this.endPending();
     }
     if (this.idle !== null) clearTimeout(this.idle);
@@ -196,6 +206,18 @@ export class KmarkFormatting {
     (action === "undo" ? undo : redo)(view);
     this.refresh();
     view.focus();
+  }
+
+  alignTable(value: "left" | "center" | "right"): boolean {
+    const view = this.view;
+    if (!view || !this.canEdit(view)) return false;
+    this.currentRevision();
+    if (!this.snapshot?.columnAlignment || this.snapshot.blocked) return false;
+    closeCompletion(view);
+    if (!setTableColumnAlignment(view, value)) return false;
+    this.refresh();
+    view.focus();
+    return true;
   }
 
   /** Panel actions must refer to the exact document + selection used to open the panel. */
@@ -227,11 +249,14 @@ export class KmarkFormatting {
         delete pending[name];
       }
       this.pending = pending;
+      const remaining = this.explicitKeys.filter(key => key !== name);
+      this.explicitKeys = action === "set" ? [...remaining, name] : remaining;
     } else if (action === "clear" && !snapshot.hasSelection && Object.keys(this.pending).length
         && (!keys || keys.every(key => key in this.pending))) {
       const pending = { ...this.pending };
       if (keys) keys.forEach(key => delete pending[key]);
       this.pending = keys ? pending : {};
+      this.explicitKeys = this.explicitKeys.filter(key => key in this.pending);
     } else {
       const result = editKmarkFormat({ ...this.input(view.state), ...command });
       if (result.error !== null) {
@@ -241,11 +266,15 @@ export class KmarkFormatting {
       }
       if (result.changes.length) {
         const pending = this.pending;
+        const explicitKeys = this.explicitKeys;
         view.dispatch(asTransaction(result));
         // Moving the caret along with a paragraph directive should not
         // discard character formatting awaiting the next input.
         if (!snapshot.hasSelection && spec && spec.group === "paragraph"
-            && (action === "set" || action === "clear")) this.pending = pending;
+            && (action === "set" || action === "clear")) {
+          this.pending = pending;
+          this.explicitKeys = explicitKeys;
+        }
       }
       if (action === "migrate") {
         this.message = result.changes.length ? "旧記法を変換した" : "変換対象なし";
@@ -271,7 +300,7 @@ export class KmarkFormatting {
     });
     if (!eligible || inserted.length !== ranges.length || !inserted.every(text => text === inserted[0])) return transaction;
     const result = editKmarkFormat({
-      ...this.input(startState), action: "insert", values: this.pending, insert: inserted[0],
+      ...this.input(startState), action: "insert", values: this.pending, keys: this.explicitKeys, insert: inserted[0],
     });
     if (result.error || !result.changes.length) return transaction;
     return asTransaction(result, "input.type");
@@ -299,7 +328,7 @@ export class KmarkFormatting {
             && latest.selection.ranges.every((range, i) =>
               range.empty && range.head === expected.mapPos(ranges[i].head, 1))) {
           const result = editKmarkFormat({
-            ...this.input(start), action: "insert", values: this.pending, insert,
+            ...this.input(start), action: "insert", values: this.pending, keys: this.explicitKeys, insert,
           });
           if (!result.error && result.changes.length) {
             const formatted = start.changes(result.changes);

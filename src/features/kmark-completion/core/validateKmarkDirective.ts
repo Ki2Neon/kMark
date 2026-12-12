@@ -1,5 +1,6 @@
 import { collectKmarkDirectiveOccurrences, isKmarkParserReady, parseKmarkBody, parseKmarkParamTokens, visibleKmarkBody, type KmarkDirectiveOccurrence, type KmarkParamToken } from "../../../domain/kmarkScopeSyntax";
 import { isKmarkGroup, isValidKmarkValue, KMARK_PARAM_SPECS } from "../schema/kmarkParamSpecs";
+import { coreRatioWarnings } from "../schema/kmarkValueValidator";
 import { kmarkDefinitionName, normalizeKmarkDefinitionName } from "./collectKmarkDefinitions";
 import { ambiguousKmarkKeys, applicableParam, bindKmarkDirectives, isTableDelimiter, resolveKmarkSpec } from "./kmarkBindings";
 import { type KmarkParamContext, type KmarkValidationWarning } from "./types";
@@ -77,6 +78,15 @@ export function validateKmarkDocument(markdown: string): readonly KmarkValidatio
     if (name !== null) definitions.add(name);
   }
   warnings.push(...inline.map(missingClose), ...blocks.map(missingClose));
+  if (coreRatioWarnings && markdown.includes("ratio:") && bindings.some(({ tokens, contexts }) =>
+    tokens.some(token => resolveKmarkSpec(token.name, contexts)?.name === "ratio"))) {
+    for (const { start, end, expected, actual } of coreRatioWarnings(markdown)) {
+      warnings.push({
+        message: "Ratio count mismatch. Expected " + expected + ", found " + actual + ".",
+        range: { start, end },
+      });
+    }
+  }
   return warnings.sort(compareWarnings);
 }
 

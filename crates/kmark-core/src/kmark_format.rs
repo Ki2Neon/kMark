@@ -12,6 +12,9 @@ use std::ops::Range;
 
 #[path = "kmark_format_edit.rs"]
 mod edit;
+#[path = "kmark_format_ratio.rs"]
+mod ratio;
+pub use ratio::{RatioTarget, RatioWarning};
 #[cfg(test)]
 #[path = "kmark_format_tests.rs"]
 mod tests;
@@ -71,6 +74,8 @@ pub struct FormatParam {
 #[derive(Debug)]
 pub struct FormatInspection {
     pub target: &'static str,
+    pub ratio_table: Option<RatioTarget>,
+    pub ratio_layout: RatioTarget,
     pub targets: BTreeSet<&'static str>,
     pub params: BTreeMap<&'static str, FormatParam>,
     pub presets: Vec<String>,
@@ -86,6 +91,8 @@ struct Line {
     next: usize,
     first: usize,
     last: usize,
+    // Unlike the editor target, a rendered paragraph may span several images.
+    block_last: usize,
     target: &'static str,
     marker: Option<usize>,
     page_break: bool,
@@ -170,6 +177,10 @@ fn scan_tokens(body: &str, offset: usize, inline: bool) -> Vec<Token> {
 /// avoids running the Markdown parser and scanning code fences on every cursor move.
 pub struct FormatDocument {
     text: String,
+    table_columns: BTreeMap<usize, usize>,
+    image_counts: BTreeMap<usize, usize>,
+    block_wrappers: BTreeSet<usize>,
+    layout_counts: BTreeMap<usize, usize>,
     lines: Vec<Line>,
     markers: Vec<Marker>,
     protected: Vec<Range<usize>>,
@@ -195,6 +206,7 @@ impl FormatDocument {
                 next: l.end,
                 first: n,
                 last: n,
+                block_last: n,
                 target: "text",
                 marker: None,
                 page_break: false,
@@ -208,6 +220,7 @@ impl FormatDocument {
                 next: text.len(),
                 first: n,
                 last: n,
+                block_last: n,
                 target: "text",
                 marker: None,
                 page_break: false,
@@ -225,6 +238,10 @@ impl FormatDocument {
         let comments = markdown_comment_index(&text);
         let mut doc = Self {
             text,
+            table_columns: BTreeMap::new(),
+            image_counts: BTreeMap::new(),
+            block_wrappers: BTreeSet::new(),
+            layout_counts: BTreeMap::new(),
             lines,
             markers: Vec::new(),
             protected: comments.protected,
@@ -241,6 +258,7 @@ impl FormatDocument {
         doc.index_markers(&comments.standalone);
         doc.index_markdown();
         doc.index_layers();
+        doc.index_layout_counts();
         doc
     }
 
@@ -424,7 +442,10 @@ impl FormatDocument {
             }
             let target = match &event {
                 Event::Start(Tag::Heading { .. }) => Some("heading"),
-                Event::Start(Tag::Table(_)) => Some("table"),
+                Event::Start(Tag::Table(alignments)) => {
+                    self.table_columns.insert(first, alignments.len());
+                    Some("table")
+                }
                 Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(lang))) => {
                     Some(match lang.split_whitespace().next() {
                         Some("mermaid") => "mermaid",
@@ -437,6 +458,11 @@ impl FormatDocument {
                 Event::Start(Tag::Image { dest_url, .. }) => {
                     image = true;
                     self.non_text.push(start..end);
+                    // An inline illustration in a cell must not turn the row into an image block.
+                    if self.lines[first].target == "table" {
+                        continue;
+                    }
+                    *self.image_counts.entry(first).or_default() += 1;
                     let kind = if is_video_destination_url(dest_url) {
                         "video"
                     } else if is_model_destination_url(dest_url) {
@@ -485,6 +511,7 @@ impl FormatDocument {
                 for line in &mut self.lines[first..=last] {
                     line.first = first;
                     line.last = last;
+                    line.block_last = last;
                     line.target = kind;
                 }
             }
@@ -684,6 +711,11 @@ impl FormatDocument {
                 "direct"
             };
             styles.extend(direct.into_iter().map(|(k, v)| (k, (v, origin))));
+            if m.kind == Kind::Open && !m.inline && styles.contains_key("ratio") {
+                styles
+                    .entry("layout".into())
+                    .or_insert_with(|| ("row".into(), "parent"));
+            }
             let bound = |index: usize| {
                 self.markers[index]
                     .pair
@@ -769,7 +801,20 @@ impl FormatDocument {
             }
         }
         for l in self.layers_at(pos) {
+            if l.styles.contains_key("layout") {
+                result.remove("ratio");
+            }
             result.extend(l.styles.clone());
+        }
+        if self.lines[self.target_line(self.line(pos))].target == "table"
+            && result
+                .get("ratio")
+                .is_some_and(|(_, origin)| *origin != "direct")
+            && !self.layers_at(pos).any(|l| {
+                self.markers[l.marker].kind == Kind::Single && l.styles.contains_key("ratio")
+            })
+        {
+            result.remove("ratio");
         }
         result
     }
@@ -846,7 +891,17 @@ impl FormatDocument {
             {
                 points.insert(range.start);
             }
-            points.extend(pieces.iter().map(|p| p.start));
+            // Spaces outside Markdown delimiters do not make **one** **two**
+            // a mixed selection. A spaces-only selection still has a style.
+            let mut text = pieces
+                .iter()
+                .filter(|p| !self.text[p.start..p.end].trim().is_empty())
+                .peekable();
+            if text.peek().is_some() {
+                points.extend(text.map(|p| p.start));
+            } else {
+                points.extend(pieces.iter().map(|p| p.start));
+            }
         }
         if targets.is_empty() {
             targets.insert(target);
@@ -923,6 +978,8 @@ impl FormatDocument {
             .collect();
         Ok(FormatInspection {
             target,
+            ratio_table: self.table_ratio(primary),
+            ratio_layout: self.layout_ratio(&selected[main]),
             targets,
             params,
             presets,

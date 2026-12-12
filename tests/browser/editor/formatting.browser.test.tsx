@@ -60,17 +60,17 @@ async function mount(content: string, mobile = false) {
 }
 
 test("toolbar keeps reverse and multiple selections; each edit has one undo step", async () => {
-  const { view, handle, transactions, button, select } = await mount("手前🎨 中 後ろ");
+  const { view, handle, transactions, button, select } = await mount("前 🎨 中 後ろ");
   select([4, 2], [7, 9]);
   button("太字").click();
   expect(transactions).toHaveLength(1);
   const styled = handle.getSnapshot();
-  expect(styled).toContain("font_weight:bold");
+  expect(styled).toBe("前 **🎨** 中 **後ろ**");
   expect(view.state.selection.ranges.map(r => view.state.sliceDoc(r.from, r.to))).toEqual(["🎨", "後ろ"]);
   expect(view.state.selection.main.anchor).toBeGreaterThan(view.state.selection.main.head);
   await vi.waitFor(() => expect(button("太字").getAttribute("aria-pressed")).toBe("true"));
   button("元に戻す").click();
-  expect(handle.getSnapshot()).toBe("手前🎨 中 後ろ");
+  expect(handle.getSnapshot()).toBe("前 🎨 中 後ろ");
   await vi.waitFor(() => expect(button("やり直す").disabled).toBe(false));
   button("やり直す").click();
   expect(handle.getSnapshot()).toBe(styled);
@@ -83,11 +83,11 @@ test("format shortcut waits for text, retains typing position and cancels on cur
   expect(transactions).toHaveLength(0);
   view.dispatch({ ...view.state.replaceSelection("a"), userEvent: "input.type" });
   view.dispatch({ ...view.state.replaceSelection("b"), userEvent: "input.type" });
-  expect(handle.getSnapshot()).toMatch(/font_weight:bold.*-->ab<!--/u);
+  expect(handle.getSnapshot()).toBe("前**ab**後");
   shortcut("z");
   expect(handle.getSnapshot()).toBe("前後");
   shortcut("z", { shiftKey: true });
-  expect(handle.getSnapshot()).toMatch(/font_weight:bold.*-->ab<!--/u);
+  expect(handle.getSnapshot()).toBe("前**ab**後");
   shortcut("u");
   select([0, 0]);
   view.dispatch({ ...view.state.replaceSelection("x"), userEvent: "input.type" });
@@ -111,6 +111,18 @@ test("Ctrl+U reaches CodeMirror through the app guard and Ctrl+Z restores select
   expect(outside.defaultPrevented).toBe(true);
 });
 
+test("turning bold off at the closing delimiter keeps the next input outside the span", async () => {
+  const { view, handle, select, shortcut } = await mount("**ab**");
+  select([4, 4]);
+  shortcut("b");
+  view.dispatch({ ...view.state.replaceSelection("x"), userEvent: "input.type" });
+  expect(handle.getSnapshot()).toBe("**ab**x");
+  expect(view.state.selection.main.head).toBe(7);
+  shortcut("z");
+  expect(handle.getSnapshot()).toBe("**ab**");
+  expect(view.state.selection.main.head).toBe(4);
+});
+
 test("pending character formatting survives paragraph alignment at the same caret", async () => {
   const { button, handle, view, select } = await mount("本文");
   select([0, 0]);
@@ -118,19 +130,32 @@ test("pending character formatting survives paragraph alignment at the same care
   button("中央揃え").click();
   view.dispatch({ ...view.state.replaceSelection("A"), userEvent: "input.type" });
   expect(handle.getSnapshot()).toContain("text_align:center");
-  expect(handle.getSnapshot()).toMatch(/font_weight:bold.*-->A<!--.*-->本文/u);
+  expect(handle.getSnapshot()).toContain("**A**本文");
 });
 
-test("mixed markdown selection and explicit off preserve original markup", async () => {
+test("mixed selection merges Markdown and clear removes nested direct formatting", async () => {
   const { handle, button, select } = await mount("**太字** 標準");
   select([2, 9]);
   await vi.waitFor(() => expect(button("太字").getAttribute("aria-pressed")).toBe("mixed"));
-  select([2, 4]);
-  await vi.waitFor(() => expect(button("太字").getAttribute("aria-pressed")).toBe("true"));
   button("太字").click();
-  expect(handle.getSnapshot()).toContain("font_weight:normal");
+  expect(handle.getSnapshot()).toBe("**太字 標準**");
+  await vi.waitFor(() => expect(button("太字").getAttribute("aria-pressed")).toBe("true"));
+  button("斜体").click();
+  expect(handle.getSnapshot()).toBe("***太字 標準***");
+  button("取り消し線").click();
+  expect(handle.getSnapshot()).toBe("***~~太字 標準~~***");
   button("直接書式をクリア").click();
-  expect(handle.getSnapshot()).toBe("**太字** 標準");
+  expect(handle.getSnapshot()).toBe("太字 標準");
+});
+
+test("mobile toggles split existing Markdown around a selection and retain the text", async () => {
+  const { handle, view, button, select } = await mount("**abc**", true);
+  select([3, 4]);
+  button("太字").click();
+  expect(handle.getSnapshot()).toBe("**a**b**c**");
+  expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe("b");
+  button("太字").click();
+  expect(handle.getSnapshot()).toBe("**abc**");
 });
 
 test("panel never applies edits to a stale selection after a remote change", async () => {
@@ -193,6 +218,7 @@ test("composition is formatted after commit only, one undo restores the original
   const { view, button, handle, select } = await mount("前後");
   select([1, 1]);
   button("下線").click();
+  button("太字").click();
   view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
   view.dispatch({ ...view.state.replaceSelection("かな"), userEvent: "input.type.compose.start" });
   expect(handle.getSnapshot()).toBe("前かな後");
@@ -202,7 +228,7 @@ test("composition is formatted after commit only, one undo restores the original
     userEvent: "input.type.compose",
   });
   view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "仮名" }));
-  await vi.waitFor(() => expect(handle.getSnapshot()).toMatch(/前<!--.*underline:true.*-->仮名<!--.*-->後/u));
+  await vi.waitFor(() => expect(handle.getSnapshot()).toBe("前<!-- kmark { underline:true -->**仮名**<!-- kmark } -->後"));
   button("元に戻す").click();
   expect(handle.getSnapshot()).toBe("前後");
 });
@@ -306,4 +332,54 @@ test("editing an existing page group through the panel preserves nested values, 
   await vi.waitFor(() => expect(button("元に戻す").disabled).toBe(false));
   button("元に戻す").click();
   expect(handle.getSnapshot()).toBe(input);
+});
+
+test("layout panel counts image slots and creates one vertical grid with a single undo", async () => {
+  const input = "![](a.png)\n![](b.png)\n\nAfter";
+  const { select, button, handle, transactions } = await mount(input);
+  select([0, input.indexOf("\n\n")]);
+  button("詳細設定").click();
+  await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).not.toBeNull());
+  selectOption("書式の分類", "layout");
+  selectOption("パラメータ", "ratio");
+  selectOption("適用範囲", "column");
+  const panel = document.querySelector(".kmark-format-panel")!;
+  expect(panel.textContent).toContain("対象数 2");
+  const preset = [...panel.querySelectorAll("button")].find(b => b.textContent === "1,2")!;
+  flushSync(() => preset.click());
+  panel.querySelector<HTMLButtonElement>(".kmark-field__apply")!.click();
+  expect(handle.getSnapshot()).toMatch(/layout:column ratio:1,2 -->\n!\[\]\(a.png\)\n!\[\]\(b.png\)\n<!-- kmark \} -->\n\nAfter/u);
+  expect(transactions).toHaveLength(1);
+  await vi.waitFor(() => expect(button("元に戻す").disabled).toBe(false));
+  button("元に戻す").click();
+  expect(handle.getSnapshot()).toBe(input);
+});
+
+test("table and enclosing grid keep independent ratios, including equal size and clear", async () => {
+  const input = "<!-- k { layout:row ratio:1,2 -->\nA\n\n<!-- k ratio:80px,2,3 -->\n| A | B | C |\n| - | - | - |\n<!-- } -->";
+  const { select, button, handle } = await mount(input);
+  const open = async () => {
+    const position = handle.getSnapshot().indexOf("B |");
+    select([position, position]);
+    button("詳細設定").click();
+    await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).not.toBeNull());
+    selectOption("書式の分類", "table");
+    selectOption("パラメータ", "ratio");
+    return document.querySelector(".kmark-format-panel")!;
+  };
+  const panel = await open();
+  const field = panel.querySelector<HTMLInputElement>(".kmark-field__value input")!;
+  expect(field.value).toBe("80px,2,3");
+  selectOption("適用範囲", "row");
+  expect(field.value).toBe("1,2");
+  selectOption("適用範囲", "table");
+  flushSync(() => [...panel.querySelectorAll("button")].find(b => b.textContent === "均等分割")!.click());
+  expect(field.value).toBe("1,1,1");
+  panel.querySelector<HTMLButtonElement>(".kmark-field__apply")!.click();
+  expect(handle.getSnapshot()).toContain("ratio:1,1,1");
+  await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).toBeNull());
+  const next = await open();
+  [...next.querySelectorAll("button")].find(b => b.textContent === "指定を削除")!.click();
+  expect(handle.getSnapshot()).toContain("layout:row ratio:1,2");
+  expect(handle.getSnapshot()).not.toContain("ratio:1,1,1");
 });

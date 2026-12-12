@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
-pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 23;
+pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 24;
 
 /// Only underscore boundaries of canonical keys introduce groups. An exact key
 /// such as `page_number` can independently be a group for longer keys.
@@ -57,6 +57,9 @@ pub fn canonical_name(name: &str) -> &str {
 }
 
 pub fn canonical_value<'a>(name: &str, value: &'a str) -> &'a str {
+    if name == "layout" && value.trim().trim_matches(['\'', '"']) == "col" {
+        return "column";
+    }
     if matches!(name, "page_direction" | "orientation" | "page_orientation") {
         let direction = value.trim().trim_matches(['\'', '"']);
         if direction.eq_ignore_ascii_case("landscape")
@@ -127,7 +130,7 @@ impl KmarkParamSpec {
 
     pub fn units(&self) -> &'static [&'static str] {
         match self.rule {
-            "physicalLength" => &["px", "mm", "cm", "in", "pt", "pc"],
+            "physicalLength" | "ratio" => &["px", "mm", "cm", "in", "pt", "pc"],
             "angle" => &["deg", "rad", "turn"],
             "length" | "size" | "tablePadding" | "margin" | "padding" | "lineHeight" => &[
                 "px", "%", "em", "rem", "vw", "vh", "vmin", "vmax", "mm", "cm", "in", "pt", "pc",
@@ -1485,11 +1488,32 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         effects: &["preview", "print"],
         constraints: "スコープ全体に適用",
         default_value: None,
-        values: &["row", "column"],
+        values: &["row", "column", "col"],
         insert_text: "layout:",
         description: "スコープ内の要素配置を指定する",
         examples: &["<!-- kmark { layout:row -->\n本文A\n\n本文B\n<!-- kmark } -->"],
         priority: 100,
+    },
+    KmarkParamSpec {
+        name: "ratio",
+        aliases: &["layout_ratio", "table_ratio"],
+        label: "分割比率",
+        group: "layout",
+        param_type: "ratio",
+        rule: "ratio",
+        contexts: &["single", "scope", "definition", "table"],
+        effects: &["preview", "print"],
+        constraints: "正整数または固定寸法をカンマ区切りで指定",
+        default_value: None,
+        values: &["1,1", "1,1,1", "1,2", "2,1", "80px,1,2"],
+        insert_text: "ratio:",
+        description: "表の列幅、横並びの幅、縦並びの高さを比率と固定寸法で指定する",
+        examples: &[
+            "<!-- kmark ratio:1,2 -->\n| 項目 | 値 |\n| --- | --- |\n| A | B |",
+            "<!-- kmark { layout:row ratio:1,2 -->\n左\n\n右\n<!-- kmark } -->",
+            "<!-- kmark { layout:col ratio:1,2 -->\n上\n\n下\n<!-- kmark } -->",
+        ],
+        priority: 95,
     },
     KmarkParamSpec {
         name: "gap",

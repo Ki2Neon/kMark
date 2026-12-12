@@ -62,7 +62,7 @@ Studio B · 09:30–11:00`,
 - **선택한 블록**은 일부만 선택해도 단락, 표, 다이어그램 전체를 포함한다. 배치 또는 번호 재시작 범위의 한쪽 끝만 선택했다면 경계에서 선택을 나눈다.`,
     },
     keywords: ["範囲", "改ページ", "横向き", "向き", "landscape", "horizontal", "section", "pagebreak", "分页", "방향"],
-    related: ["param.page_size", "param.page_direction", "param.page_margin", "paper.headers"],
+    related: ["param.page_size", "param.page_direction", "param.page_margin", "formatting.ratio", "paper.headers"],
     examples: [
       {
         code: `<!-- kmark page_size:A4 page_direction:vertical -->

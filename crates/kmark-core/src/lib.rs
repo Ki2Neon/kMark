@@ -7,6 +7,7 @@ mod editor_state;
 mod generated_svg;
 pub mod help;
 mod kmark_param_schema;
+mod kmark_ratio;
 mod kmark_syntax;
 mod markdown_document;
 mod markdown_document_error;
@@ -64,7 +65,7 @@ pub use preview_preferences::{
 pub use recent_files::{RecentFile, RecentFiles, MAX_RECENT_FILES};
 pub use render_markdown_preview::kmark_format::{
     FormatAction, FormatChange, FormatDocument, FormatEdit, FormatInspection, FormatParam,
-    FormatRange, FormatScope,
+    FormatRange, FormatScope, RatioTarget, RatioWarning,
 };
 pub use render_markdown_preview::{
     index_explicit_source_sections, render_markdown_preview,

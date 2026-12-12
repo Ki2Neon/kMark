@@ -91,6 +91,7 @@ pub(crate) fn accepts_kmark_value(spec: &KmarkParamSpec, raw: &str) -> bool {
         }
         "color" => parse_kmark_color_value(value).is_some(),
         "physicalLength" => parse_css_physical_length_value(value).is_some(),
+        "ratio" => crate::kmark_ratio::Ratio::parse(value).is_some(),
         "size" => parse_kmark_size_value(value).is_some(),
         "length" => parse_css_length_value(value, false).is_some(),
         "margin" => parse_kmark_margin_value(value).is_some(),

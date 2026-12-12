@@ -66,6 +66,7 @@ test("every key has a canonical path and only actual underscore prefixes are gro
 test("schema constraints distinguish open sets from enumerations", () => {
   assert.equal(canonicalKmarkValue("orientation", "landscape"), "horizontal");
   assert.equal(canonicalKmarkValue("page_orientation", '"portrait"'), "vertical");
+  assert.equal(canonicalKmarkValue("layout", '"col"'), "column");
   const cases = JSON.parse(readFileSync(new URL("../fixtures/kmark-values.json", import.meta.url), "utf8"));
   for (const [name, accepted, rejected] of cases) {
     const spec = findKmarkParamSpec(name);

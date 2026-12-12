@@ -22,7 +22,14 @@ struct Request {
     values: BTreeMap<String, String>,
     #[serde(default)]
     keys: Vec<String>,
+    #[serde(default)]
+    columns: Vec<Option<usize>>,
     insert: Option<String>,
+}
+
+fn ratio_target(target: &kmark_core::RatioTarget) -> serde_json::Value {
+    json!({"value":target.value,"count":target.count,"source":target.source,
+        "direction":target.direction,"wrap":target.wrap})
 }
 
 #[wasm_bindgen]
@@ -59,10 +66,18 @@ impl WebKmarkFormat {
                     "value":p.value,"source":p.source,"mixed":p.mixed,"applicable":p.applicable
                 }))).collect();
                 return Ok(json!({"target":result.target,"targets":result.targets,"params":params,
+                    "ratioTable":result.ratio_table.as_ref().map(ratio_target),
+                    "ratioLayout":ratio_target(&result.ratio_layout),
                     "presets":result.presets,"hasPageScope":result.has_page_scope,"protected":result.protected,
                     "canType": result.can_type}).to_string());
             }
-            Some("set") => FormatAction::Set,
+            Some("ratioWarnings") => {
+                let warnings: Vec<_> = self.0.ratio_warnings().iter().map(|w|
+                    json!({"start":w.start,"end":w.end,"expected":w.expected,"actual":w.actual})
+                ).collect();
+                return Ok(serde_json::Value::Array(warnings).to_string());
+            }
+            Some("set" | "tableColumns") => FormatAction::Set,
             Some("toggle") => FormatAction::Toggle,
             Some("clear") => FormatAction::Clear,
             Some("migrate") => FormatAction::Migrate,
@@ -81,9 +96,12 @@ impl WebKmarkFormat {
             "selection" => FormatScope::Selection,
             _ => return Err("unknown_scope".into()),
         };
-        let result = self
-            .0
-            .edit(&ranges, main, action, scope, req.values, req.keys);
+        let result = if req.action.as_deref() == Some("tableColumns") {
+            self.0.edit_table_columns(&ranges, main, &req.columns)
+        } else {
+            self.0
+                .edit(&ranges, main, action, scope, req.values, req.keys)
+        };
         let (changes, selection, error) = match result {
             Ok(edit) => (edit.changes, edit.ranges, None),
             Err(reason) => (vec![], ranges, Some(reason)),
@@ -114,6 +132,16 @@ mod tests {
         edit["action"] = json!("toggle");
         edit["keys"] = json!(["font_weight"]);
         let output = index.query_json(&edit.to_string()).unwrap();
-        assert!(output.contains("font_weight:normal"));
+        let output: serde_json::Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(output["ranges"], json!([{"anchor":2,"head":6}]));
+        let mut text: Vec<u16> = "😀**word**".encode_utf16().collect();
+        for c in output["changes"].as_array().unwrap().iter().rev() {
+            let offset = |key: &str| c[key].as_u64().unwrap() as usize;
+            text.splice(
+                offset("from")..offset("to"),
+                c["insert"].as_str().unwrap().encode_utf16(),
+            );
+        }
+        assert_eq!(String::from_utf16(&text).unwrap(), "😀word");
     }
 }

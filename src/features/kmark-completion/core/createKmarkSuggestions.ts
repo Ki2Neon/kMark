@@ -102,13 +102,13 @@ function createParamNameSuggestions(context: KmarkCompletionContext, language: H
       }
     }
   }
-  const available = KMARK_PARAM_SPECS.filter(spec => spec.name.startsWith(parent)
+  const available = KMARK_PARAM_SPECS.filter(spec => (spec.name.startsWith(parent) || spec.aliases?.includes(parent + spec.name))
     && (applicableParam(spec, context.contexts) || (spec.name === "toc" && context.contexts.includes("single")))
     && (!context.usedParamNames.has(spec.name) || spec.allowMultiple));
   const items: KmarkCompletionItem[] = [];
   for (const spec of available) {
     if (context.existingGroup && !KMARK_PARAM_GROUPS.includes(spec.name)) continue;
-    const local = spec.name.slice(parent.length);
+    const local = spec.name.startsWith(parent) ? spec.name.slice(parent.length) : spec.name;
     const text = parameterText(spec, language);
     const rank = aliasTargets.has(spec.name) ? 4 : existingAlias ? 0
       : matchRank(prefix, local, spec.name, text.label, text.label.replace(/ /gu, ""), spec.label);
@@ -142,7 +142,7 @@ function createParamNameSuggestions(context: KmarkCompletionContext, language: H
         label, insertText: context.existingGroup ? local : label,
         cursorOffset: context.existingGroup ? undefined : local.length + 1,
         detail: completionTerms.group[language] + " · " + key,
-        description: available.filter(x => x.name.startsWith(key + "_"))
+        description: available.filter(x => x.name.startsWith(key + "_") || x.aliases?.includes(key + "_" + x.name))
           .map(x => parameterText(x, language).label).join(language === "ja" || language === "zh" ? "、" : ", "),
         kind: "group", priority, section, sortText: sortTextForScore(priority, label),
       });
@@ -180,7 +180,7 @@ function createValueSuggestions(
     return createPathValueSuggestions(context, spec, pathCompletions, language);
   }
 
-  const values = valuesForParamSpec(spec);
+  const values = valuesForParamSpec(spec, context);
   const text = parameterText(spec, language);
   return rankedValues(values, context)
     .map((value, index) => ({
@@ -337,9 +337,12 @@ function quoteKmarkFontFamilyValue(value: string): string {
   return `"${value.replace(/["\\]/gu, "")}"`;
 }
 
-function valuesForParamSpec(spec: KmarkParamSpec): readonly string[] {
-  const values = new Set(spec.values);
-  if (spec.type === "boolean") {
+function valuesForParamSpec(spec: KmarkParamSpec, context: KmarkCompletionContext): readonly string[] {
+  const values = new Set(spec.type === "ratio" && context.component ? ["1", "2", "3", "80px", "36pt"] : spec.values);
+  if (spec.type === "ratio") {
+    const amount = /^["']?(\d+(?:\.\d+)?|\.\d+)/u.exec(context.currentValuePrefix ?? "")?.[1];
+    if (amount) spec.units.forEach(unit => values.add(amount + unit));
+  } else if (spec.type === "boolean") {
     KMARK_BOOLEAN_VALUE_PRESETS.forEach(value => values.add(value));
   } else if (spec.type === "color") {
     KMARK_COLOR_VALUE_PRESETS.forEach(value => values.add(value));
@@ -394,6 +397,7 @@ function withOptionalTrailingSpace(value: string, context: KmarkCompletionContex
 }
 
 function sectionForSpec(spec: KmarkParamSpec, context: KmarkCompletionContext): KmarkCompletionSection {
+  if (spec.name === "ratio" && (context.contexts.includes("table") || context.group === "table")) return "table";
   if (spec.group === "layout") return "scope";
   if (spec.group !== "paragraph") return spec.group;
   if (context.contexts.includes("image")) return "image";

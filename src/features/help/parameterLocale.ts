@@ -24,6 +24,7 @@ const constraintText: Readonly<Record<string, Record<"en" | "zh" | "ko", string>
   "3d_convert_up": { en: "OBJ and STL only.", zh: "仅限 OBJ 和 STL。", ko: "OBJ와 STL만 지원한다." },
   "3d_convert_center": { en: "OBJ and STL only.", zh: "仅限 OBJ 和 STL。", ko: "OBJ와 STL만 지원한다." },
   layout: { en: "Applies to the entire scope.", zh: "应用于整个范围。", ko: "범위 전체에 적용된다." },
+  ratio: { en: "Separate positive integer weights or fixed lengths with commas.", zh: "用逗号分隔正整数比例或固定尺寸。", ko: "양의 정수 비율이나 고정 길이를 쉼표로 구분한다." },
   gap: { en: "Sets spacing between items inside the scope.", zh: "设置范围内子项的间距。", ko: "범위 안의 요소 사이 간격이다." },
   wrap: { en: "Use within a layout that may need to wrap.", zh: "在布局内换行。", ko: "레이아웃 안에서 줄을 바꾼다." },
   page_size: { en: "Supply both dimensions for custom paper. Aspect ratio presets initially use landscape orientation.", zh: "custom 必须同时设置宽高。比例预设默认为横向。", ko: "custom에는 너비와 높이가 모두 필요하다. 비율로 지정하면 처음에 가로 방향이 된다." },

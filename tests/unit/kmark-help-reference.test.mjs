@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { guideTopics } from "../../src/features/help/guides.ts";
+import { editorLabels } from "../../src/i18n/editor.ts";
 import { referenceTopics } from "../../src/features/help/reference.ts";
 import { referenceCopy } from "../../src/features/help/referenceContent.ts";
 import { parameterLocale } from "../../src/features/help/parameterLocale.ts";
@@ -9,6 +11,17 @@ import { validateKmarkDocument } from "../../src/features/kmark-completion/core/
 
 const topics = new Map(referenceTopics.map(topic => [topic.id, topic]));
 const languages = ["ja", "en", "zh", "ko"];
+
+test("proportion instructions match the localized toolbar and provide valid insertable examples", () => {
+  const guide = guideTopics.find(topic => topic.id === "formatting.ratio");
+  for (const key of ["詳細", "適用範囲", "表の列幅", "横に分割", "縦に分割", "均等分割", "適用", "指定を削除"]) {
+    const labels = [key, ...editorLabels[key]];
+    for (const [index, lang] of languages.entries()) {
+      assert.ok(guide.body[lang].includes("**" + labels[index] + "**"), lang + " " + labels[index]);
+    }
+  }
+  for (const example of guide.examples) assert.deepEqual(validateKmarkDocument(example.code), [], example.code);
+});
 
 test("the reference has one reachable entry per schema parameter and group", () => {
   assert.equal(topics.size, referenceTopics.length);
@@ -27,7 +40,7 @@ test("the reference has one reachable entry per schema parameter and group", () 
       assert.ok(node, topic.id);
     }
     assert.equal(node.id, "reference");
-    for (const link of topic.related ?? []) assert.ok(topics.has(link), link);
+    for (const link of topic.related ?? []) assert.ok(topics.has(link) || guideTopics.some(t => t.id === link), link);
     for (const lang of languages) {
       const body = topic.body[lang];
       assert.ok(topic.title[lang]?.trim() && body?.trim(), topic.id + " " + lang);

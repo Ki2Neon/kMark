@@ -157,6 +157,7 @@ const mean = (a + b) / 2
 1. Editの表以外の場所で右クリックし、**表を追加** から行数と列数を選ぶ。または下の表を挿入する。
 2. 見出し行の下の区切りに \`:---\`、\`:---:\`、\`---:\` を書いて左・中央・右寄せを選ぶ。セル内に縦棒が必要なら \`\\|\` と書く。
 3. セル間の移動は \`Tab\` と \`Shift+Tab\`、下へ進むには \`Enter\` を使う。表の端には \`Ctrl\` と矢印キーで移動できる。
+4. ツールバーの左・中央・右揃えでも現在の列や選択列の区切りを書き換えられる。揃え方が未指定の列は **詳細** にある表全体の \`text_align\` に従う。幅は [列の比率](#formatting.ratio) で指定する。
 
 ## 表計算ソフトから取り込む
 貼り付け先の左上になるセルにカーソルを置き、タブ区切りの範囲または複数行のCSVを貼り付ける。必要な行・列は追加され、範囲内の既存値が置き換わる。位置がずれたらすぐに元に戻す。`,
@@ -164,6 +165,7 @@ const mean = (a + b) / 2
 1. Right-click outside a table in Edit, choose **Insert table** and select its dimensions. Or insert the sample.
 2. In the separator row below the headings use \`:---\`, \`:---:\` or \`---:\` for left, center or right alignment. Type \`\\|\` to include a literal pipe in a cell.
 3. Use \`Tab\` and \`Shift+Tab\` to move between cells, \`Enter\` to go down, and \`Ctrl\` with an arrow to jump to an edge.
+4. The toolbar’s left, center and right buttons also edit the separators for the current or selected columns. Unmarked columns use the table’s \`text_align\` setting under **More**. Set [column widths with ratios](#formatting.ratio).
 
 ## Paste a spreadsheet range
 Place the caret in the top-left destination cell. Paste tab-separated cells or multiple lines of CSV. The table grows to fit and replaces existing values within the pasted area. Undo immediately if the range lands in the wrong place.`,
@@ -171,6 +173,7 @@ Place the caret in the top-left destination cell. Paste tab-separated cells or m
 1. 在编辑区的表格外右键点击，选择 **插入表格** 并指定行数和列数。也可以插入下方示例。
 2. 在表头下方的分隔行中，分别用 \`:---\`、\`:---:\`、\`---:\` 表示左对齐、居中、右对齐。在单元格中写 \`\\|\` 可以显示竖线。
 3. 用 \`Tab\` 和 \`Shift+Tab\` 在单元格间移动，按 \`Enter\` 向下移动。按住 \`Ctrl\` 再按方向键可跳到表格边缘。
+4. 工具栏的左对齐、居中、右对齐按钮也能更改当前列或所选列的分隔符。未标记的列沿用 **详细** 中整张表的 \`text_align\`。可[按比例设置列宽](#formatting.ratio)。
 
 ## 粘贴电子表格中的区域
 将光标放到目标区域左上角的单元格中，粘贴以制表符分隔的单元格或多行 CSV 数据。表格会自动补齐所需的行和列，并覆盖粘贴区域中的原有内容。如果粘贴位置有误，请立即撤销。`,
@@ -178,12 +181,13 @@ Place the caret in the top-left destination cell. Paste tab-separated cells or m
 1. 편집 영역에서 표 바깥을 마우스 오른쪽 버튼으로 클릭하고 **표 삽입**에서 행과 열 수를 고른다. 아래 예제를 삽입해도 된다.
 2. 머리글 아래 구분 행에 \`:---\`, \`:---:\`, \`---:\`를 입력하면 각각 왼쪽, 가운데, 오른쪽 정렬이 된다. 셀에 세로선을 표시하려면 \`\\|\`를 입력한다.
 3. \`Tab\`과 \`Shift+Tab\`으로 셀 사이를 이동하고 \`Enter\`로 아래로 이동한다. \`Ctrl\`과 방향키를 함께 누르면 표 가장자리로 이동한다.
+4. 도구 모음의 왼쪽, 가운데, 오른쪽 정렬로 현재 열이나 선택한 열의 구분 기호를 바꿀 수 있다. 표시가 없는 열은 **상세**에서 지정한 표 전체의 \`text_align\`을 따른다. [비율로 열 너비를 지정](#formatting.ratio)할 수 있다.
 
 ## 스프레드시트 범위 붙여넣기
 붙여 넣을 영역의 왼쪽 위 셀에 커서를 놓는다. 탭으로 구분된 셀이나 여러 줄의 CSV를 붙여 넣으면 필요한 행과 열이 추가되고 해당 영역의 기존 값이 바뀐다. 위치가 잘못되었다면 즉시 실행을 취소한다.`,
     },
     keywords: ["table", "spreadsheet", "Excel", "表の追加", "セル", "CSV", "TSV", "貼り付け", "align"],
-    related: ["writing.merge", "param.table_layout", "param.table_fit", "shortcuts"],
+    related: ["writing.merge", "formatting.ratio", "param.table_layout", "param.table_fit", "shortcuts"],
     examples: [
       {
         code: `| Item | Zone | Qty |

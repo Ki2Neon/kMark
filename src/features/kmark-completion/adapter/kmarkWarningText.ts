@@ -61,6 +61,15 @@ export function warningText(message: string, language: HelpLanguage): string {
     return invalid[language] + " " + key + ": " + detail;
   }
   if (language === "en") return message;
+  const count = /^Ratio count mismatch\. Expected (\d+), found (\d+)\.$/u.exec(message);
+  if (count) {
+    const [, expected, actual] = count;
+    return {
+      ja: "ratio の個数が一致しない。必要な値は " + expected + " 個、指定は " + actual + " 個",
+      zh: "ratio 数量不匹配。需要 " + expected + " 个值，实际为 " + actual + " 个",
+      ko: "ratio 항목 수 불일치. 필요한 값 " + expected + "개, 입력한 값 " + actual + "개",
+    }[language];
+  }
   if (message.startsWith(missing.en + " ")) return missing[language] + ": " + message.slice(missing.en.length + 1);
   const choices = /^Ambiguous parameter: (.+) in define\. Choose (.+)\.$/u.exec(message);
   if (choices) return ambiguous[language] + ": " + choices[1] + "\n" + choose[language] + ": " + choices[2];

@@ -6,6 +6,7 @@ import {
   type A4PageFitRect,
   type A4PageInsets,
 } from "../../domain/a4PageFit";
+import { fitPageColumnContents, PAGE_COLUMN, PAGE_COLUMN_SLOT, sizePageColumns } from "./browserPageRatio";
 
 const PAGE_LAYOUT_SPACER_ATTRIBUTE = "data-kmark-page-layout-spacer";
 const intrinsicRatios = new WeakMap<Element, number>();
@@ -109,20 +110,31 @@ function setCssLength(style: CSSStyleDeclaration, name: string, value: number): 
   }
 }
 
-function syncPageFit(body: HTMLElement, bounds: A4PageFitRect, scale: number): boolean {
+function syncPageFit(
+  targets: readonly PageFitTarget[], bounds: A4PageFitRect, scale: number, pass: "measure" | "place",
+): boolean {
   let hasUnplacedGeneratedSvg = false;
-  for (const { element, contain, isGeneratedSvg } of pageFitElements(body)) {
+  for (const { element, contain, isGeneratedSvg } of targets) {
+    const slot = element.closest(PAGE_COLUMN_SLOT);
     const style = (element as HTMLElement | SVGElement).style;
+    if (slot && pass === "measure") {
+      // Never feed a previous fit into the natural size of an overfull mixed grid.
+      style.removeProperty("--kmark-page-fit-width");
+      style.removeProperty("--kmark-page-fit-height");
+      style.removeProperty("--kmark-page-fit-contain-width");
+      style.removeProperty("--kmark-page-fit-contain-height");
+      continue;
+    }
     const rect = element.getBoundingClientRect();
     const computed = element.ownerDocument.defaultView?.getComputedStyle(element);
     const available = resolveA4PageFitAvailableSize(
-      bounds,
+      slot?.getBoundingClientRect() ?? bounds,
       rect,
       scale,
       cssPx(computed?.marginRight ?? ""),
       cssPx(computed?.marginBottom ?? ""),
     );
-    if (isGeneratedSvg && (available.width === 0 || available.height === 0)) {
+    if (isGeneratedSvg && !slot && (available.width === 0 || available.height === 0)) {
       hasUnplacedGeneratedSvg = true;
     }
     const aspectRatio = contain ? intrinsicAspectRatio(element, rect) : Number.NaN;
@@ -180,12 +192,12 @@ function syncPageValign(body: HTMLElement, bounds: A4PageFitRect, scale: number)
   }
 }
 
-/** Applies page-local layout and reports whether any fitted SVG has no room. */
+/** Report a fitted diagram or column with no room so pagination can retry it intact. */
 export function syncA4PageLayout(root: ParentNode): boolean {
-  let hasUnplacedGeneratedSvg = false;
+  let unplaced = false;
   for (const frame of root.querySelectorAll<HTMLElement>(".preview-section__page-frame")) {
     const body = frame.querySelector<HTMLElement>(":scope > .preview-section__page");
-    if (body === null || body.querySelector("[data-kmark-page-fit], [data-kmark-generated-svg-page-fit], [data-page-valign]") === null) {
+    if (body === null || body.querySelector(`[data-kmark-page-fit], [data-kmark-generated-svg-page-fit], [data-page-valign], ${PAGE_COLUMN}`) === null) {
       continue;
     }
     const geometry = pageFrameGeometry(frame);
@@ -193,12 +205,13 @@ export function syncA4PageLayout(root: ParentNode): boolean {
       continue;
     }
 
+    const targets = pageFitElements(body);
     resetPageValignSpacers(body);
-    syncPageFit(body, geometry.bounds, geometry.scale);
+    syncPageFit(targets, geometry.bounds, geometry.scale, "measure");
+    if (sizePageColumns(body, geometry.bounds, geometry.scale)) unplaced = true;
     syncPageValign(body, geometry.bounds, geometry.scale);
-    if (syncPageFit(body, geometry.bounds, geometry.scale)) {
-      hasUnplacedGeneratedSvg = true;
-    }
+    if (syncPageFit(targets, geometry.bounds, geometry.scale, "place")) unplaced = true;
+    fitPageColumnContents(body, geometry.scale);
   }
-  return hasUnplacedGeneratedSvg;
+  return unplaced;
 }

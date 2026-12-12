@@ -58,7 +58,7 @@ FAIL · 2`,
 - \`layout:row\` 또는 \`layout:column\` 범위 안에서 빈 줄로 단락을 나눈다. \`layout_align\`과 \`layout_valign\`으로 하위 항목을 정렬하고 \`gap\`으로 간격을 정한다. 상세에서 기존 배치를 바꾸거나 선택 블록을 새로 감쌀 수 있다.`,
     },
     keywords: ["配置", "揃え", "背景", "縦", "横", "align", "layout", "对齐", "정렬"],
-    related: ["param.text_align", "param.block_align", "param.layout", "param.page_valign"],
+    related: ["formatting.ratio", "param.text_align", "param.block_align", "param.layout", "param.page_valign"],
     examples: [
       {
         code: `<!-- kmark width:80mm block_align:center text_align:right block_background:#e2f0ee color:#18463c padding:2mm -->
@@ -74,6 +74,118 @@ Pending   8
           en: "The centered box has a right-aligned total. The two paragraphs below share a row.",
           zh: "合计在居中框内右对齐，下方两段并排显示。",
           ko: "가운데 상자 안에서 합계는 오른쪽에 맞춰지고 아래 두 단락은 나란히 표시된다.",
+        },
+      },
+    ],
+  },
+  {
+    id: "formatting.ratio",
+    parent: "formatting",
+    title: { ja: "表・画像・用紙を比率で分ける", en: "Divide table columns, images and page space", zh: "按比例分配表格列宽、图片和页面空间", ko: "비율로 표 열, 이미지 및 용지 공간 나누기" },
+    body: {
+      ja: `## ツールバーで設定する
+1. 表のセルにカーソルを置くか、並べるブロックを選ぶ。**詳細** で \`ratio\` を検索する。
+2. **適用範囲** を **表の列幅**、**横に分割**、**縦に分割** から選ぶ。**均等分割** を押すか、対象数に合わせて値を入力し、**適用**。比率だけを外すには **指定を削除**。
+
+## 横幅と列幅
+1. [表](#writing.tables) の直前の行に \`<!-- kmark ratio:1,1,1 -->\` と書くと3列が等幅になる。結合したセルは結合前の列数で数える。表の直前の比率が列数と一致していれば、列を移動・削除すると比率も追従する。列の追加時は \`1\` を挿入する。
+2. 画像や段落を左右に並べるには、範囲に \`layout:row ratio:1,2\` を指定する。範囲の開始行を \`<!-- k { ratio:1,2 -->\` とだけ書いても横並びになる。各枠には直下のブロックが1つずつ入る。入れ子の表や配置の比率は別に指定する。
+3. 単位なしの正の整数は比率。固定長なら正の数に \`px\`、\`pt\`、\`pc\`、\`mm\`、\`cm\`、\`in\` を付ける。\`10.5mm\` のように小数も使える。\`gap\` と固定長を除いた残りを比率で分ける。
+
+## 用紙の残りを上下に分ける
+\`layout:col\` は \`layout:column\` の短縮形。\`ratio\` を加えると、[用紙表示と印刷](#paper.print) では見出しや本文の下に残る高さを使う。収まらない表や文章は枠内に縮小する。文字が小さすぎたら、比率を変えるか、直前に \`<!-- --- -->\` の行を挿入して新しいページから始める。連続表示では高さを内容に合わせる。高さの指定には \`height:120mm\` などを使う。
+
+## 配置が変わらないとき
+比率の個数と列数やブロック数を合わせる。\`0\`、負数、単位なしの小数、空の項目は使えない。配置範囲で \`wrap:true\` を使うと、指定した比率を次の行（縦並びでは次の列）で繰り返す。`,
+      en: `## Set proportions from the toolbar
+1. Put the caret in a table cell or select the blocks to arrange. Open **More** and search for \`ratio\`.
+2. Under **Apply to**, choose **Table columns**, **Split horizontally** or **Split vertically**. Choose **Equal sizes** or enter one value per track, then **Apply**. To clear just the ratio, use **Remove setting**.
+
+## Divide a row or table
+1. Place \`<!-- kmark ratio:1,1,1 -->\` just above a [table](#writing.tables) for three equal columns. Count columns before merging cells. If a ratio directly above a table matches the column count, moving or deleting columns updates their entries. New columns get a weight of \`1\`.
+2. Put \`layout:row ratio:1,2\` on a scope to arrange images or paragraphs side by side. A scope opened with \`<!-- k { ratio:1,2 -->\` defaults to a horizontal row. Each direct child gets one slot. Set ratios separately for tables and layouts inside a slot.
+3. Positive integers are weights. For fixed lengths, add \`px\`, \`pt\`, \`pc\`, \`mm\`, \`cm\` or \`in\` to a positive number, such as \`10.5mm\`. The weights divide the space left after \`gap\` and fixed lengths.
+
+## Divide the remaining page height
+\`layout:col\` is short for \`layout:column\`. Add \`ratio\` to divide the space below earlier headings and text in [paper view and print](#paper.print). Oversized tables and text shrink to fit their slots. If text becomes too small, change the weights or put \`<!-- --- -->\` on its own line before the layout to start a new page. Continuous view sizes the layout to its content. Set an explicit height with a value such as \`height:120mm\`.
+
+## If the layout does not change
+Check that the number of entries matches the columns or blocks. Avoid zero, negative values, unitless fractions and empty entries. Inside a layout, \`wrap:true\` repeats the weights on the next row or, for stacked items, the next column.`,
+      zh: `## 使用工具栏设置比例
+1. 将光标放入单元格或选中需要排列的块。打开 **详细** 并搜索 \`ratio\`。
+2. 在 **应用范围** 中选择 **表格列宽**、**横向分割** 或 **纵向分割**。点击 **均分** 或按目标数输入各项尺寸，再点击 **应用**。只需清除比例时，点击 **移除设置**。
+
+## 分配横向空间和列宽
+1. 在[表格](#writing.tables)正上方一行写 \`<!-- kmark ratio:1,1,1 -->\`，三列就会等宽。合并单元格时按合并前的列数计算。表格上方直接指定的比例项数与列数一致时，移动或删除列会同步调整对应项目。新增列的比例为 \`1\`。
+2. 在范围内指定 \`layout:row ratio:1,2\`，即可左右并排放置图片或段落。范围起始行只写 \`<!-- k { ratio:1,2 -->\` 时默认为横排。每个直接子块占一个位置。嵌套的表格和布局需要单独设置比例。
+3. 无单位的正整数表示比例。固定长度为正数加 \`px\`、\`pt\`、\`pc\`、\`mm\`、\`cm\` 或 \`in\`，可以带小数，如 \`10.5mm\`。扣除 \`gap\` 和固定长度后，按比例分配剩余空间。
+
+## 上下分配当前页的剩余高度
+\`layout:col\` 是 \`layout:column\` 的简写。加上 \`ratio\` 后，[纸张视图和打印](#paper.print)会分配标题和正文下方的剩余高度。表格或文字放不下时会自动缩小。如果文字太小，可调整比例，或在布局前单独写一行 \`<!-- --- -->\` 从新页开始。连续视图根据内容决定高度，也可以用 \`height:120mm\` 等指定高度。
+
+## 布局没有变化时
+检查比例项数是否与列数或块数一致。不能使用零、负数、无单位的小数或空项。布局中的 \`wrap:true\` 会在下一行重复使用这些比例，竖排则在下一列重复。`,
+      ko: `## 도구 모음에서 비율 설정하기
+1. 표 안의 셀에 커서를 두거나 배치할 블록을 선택하고 **상세**에서 \`ratio\`를 검색한다.
+2. **적용 범위**에서 **표 열 너비**, **가로로 나누기**, **세로로 나누기** 중 하나를 고른다. **균등 분할**을 누르거나 대상 수에 맞게 값을 입력한 뒤 **적용**을 누른다. 비율만 지우려면 **설정 제거**를 누른다.
+
+## 가로 공간과 열 너비 나누기
+1. [표](#writing.tables) 바로 위에 \`<!-- kmark ratio:1,1,1 -->\`을 입력하면 세 열의 너비가 같아진다. 셀을 병합하기 전의 열 수를 기준으로 한다. 표 바로 위에 지정한 비율 개수와 열 수가 같다면 열을 이동하거나 삭제할 때 비율도 함께 바뀐다. 새 열의 비율은 \`1\`이다.
+2. 범위에 \`layout:row ratio:1,2\`를 지정하면 이미지나 단락을 좌우로 놓을 수 있다. 범위 시작 줄에 \`<!-- k { ratio:1,2 -->\`만 써도 가로로 배치된다. 바로 아래 블록 하나당 한 칸을 쓴다. 중첩된 표와 레이아웃은 비율을 따로 지정한다.
+3. 단위 없는 양의 정수는 비율이다. 고정 길이는 양수 뒤에 \`px\`, \`pt\`, \`pc\`, \`mm\`, \`cm\`, \`in\`을 붙인다. \`10.5mm\`처럼 소수도 쓸 수 있다. \`gap\`과 고정 길이를 제외한 나머지를 비율대로 나눈다.
+
+## 페이지에 남은 높이 나누기
+\`layout:col\`은 \`layout:column\`의 줄임말이다. \`ratio\`를 추가하면 [용지 보기와 인쇄](#paper.print)에서 앞에 작성한 제목과 본문 아래 남은 높이를 나눈다. 칸보다 큰 표와 글은 축소한다. 글자가 너무 작으면 비율을 조정하거나 레이아웃 앞에 \`<!-- --- -->\`을 한 줄로 넣어 새 페이지에서 시작한다. 연속 보기에서는 내용에 맞춰 높이가 정해진다. \`height:120mm\`처럼 높이를 직접 지정할 수도 있다.
+
+## 배치가 바뀌지 않을 때
+비율 개수와 열 또는 블록 수가 같은지 확인한다. 0, 음수, 단위 없는 소수, 빈 항목은 쓸 수 없다. 레이아웃에 \`wrap:true\`를 지정하면 다음 행에 같은 비율을 반복한다. 세로 배치는 다음 열에 반복한다.`,
+    },
+    keywords: ["ratio", "layout:row", "layout:col", "layout:column", "wrap", "gap", "分割比率", "列幅", "均等", "縮小", "column width", "weights", "列宽", "비율"],
+    related: ["formatting.layout", "param.ratio", "writing.tables", "paper.scope", "param.wrap"],
+    examples: [
+      {
+        code: `<!-- kmark ratio:80px,1,3 -->
+| ID | Item | Notes |
+| ---: | :--- | :--- |
+| 1 | A | Checked |`,
+        result: {
+          ja: "番号の列を 80 px に固定し、残りを1対3に分ける。表が幅 800 px なら列幅は 80、180、540 px。",
+          en: "The first column takes 80 px. The other two share the remaining width in a 1 to 3 ratio. An 800 px table gives widths of 80, 180 and 540 px.",
+          zh: "首列固定为 80 px，剩余宽度按 1 比 3 分配。表宽为 800 px 时，列宽分别为 80、180 和 540 px。",
+          ko: "첫 열은 80px로 고정하고 나머지 너비를 1 대 3으로 나눈다. 표 너비가 800px이면 각 열은 80, 180, 540px이다.",
+        },
+      },
+      {
+        code: `<!-- kmark { layout:row ratio:1,2 gap:4mm -->
+<!-- kmark border_size:1px padding:4px -->
+A
+
+<!-- kmark border_size:1px padding:4px -->
+B
+<!-- kmark } -->`,
+        result: {
+          ja: "左右の枠の幅が1対2になる。A と B をそれぞれ画像の記法に置き換えても同じ配分。",
+          en: "B gets twice as much width as A. Replace each label with Markdown for an image to use the same proportions for pictures.",
+          zh: "B 的宽度是 A 的两倍。将两个标签分别替换为 Markdown 图片语法，图片也会按相同比例分配空间。",
+          ko: "B는 A의 두 배 너비를 차지한다. A와 B를 각각 Markdown 이미지 표기로 바꿔도 같은 비율을 쓴다.",
+        },
+      },
+      {
+        code: `# Report
+
+<!-- kmark { layout:col ratio:1,2 gap:7mm -->
+| ID | Item |
+| ---: | :--- |
+| 1 | A |
+
+<!-- kmark border_size:1px padding:4px -->
+Notes
+<!-- kmark } -->`,
+        result: {
+          ja: "用紙表示で見出しの下に 223 mm 残れば、7 mm の間隔を引いて上の枠は 72 mm、下の枠は 144 mm になる。",
+          en: "In paper view, if 223 mm remain below the heading, the 7 mm gap leaves 72 mm for the upper slot and 144 mm for the lower slot.",
+          zh: "在纸张视图中，如果标题下方还剩 223 mm，扣除 7 mm 间距后，上方分得 72 mm，下方分得 144 mm。",
+          ko: "용지 보기에서 제목 아래에 223mm가 남으면 7mm 간격을 제외하고 위 칸에 72mm, 아래 칸에 144mm를 할당한다.",
         },
       },
     ],

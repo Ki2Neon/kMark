@@ -4,12 +4,14 @@ use super::*;
 use crate::kmark_param_schema::is_valid_kmark_value;
 use std::fmt::Write;
 
+#[path = "kmark_format_markdown.rs"]
+mod markdown;
 #[path = "kmark_format_rewrite.rs"]
 mod rewrite;
 
 const CLOSE: &str = "<!-- kmark } -->";
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Patch {
     range: Range<usize>,
     insert: String,
@@ -127,7 +129,7 @@ impl FormatDocument {
         if inspection.protected {
             return Err("コード・数式・コメントの内部は書式設定の対象外");
         }
-        let mut remove: BTreeSet<_> = keys.into_iter().collect();
+        let mut remove: BTreeSet<_> = keys.iter().cloned().collect();
         if matches!(action, FormatAction::Toggle) {
             for key in &remove {
                 let state = inspection
@@ -181,20 +183,36 @@ impl FormatDocument {
         }) {
             return Err("選択した対象に適用できない項目");
         }
+        // A single table owns its columns, even when placed inside a grid.
+        // An explicit scope edit always addresses the outer grid instead.
+        let table_ratio = remove.len() == 1
+            && remove.contains("ratio")
+            && matches!(scope, FormatScope::Auto | FormatScope::Block)
+            && inspection.targets.len() == 1
+            && inspection.targets.contains("table");
+        if !table_ratio
+            && values.contains_key("ratio")
+            && !values.contains_key("layout")
+            && inspection.ratio_layout.direction.is_none()
+        {
+            values.insert("layout".to_owned(), "row".to_owned());
+            remove.insert("layout".to_owned());
+        }
         let args = encode_values(&values)?;
         let all_text = remove.iter().all(|key| text_key(key) || key == "use");
         let page = remove.iter().any(|k| page_key(k));
-        let layout = remove
-            .iter()
-            .any(|k| param_spec(k).is_some_and(|s| s.group == "layout"));
+        let layout = !table_ratio
+            && remove
+                .iter()
+                .any(|k| param_spec(k).is_some_and(|s| s.group == "layout"));
         if let FormatAction::Insert(text) = action {
             if !inspection.can_type || text.is_empty() || !all_text || args.is_empty() {
                 return Err("入力書式が不正");
             }
+            if let Some(result) = self.markdown_insert(ranges, &selected, &text, &values, &keys) {
+                return Ok(result);
+            }
             for r in selected {
-                if !r.is_empty() {
-                    return Err("選択の置換は不可");
-                }
                 let open = format!("{}{text}", delimited(&args));
                 let left = open.encode_utf16().count();
                 patches.push(Patch {
@@ -344,7 +362,19 @@ impl FormatDocument {
             if matches!(action, FormatAction::Clear) && scope == FormatScope::Auto {
                 self.clear_full_blocks(&inline, &remove, &mut patches);
             }
+            if matches!(action, FormatAction::Toggle) && values.len() == 1 {
+                if let Some(result) =
+                    self.markdown_edit(ranges, &inline, values.first_key_value(), &patches)
+                {
+                    return Ok(result);
+                }
+            }
             self.inline_edit(&inline, &remove, &args, wrap, &mut patches)?;
+            if matches!(action, FormatAction::Clear) && keys.is_empty() {
+                if let Some(result) = self.markdown_edit(ranges, &inline, None, &patches) {
+                    return Ok(result);
+                }
+            }
         } else if !args.is_empty() && patches.is_empty() && handled.is_empty() {
             return Err("適用可能な文字・ブロックがない");
         }
@@ -541,16 +571,22 @@ impl FormatDocument {
             FormatScope::Selection => {}
             FormatScope::Scope if !layout => {}
             _ => {
+                let active_layout = layout
+                    && self
+                        .layers_at(r.start)
+                        .any(|l| self.layout_counts.contains_key(&l.marker));
                 let active = self.layers_at(r.start).rev().find(|l| {
                     let m = &self.markers[l.marker];
                     if page {
                         l.page
+                    } else if active_layout {
+                        self.layout_counts.contains_key(&l.marker)
                     } else {
                         m.kind == Kind::Open
                             && !m.inline
                             && (!layout
-                                || m.tokens.iter().any(|t| {
-                                    param_spec(&t.key).is_some_and(|s| s.group == "layout")
+                                || l.styles.keys().any(|key| {
+                                    param_spec(key).is_some_and(|s| s.group == "layout")
                                 }))
                     }
                 });
@@ -621,7 +657,10 @@ impl FormatDocument {
                 .iter()
                 .filter_map(|l| l.marker)
                 .flat_map(|i| &self.markers[i].tokens)
-                .any(|t| t.key == "layout" || (t.key == "page_number_reset" && t.value == "true"))
+                .any(|t| {
+                    matches!(t.key.as_str(), "layout" | "ratio")
+                        || (t.key == "page_number_reset" && t.value == "true")
+                })
             {
                 return Err("レイアウトやページ番号リセットの境界で選択範囲を分けてから適用");
             }

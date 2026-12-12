@@ -106,6 +106,17 @@ test("diagnostics mark only invalid numeric input, preserving quoted colons and 
   await vi.waitFor(() => expect(view.dom.querySelector(".cm-kmarkValidationWarning")).toBeNull());
 });
 
+test("ratio count warning is attached to the nested field and clears after editing the table", async () => {
+  await mount("📄\n<!-- k table(ratio:1,2,3¦) -->\n| A | B |\n| --- | --- |\n| x | y |");
+  const warning = () => view.dom.querySelector(".cm-kmarkValidationWarning");
+  await vi.waitFor(() => expect(warning()?.textContent).toBe("ratio:1,2,3"));
+  const start = view.state.doc.toString().indexOf("| A");
+  view.dispatch({ changes: {
+    from: start, to: view.state.doc.length, insert: "| A | B | C |\n| --- | --- | --- |\n| x | y | z |",
+  } });
+  await vi.waitFor(() => expect(warning()).toBeNull());
+});
+
 function interactive(input: string, options: CodeMirrorKmarkCompletionSourceOptions = {}) {
   const at = input.indexOf("¦");
   const source = input.replace("¦", "");
@@ -150,6 +161,17 @@ test("clicking inside true reopens both options, Tab replaces the whole value, C
   expect(selectedCompletion(view.state)?.label).toBe("false");
   await userEvent.keyboard("{Tab}");
   expect(view.state.doc.toString()).toBe(source.replace("true", "false"));
+  await userEvent.keyboard("{Control>}z{/Control}");
+  expect(view.state.doc.toString()).toBe(source);
+});
+
+test("reopening ratio completion inside a physical length preserves the other tracks and comments", async () => {
+  const { at, source } = interactive("<!-- k { layout:col(ratio:1, /* keep */ 32p¦x,2) -->\nA\n\nB\n\nC\n<!-- k } -->");
+  moveTo(at);
+  await waitForOption("32pt");
+  view.dispatch({ effects: setSelectedCompletion(labels().indexOf("32pt")) });
+  await userEvent.keyboard("{Tab}");
+  expect(view.state.doc.toString()).toBe(source.replace("32px", "32pt"));
   await userEvent.keyboard("{Control>}z{/Control}");
   expect(view.state.doc.toString()).toBe(source);
 });

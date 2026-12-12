@@ -1908,8 +1908,11 @@ function MarkdownPreviewComponent({
 
     const resizeObserver = new ResizeObserver(schedulePageLayout);
     resizeObserver.observe(previewViewport);
-    for (const frame of previewViewport.querySelectorAll<HTMLElement>(".preview-section__page-frame")) {
-      resizeObserver.observe(frame);
+    // A late diagram or model resize changes the slot's natural content size
+    // without resizing the paper. CSS transforms do not trigger this observer.
+    const layoutBoxes = '.preview-section__page-frame, [data-kmark-ratio="column"] .kmark-ratio-content';
+    for (const box of previewViewport.querySelectorAll<HTMLElement>(layoutBoxes)) {
+      resizeObserver.observe(box);
     }
     const mutationObserver = new MutationObserver(schedulePageLayout);
     mutationObserver.observe(previewViewport, { childList: true, subtree: true });

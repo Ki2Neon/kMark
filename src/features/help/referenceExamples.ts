@@ -13,6 +13,7 @@ const prerequisites: Readonly<Record<string, string>> = {
   valign: "height:64px border_size:1px",
   layout_align: "layout:row gap:8px",
   layout_valign: "layout:row gap:8px",
+  ratio: "layout:row gap:8px",
   object_position: "width:160px height:120px",
   width: "border_size:1px",
   height: "border_size:1px",

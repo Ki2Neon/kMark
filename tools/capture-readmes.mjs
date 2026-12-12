@@ -1,6 +1,6 @@
-// Capture the live app with the same nine views for all localized READMEs.
+// Capture the live app with the same ten views for all localized READMEs.
 // Run after pnpm build:web or pass an already running kMark server as argv[2].
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { preview } from "vite";
@@ -107,7 +107,8 @@ const table = `<!-- kmark color:#1d617c -->
 
 両工房とも、午後は自由制作です。
 
-<!-- kmark table(cell(padding:9px 10px)) -->
+<!-- kmark ratio:90px,1,1
+     table(cell(padding:9px 10px)) -->
 | 時間 | 第1工房 | 第2工房 |
 | :--- | :---: | :---: |
 | 08:45 | 受付 | < |
@@ -252,6 +253,11 @@ async function capture(browser, url) {
   await editor.blur();
   await previewPane.locator(".preview-section__cursor-target").waitFor({ state: "hidden" });
   await save("paper", previewPane);
+
+  await page.setViewportSize({ width: 1420, height: 960 });
+  await write(await readFile(resolve(root, "docs/ratio-example.md"), "utf8"), "海辺の観察会");
+  await previewPane.locator('[data-kmark-a4-pagination-ready="true"] [data-kmark-ratio="column"] table colgroup').waitFor({ state: "attached" });
+  await save("ratio");
 
   await page.setViewportSize({ width: 1400, height: 764 });
   await key("F2");

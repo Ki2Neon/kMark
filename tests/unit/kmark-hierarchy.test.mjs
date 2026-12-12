@@ -85,6 +85,25 @@ test("group diagnostics retain source coordinates and distinguish flattened alia
   assert.deepEqual(validateKmarkDocument('<!--k page(number_format:"{page} / {total}" size:16:9) -->'), []);
 });
 
+test("ratio completion preserves sibling tracks when re-editing a flat or grouped field", () => {
+  const table = "\n| A | B | C |\n| --- | --- | --- |\n| a | b | c |";
+  assert.ok(completion("<!--k rat¦ -->").labels.includes("ratio"));
+  assert.ok(completion("<!--k table(ra¦) -->" + table).labels.includes("ratio"));
+  assert.ok(completion("<!--k { layout:col(ra¦) -->").labels.includes("ratio"));
+  assert.ok(!completion("<!--k { layout:col(ratio:1,1) ra¦ -->").labels.includes("ratio"));
+  assert.ok(!completion("<!--k ra¦ -->\nParagraph").labels.includes("ratio"));
+  assert.ok(completion("<!--k { layout:co¦ -->").labels.includes("col"));
+  assert.equal(completion("<!--k ratio:¦ -->" + table).apply("1,1,1"), "<!--k ratio:1,1,1 -->" + table);
+  assert.equal(completion("<!--k table(ratio:1, /* keep */ 12p¦x, 2) -->" + table).apply("12pt"),
+    "<!--k table(ratio:1, /* keep */ 12pt, 2) -->" + table);
+  assert.equal(completion('<!--k { layout:col(ratio:"1,2¦,3") -->').apply("3"),
+    '<!--k { layout:col(ratio:"1,3,3") -->');
+  assert.equal(completion("<!--k { layout:row ratio:1, ¦ -->").apply("2"),
+    "<!--k { layout:row ratio:1, 2 -->");
+  assert.equal(completion("<!--k { layout:row ratio:1,¦,3 -->").apply("2"),
+    "<!--k { layout:row ratio:1,2,3 -->");
+});
+
 test("editing populated keys, values and components preserves adjacent syntax", () => {
   const changeKey = completion("<!--k{ ¦underline:true -->x<!-- } -->");
   assert.equal(changeKey.replace, "underline");

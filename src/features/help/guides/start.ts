@@ -7,7 +7,7 @@ export const startTopics: readonly HelpTopic[] = [
     body: {
       ja: `## 3分で書いて保存する
 1. 編集欄 **Edit** の空行に下の例を挿入する。**Preview** に見出しとチェックリストが現れる。
-2. 「図版」の2文字を選び、ツールバーの **太字** を押す。本文の前後に書式の記法が入り、プレビューの「図版」が太くなる。
+2. 「図版」の2文字を選び、ツールバーの **太字** を押す。編集欄は \`**図版**\` になり、プレビューでは「図版」が太くなる。
 3. \`Ctrl+Shift+B\` でメニューを開き、**ファイル → 名前を付けて保存** から \`準備メモ.md\` として保存する。以後の保存は \`Ctrl+S\`。
 
 通常のMarkdownが初めてなら [文章の書き方](#writing)、配布用のひな形が必要なら [文書例](#recipes) から始められる。
@@ -18,7 +18,7 @@ export const startTopics: readonly HelpTopic[] = [
 例を挿入すると、開いていた文書のカーソル位置、または選択した本文の直後に追加される。文書を切り替えた場合はコピーして貼り付ける。説明書の例は挿入先の書式を継承するため、初めて試すときは空の文書が分かりやすい。`,
       en: `## From a blank line to a saved file
 1. Insert the sample on a blank line in **Edit**. Look for the heading and checklist in **Preview**.
-2. Select the word 図版 (figures) and press **Bold**. Formatting marks appear around the selection in Edit. Only that word becomes bold in Preview.
+2. Select 図版 (figures) and press **Bold**. Edit now shows \`**図版**\` and Preview shows the word in bold.
 3. Press \`Ctrl+Shift+B\` to open the menu. Choose **File → Save as** and name the file \`prep.md\`. Use \`Ctrl+S\` for subsequent saves.
 
 See [Writing in Markdown](#writing) for the basics, or choose a [complete document](#recipes) to adapt.
@@ -29,7 +29,7 @@ Choose Japanese, English, Simplified Chinese or Korean under **Language** in the
 Inserting a sample adds it at the caret in the original document, or immediately after the selected text. If you switch documents, copy and paste the sample instead. A blank document makes it easier to see the effect without inheriting other formatting.`,
       zh: `## 从空白行到保存文件
 1. 在编辑区的空白行插入下方示例。预览区会显示标题和任务清单。
-2. 选中“図版”两个字，点击工具栏上的 **粗体**。编辑区会在所选文字前后加上格式标记，预览区中只有这两个字变粗。
+2. 选中“図版”两个字，点击工具栏上的 **粗体**。编辑区会显示 \`**図版**\`，预览区中这两个字会变粗。
 3. 按 \`Ctrl+Shift+B\` 打开菜单。选择 **文件 → 另存为**，将文档保存为 \`准备工作.md\`。之后按 \`Ctrl+S\` 保存。
 
 初学者可以先看 [用 Markdown 写作](#writing)，也可以从 [文档示例](#recipes) 中选择模板。
@@ -40,7 +40,7 @@ Inserting a sample adds it at the caret in the original document, or immediately
 插入示例时，内容会添加到原文档的光标处或所选文字之后。如果已切换文档，请复制并粘贴。示例会继承所在位置的格式，建议先在空白文档中试用。`,
       ko: `## 빈 줄에서 시작해 파일로 저장하기
 1. 편집 영역의 빈 줄에 아래 예제를 삽입한다. 미리보기에 제목과 체크리스트가 나타난다.
-2. ‘図版’ 두 글자를 선택하고 도구 모음에서 **굵게**를 누른다. 편집 영역에서 선택한 글자 앞뒤에 서식 기호가 붙고 미리보기에서는 해당 글자만 굵어진다.
+2. ‘図版’ 두 글자를 선택하고 도구 모음에서 **굵게**를 누른다. 편집 영역에 \`**図版**\`가 나타나고 미리보기에서 해당 글자가 굵어진다.
 3. \`Ctrl+Shift+B\`로 메뉴를 연다. **파일 → 다른 이름으로 저장**을 선택해 \`준비.md\`로 저장한다. 이후에는 \`Ctrl+S\`로 저장한다.
 
 Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [문서 예제](#recipes)에서 서식을 골라 시작한다.
@@ -59,8 +59,8 @@ Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [�
 - [x] 会場を予約
 - [ ] 図版を印刷
 
-<!-- kmark color:#136a61 font_weight:bold -->
-搬入は金曜の午前中。`,
+<!-- kmark color:#136a61 -->
+**搬入は金曜の午前中。**`,
         result: {
           ja: "チェックは上の項目だけに付き、搬入時刻は深緑の太字になる。",
           en: "Only the first task is checked. The delivery note appears in bold dark green.",

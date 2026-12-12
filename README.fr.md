@@ -4,7 +4,7 @@
 
 **Transformez vos notes Markdown en un document paginé avec tableaux et schémas.**
 
-Dans kMark, la mise en page imprimée apparaît à côté du texte source. Les réglages du papier et les modifications de la barre d’outils restent dans le fichier `.md` sous forme de commentaires. Vous pouvez ainsi ajuster une valeur ou comparer deux versions.
+Dans kMark, la mise en page imprimée apparaît à côté du texte source. La barre d’outils inscrit `**gras**` dans le fichier `.md` et conserve les couleurs et les réglages du papier dans des commentaires kMark. Vous pouvez ainsi ajuster une valeur ou comparer deux versions.
 
 [Essayer dans le navigateur](https://ki2neon.github.io/kMark/) · [Télécharger l’application](https://github.com/Ki2Neon/kMark/releases) · [Aide en anglais](https://ki2neon.github.io/kMark/help.html?lang=en)
 
@@ -24,9 +24,10 @@ Collez cet exemple dans l’éditeur. L’aperçu affiche une ligne bleue en gra
 ```markdown
 # Préparation des envois
 
-<!-- kmark font(size:14pt weight:bold) color:#1769aa -->
-Vérifier le contenu avant de fermer le colis.
+<!-- kmark font(size:14pt) color:#1769aa -->
+**Vérifier le contenu avant de fermer le colis.**
 
+<!-- kmark ratio:1,2 -->
 | Étape | Étape suivante |
 | --- | --- |
 | Vérifier | Emballer |
@@ -41,7 +42,7 @@ Utilisez `Ctrl+F` pour rechercher et `Ctrl+Shift+F` pour remplacer. Le lien `[Al
 | **Appliquer un style** | **Modifier le texte source** |
 | --- | --- |
 | ![Palette de couleur du texte avec une phrase sélectionnée](docs/screenshots/toolbar.png) | ![Suggestions pour la graisse des caractères dans le texte source](docs/screenshots/completion.png) |
-| Le gras et la couleur agissent sur la sélection ou sur les prochains caractères saisis. L’alignement concerne le paragraphe. Effacez la mise en forme directe pour retrouver le style hérité. | `font(size:14pt)` équivaut à `font_size:14pt`. Cliquez dans une valeur pour afficher les choix, puis validez avec `Tab`. |
+| `**Gras**`, `*italique*` et `~~barré~~` s’appliquent à la sélection ou aux prochains caractères saisis. Effacer la mise en forme directe retire ces marques et les styles kMark en ligne pour rétablir le style hérité. Annulez avec `Ctrl+Z`. | `font(size:14pt)` équivaut à `font_size:14pt`. Cliquez dans une valeur pour afficher les choix, puis validez avec `Tab`. |
 
 ## Tableaux et schémas
 
@@ -56,6 +57,20 @@ flowchart LR
   A[Vérifier] --> B[Emballer]
 ```
 ````
+
+Dans le premier tableau, `ratio:1,2` donne à la deuxième colonne le double de la largeur de la première. Pour trois colonnes égales, utilisez `ratio:1,1,1`. Pour fixer la première, utilisez `ratio:80px,1,1`. Cet exemple juxtapose deux blocs. En mode papier, remplacez `layout:row` par `layout:col` pour répartir la hauteur restante de la page. Le contenu trop grand est réduit automatiquement.
+
+```markdown
+<!-- kmark { layout:row ratio:1,2 gap:4mm -->
+Vérifier
+
+Emballer
+<!-- kmark } -->
+```
+
+[Ouvrir le modèle A5](docs/ratio-example.md)
+
+![Hauteur restante répartie en un tiers et deux tiers avec une colonne horaire de 82 px](docs/screenshots/ratio.png)
 
 ## 3D et impression
 

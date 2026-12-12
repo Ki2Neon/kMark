@@ -78,7 +78,7 @@ pnpm test:browser
 
 ## README の画面例
 
-10言語の README は `docs/screenshots/` の日本語画面を共有する。`pnpm build:web` 後に次のコマンドを実行すると、専用のブラウザでサンプル文書を開き、9枚の PNG を更新する。図と3Dはプレビューの描画完了を待って撮影する。歯車の GLB は撮影時にメモリ内で生成する。
+10言語の README は `docs/screenshots/` の日本語画面を共有する。`pnpm build:web` 後に次のコマンドを実行すると、専用のブラウザでサンプル文書を開き、10枚の PNG を更新する。図と3Dはプレビューの描画完了を待って撮影する。歯車の GLB は撮影時にメモリ内で生成する。
 
 ```powershell
 node tools/capture-readmes.mjs
