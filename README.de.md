@@ -4,15 +4,15 @@
 
 ## Schreib, was du meinst. Die fertige Seite steht gleich daneben.
 
-**In Markdown schreiben. Direkt und schön drucken.**
+**Schreib in Markdown. Drucke direkt auf A4 oder B5.**
 
 [Im Browser testen](https://ki2neon.github.io/kMark/) · [Desktop-App herunterladen](https://github.com/Ki2Neon/kMark/releases) · [Englische Hilfe](https://ki2neon.github.io/kMark/help.html?lang=en)
 
-![Quelltext und Vorschau eines Küstenführers mit Zeitplan, Ablaufdiagramm und Checkliste](docs/screenshots/editor.png)
+![kMark in Aktion – vom Einrichten einer A4-Seite über Textformatierung, Tabellen, Diagramme, Code und 3D-Modelle bis zur Druckvorschau](docs/screenshots/overview.gif)
 
 **Ein Kapitel beginnt mit `#`.** Markiere Überschriften und Tabellen in Markdown. Daneben nimmt die Seite Gestalt an. Das ist WYSIWYM (What You See Is What You Mean).
 
-**Selbst die Seitenränder stecken in deiner `.md`-Datei.** Farben und Seiteneinstellungen speichert kMark in HTML-Kommentaren wie `<!-- kmark … -->`. Sie bleiben beim Text und sind im Ausdruck unsichtbar.
+**Selbst die Seitenränder stecken in deiner `.md`-Datei.** Wähle A4, A5, B5 oder Letter und stelle Ausrichtung und Ränder ein. kMark speichert diese Einstellungen und die Textfarben in HTML-Kommentaren wie `<!-- kmark … -->`. Die Kommentare bleiben beim Text und erscheinen nicht im Ausdruck.
 
 **Komplett offline.** Mit lokalen Dateien und Medien kannst du in der Desktop-App schreiben, die Vorschau prüfen und drucken. Fotos, Videos, Diagramme und drehbare 3D-Modelle passen alle in dasselbe Dokument.
 
@@ -43,6 +43,8 @@ Füge das Beispiel in den Editor ein. In der Vorschau erscheinen eine blaue, fet
 Ändere `14pt` in `18pt`, um die Schriftgrößen zu vergleichen. Der Kommentar muss direkt über dem Absatz stehen. Eine Leerzeile hebt die einmalige Anweisung auf.
 
 Mit `Ctrl+F` suchst du im Dokument, mit `Ctrl+Shift+F` ersetzt du Text. `[Zur Prüfung](#prüfung)` führt zur Überschrift `## Prüfung`. Nutze `## Prüfung {#check}` und `[Weiter](#check)`, wenn du die Überschrift später umbenennen möchtest.
+
+![Quelltext und Vorschau eines Küstenführers mit Zeitplan, Ablaufdiagramm und Checkliste](docs/screenshots/editor.png)
 
 ## Text und Absätze
 

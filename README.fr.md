@@ -4,15 +4,15 @@
 
 ## Écrivez ce que vous voulez dire. La page prend forme juste à côté.
 
-**Écrivez en Markdown. Imprimez une belle page, directement.**
+**Écrivez en Markdown. Imprimez directement en A4 ou en B5.**
 
 [Essayer dans le navigateur](https://ki2neon.github.io/kMark/) · [Télécharger l’application](https://github.com/Ki2Neon/kMark/releases) · [Aide en anglais](https://ki2neon.github.io/kMark/help.html?lang=en)
 
-![Source et aperçu d’un guide du littoral avec horaires, organigramme et liste de tâches](docs/screenshots/editor.png)
+![Démonstration de kMark du réglage du format A4 à l’aperçu avant impression, avec mise en forme du texte, tableaux, schémas, code et modèles 3D](docs/screenshots/overview.gif)
 
 **Un chapitre commence par `#`.** Indiquez les titres et les tableaux en Markdown. La mise en page suit, sous vos yeux. C’est le principe du WYSIWYM (What You See Is What You Mean).
 
-**Même les marges tiennent dans votre fichier `.md`.** kMark enregistre les couleurs et les réglages de page dans des commentaires HTML comme `<!-- kmark … -->`. Ces indications suivent le texte et restent invisibles à l’impression.
+**Même les marges tiennent dans votre fichier `.md`.** Choisissez un format (A4, A5, B5 ou Letter), puis réglez l’orientation et les marges. kMark conserve ces réglages et les couleurs du texte dans des commentaires HTML comme `<!-- kmark … -->`. Ces commentaires restent dans le document sans apparaître à l’impression.
 
 **Entièrement hors ligne.** Avec vos fichiers et ressources locales, l’application de bureau vous accompagne du premier jet à l’aperçu et à l’impression. Réunissez photos, vidéos, schémas et modèles 3D à faire pivoter dans un même document.
 
@@ -43,6 +43,8 @@ Collez cet exemple dans l’éditeur. L’aperçu affiche une ligne bleue en gra
 Remplacez `14pt` par `18pt` pour comparer les tailles. Gardez le commentaire juste au-dessus du paragraphe. Une ligne vide annule cette instruction ponctuelle.
 
 Utilisez `Ctrl+F` pour rechercher et `Ctrl+Shift+F` pour remplacer. Le lien `[Aller au contrôle](#contrôle)` mène au titre `## Contrôle`. Pour pouvoir renommer le titre, utilisez `## Contrôle {#check}` et `[Voir](#check)`.
+
+![Source et aperçu d’un guide du littoral avec horaires, organigramme et liste de tâches](docs/screenshots/editor.png)
 
 ## Texte et paragraphes
 

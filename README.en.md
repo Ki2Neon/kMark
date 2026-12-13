@@ -4,15 +4,15 @@
 
 ## Write what you mean. See the page beside it.
 
-**Write in Markdown. Print beautifully.**
+**Write in Markdown. Print directly on A4 or B5.**
 
 [Try it in your browser](https://ki2neon.github.io/kMark/) · [Download the desktop app](https://github.com/Ki2Neon/kMark/releases) · [English help](https://ki2neon.github.io/kMark/help.html?lang=en)
 
-![Source and preview of a seaside field guide with a schedule, flowchart and checklist](docs/screenshots/editor.png)
+![kMark demo showing A4 page setup, text formatting, tables, diagrams, code, a rotating 3D model and print preview](docs/screenshots/overview.gif)
 
 **A chapter starts with `#`.** Mark a heading or a table and watch the page take shape beside your words. That’s WYSIWYM (What You See Is What You Mean).
 
-**Even the margins live in your `.md` file.** kMark saves colors and page settings in HTML comments like `<!-- kmark … -->`. They stay with the text and off the printed page.
+**The page setup lives in your `.md` file.** Choose A4, A5, B5, Letter or another paper size. Set the orientation and margins. kMark keeps the settings in HTML comments like `<!-- kmark … -->`. They stay with the text and off the printed page.
 
 **Fully offline.** With local files and media, the desktop app takes you from first draft to print. Bring photos, video, diagrams and 3D models you can rotate into the same document.
 
@@ -43,6 +43,8 @@ Paste this into the editor. Look for a bold blue line and a table in the preview
 Change `14pt` to `18pt` to compare sizes. Keep the comment directly above the paragraph. A blank line cancels this one-time setting.
 
 Find text with `Ctrl+F` and replace it with `Ctrl+Shift+F`. Link to `## Inspection` with `[Check the goods](#inspection)`. Use `## Inspection {#check}` and `[Check the goods](#check)` to keep the link stable when you rename the heading.
+
+![Source and preview of a seaside field guide with a schedule, flowchart and checklist](docs/screenshots/editor.png)
 
 ## Text and paragraphs
 

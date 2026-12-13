@@ -1,5 +1,5 @@
 // Capture the live app with the same views for all localized READMEs.
-// Run after pnpm build:web or pass an already running kMark server as argv[2].
+// Run after pnpm build:web or pass a running kMark server. --overview captures only the GIF.
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
@@ -9,6 +9,8 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 
 const root = resolve(import.meta.dirname, "..");
 const out = resolve(root, "docs/screenshots");
+const overview = process.argv.includes("--overview");
+const address = process.argv.slice(2).find(arg => !arg.startsWith("--"));
 
 // Original two-gear assembly. Only its GLB bytes are served by Playwright.
 // Loading, camera fitting, shading and rasterization use kMark's normal path.
@@ -227,6 +229,16 @@ async function capture(browser, url) {
   await page.route("**/part.glb", route => route.fulfill({ contentType: "model/gltf-binary", body: glb }));
   await page.goto(url);
   await editor.waitFor();
+  if (overview) {
+    const { captureOverview } = await import("./capture-overview.mjs");
+    page.setDefaultTimeout(8000);
+    try {
+      return await captureOverview({ page, editor, previewPane, key, write, out, schedule, workshop, table, diagrams, codeSample, model });
+    } catch (error) {
+      await page.screenshot({ path: resolve(root, "artifacts/readme-gif/failure.png") });
+      throw error;
+    }
+  }
   await write(journal, "海辺の観察ノート");
   await previewPane.locator(".kmark-mermaid-rendered svg").waitFor();
   await save("editor");
@@ -303,12 +315,12 @@ async function capture(browser, url) {
 }
 
 await mkdir(out, { recursive: true });
-const server = process.argv[2] ? null : await preview({
+const server = address ? null : await preview({
   root, configFile: false, preview: { host: "127.0.0.1", port: 0 },
 });
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
-  await capture(browser, process.argv[2] ?? server.resolvedUrls.local[0]);
+  await capture(browser, address ?? server.resolvedUrls.local[0]);
 } finally {
   await browser.close();
   await server?.close();

@@ -9,8 +9,10 @@ const languages = {
 };
 const fileName = lang => lang === "ja" ? "README.md" : `README.${lang}.md`;
 const readmes = Object.keys(languages).map(fileName);
+const overview = "docs/screenshots/overview.gif";
 const screenshots = ["editor", "toolbar", "completion", "code", "table", "diagrams", "model", "paper", "ratio", "shortcuts", "help"]
   .map(name => `docs/screenshots/${name}.png`);
+screenshots.unshift(overview);
 const errors = new Set();
 const documents = new Map();
 const check = (condition, file, message) => {
@@ -69,6 +71,46 @@ function checkLocalLink(file, href) {
   }
 }
 
+// Walk GIF blocks so bytes in the compressed image data cannot masquerade
+// as a second frame, a loop instruction or a trailer.
+function isLoopingOverview(gif) {
+  if (gif.length < 14 || gif.toString("ascii", 0, 6) !== "GIF89a") return false;
+  const width = gif.readUInt16LE(6), height = gif.readUInt16LE(8);
+  if (width < 1000 || !height || width <= height) return false;
+  const paletteSize = flags => (flags & 0x80) ? 6 << (flags & 7) : 0;
+  let pos = 13 + paletteSize(gif[10]);
+  let frames = 0, loops = false;
+  while (pos < gif.length) {
+    const block = gif[pos++];
+    if (block === 0x3b) return pos === gif.length && frames >= 2 && loops;
+    if (block === 0x21) {
+      const label = gif[pos++];
+      if (label === 0xf9 && (gif[pos] !== 4 || gif[pos + 5] !== 0)) return false;
+      if (label === 0xff && gif[pos] === 11 &&
+          ["NETSCAPE2.0", "ANIMEXTS1.0"].includes(gif.toString("ascii", pos + 1, pos + 12))) {
+        loops = gif.subarray(pos + 12, pos + 17).toString("hex") === "0301000000";
+      }
+    } else if (block === 0x2c && pos + 9 < gif.length) {
+      const w = gif.readUInt16LE(pos + 4), h = gif.readUInt16LE(pos + 6);
+      if (!w || !h || gif.readUInt16LE(pos) + w > width || gif.readUInt16LE(pos + 2) + h > height) return false;
+      const local = paletteSize(gif[pos + 8]);
+      if (!local && !paletteSize(gif[10])) return false;
+      pos += 9 + local;
+      const codeSize = gif[pos++];
+      if (codeSize < 2 || codeSize > 8 || !gif[pos]) return false;
+      // Encoders start each image with the LZW clear code, least significant bit first.
+      const clear = 1 << codeSize;
+      const second = gif[pos + (gif[pos] === 1 ? 3 : 2)];
+      if (((gif[pos + 1] | (second << 8)) & (2 * clear - 1)) !== clear) return false;
+      frames++;
+    } else return false;
+    // Both extension data and image data end in a zero-length sub-block.
+    while (gif[pos]) pos += 1 + gif[pos];
+    if (gif[pos++] !== 0) return false;
+  }
+  return false;
+}
+
 const actual = readdirSync(root).filter(name => /^README(?:\.[\w-]+)?\.md$/u.test(name));
 check(actual.length === readmes.length, "README", `Expected ${readmes.length} languages, found ${actual.length}`);
 const policyRoot = resolve(root, "public/licenses");
@@ -88,6 +130,10 @@ for (const [lang, name] of Object.entries(languages)) {
   check(actual.includes(file), file, "Missing translation");
   if (!actual.includes(file)) continue;
   const { source, links } = parseDocument(file);
+  const intro = source.split(/^\[[^\]]+\]\(#|^`{3,}|^~{3,}/mu, 1)[0];
+  check(links.find(link => link.image)?.href === overview && intro.includes(`](${overview})`),
+    file, "The first image must be the overview GIF in the introduction");
+  check(/\bA4\b/u.test(intro) && /\bB5\b/u.test(intro), file, "Mention both A4 and B5 in the introduction");
   for (const { kind, hub, tokens } of policyTypes) {
     const leaf = `${kind}-${lang}.txt`;
     const dst = "public/licenses/" + leaf;
@@ -139,6 +185,10 @@ for (const path of screenshots) {
   checkLocalLink("README.md", path);
   if (!statSync(file, { throwIfNoEntry: false })?.isFile()) {
     errors.add(`Missing screenshot: ${path}`);
+    continue;
+  }
+  if (path === overview) {
+    check(isLoopingOverview(readFileSync(file)), path, "Expected a looping landscape GIF at least 1000 pixels wide");
     continue;
   }
   const png = readFileSync(file);

@@ -4,15 +4,15 @@
 
 ## 写下心中所想。成稿，就在一旁。
 
-**用 Markdown 写作，直接印出漂亮的页面。**
+**用 Markdown 写作。A4、B5，直接打印。**
 
 [在浏览器中试用](https://ki2neon.github.io/kMark/) · [下载桌面版](https://github.com/Ki2Neon/kMark/releases) · [中文帮助](https://ki2neon.github.io/kMark/help.html?lang=zh)
 
-![海边观察笔记的源码与预览，包含日程表、流程图和任务清单](docs/screenshots/editor.png)
+![kMark 操作演示，从设置 A4 纸张到调整文字样式、插入表格、图表、代码和 3D 模型，再到打印预览](docs/screenshots/overview.gif)
 
 **一章，从一个 `#` 开始。** 用 Markdown 标出标题和表格，身旁的页面便渐渐成形。这就是 WYSIWYM（What You See Is What You Mean，所见即所思）。
 
-**连页边距也存在同一个 `.md` 文件里。** 颜色和页面设置写在 `<!-- kmark … -->` 这样的 HTML 注释中，随正文保存，打印时不会出现这些标记。
+**连页边距也保存在同一个 `.md` 文件里。** 选择 A4、A5、B5、Letter 等纸张大小，调整方向和页边距。kMark 将这些设置和文字颜色写入 `<!-- kmark … -->` 这样的 HTML 注释，随正文保存。注释不会打印出来。
 
 **完全离线。** 使用本地文件和素材，在桌面版中就能完成写作、预览和打印。照片、视频、图表和可旋转的 3D 模型都能放进同一份文档。
 
@@ -43,6 +43,8 @@
 将 `14pt` 改为 `18pt` 比较字号。注释必须紧挨下一段，中间插入空行会取消这次格式设置。
 
 按 `Ctrl+F` 搜索，按 `Ctrl+Shift+F` 替换。用 `[跳到验货](#验货)` 链接到标题 `## 验货`。如果标题可能改名，可用 `## 验货 {#check}` 和 `[跳转](#check)` 固定链接。
+
+![海边观察笔记的源码与预览，包含日程表、流程图和任务清单](docs/screenshots/editor.png)
 
 ## 文字与段落
 

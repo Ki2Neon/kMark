@@ -104,14 +104,17 @@ pnpm test:browser
 
 ## README の画面例
 
-10言語の README は `docs/screenshots/` の日本語画面を共有する。`pnpm build:web` 後に次のコマンドを実行すると、専用のブラウザでサンプル文書を開き、10枚の PNG を更新する。図と3Dはプレビューの描画完了を待って撮影する。歯車の GLB は撮影時にメモリ内で生成する。
+10言語の README は `docs/screenshots/` の操作デモと静止画を共有する。`pnpm build:web` 後に Playwright の Chromium で実画面を撮影する。静止画11枚と冒頭の GIF は個別に更新できる。
 
 ```powershell
 node tools/capture-readmes.mjs
+node tools/capture-readmes.mjs --overview
 node tools/check-readmes.mjs
 ```
 
-起動中の開発サーバーを使う場合は `node tools/capture-readmes.mjs http://localhost:1420/` で撮影できる。チェックのみの場合は `node tools/check-readmes.mjs` を使う。
+起動中の開発サーバーを使う場合は撮影コマンドに `http://localhost:1420/` を追加する。歯車の GLB はメモリ内で生成する。デモの表紙と動画には `tools/fixtures/coast.svg` を使う。デスクトップ専用の操作は同梱ヘルプで紹介する。
+
+`--overview` の撮影時のみ、libvpx、palettegen、paletteuse が利用できる FFmpeg が必要。PATH 上の `ffmpeg` または環境変数 `FFMPEG` で実行ファイルの絶対パスを指定する。各フレームと表示時間は `artifacts/readme-gif/` 配下に保存し、GIF を最後まで復号できたら `docs/screenshots/overview.gif` を更新する。通常のビルドと `pnpm check:docs` には FFmpeg は不要。
 
 ## Architecture Core
 

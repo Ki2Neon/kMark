@@ -4,15 +4,15 @@
 
 ## Escreva o que você quer dizer. Veja a página pronta logo ao lado.
 
-**Escreva em Markdown. Imprima com uma bela apresentação.**
+**Escreva em Markdown. Imprima direto em A4 ou B5.**
 
 [Testar no navegador](https://ki2neon.github.io/kMark/) · [Baixar o aplicativo](https://github.com/Ki2Neon/kMark/releases) · [Ajuda em inglês](https://ki2neon.github.io/kMark/help.html?lang=en)
 
-![Código e prévia de um guia do litoral com horários, fluxograma e lista de tarefas](docs/screenshots/editor.png)
+![Demonstração do kMark desde a configuração do papel A4 até a prévia de impressão, com formatação de texto, tabelas, diagramas, código e modelos 3D](docs/screenshots/overview.gif)
 
 **Um capítulo começa com `#`.** Marque títulos e tabelas em Markdown e veja a página ganhar forma. Essa é a ideia do WYSIWYM (What You See Is What You Mean).
 
-**Até as margens ficam no seu arquivo `.md`.** O kMark salva cores e ajustes de página em comentários HTML como `<!-- kmark … -->`. Eles acompanham o texto e ficam invisíveis na impressão.
+**Até as margens ficam no seu arquivo `.md`.** Escolha o tamanho do papel (A4, A5, B5 ou Letter) e ajuste a orientação e as margens. O kMark salva essas configurações e as cores do texto em comentários HTML como `<!-- kmark … -->`. Os comentários ficam no documento e não aparecem na impressão.
 
 **Tudo offline.** Com arquivos e recursos locais, você pode escrever, visualizar e imprimir no aplicativo para computador. Reúna fotos, vídeos, diagramas e modelos 3D que você pode girar em um só documento.
 
@@ -43,6 +43,8 @@ Cole o exemplo no editor. Confira a linha azul em negrito e a tabela na prévia.
 Troque `14pt` por `18pt` para comparar os tamanhos. Mantenha o comentário logo acima do parágrafo. Uma linha em branco cancela essa instrução pontual.
 
 Use `Ctrl+F` para localizar e `Ctrl+Shift+F` para substituir. O link `[Ver conferência](#conferência)` leva ao título `## Conferência`. Para poder renomear o título, use `## Conferência {#check}` e `[Ver](#check)`.
+
+![Código e prévia de um guia do litoral com horários, fluxograma e lista de tarefas](docs/screenshots/editor.png)
 
 ## Texto e parágrafos
 

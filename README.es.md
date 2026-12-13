@@ -4,15 +4,15 @@
 
 ## Escribe lo que quieres decir. La página, justo al lado.
 
-**Escribe en Markdown. Imprime con una presentación impecable.**
+**Escribe en Markdown. Imprime directamente en A4 o B5.**
 
 [Probar en el navegador](https://ki2neon.github.io/kMark/) · [Descargar la aplicación](https://github.com/Ki2Neon/kMark/releases) · [Ayuda en inglés](https://ki2neon.github.io/kMark/help.html?lang=en)
 
-![Fuente y vista previa de una guía costera con horario, diagrama de flujo y lista de tareas](docs/screenshots/editor.png)
+![Demostración de kMark desde la configuración de una página A4 hasta la vista previa de impresión, con formato de texto, tablas, diagramas, código y modelos 3D](docs/screenshots/overview.gif)
 
 **Un capítulo empieza con `#`.** Marca títulos y tablas en Markdown y mira cómo va tomando forma la página. Es la idea de WYSIWYM (What You See Is What You Mean).
 
-**Hasta los márgenes caben en tu archivo `.md`.** kMark guarda los colores y la configuración de página en comentarios HTML como `<!-- kmark … -->`. Acompañan al texto y son invisibles al imprimir.
+**Hasta los márgenes caben en tu archivo `.md`.** Elige A4, A5, B5 o Letter y ajusta la orientación y los márgenes. kMark guarda estos ajustes y los colores del texto en comentarios HTML como `<!-- kmark … -->`. Los comentarios quedan en el documento y no se imprimen.
 
 **Todo sin conexión.** Con archivos y recursos locales, la aplicación de escritorio te lleva del borrador a la vista previa y a la impresión. Combina fotos, vídeos, diagramas y modelos 3D que puedes girar en un mismo documento.
 
@@ -43,6 +43,8 @@ Pega el ejemplo en el editor y busca una línea azul en negrita y una tabla en l
 Cambia `14pt` por `18pt` para comparar tamaños. Mantén el comentario justo encima del párrafo. Una línea en blanco anula esta indicación puntual.
 
 Busca con `Ctrl+F` y reemplaza con `Ctrl+Shift+F`. El enlace `[Ir a revisión](#revisión)` lleva a `## Revisión`. Para poder cambiar el título sin romper el enlace, usa `## Revisión {#check}` y `[Ir](#check)`.
+
+![Fuente y vista previa de una guía costera con horario, diagrama de flujo y lista de tareas](docs/screenshots/editor.png)
 
 ## Texto y párrafos
 
