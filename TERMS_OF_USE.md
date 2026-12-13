@@ -2,9 +2,11 @@
 
 [MIT License](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md) · [Privacy](PRIVACY.md)
 
-kMark 独自部分の利用・改変・再配布には MIT ライセンスが適用される。各言語の説明によって許諾の範囲や法令上の権利が狭まることはない。
+2026-12-13 · r2
 
-The original kMark software and documentation are MIT licensed. These notices add no restrictions to those rights. Mandatory protections under applicable law remain in effect.
+kMark 独自のソフトウェアと文書には MIT ライセンスが適用される。許諾条件の追加はない。保証・サポートの範囲は第2節、免責と法令上の保護は第3節を参照。軽過失についての追加の賠償制限は、消費者に該当しない事業者だけを対象とする。
+
+The original kMark software and documentation remain under the MIT License with no added conditions. Section 2 covers warranty and support. Section 3 explains liability and legal protections. The additional limit for ordinary negligence applies only to business users who do not qualify as consumers.
 
 - [日本語 · 利用規約と免責事項](public/licenses/terms-ja.txt)
 - [English · Terms of use and warranty notice](public/licenses/terms-en.txt)

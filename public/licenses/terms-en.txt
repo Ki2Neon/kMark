@@ -1,23 +1,41 @@
 kMark | Terms of use and warranty notice
-English · 2026-12-13 · Ki2Neon
+English · 2026-12-13 · r2 · Ki2Neon
 
-1. Your rights
+1. Scope and license
 
-The original kMark software and documentation use the MIT License. You may use them commercially, copy, modify and redistribute them. Keep the copyright and permission notices with copies or substantial portions. See kmark.txt for the full license. These terms add no restrictions to that grant. You keep your rights in your own documents.
+Ki2Neon offers the official desktop and web versions of kMark free of charge. The MIT License in kmark.txt governs the original software and documentation. It permits commercial use, copying, modification and redistribution. Include the copyright and permission notices in all copies or substantial portions. These terms do not change the license or add conditions to it.
 
-2. Important — warranty and liability
+You retain your rights in your documents. Using kMark alone grants the developer no rights to publish your work.
 
-kMark is under development. To the extent allowed by law, the MIT License supplies kMark as is, without warranty. Bugs can cause data loss or change how a document prints. Save a separate backup and review the result before sharing it.
+2. No additional warranty or service commitment
 
-Nothing here limits mandatory consumer rights, statutory remedies or liability that cannot lawfully be excluded. This notice does not exclude liability for intentional misconduct, gross negligence, death or personal injury. It imposes no duty on you to compensate the developer or Microsoft, and no exclusive court or compulsory arbitration.
+kMark is under development. Subject to section 3, the MIT warranty disclaimer applies. The software is provided as is. The developer gives no additional guarantee of accuracy, security, compatibility, fitness for a particular purpose, uninterrupted availability or preservation of data.
 
-3. Other software and content
+Unless required by law or separately agreed, the developer has no obligation to maintain the web service, continue distribution, provide updates or fixes, answer questions, back up data or recover files. A voluntary response or fix does not promise ongoing support.
 
-Libraries, icons and other third-party material keep their own terms. Check the bundled notices and your rights to any material you include in an export. The Windows app uses a separately installed Microsoft Edge WebView2 Runtime under Microsoft's terms. kMark does not supply that runtime. The SDK loader has its own notice in rust.txt.
+3. Liability and protected rights
 
-4. Before opening or sharing
+Mandatory law takes priority. These terms preserve consumer rights and all remedies and liabilities that cannot be waived, including mandatory product liability. They do not limit liability for fraud, intent or gross negligence by the developer, representatives or employees, or for death or harm to the body or health.
 
-Remote resources can contact their hosts. Portable HTML can include linked local files, even outside the document folder. Inspect the list before exporting. Enable external tools only for files you intend to share. See privacy-en.txt for storage, network access and your choices.
+Subject to those protections, the MIT exclusion of liability for authors and copyright holders applies to the extent lawful. These terms create no additional liability. They impose no duty on you to indemnify the developer or Microsoft.
 
-These documents describe this version. Translations do not choose your governing law or waive local protections. General questions only, without personal data or files
+If you act in a business capacity and do not qualify as a consumer, the following limit applies only where legally effective and only to the developer’s ordinary negligence. If liability remains despite the MIT exclusion, damages are limited to loss typical of the use in question and reasonably foreseeable at the time of agreement. Indirect loss, lost profit and business interruption are excluded only to the extent they fall outside that scope. This limit does not apply to consumers.
+
+4. Protect your work
+
+Bugs, changes to fonts or software, third-party modifications and external tools can cause data loss, unintended disclosure or differences between preview, print and export. Keep independent backups. Check the output before relying on it. Autosave is not a backup.
+
+Use trusted documents and resources. Remote content can load without a click. Portable HTML may contain linked files outside the document folder. Check the files, permissions and confidential information before sharing. Review the folders you expose to external tools and any changes they propose.
+
+5. Third-party material and services
+
+Check that you have the rights needed to use and distribute your content. The MIT License for kMark does not grant rights to third-party material. Libraries, icons and other components have their own terms in the bundled notices. The developer does not control third-party services or independently modified versions and gives no warranty for them.
+
+Windows requires a separately installed Microsoft Edge WebView2 Runtime under Microsoft’s terms. kMark does not distribute the Runtime. See rust.txt for the separate SDK loader notice. See privacy-en.txt for storage, connections and your choices.
+
+6. Versions and questions
+
+This edition applies to the version it accompanies. Later revisions do not retroactively change rights already granted. Choosing a language does not select governing law or a court. These terms impose neither exclusive jurisdiction nor compulsory arbitration. If a provision is invalid, the law determines the effect on the remaining provisions.
+
+GitHub Issues is public and for general questions only. Do not include personal data or files.
 https://github.com/Ki2Neon/kMark/issues

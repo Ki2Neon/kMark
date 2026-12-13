@@ -76,27 +76,36 @@ const notices = JSON.parse(readFileSync(resolve(policyRoot, "index.json"), "utf8
 const policies = notices.filter(entry => entry.kind || entry.lang);
 check(policies.length === 2 * readmes.length, "licenses", "Expected one terms and privacy notice per README");
 const policyTypes = [
-  { kind: "terms", hub: "TERMS_OF_USE.md", sections: 4, tokens: ["MIT", "kmark.txt", "rust.txt"] },
-  { kind: "privacy", hub: "PRIVACY.md", sections: 5, tokens: ["GitHub Pages", "SmartScreen", "127.0.0.1", "MCP"] },
+  { kind: "terms", hub: "TERMS_OF_USE.md", tokens: ["MIT", "kmark.txt", "rust.txt"] },
+  { kind: "privacy", hub: "PRIVACY.md", tokens: ["GitHub Pages", "SmartScreen", "127.0.0.1", "MCP", "REST", "UTF-8"] },
 ];
 const urls = text => text.match(/^https:\/\/\S+/gmu) ?? [];
+// Match the edition shown before download and catch missing paragraphs in translations.
+const paragraphsBySection = text => text.trim().split(/^\d+\. .+$/gmu).slice(1)
+  .map(section => section.trim().split(/\r?\n\r?\n/u).filter(Boolean).length);
 for (const [lang, name] of Object.entries(languages)) {
   const file = fileName(lang);
   check(actual.includes(file), file, "Missing translation");
   if (!actual.includes(file)) continue;
   const { source, links } = parseDocument(file);
-  for (const { kind, hub, sections, tokens } of policyTypes) {
+  for (const { kind, hub, tokens } of policyTypes) {
     const leaf = `${kind}-${lang}.txt`;
     const dst = "public/licenses/" + leaf;
     const entry = policies.find(item => item.file === leaf);
     check(entry?.kind === kind && entry.lang === lang && entry.title.startsWith(name + " · "), dst, "Wrong policy metadata");
-    check(parseDocument(hub).links.some(link => link.href === dst), hub, "Missing " + leaf);
+    const index = parseDocument(hub);
+    check(index.links.some(link => link.href === dst), hub, "Missing " + leaf);
+    const edition = index.source.match(/^\d{4}-\d{2}-\d{2} · r\d+$/mu)?.[0];
     const content = readFileSync(resolve(policyRoot, leaf), "utf8");
     const reference = readFileSync(resolve(policyRoot, kind + "-en.txt"), "utf8");
+    check(edition && content.split(/\r?\n/u)[1] === `${name} · ${edition} · Ki2Neon`, dst, "Incorrect language or edition");
     const headings = [...content.matchAll(/^(\d+)\. /gmu)].map(m => Number(m[1]));
-    check(headings.length === sections && headings.every((n, i) => n === i + 1), dst, "Wrong section order");
+    check(headings.length === 6 && headings.every((n, i) => n === i + 1), dst, "Wrong section order");
+    const counts = paragraphsBySection(content);
+    check(counts.every(n => n > 0) && counts.join() === paragraphsBySection(reference).join(),
+      dst, "Review translated section lengths");
     check(JSON.stringify(urls(content)) === JSON.stringify(urls(reference)), dst, "Review external references");
-    for (const token of ["Ki2Neon", "WebView2", ...tokens]) check(content.includes(token), dst, "Missing " + token);
+    for (const token of ["GitHub Issues", "Microsoft", "WebView2", ...tokens]) check(content.includes(token), dst, "Missing " + token);
     if (kind === "terms") check(content.includes(`privacy-${lang}.txt`), dst, "Wrong privacy document");
   }
   check(!source.includes("with-webview2"), file, "Obsolete WebView2 offering");

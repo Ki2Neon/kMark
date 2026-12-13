@@ -1,23 +1,41 @@
 kMark | Conditions d’utilisation et informations sur la garantie
-Français · 2026-12-13 · Ki2Neon
+Français · 2026-12-13 · r2 · Ki2Neon
 
-1. Vos droits
+1. Champ d’application et licence
 
-Le code et la documentation d’origine de kMark sont sous licence MIT. Vous pouvez les utiliser à des fins commerciales, les copier, les modifier et les redistribuer. Conservez la mention de droit d’auteur et l’autorisation dans toute copie ou partie substantielle. La licence complète figure dans kmark.txt. Ces conditions n’ajoutent aucune restriction aux droits accordés par la licence. Vous conservez vos droits sur vos propres documents.
+Ki2Neon propose gratuitement les versions officielles de kMark pour ordinateur et pour le Web. La licence MIT reproduite dans kmark.txt régit le logiciel et la documentation d’origine. Elle en autorise l’utilisation commerciale, la copie, la modification et la redistribution. Incluez la mention de droit d’auteur et l’autorisation dans toute copie ou partie substantielle. Les présentes conditions ne modifient pas la licence et n’y ajoutent aucune condition.
 
-2. Important — garantie et responsabilité
+Vous conservez vos droits sur vos documents. La seule utilisation de kMark ne confère au développeur aucun droit de publier vos œuvres.
 
-kMark est en cours de développement. Dans les limites permises par la loi, kMark est fourni en l’état, sans garantie, conformément à la licence MIT. Des erreurs peuvent entraîner une perte de données ou modifier le rendu à l’impression. Conservez une copie de sauvegarde distincte et vérifiez le résultat avant de le partager.
+2. Absence de garantie supplémentaire ou d’engagement de service
 
-Aucune disposition du présent texte ne limite les droits impératifs des consommateurs, les recours prévus par la loi ou les responsabilités que la loi interdit d’exclure. Il n’exclut pas la responsabilité en cas de faute intentionnelle, de faute lourde, de décès ou de dommage corporel. Il ne vous oblige pas à indemniser le développeur ou Microsoft. Il ne confère de compétence exclusive à aucun tribunal et n’impose aucun arbitrage.
+kMark est en cours de développement. Sous réserve de la section 3, l’exclusion de garantie prévue par la licence MIT s’applique. Le logiciel est fourni en l’état. Le développeur n’offre aucune garantie supplémentaire quant à l’exactitude, à la sécurité, à la compatibilité, à l’adéquation à un usage particulier, à la disponibilité sans interruption ou à la conservation des données.
 
-3. Autres logiciels et contenus
+Sauf obligation légale ou accord distinct, le développeur n’est pas tenu de maintenir le service web, de poursuivre la distribution, de fournir des mises à jour ou des correctifs, de répondre aux questions, de sauvegarder des données ou de récupérer des fichiers. Une réponse ou une correction apportée à titre volontaire n’engage pas le développeur à fournir une assistance continue.
 
-Les bibliothèques, icônes et autres éléments fournis par des tiers restent soumis à leurs propres conditions. Consultez les mentions fournies avec kMark et vérifiez vos droits sur les éléments inclus dans un fichier exporté. Sous Windows, l’application utilise le composant Microsoft Edge WebView2 Runtime, installé séparément et régi par les conditions de Microsoft. kMark ne fournit pas ce composant. Les mentions relatives au chargeur du SDK figurent dans rust.txt.
+3. Responsabilité et droits protégés
 
-4. Avant d’ouvrir ou de partager un document
+Les règles impératives de la loi prévalent. Les présentes conditions préservent les droits des consommateurs ainsi que l’ensemble des recours et des responsabilités auxquels il est impossible de déroger, notamment la responsabilité légale impérative du fait des produits. Elles ne limitent pas la responsabilité en cas de fraude, de faute intentionnelle ou de faute lourde du développeur, de ses représentants ou de ses employés, ni en cas de décès, de dommage corporel ou d’atteinte à la santé.
 
-Le chargement de ressources distantes peut entraîner des connexions aux serveurs qui les hébergent. Un fichier HTML portable peut inclure des fichiers locaux accessibles par des liens, même en dehors du dossier du document. Vérifiez la liste avant l’exportation. N’activez les outils externes que pour les fichiers que vous souhaitez partager. Consultez privacy-fr.txt pour en savoir plus sur le stockage, les accès au réseau et les choix qui s’offrent à vous.
+Sous réserve de ces protections, l’exclusion de responsabilité des auteurs et des titulaires des droits d’auteur prévue par la licence MIT s’applique dans les limites permises par la loi. Les présentes conditions ne créent aucune responsabilité supplémentaire. Elles ne vous obligent pas à indemniser le développeur ou Microsoft.
 
-Ces documents décrivent la présente version. Les traductions ne déterminent pas le droit applicable et n’entraînent aucune renonciation aux protections locales. L’espace suivant est réservé aux questions générales, sans données personnelles ni fichiers.
+Limitation réservée à l’usage professionnel. Si vous agissez à titre professionnel et n’avez pas la qualité de consommateur, la limitation qui suit s’applique uniquement dans la mesure où elle est juridiquement valable et uniquement en cas de négligence simple du développeur. Si une responsabilité subsiste malgré l’exclusion prévue par la licence MIT, l’indemnisation se limite aux dommages typiques de l’usage en cause et raisonnablement prévisibles au moment de la conclusion de l’accord. Les dommages indirects, le manque à gagner et l’interruption d’activité ne sont exclus que dans la mesure où ils sortent de ce cadre. Cette limitation ne s’applique pas aux consommateurs.
+
+4. Protégez votre travail
+
+Des erreurs, des changements de polices ou de logiciels, des modifications par des tiers et des outils externes peuvent entraîner une perte de données, une divulgation involontaire ou des différences entre l’aperçu, l’impression et l’exportation. Conservez des copies de sauvegarde indépendantes. Vérifiez le résultat avant de vous y fier. L’enregistrement automatique ne constitue pas une copie de sauvegarde.
+
+Utilisez des documents et des ressources de confiance. Des contenus distants peuvent se charger sans clic. Un fichier HTML portable peut contenir des fichiers liés situés en dehors du dossier du document. Avant tout partage, vérifiez les fichiers, les autorisations et les informations confidentielles. Examinez les dossiers auxquels vous donnez accès aux outils externes ainsi que les changements proposés par ces outils.
+
+5. Contenus et services de tiers
+
+Vérifiez que vous disposez des droits nécessaires à l’utilisation et à la diffusion de vos contenus. La licence MIT de kMark ne confère aucun droit sur les contenus de tiers. Les bibliothèques, icônes et autres composants sont soumis à leurs propres conditions, qui figurent dans les mentions fournies avec kMark. Le développeur ne contrôle ni les services de tiers ni les versions modifiées indépendamment de lui et ne fournit aucune garantie à leur égard.
+
+Sous Windows, kMark nécessite le composant Microsoft Edge WebView2 Runtime, installé séparément et soumis aux conditions de Microsoft. kMark ne distribue pas ce composant. Les mentions propres au chargeur du SDK figurent dans rust.txt. Consultez privacy-fr.txt pour en savoir plus sur le stockage, les connexions et les choix qui s’offrent à vous.
+
+6. Versions et questions
+
+La présente édition s’applique à la version qu’elle accompagne. Les révisions ultérieures ne modifient pas rétroactivement les droits déjà accordés. Le choix d’une langue ne détermine ni le droit applicable ni le tribunal compétent. Les présentes conditions ne confèrent de compétence exclusive à aucun tribunal et n’imposent aucun arbitrage. Si une disposition est invalide, la loi détermine les conséquences de cette invalidité sur les autres dispositions.
+
+GitHub Issues est un espace public réservé aux questions générales. N’y publiez ni données personnelles ni fichiers.
 https://github.com/Ki2Neon/kMark/issues

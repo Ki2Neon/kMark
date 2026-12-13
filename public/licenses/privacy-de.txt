@@ -1,33 +1,47 @@
 kMark | Datenschutzhinweise
-Deutsch · 2026-12-13 · Ki2Neon
+Deutsch · 2026-12-13 · r2 · Ki2Neon
 
-1. Bearbeitung auf deinem Gerät
+1. Welche Informationen der Entwickler erhält
 
-Für kMark brauchst du kein Konto. Der Editor verarbeitet deine Dokumente lokal. Er verwendet keine vom Entwickler betriebenen Analyse- oder Werbedienste und lädt deine Dokumente nicht automatisch zum Entwickler hoch. In der Desktop-App kannst du lokale Inhalte offline bearbeiten und drucken.
+Diese Hinweise gelten für die offiziellen Desktop- und Webversionen, die Ki2Neon vertreibt. Du brauchst kein kMark-Konto. Du bearbeitest deine Dokumente auf deinem Gerät. Der Editor verwendet keine vom Entwickler betriebenen Analyse- oder Werbedienste und sendet deine Dokumente nicht automatisch an den Entwickler. In der Desktop-App kannst du lokale Inhalte offline bearbeiten und drucken.
 
-2. Was auf deinem Gerät bleibt
+Auch bei lokaler Verarbeitung bleiben Kopien auf deinem Gerät. Durch Webhosting, verlinkte Ressourcen, verbundene Werkzeuge und öffentliche Beiträge können andere Personen Informationen erhalten. Einzelheiten dazu findest du weiter unten.
 
-Damit du deine Arbeit fortsetzen kannst, Einstellungen wiederhergestellt werden und mehrere Fenster zusammenarbeiten, kann kMark Entwurfstexte, zuletzt verwendete Dateipfade, Vorschauen, Einstellungen und importierte Grammatiken in den App-Daten oder im Browserspeicher ablegen. Notizen werden automatisch gespeichert. Ihre Dateinamen können Überschriften erkennen lassen. Eingefügte Medien, konvertierte Modelle und ältere Kopien von Entwürfen können nach dem Schließen eines Fensters erhalten bleiben. Es gibt keine einheitliche Frist für die automatische Löschung.
+2. Lokale Speicherung und Löschung
 
-Sichere zuerst alles, was du behalten möchtest. Beende alle kMark-Prozesse, auch die App im Infobereich. Lösche nicht mehr benötigte Dateien und Notizen separat. Um die lokalen Daten zurückzusetzen, lösche die Websitedaten im Browser oder entferne die Konfiguration und die WebView-Daten von kMark auf deinem Gerät. Dabei können ungespeicherte Änderungen verloren gehen. Websites mit demselben Ursprung können sich den Browserspeicher teilen. Prüfe Sicherungskopien und synchronisierte Ordner separat.
+Schon bevor du selbst speicherst, kann kMark Entwurfstexte, Dateinamen und zuletzt verwendete Pfade, Vorschauen, Einstellungen und importierte Grammatiken automatisch speichern. So kannst du deine Arbeit fortsetzen, kMark kann deine Einstellungen wiederherstellen und mehrere Fenster können zusammenarbeiten. Notizen werden automatisch als separate Dateien gespeichert. Ihre Namen können Überschriften erkennen lassen. Alte Entwürfe, eingefügte Medien und konvertierte Modelle können nach dem Schließen eines Fensters erhalten bleiben. Es gibt keine feste Frist für die automatische Löschung.
+
+Sichere alles, was du behalten möchtest, bevor du den Speicher leerst. Deaktiviere die externe API und beende alle Instanzen von kMark, auch die App im Infobereich. Lösche auf dem Desktop die Konfiguration und die WebView-Daten von kMark. Lösche bei der Webversion die Daten der Website im Browserspeicher. Andere Seiten mit demselben Ursprung können auf denselben Speicher zugreifen. Wenn du ihn leerst, können auch deren Daten und deine ungespeicherte Arbeit verloren gehen.
+
+Prüfe gespeicherte Dokumente, Notizen, Medien, konvertierte Dateien, Exporte, Sicherungskopien und synchronisierte Ordner separat. Der Entwickler kann Dateien, die sich nur auf deinem Gerät befinden, aus der Ferne weder abrufen noch wiederherstellen oder löschen.
 
 3. Wann Verbindungen entstehen
 
-Die gehostete Web-App und die Downloads nutzen GitHub. GitHub Pages protokolliert die IP-Adressen von Besuchern zu Sicherheitszwecken. GitHub verwaltet eigene Protokolle und kann Daten im Ausland verarbeiten. Beim Laden externer Medien, bei der Vorschau oder dem Export eines Dokuments und beim Öffnen eines Links können deine IP-Adresse und die angeforderte URL einschließlich der Abfrageparameter an einen anderen Server gelangen. Externe Inhalte können auch ohne Klick geladen werden. Nutze für vertrauliche Arbeiten lokale Ressourcen oder trenne die Netzwerkverbindung.
+GitHub stellt die Web-App und die Downloads bereit. GitHub Pages protokolliert die IP-Adressen von Besuchern zu Sicherheitszwecken, auch wenn sie nicht angemeldet sind. GitHub verwaltet eigene Protokolle. Dienstleister können Informationen außerhalb deines Landes verarbeiten.
 
-Unter Windows kann die separat installierte WebView2 Runtime Diagnosedaten an Microsoft senden und sich automatisch aktualisieren. WebView2 enthält Microsoft Defender SmartScreen. Wenn SmartScreen aktiviert ist, erfasst er Informationen und übermittelt sie an Microsoft. Weitere Hinweise findest du unten. Für Browser, Betriebssystem, Drucker und Cloud-Dienste gelten jeweils eigene Einstellungen und Richtlinien.
+Bei der Vorschau, beim Drucken, beim Export oder beim Öffnen eines Links können deine IP-Adresse und die angeforderte URL einschließlich Pfad und Abfrageparametern an den jeweiligen Server übermittelt werden. Ressourcen können ohne Klick geladen werden. In der Web-App kann selbst ein relativer Pfad eine Anfrage an den Server auslösen. Nutze für vertrauliche Arbeiten vertrauenswürdige lokale Ressourcen in der Desktop-App und trenne die Netzwerkverbindung.
+
+Unter Windows kann die separat installierte WebView2 Runtime Diagnosedaten an Microsoft senden und sich automatisch aktualisieren. WebView2 enthält Microsoft Defender SmartScreen. Wenn SmartScreen aktiviert ist, erfasst er Informationen und übermittelt sie an Microsoft. Für Browser, Betriebssysteme, Druck- und Cloud-Dienste gelten jeweils eigene Einstellungen und Richtlinien.
 
 4. Externe Werkzeuge und Exporte
 
-Die REST-API der Desktop-App ist standardmäßig deaktiviert. Wenn du sie aktivierst, nimmt sie Verbindungen unter 127.0.0.1 entgegen und kann beim nächsten Start von kMark erneut starten. Ein lokaler Client mit dem Zugriffstoken, etwa ein MCP-Host, kann freigegebene Dokumente, Pfade und Textdateien in freigegebenen Ordnern lesen. Der Client kann Daten an seinen eigenen Anbieter weiterleiten. Schütze die lokale Datei mit dem Token. Um den Zugriff zu beenden, deaktiviere die API und schließe alle Instanzen von kMark. Wenn du nur einen Ordner aus der Freigabe entfernst, können bestehende Sitzungen weiterhin zugänglich sein.
+Die REST-API der Desktop-App ist standardmäßig deaktiviert. Wenn du sie aktivierst, nimmt sie Verbindungen unter 127.0.0.1 entgegen und kann mit kMark erneut starten. Schütze die lokale Datei mit dem Zugriffstoken. Ein lokaler Client mit diesem Token, etwa der MCP-Adapter, kann den Inhalt freigegebener Ordner auflisten und durchsuchen. Er kann dort UTF-8-Textdateien lesen, auch wenn sie nicht im Markdown-Format vorliegen. Er hat Zugriff auf freigegebene Dokumente einschließlich ungespeicherter Änderungen, Pfade und Vorschauen. Er kann Daten an seinen Anbieter weiterleiten. Clients können Änderungen, Umbenennungen und Löschungen vorschlagen. Die Umsetzung eines Vorschlags erfordert eine Genehmigung in kMark. Für das Lesen ist keine Genehmigung erforderlich.
 
-Beim Vorbereiten einer portablen HTML-Datei kann kMark externe Ressourcen abrufen und vorübergehend Dateien kopieren, noch bevor du das Speichern bestätigst. Der Export kann Medien und verlinkte Dateien außerhalb des Dokumentordners einbetten. Prüfe ihn vor der Weitergabe. Durch Löschen des Originals lassen sich bereits weitergegebene Kopien nicht zurückholen.
+Wenn du ein Dokument in einem freigegebenen Ordner speicherst, kann es dadurch zugänglich werden. Selbst wenn du den Ordner aus der Freigabe entfernst, ein Fenster schließt oder das Dokument an einem anderen Ort speicherst, kann eine bestehende Sitzung zugänglich bleiben, einschließlich des neuen Pfads und späterer Änderungen. Um den Zugriff zu beenden, deaktiviere die API und schließe alle Instanzen von kMark.
 
-5. Fragen und Wahlmöglichkeiten
+Beim Vorbereiten einer portablen HTML-Datei kann kMark externe Ressourcen abrufen und vorübergehend Dateien kopieren, noch bevor du das Speichern bestätigst. Der Export kann Medien und verlinkte Dateien außerhalb des Dokumentordners einbetten. Prüfe ihn vor der Weitergabe. Bereits geteilte Kopien lassen sich weder durch Sperren des Zugriffs noch durch Löschen des Originals zurückholen.
 
-GitHub Issues ist öffentlich. Die Nutzung ist freiwillig. Ki2Neon kann dein öffentliches Profil und deinen Beitrag einsehen, um Fragen zu beantworten und gemeldete Probleme zu untersuchen. Beiträge können bis zu ihrer Entfernung sichtbar bleiben. Veröffentliche dort keine personenbezogenen Daten, Dokumente, Protokolle, Token oder vertraulichen Anfragen. Du kannst kMark ohne einen Beitrag nutzen. Für deine Kontodaten und Beiträge stehen dir die Bearbeitungs-, Lösch- und Datenschutzfunktionen von GitHub zur Verfügung. Der Entwickler kann Dateien, die sich nur auf deinem Gerät befinden, weder abrufen noch löschen.
+5. Öffentliche Fragen
 
-Je nach örtlichem Recht kannst du Anspruch auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung oder eine Kopie deiner Daten haben. Außerdem kannst du je nach Rechtslage der Verarbeitung widersprechen, deine Einwilligung widerrufen oder dich bei einer Aufsichtsbehörde beschweren. Wende dich an die Stelle, die die betreffenden Daten verarbeitet. Diese Hinweise stellen keine Einwilligung dar.
+GitHub Issues ist öffentlich und nur für allgemeine Fragen vorgesehen. Die Nutzung ist freiwillig. Alle können deinen Beitrag und dein öffentliches Profil sehen. Ki2Neon kann deinen Benutzernamen, dein öffentliches Profil und deinen Beitrag nutzen, um Fragen zu beantworten, Probleme zu untersuchen und kMark zu pflegen. Veröffentliche dort keine personenbezogenen oder vertraulichen Informationen, Dokumente, Protokolle, Token, Identitätsnachweise oder privaten Anfragen.
+
+Beiträge können auch nach dem Schließen eines Issues öffentlich bleiben. Nutze für dein Konto und deine Beiträge die Bearbeitungs-, Lösch- und Datenschutzfunktionen von GitHub. Kopien können in Benachrichtigungen oder Archiven verbleiben. GitHub beschreibt die eigene Datenverarbeitung in seiner Datenschutzerklärung.
+
+6. Deine Rechte und diese Hinweise
+
+Je nach geltendem Recht kannst du Anspruch auf Auskunft, Berichtigung, Löschung, eine Kopie deiner Daten in einem übertragbaren Format oder Einschränkung der Verarbeitung haben. Außerdem kannst du je nach Rechtslage der Verarbeitung widersprechen, deine Einwilligung widerrufen, wenn die Verarbeitung darauf beruht, oder dich bei einer Aufsichtsbehörde beschweren. Richte Anfragen an die für die jeweilige Verarbeitung verantwortliche Stelle. Diese Fassung nennt keinen vertraulichen Kontaktweg zum Entwickler. Veröffentliche keine persönlichen Angaben auf GitHub Issues. Ein öffentlicher Beitrag ist keine Voraussetzung für die Ausübung deiner Rechte.
+
+Diese Hinweise beschreiben die Version, der sie beiliegen. Weder das Lesen dieser Hinweise noch die Nutzung von kMark gilt als Einwilligung in eine Verarbeitung, für die eine gesonderte Einwilligung erforderlich ist. Spätere Überarbeitungen begründen keine rückwirkende Einwilligung.
 
 Öffentliche Fragen
 https://github.com/Ki2Neon/kMark/issues

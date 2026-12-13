@@ -1,33 +1,47 @@
 kMark | Informations sur la confidentialité
-Français · 2026-12-13 · Ki2Neon
+Français · 2026-12-13 · r2 · Ki2Neon
 
-1. Édition sur votre appareil
+1. Ce que reçoit le développeur
 
-kMark ne nécessite aucun compte. L’éditeur traite vos documents sur votre appareil. Il n’intègre aucun service d’analyse d’audience ou de publicité exploité par le développeur et ne lui envoie pas automatiquement vos documents. Avec l’application de bureau, vous pouvez modifier et imprimer des contenus locaux hors ligne.
+Cette notice concerne les versions officielles pour ordinateur et pour le Web distribuées par Ki2Neon. Aucun compte kMark n’est nécessaire. Vous modifiez vos documents sur votre appareil. L’éditeur n’intègre aucun service d’analyse d’audience ou de publicité exploité par le développeur et ne lui envoie pas automatiquement vos documents. Avec l’application de bureau, vous pouvez modifier et imprimer des contenus locaux hors ligne.
 
-2. Données conservées sur l’appareil
+Le traitement local laisse néanmoins des copies sur votre appareil. L’hébergement web, les ressources liées, les outils connectés et les messages publics peuvent rendre certaines informations accessibles à d’autres personnes, comme indiqué ci-dessous.
 
-Pour reprendre votre travail, restaurer vos réglages et coordonner les fenêtres, kMark peut conserver le texte des brouillons, les chemins des fichiers récents, les aperçus, les réglages et les grammaires importées dans les données de l’application ou le stockage du navigateur. Les mémos sont enregistrés automatiquement et leurs noms peuvent révéler des titres. Les médias collés, les modèles convertis et d’anciennes copies de brouillons peuvent subsister après la fermeture d’une fenêtre. Il n’existe pas de délai unique de suppression automatique.
+2. Stockage local et suppression
 
-Sauvegardez d’abord ce que vous souhaitez conserver. Fermez tous les processus de kMark, y compris l’application dans la zone de notification. Supprimez séparément les fichiers et mémos dont vous n’avez plus besoin. Pour réinitialiser les données locales, effacez les données du site dans le navigateur ou supprimez la configuration de kMark et les données de ses vues web sur votre appareil. Cette opération peut effacer des travaux non enregistrés. D’autres sites peuvent partager le même espace de stockage s’ils ont la même origine dans le navigateur. Vérifiez séparément les sauvegardes et les dossiers synchronisés.
+Avant même que vous n’enregistriez votre travail, kMark peut stocker automatiquement le texte des brouillons, les noms de fichiers et les chemins récemment utilisés, les aperçus, les réglages et les grammaires importées pour vous permettre de reprendre votre travail, de retrouver vos préférences et de coordonner les fenêtres. Les mémos sont automatiquement enregistrés dans des fichiers distincts dont les noms peuvent révéler des titres. D’anciens brouillons, des médias collés et des modèles convertis peuvent subsister après la fermeture d’une fenêtre. Aucun délai fixe de suppression automatique n’est prévu.
+
+Sauvegardez ce que vous souhaitez conserver avant d’effacer les données stockées. Désactivez l’API externe et fermez toutes les instances de kMark, y compris l’application dans la zone de notification. Sur ordinateur, effacez la configuration et les données WebView propres à kMark. Sur le Web, effacez les données du site dans le navigateur. D’autres pages de même origine peuvent avoir accès à cet espace de stockage. Le vider peut effacer leurs données et votre travail non enregistré.
+
+Vérifiez séparément les documents enregistrés, les mémos, les médias, les fichiers convertis, les exportations, les sauvegardes et les dossiers synchronisés. Le développeur ne peut ni récupérer, ni restaurer, ni supprimer à distance les fichiers conservés uniquement sur votre appareil.
 
 3. Connexions au réseau
 
-La version web hébergée et les téléchargements passent par GitHub. GitHub Pages enregistre les adresses IP des visiteurs à des fins de sécurité. GitHub gère ses propres journaux et peut traiter des données à l’étranger. Charger un média distant, prévisualiser ou exporter un document ou ouvrir un lien peut transmettre à un autre serveur votre adresse IP et l’URL demandée, y compris les paramètres de la requête. Un contenu distant peut se charger sans clic. Pour des travaux sensibles, utilisez des ressources locales ou déconnectez-vous du réseau.
+GitHub héberge l’application web et les fichiers à télécharger. GitHub Pages enregistre les adresses IP des visiteurs à des fins de sécurité, même sans connexion à un compte. GitHub gère ses propres journaux. Les prestataires de services peuvent traiter des informations à l’étranger.
 
-Sous Windows, le composant WebView2 Runtime installé séparément peut envoyer des données de diagnostic à Microsoft et se mettre à jour automatiquement. WebView2 intègre Microsoft Defender SmartScreen. Lorsqu’il est activé, SmartScreen collecte des informations et les transmet à Microsoft. Consultez les informations indiquées ci-dessous. Le navigateur, le système d’exploitation, l’imprimante et les services cloud ont leurs propres réglages et politiques.
+Lors d’un aperçu, d’une impression, d’une exportation ou de l’ouverture d’un lien, votre adresse IP et l’URL demandée, y compris le chemin et les paramètres de la requête, peuvent être transmis au serveur qui héberge la ressource. Des ressources peuvent se charger sans clic. Dans l’application web, même un chemin relatif peut déclencher une requête vers le serveur. Pour des travaux sensibles, utilisez des ressources locales de confiance dans l’application de bureau et déconnectez-vous du réseau.
+
+Sous Windows, le composant WebView2 Runtime installé séparément peut envoyer des données de diagnostic à Microsoft et se mettre à jour automatiquement. WebView2 intègre Microsoft Defender SmartScreen. Lorsqu’il est activé, SmartScreen collecte des informations et les transmet à Microsoft. Les navigateurs, les systèmes d’exploitation, les services d’impression et les services cloud ont leurs propres réglages et politiques.
 
 4. Outils externes et exportations
 
-L’API REST de l’application de bureau est désactivée par défaut. Une fois activée, elle écoute sur 127.0.0.1 et peut redémarrer avec kMark. Un client local disposant du jeton d’accès, y compris un hôte MCP, peut lire les documents partagés, les chemins d’accès et les fichiers texte des dossiers partagés. Le client peut transmettre ces données à son propre fournisseur. Protégez le fichier local contenant le jeton. Pour mettre fin à l’accès, désactivez l’API et fermez toutes les instances de kMark. Le seul retrait d’un dossier peut laisser les sessions en cours accessibles.
+L’API REST de l’application de bureau est désactivée par défaut. Une fois activée, elle écoute sur 127.0.0.1 et peut redémarrer avec kMark. Protégez le fichier local contenant le jeton d’accès. Un client local disposant du jeton, y compris l’adaptateur MCP, peut afficher le contenu des dossiers partagés, y effectuer des recherches et y lire les fichiers texte UTF-8, même ceux qui ne sont pas au format Markdown. Il peut accéder aux documents partagés, y compris aux modifications non enregistrées, aux chemins et aux aperçus. Il peut transmettre des données à son fournisseur. Les clients peuvent proposer des modifications, des changements de nom et des suppressions. L’application d’une proposition nécessite une approbation dans kMark. La lecture ne nécessite pas d’approbation.
 
-La préparation d’un fichier HTML portable peut entraîner le téléchargement de ressources distantes et la création de copies temporaires de fichiers avant même que vous ne confirmiez l’enregistrement. Le fichier exporté peut intégrer des médias et des fichiers liés situés en dehors du dossier du document. Vérifiez-le avant de le partager. La suppression de l’original n’efface pas les copies déjà diffusées.
+Enregistrer un document dans un dossier partagé peut le rendre accessible. Même si vous retirez le dossier du partage, fermez une fenêtre ou enregistrez le document ailleurs, une session existante peut rester accessible, y compris le nouveau chemin et les modifications ultérieures. Pour mettre fin à l’accès, désactivez l’API et fermez toutes les instances de kMark.
 
-5. Questions et choix
+La préparation d’un fichier HTML portable peut entraîner le téléchargement de ressources distantes et la création de copies temporaires de fichiers avant même que vous ne confirmiez l’enregistrement. Le fichier exporté peut intégrer des médias et des fichiers liés situés en dehors du dossier du document. Vérifiez-le avant de le partager. Désactiver l’accès ou supprimer un original ne permet pas de retirer les copies déjà partagées.
 
-GitHub Issues est un espace public dont l’utilisation est facultative. Ki2Neon peut consulter votre profil public et votre message pour répondre à vos questions et examiner les problèmes signalés. Les messages peuvent rester visibles jusqu’à leur suppression. N’y publiez ni données personnelles, ni documents, ni journaux, ni jetons d’accès, ni demandes confidentielles. Vous pouvez utiliser kMark sans rien publier. Pour les données de votre compte et vos messages, utilisez les outils de modification, de suppression et de confidentialité de GitHub. Le développeur ne peut ni récupérer ni supprimer les fichiers conservés uniquement sur votre appareil.
+5. Questions publiques
 
-Selon le droit local, vous pouvez avoir le droit d’accéder à vos données, de les rectifier, de les effacer, de limiter leur traitement ou de vous y opposer, d’en obtenir une copie, de retirer votre consentement ou de saisir une autorité de contrôle. Adressez-vous à la personne ou à l’organisme qui traite les données concernées. Le présent texte ne vaut pas consentement.
+GitHub Issues est un espace public facultatif réservé aux questions générales. Tout le monde peut voir votre message et votre profil public. Ki2Neon peut utiliser votre nom d’utilisateur, votre profil public et votre message pour répondre aux questions, examiner les problèmes signalés et assurer la maintenance de kMark. N’y publiez ni informations personnelles ou confidentielles, ni documents, ni journaux, ni jetons d’accès, ni éléments d’identification, ni demandes privées.
+
+Les messages peuvent rester publics après la clôture d’un ticket. Pour votre compte et vos messages, utilisez les outils de modification, de suppression et de confidentialité de GitHub. Des copies peuvent subsister dans des notifications ou des archives. La politique de GitHub décrit les traitements effectués par GitHub.
+
+6. Vos droits et la présente notice
+
+Selon le droit applicable, vous pouvez avoir le droit d’accéder à vos données, de les rectifier, de les effacer, d’en obtenir une copie dans un format portable, de limiter leur traitement ou de vous y opposer, de retirer votre consentement lorsque le traitement repose sur celui-ci ou de saisir une autorité de contrôle. Adressez vos demandes au responsable du traitement concerné. Cette édition n’indique aucun moyen de contacter le développeur en privé. Ne publiez pas de données personnelles sur GitHub Issues, qui est public. L’exercice de vos droits ne nécessite aucune publication.
+
+Cette notice décrit la version qu’elle accompagne. Ni sa lecture ni l’utilisation de kMark ne valent consentement à un traitement qui nécessite un consentement distinct. Les révisions ultérieures ne valent pas consentement rétroactif.
 
 Questions publiques
 https://github.com/Ki2Neon/kMark/issues

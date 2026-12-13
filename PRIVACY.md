@@ -2,9 +2,11 @@
 
 [Terms of use](TERMS_OF_USE.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
-下書きや設定は端末に保存される。開発者への文書の自動送信はない。Web 版の利用、外部素材の読み込み、連携先、公開の問い合わせについては各言語の説明を参照。
+2026-12-13 · r2
 
-Drafts and settings can remain on your device. Documents are not automatically sent to the developer. Read about web hosting, external resources, connected tools and public support before sharing information.
+編集内容は開発者に自動送信されない。保存操作の前でも端末に下書きが残り得る。削除手順は第2節、外部への通信や共有は第3・4節を参照。GitHub Issues は一般質問専用の公開窓口。個人情報や非公開の相談は投稿しないこと。
+
+The editor does not automatically send your documents to the developer. Drafts may remain on your device even before you save. Section 2 explains deletion. Sections 3 and 4 cover connections and sharing. GitHub Issues is public and for general questions only. Keep personal information and private requests out of posts.
 
 - [日本語 · プライバシーポリシー](public/licenses/privacy-ja.txt)
 - [English · Privacy notice](public/licenses/privacy-en.txt)
