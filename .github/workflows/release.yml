@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag using the default branch's current Windows packaging policy"
+        description: "Release tag to retry from the default branch"
         required: true
         type: string
   push:
@@ -64,10 +64,19 @@ jobs:
             # Never execute an older tag's installer builder under a newer release policy.
             [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]] ||
               { echo "::error::Run manual releases from the default branch"; exit 1; }
-            git diff --quiet "$GITHUB_SHA" "$COMMIT" -- .github/workflows/release.yml \
-              tools/build-windows.mjs tools/verify-windows-installers.mjs \
-              src-tauri/tauri.windows.conf.json src-tauri/tauri.webview2.conf.json ||
-              { echo "::error::The tag uses a different Windows packaging policy"; exit 1; }
+            # A corrected archive check may be applied to an immutable tag.
+            # Never substitute application sources, build scripts or settings.
+            if ! git diff --quiet "$GITHUB_SHA" "$COMMIT" -- .github/workflows/release.yml tools/verify-windows-installers.mjs; then
+              git diff --quiet "$GITHUB_SHA" "$COMMIT" -- . \
+                ':(exclude).github/workflows/release.yml' \
+                ':(exclude)tools/verify-windows-installers.mjs' \
+                ':(exclude)tests/unit/windows-installers.test.mjs' ||
+                { echo "::error::Verifier-only recovery requires identical release inputs"; exit 1; }
+            else
+              git diff --quiet "$GITHUB_SHA" "$COMMIT" -- tools/build-windows.mjs \
+                src-tauri/tauri.windows.conf.json src-tauri/tauri.webview2.conf.json ||
+                { echo "::error::The tag uses a different Windows packaging policy"; exit 1; }
+            fi
           fi
 
           # Dispatch and push must both use the reviewed tree, including its source pins.
@@ -157,7 +166,16 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: ${{ needs.prepare-release.outputs.commit }}
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && matrix.platform == 'windows-latest' && '0' || '1' }}
           persist-credentials: false
+
+      - name: Use the verified archive checker on manual Windows retries
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git restore --source="$GITHUB_SHA" --worktree -- tools/verify-windows-installers.mjs
+          git diff --exit-code "$GITHUB_SHA" -- tools/verify-windows-installers.mjs
 
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'

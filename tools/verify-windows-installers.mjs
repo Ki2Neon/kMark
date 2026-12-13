@@ -55,7 +55,11 @@ export function verifyPackageContents(format, listing) {
   } else {
     assert.equal(format, "nsis");
     const payload = paths.filter(path => !/^\$PLUGINSDIR\/(?:(?:LangDLL|nsDialogs|StartMenu|System|nsis_tauri_utils)\.dll|modern-wizard\.bmp)$/iu.test(path));
-    assert.deepEqual(payload.sort(), ["kmark-mcp.exe", "kmark.exe"], "Unexpected NSIS payload");
+    // 7-Zip versions differ on whether the NSIS WriteUninstaller output
+    // appears as a file. Match the exact root path at most once.
+    const expected = ["kmark-mcp.exe", "kmark.exe"];
+    if (payload.includes("uninstall.exe")) expected.push("uninstall.exe");
+    assert.deepEqual(payload.sort(), expected, "Unexpected NSIS payload");
   }
 }
 
