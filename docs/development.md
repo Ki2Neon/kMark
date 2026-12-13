@@ -5,7 +5,7 @@
 ## 必要環境
 
 - Node.js 24、pnpm 10（`package.json` の `packageManager` は `pnpm@10.15.1`）
-- Rust stable、`wasm32-unknown-unknown` target、`wasm-pack`
+- Rust（配布ビルドは告知を照合済みの `1.94.1`）、`wasm32-unknown-unknown` target、`wasm-pack`
 - デスクトップ版: Tauri v2 の OS 別ビルド環境。Windows は Microsoft Edge WebView2 Runtime も必要
 - ブラウザテスト: Playwright Chromium（`pnpm exec playwright install chromium`）
 
@@ -38,8 +38,34 @@ pnpm tauri dev
 
 ```powershell
 pnpm build:web           # ブラウザ版を dist/ に生成
-pnpm tauri build         # WASM と MCP sidecar を含むデスクトップ配布物を生成
+pnpm build:windows       # Windows x64 で EXE・MSI を各2種生成して検査
+pnpm tauri build         # macOS または Linux でデスクトップ配布物を生成
 ```
+
+### デスクトップ配布物
+
+- Windows では 7-Zip の `7z.exe` を標準フォルダーか PATH に置く。`pnpm build:windows` は本体を一度ビルドし、`artifacts/windows/` に [WebView2 の有無で選べる4ファイル](usage.md#windows-のインストーラーを選ぶ)、対応ソース、SHA-256 一覧を出力する。通常の `tauri build` 単独では配布用の2構成と検査がそろわない。
+- Windows の梱包時に Microsoft のオフライン用インストーラーを取得する。両形式を実行せず展開し、本体・MCP・署名確認済みランタイムを照合する。Microsoft の配布条件と利用者への告知を公開前に確認する。無人導入では利用条件への事前同意が必要。
+- 同じ本体のインストーラーだけを作り直す場合に限り `pnpm build:windows --bundle-only` を使う。コード・埋め込み資産の変更後は通常のビルドを行う。WiX の対応ソースは `KMARK_WIX_SOURCE` でローカル ZIP を指定できる。SHA-256 の不一致はエラーになる。
+- Linux では `.deb` と `.rpm` を作成する。AppImage は同梱する共有ライブラリの正確な版、著作権表示、対応ソースの提供方法を確認するまで公開を保留。リリースの下書きに AppImage が含まれている場合も公開処理を停止する。
+
+## 配布物のライセンス
+
+Windows の同梱物、Linux の実物比較、AppImage の再開条件は[配布物の確認記録](distribution-review.md)にまとめた。
+
+`pnpm check:licenses` で、ローカルにある依存・文法・PlantUML 素材・同梱告知を照合する。通常ビルドはこの確認に加え、生成後の `dist` も検査する。検査はオフラインで動作する。判断根拠とソースの入手先は [第三者ライセンス情報](../THIRD-PARTY-NOTICES.md) を参照。
+
+- npm 依存を更新したら、個別の条件とパッケージ内の同梱物を確認し、`node tools/check-npm-licenses.mjs --write` で告知を再生成する。
+- Rust 依存の更新時は `cargo fetch --locked` で全対象の原典を取得後、`node tools/check-rust-licenses.mjs --write` で告知を再生成する。原典との再照合には `--verify-cache` を使う。
+- 文法更新時は [置換対象](../tools/code-grammar-policy.mjs) と埋め込み文法を含む原典・利用条件を照合する。`node tools/generate-code-languages.mjs` で候補一覧を更新する。検証済みデータの SHA-256 は `tools/licenses/grammars.json`、原文の SHA-256 は `tools/licenses/grammar-notices.json` に記録する。PlantUML は [個別の監査表](../tools/licenses/plantuml.json) と [同梱一覧](../src/adapters/browser/plantumlStdlibManifest.json) を更新する。
+
+公式リリースでは Graphviz の対応ソースを同じリリースに添付し、Pages 版では `licenses/` に配置する。別経路で配布する場合もバイナリの横に次のアーカイブを用意し、配布元の入手先を告知に反映する。
+
+```powershell
+node tools/check-npm-licenses.mjs --graphviz-source artifacts/licenses
+```
+
+上記の取得処理は、指定先に検証済みファイルがあれば再利用する。オフラインでは入手済みの `graphviz-14.1.1.tar.gz` の絶対パスを環境変数 `KMARK_GRAPHVIZ_SOURCE` に設定できる。いずれもハッシュ不一致なら停止する。
 
 ## テストと Contract
 

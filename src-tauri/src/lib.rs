@@ -476,6 +476,9 @@ pub fn run() {
         instance_id,
     ));
 
+    #[cfg(desktop)]
+    let builder = builder.plugin(infra::webview_context_menu::init());
+
     #[cfg(feature = "e2e")]
     let builder = builder
         .plugin(tauri_plugin_wdio::init())
@@ -857,6 +860,8 @@ pub fn run() {
             commands::editor_session::mark_editor_session_saved,
             #[cfg(feature = "e2e")]
             commands::e2e_diagnostics::get_e2e_debug_snapshot,
+            #[cfg(all(feature = "e2e", windows))]
+            commands::e2e_diagnostics::get_e2e_default_context_menus_enabled,
             commands::external_api::accept_external_proposal,
             commands::external_api::attach_document_session,
             commands::external_api::cancel_staged_file_operation,

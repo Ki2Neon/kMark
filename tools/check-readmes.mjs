@@ -9,7 +9,7 @@ const languages = {
 };
 const fileName = lang => lang === "ja" ? "README.md" : `README.${lang}.md`;
 const readmes = Object.keys(languages).map(fileName);
-const screenshots = ["editor", "toolbar", "completion", "table", "diagrams", "model", "paper", "ratio", "shortcuts", "help"]
+const screenshots = ["editor", "toolbar", "completion", "code", "table", "diagrams", "model", "paper", "ratio", "shortcuts", "help"]
   .map(name => `docs/screenshots/${name}.png`);
 const errors = new Set();
 const documents = new Map();
@@ -76,12 +76,15 @@ for (const [lang, name] of Object.entries(languages)) {
   check(actual.includes(file), file, "Missing translation");
   if (!actual.includes(file)) continue;
   const { source, links } = parseDocument(file);
+  for (const token of ["with-webview2", "no-webview2", ".deb", ".rpm"]) {
+    check(source.includes("`" + token + "`"), file, "Missing installer choice " + token);
+  }
   const bar = source.split(/\r?\n/u).find(line => line.includes("](README.md)")) ?? "";
   check((bar.match(/\]\(README[^)]*\)/gu) ?? []).length === readmes.length, file, "Incorrect language bar length");
   for (const [locale, label] of Object.entries(languages)) {
     check(bar.includes(`[${label}](${fileName(locale)})`), file, `Missing language link for ${label}`);
   }
-  check(new Set(links.filter(link => link.href.startsWith("#")).map(link => link.href)).size >= 6, file,
+  check(new Set(links.filter(link => link.href.startsWith("#")).map(link => link.href)).size >= 7, file,
     "Missing chapter links");
   const help = lang.startsWith("zh") ? "zh" : ["ja", "ko"].includes(lang) ? lang : "en";
   for (const href of [

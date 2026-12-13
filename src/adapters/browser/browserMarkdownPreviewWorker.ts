@@ -28,6 +28,7 @@ export type BrowserMarkdownPreviewWorkerRequest =
   }
   | {
     readonly baseRevision: number | null;
+    readonly syntax?: import("../../domain/markdownSyntax").MarkdownSyntax;
     readonly displayMode: PreviewDisplayMode;
     readonly filePath: string | null;
     readonly id: number;
@@ -84,6 +85,7 @@ async function handleRequest(request: BrowserMarkdownPreviewWorkerRequest): Prom
       case "render": {
         const document = requireSession(request.sessionId);
         const renderedPreview = renderWebSessionPreview(document, {
+          syntax: request.syntax,
           revision: request.revision,
           baseRevision: request.baseRevision,
           filePath: request.filePath,

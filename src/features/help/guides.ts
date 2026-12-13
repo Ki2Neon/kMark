@@ -1,6 +1,7 @@
 import type { HelpTopic } from "./types.ts";
 import { startTopics } from "./guides/start.ts";
 import { writingTopics } from "./guides/writing.ts";
+import { codeTopics } from "./guides/code.ts";
 import { documentsTopics } from "./guides/documents.ts";
 import { formattingTopics } from "./guides/formatting.ts";
 import { stylesTopics } from "./guides/styles.ts";
@@ -14,6 +15,7 @@ import { supportTopics } from "./guides/support.ts";
 export const guideTopics: readonly HelpTopic[] = [
   ...startTopics,
   ...writingTopics,
+  ...codeTopics,
   ...documentsTopics,
   ...formattingTopics,
   ...stylesTopics,

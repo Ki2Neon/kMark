@@ -2,6 +2,7 @@
 name = "kmark-contract"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 
 [features]
 bindings = ["dep:ts-rs"]

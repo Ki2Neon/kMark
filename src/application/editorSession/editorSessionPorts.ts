@@ -143,6 +143,7 @@ export type MarkdownRenderer = {
 };
 
 export type PreviewRenderOptions = {
+  readonly syntax?: import("../../domain/markdownSyntax").MarkdownSyntax;
   readonly revision: number;
   readonly documentKey: string;
   readonly documentSessionId?: string;

@@ -368,6 +368,7 @@ export class EditorSessionController {
     plantumlRenderEpoch: number,
     documentSessionId?: string,
     documentRevision?: number,
+    syntax?: PreviewRenderOptions["syntax"],
   ): Promise<void> {
     const state = store.getState();
 
@@ -382,6 +383,7 @@ export class EditorSessionController {
         {
           revision: this.#clock.now(),
           documentKey: plantumlDocumentKey,
+          syntax,
           documentSessionId,
           documentRevision,
           plantumlRenderEpoch,

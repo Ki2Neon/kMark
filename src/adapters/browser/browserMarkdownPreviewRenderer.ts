@@ -1,4 +1,6 @@
 import { t } from "../../i18n";
+import { highlightCodeHtml } from "../../features/code/highlight";
+import { getCodeGrammarRevision } from "../../features/code/preferences";
 import { invokeTauriCommand } from "../../infra/tauriCommand";
 import { convertRuntimeFileSrc, isTauri } from "../../runtime/runtime";
 import { renderMarkdownPreviewWithWasm } from "../../wasm/kmarkWeb";
@@ -211,6 +213,12 @@ async function normalizePreviewHtmlMediaSources(html: string): Promise<string> {
   return `${normalizedHtml}${html.slice(cursor)}`;
 }
 
+async function normalizePreviewHtml(html: string, signal?: AbortSignal): Promise<string> {
+  const normalized = await normalizePreviewHtmlMediaSources(html);
+  signal?.throwIfAborted();
+  return highlightCodeHtml(normalized, signal);
+}
+
 function normalizePreviewTextStyle(textStyle?: Partial<PreviewTextStyle>): PreviewTextStyle {
   return {
     ...DEFAULT_PREVIEW_TEXT_STYLE,
@@ -252,7 +260,7 @@ async function normalizeRenderedMarkdownPreview(
   const defaultTextStyle = normalizePreviewTextStyle(renderedPreview.defaultTextStyle);
 
   if (renderedPreview.mode === "standard") {
-    const html = await normalizePreviewHtmlMediaSources(renderedPreview.html);
+    const html = await normalizePreviewHtml(renderedPreview.html, options?.signal);
     const basePreview: NormalizedRenderedMarkdownPreviewPayload = {
       mode: "standard",
       html,
@@ -299,7 +307,7 @@ async function normalizeRenderedMarkdownPreview(
 
   const normalizedPages = await Promise.all(renderedPreview.pages.map(async (page) => ({
     ...normalizeRawPage(page),
-    html: await normalizePreviewHtmlMediaSources(page.html),
+    html: await normalizePreviewHtml(page.html, options?.signal),
   })));
 
   const basePreview: NormalizedRenderedMarkdownPreviewPayload = {
@@ -372,6 +380,7 @@ async function normalizeRenderedMarkdownPreview(
 
 async function normalizeSessionPreview(
   cacheKey: string,
+  renderKey: string,
   state: SessionPreviewState,
   displayMode: import("../../domain/preview").PreviewDisplayMode,
   options: PreviewRenderOptions,
@@ -405,7 +414,7 @@ async function normalizeSessionPreview(
           if (update.mode !== "standard" || options.signal?.aborted) return;
           sections = sections.map((section, sectionIndex) => sectionIndex === index ? update.html : section);
           const cached = normalizedSessionStates.get(cacheKey);
-          if (cached?.revision === state.revision) {
+          if (cached?.revision === state.revision && cached.renderKey === renderKey) {
             normalizedSessionStates.set(cacheKey, {
               ...cached,
               value: { mode: "standard", sections },
@@ -449,7 +458,7 @@ async function normalizeSessionPreview(
         if (update.mode !== "a4" || options.signal?.aborted) return;
         sections = sections.map((section, sectionIndex) => sectionIndex === index ? update.pages : section);
         const cached = normalizedSessionStates.get(cacheKey);
-        if (cached?.revision === state.revision) {
+        if (cached?.revision === state.revision && cached.renderKey === renderKey) {
           normalizedSessionStates.set(cacheKey, {
             ...cached,
             value: { mode: "a4", sections },
@@ -569,8 +578,10 @@ async function renderMarkdownPreviewWithWorker(
   baseRevision: number | null,
   filePath: string | null,
   displayMode: import("../../domain/preview").PreviewDisplayMode,
+  syntax?: PreviewRenderOptions["syntax"],
 ): Promise<SessionPreviewPayload> {
   const request = {
+    syntax,
     baseRevision,
     displayMode,
     filePath,
@@ -614,6 +625,7 @@ export async function renderMarkdownPreview(
           revision: documentRevision,
           baseRevision,
           displayMode,
+          syntax: options.syntax,
         },
         "Editor Sessionのプレビュー描画に失敗しました。",
       )
@@ -623,6 +635,7 @@ export async function renderMarkdownPreview(
         baseRevision,
         filePath,
         displayMode,
+        options.syntax,
       );
     let response = await request(current?.revision ?? null);
     let next = applySessionPreviewResponse(current, response);
@@ -643,6 +656,8 @@ export async function renderMarkdownPreview(
     const previousNormalized = normalizedSessionStates.get(key);
     const renderKey = JSON.stringify([
       displayMode,
+      options.syntax,
+      getCodeGrammarRevision(),
       options.plantumlRenderEpoch,
       options.plantumlHttpsHosts,
       options.strictGeneratedSvg,
@@ -658,6 +673,7 @@ export async function renderMarkdownPreview(
       : next.sections.map((_, index) => index);
     const normalized = await normalizeSessionPreview(
       key,
+      renderKey,
       next,
       displayMode,
       options,
@@ -683,14 +699,14 @@ export async function renderMarkdownPreview(
       throw new Error(t("Web Preview Sessionまたは本文Snapshotがありません。"));
     }
     return normalizeRenderedMarkdownPreview(
-      await renderMarkdownPreviewWithWasm(content, filePath, displayMode),
+      await renderMarkdownPreviewWithWasm(content, filePath, displayMode, options?.syntax),
       options,
     );
   }
 
   const renderedPreview = await invokeTauriCommand<RenderedMarkdownPreviewPayload>(
       RENDER_MARKDOWN_PREVIEW_COMMAND,
-      { content: content ?? "", displayMode, filePath },
+      { content: content ?? "", displayMode, filePath, syntax: options?.syntax },
       "プレビュー描画に失敗しました。",
     );
 

@@ -1,4 +1,5 @@
 use crate::shortcuts::{normalize_overrides, ShortcutOverrides};
+use crate::MarkdownSyntax;
 
 pub type AppFontId = String;
 pub type EditFontId = String;
@@ -12,9 +13,9 @@ pub const MAX_EDIT_FONT_SIZE_PX: u32 = 36;
 pub const DEFAULT_LINE_WRAPPING_ENABLED: bool = true;
 
 const DEFAULT_APP_FONT_ID: &str = "Aptos";
-const DEFAULT_EDIT_FONT_ID: &str = "Iosevka Term";
+const DEFAULT_EDIT_FONT_ID: &str = "monospace";
 const DEFAULT_APP_FONT_FAMILY: &str = "\"Aptos\", \"Segoe UI Variable\", \"Segoe UI\", sans-serif";
-const DEFAULT_EDIT_FONT_FAMILY: &str = "\"Iosevka Term\", \"Cascadia Code\", Consolas, monospace";
+const IOSEVKA_EDIT_FONT_FAMILY: &str = "\"Iosevka Term\", \"Cascadia Code\", Consolas, monospace";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MultiCursorModifier {
@@ -105,6 +106,8 @@ pub struct EditorPreferences {
     edit_font_size_px: u32,
     multi_cursor_modifier: MultiCursorModifier,
     line_wrapping_enabled: bool,
+    underscore_underline: bool,
+    double_underscore_underline: bool,
     show_line_numbers: bool,
     startup_edit_mode: StartupEditMode,
     startup_document_mode: StartupDocumentMode,
@@ -115,6 +118,7 @@ pub struct EditorPreferences {
 
 impl Default for EditorPreferences {
     fn default() -> Self {
+        let syntax = MarkdownSyntax::default();
         Self {
             app_font_id: DEFAULT_APP_FONT_ID.to_owned(),
             edit_font_id: DEFAULT_EDIT_FONT_ID.to_owned(),
@@ -122,6 +126,8 @@ impl Default for EditorPreferences {
             edit_font_size_px: DEFAULT_EDIT_FONT_SIZE_PX,
             multi_cursor_modifier: MultiCursorModifier::Alt,
             line_wrapping_enabled: DEFAULT_LINE_WRAPPING_ENABLED,
+            underscore_underline: syntax.underscore_underline,
+            double_underscore_underline: syntax.double_underscore_underline,
             show_line_numbers: false,
             startup_edit_mode: StartupEditMode::StartPage,
             startup_document_mode: StartupDocumentMode::Untitled,
@@ -181,6 +187,8 @@ impl EditorPreferences {
                 .and_then(MultiCursorModifier::from_str)
                 .unwrap_or(defaults.multi_cursor_modifier),
             line_wrapping_enabled: line_wrapping_enabled.unwrap_or(defaults.line_wrapping_enabled),
+            underscore_underline: defaults.underscore_underline,
+            double_underscore_underline: defaults.double_underscore_underline,
             show_line_numbers: show_line_numbers.unwrap_or(defaults.show_line_numbers),
             startup_edit_mode: startup_edit_mode
                 .and_then(StartupEditMode::from_str)
@@ -215,6 +223,29 @@ impl EditorPreferences {
 
     pub fn line_wrapping_enabled(&self) -> bool {
         self.line_wrapping_enabled
+    }
+
+    /// Keep the user's double-underscore choice when switching to standard Markdown.
+    pub fn with_underscore_preferences(
+        mut self,
+        single: Option<bool>,
+        double: Option<bool>,
+    ) -> Self {
+        self.underscore_underline = single.unwrap_or(self.underscore_underline);
+        self.double_underscore_underline = double.unwrap_or(self.double_underscore_underline);
+        self
+    }
+
+    pub fn underscore_underline(&self) -> bool {
+        self.underscore_underline
+    }
+
+    pub fn double_underscore_underline(&self) -> bool {
+        self.double_underscore_underline
+    }
+
+    pub fn markdown_syntax(&self) -> MarkdownSyntax {
+        MarkdownSyntax::new(self.underscore_underline, self.double_underscore_underline)
     }
 
     pub fn show_line_numbers(&self) -> bool {
@@ -304,7 +335,7 @@ pub fn resolve_edit_font_family(edit_font_id: &str) -> String {
     resolve_known_font_family(
         edit_font_id,
         &[
-            ("iosevka term", DEFAULT_EDIT_FONT_FAMILY),
+            ("iosevka term", IOSEVKA_EDIT_FONT_FAMILY),
             ("cascadia code", "\"Cascadia Code\", Consolas, monospace"),
             ("consolas", "\"Consolas\", \"Courier New\", monospace"),
             ("aptos", DEFAULT_APP_FONT_FAMILY),
@@ -318,7 +349,7 @@ pub fn resolve_edit_font_family(edit_font_id: &str) -> String {
             ("monospace", "monospace"),
             ("sans-serif", "sans-serif"),
         ],
-        DEFAULT_EDIT_FONT_FAMILY,
+        DEFAULT_EDIT_FONT_ID,
     )
 }
 
@@ -440,6 +471,35 @@ mod tests {
             resolve_edit_font_family("JetBrains Mono"),
             "\"JetBrains Mono\", Consolas, monospace"
         );
+    }
+
+    #[test]
+    fn generic_monospace_is_default_without_overwriting_an_existing_choice() {
+        let defaults = EditorPreferences::default();
+        assert_eq!(defaults.edit_font_id(), "monospace");
+        assert_eq!(defaults.edit_font_size_px(), 15);
+        assert_eq!(resolve_edit_font_family(""), "monospace");
+        assert_eq!(
+            resolve_edit_font_family(defaults.edit_font_id()),
+            "monospace"
+        );
+        assert_eq!(
+            resolve_edit_font_family("Iosevka Term"),
+            "\"Iosevka Term\", \"Cascadia Code\", Consolas, monospace"
+        );
+    }
+
+    #[test]
+    fn standard_markdown_temporarily_disables_double_underscore_override() {
+        let defaults = EditorPreferences::default();
+        assert!(defaults.underscore_underline());
+        assert!(!defaults.double_underscore_underline());
+        let standard = defaults.with_underscore_preferences(Some(false), Some(true));
+        assert!(standard.double_underscore_underline());
+        assert!(!standard.markdown_syntax().underscore_underline);
+        assert!(!standard.markdown_syntax().double_underscore_underline);
+        let restored = standard.with_underscore_preferences(Some(true), None);
+        assert!(restored.markdown_syntax().double_underscore_underline);
     }
 
     #[test]

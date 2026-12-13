@@ -1,4 +1,4 @@
-// Capture the live app with the same ten views for all localized READMEs.
+// Capture the live app with the same views for all localized READMEs.
 // Run after pnpm build:web or pass an already running kMark server as argv[2].
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -86,6 +86,27 @@ flowchart LR
 
 - [x] 潮位表を確認
 - [ ] ルーペと記録用紙を配布`;
+
+const codeSample = [
+  "<!-- kmark color:#1769aa -->",
+  "# TypeScript で合計を求める",
+  "",
+  "<!-- kmark font(size:13pt weight:bold) color:#117464 -->",
+  "単価の配列から、合計金額を計算する。",
+  "",
+  "```typescript",
+  "// 税込み価格を合計する",
+  "function total(prices: number[]): number {",
+  "  return prices.reduce((sum, price) => sum + price, 0);",
+  "}",
+  "",
+  "const prices = [450, 1200, 800];",
+  "console.log('合計', total(prices));",
+  "```",
+  "",
+  "<!-- kmark block_background:#e1f5ef padding:12px -->",
+  "**実行結果**　合計 2,450 円",
+].join("\n");
 
 const workshop = `# 版画ワークショップ
 
@@ -229,6 +250,13 @@ async function capture(browser, url) {
   await save("completion", page, clip);
   await key("Escape");
 
+  await page.setViewportSize({ width: 1280, height: 590 });
+  await write(codeSample, "TypeScript で合計を求める");
+  await editor.locator(".cm-kmark-swatch").first().waitFor();
+  await editor.locator(".kmark-code-keyword").first().waitFor();
+  await previewPane.locator("code .kmark-code-keyword").first().waitFor();
+  await save("code");
+
   await page.setViewportSize({ width: 1030, height: 576 });
   await write(table, "陶芸教室の時間割");
   await previewPane.locator("td[colspan]").first().waitFor();
@@ -247,7 +275,7 @@ async function capture(browser, url) {
   await page.setViewportSize({ width: 1568, height: 550 });
   await write(paper, "観察会のご案内");
   await menu();
-  await page.getByLabel("プレビュー表示形式を切り替え").locator("..").click();
+  await page.locator('input[aria-label="プレビュー表示形式を切り替え"]').locator("..").click();
   await menu();
   await previewPane.locator('[data-kmark-a4-pagination-ready="true"] .preview-section__page-frame').nth(1).waitFor();
   await editor.blur();

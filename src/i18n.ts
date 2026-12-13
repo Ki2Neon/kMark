@@ -3,12 +3,13 @@ import { dialogLabels } from "./i18n/dialogs";
 import { editorLabels } from "./i18n/editor";
 import { menuLabels } from "./i18n/menu";
 import { infraLabels } from "./i18n/infra";
+import { codeLabels } from "./i18n/code";
 
 export const LANGUAGES = { ja: "日本語", en: "English", zh: "简体中文", ko: "한국어" } as const;
 export type UiLanguage = keyof typeof LANGUAGES;
 const STORAGE_KEY = "kmark:ui:language:v1";
 const labels: Readonly<Record<string, readonly [string, string, string]>> = {
-  ...infraLabels, ...editorLabels, ...dialogLabels, ...menuLabels,
+  ...infraLabels, ...editorLabels, ...dialogLabels, ...menuLabels, ...codeLabels,
 };
 const columns = { en: 0, zh: 1, ko: 2 } as const;
 

@@ -257,6 +257,8 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
   const [name, setName] = useState(panel === "page" ? "page_size" :
     panel === "style" && state.inspection.presets.length ? "use" : panel);
   const [search, setSearch] = useState("");
+  const [migrationCount, setMigrationCount] = useState(() =>
+    panel === "migrateItalic" ? formatting.legacyItalicCount() : null);
   const panelRef = useRef<HTMLDivElement>(null);
   const query = search.toLowerCase().trim();
   const options = KMARK_PARAM_SPECS.filter(spec => query
@@ -267,7 +269,8 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
     ? options.find(spec => spec.name === name) ?? options.find(spec => currentParam(state, spec.name)?.applicable) ?? options[0]
     : findKmarkParamSpec(name);
   const selectedLabel = selected && local(selected).label;
-  const title = details ? t("書式の詳細設定") : panel === "column-align" ? t("列の配置") : selectedLabel;
+  const title = migrationCount !== null ? t("旧斜体記法を変換")
+    : details ? t("書式の詳細設定") : panel === "column-align" ? t("列の配置") : selectedLabel;
   const dismiss = () => {
     close();
     formatting.focus();
@@ -280,6 +283,7 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
     const element = panelRef.current;
     if (!element) return;
     const viewport = window.visualViewport;
+    const toolbar = anchor.closest(".kmark-tools");
     const position = () => {
       const target = anchor.getBoundingClientRect();
       const width = viewport?.width ?? window.innerWidth;
@@ -301,12 +305,18 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
     const observer = new ResizeObserver(position);
     observer.observe(element);
     observer.observe(anchor);
+    if (toolbar) {
+      // Changing the split can move an unchanged button to another row.
+      observer.observe(toolbar);
+      toolbar.addEventListener("scroll", position);
+    }
     window.addEventListener("resize", position);
     viewport?.addEventListener("resize", position);
     viewport?.addEventListener("scroll", position);
     element.focus({ preventScroll: true });
     return () => {
       observer.disconnect();
+      toolbar?.removeEventListener("scroll", position);
       window.removeEventListener("resize", position);
       viewport?.removeEventListener("resize", position);
       viewport?.removeEventListener("scroll", position);
@@ -318,13 +328,23 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
       aria-label={title}>
       <header>
         <strong>{title}</strong>
-        {selected && <button type="button" aria-label={t("{label} のヘルプ").replace("{label}", local(selected).label)} title={t("この項目のヘルプ")}
+        {migrationCount === null && selected && <button type="button" aria-label={t("{label} のヘルプ").replace("{label}", local(selected).label)} title={t("この項目のヘルプ")}
           onClick={() => {
             close();
             window.dispatchEvent(new CustomEvent("kmark-context-help", { detail: "param." + selected.name }));
           }}>?</button>}
         <button type="button" onClick={dismiss} aria-label={t("書式設定を閉じる")}>×</button>
       </header>
+      {migrationCount !== null ? <div className="kmark-field">
+        <p role="status">{migrationCount === 0 ? t("変換対象なし")
+          : t("文書全体で _文字_ を *文字* に置き換えます。新しく付けた下線も斜体に変わります。")}</p>
+        <div className="kmark-field__buttons">
+          <button type="button" autoFocus onClick={dismiss}>{t("キャンセル")}</button>
+          {migrationCount > 0 && <button type="button" onClick={() => apply({ action: "migrateItalic" })}>
+            {t("{count}件を変換").replace("{count}", String(migrationCount))}
+          </button>}
+        </div>
+      </div> : <>
       {details && <div className="kmark-format-panel__picker">
         <select value={group} aria-label={t("書式の分類")} onChange={event => {
           setGroup(event.target.value as KmarkParamGroup);
@@ -359,7 +379,11 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
         </button>
         <button type="button" title={t("文書内の判別可能な旧記法を正規名に変更。元に戻す操作が可能")}
           onClick={() => apply({ action: "migrate" })}>{t("文書の旧記法を変換")}</button>
+        <button type="button" onClick={() => setMigrationCount(formatting.legacyItalicCount())}>
+          {t("旧斜体記法を変換")}
+        </button>
       </div>}
+      </>}
     </div>, document.body,
   );
 }

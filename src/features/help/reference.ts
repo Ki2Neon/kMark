@@ -187,7 +187,8 @@ function parameterTopic(spec: KmarkParamSpec): HelpTopic {
     body: all(lang => parameterBody(spec, lang)),
     keywords: [key, spec.label, title, ...spec.aliases ?? [], ...spec.values ?? []],
     examples: [parameterExample(spec, false)],
-    related: key === "ratio" ? [owner, "formatting.ratio", "param.layout", "param.gap", "param.wrap", "group.table"] : [owner],
+    related: key === "ratio" ? [owner, "formatting.ratio", "param.layout", "param.gap", "param.wrap", "group.table"]
+      : key === "underline" || key === "font_style" ? [owner, "formatting.underline"] : [owner],
   };
 }
 

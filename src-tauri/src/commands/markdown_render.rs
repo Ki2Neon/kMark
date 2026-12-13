@@ -1,18 +1,34 @@
 use crate::usecase::prepare_markdown_model_asset;
 use crate::{commands::error::CommandErrorPayload, AppState};
-use kmark_contract::{RenderedPreviewPayload, SessionPreviewPayload};
-use kmark_core::{render_markdown_preview_with_model_resolver, PreviewDisplayMode};
+use kmark_contract::{MarkdownSyntaxPayload, RenderedPreviewPayload, SessionPreviewPayload};
+use kmark_core::{
+    render_markdown_preview_with_model_resolver_and_syntax, MarkdownSyntax, PreviewDisplayMode,
+};
 use tauri::State;
+
+/// UI render jobs pin the syntax at request time. Headless capture windows
+/// have no settings UI and take the app's current preference snapshot.
+fn resolve_syntax(state: &AppState, syntax: Option<MarkdownSyntaxPayload>) -> MarkdownSyntax {
+    syntax.map(Into::into).unwrap_or_else(|| {
+        state
+            .editor_preferences
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .markdown_syntax()
+    })
+}
 
 fn render_markdown_preview_payload(
     content: String,
     file_path: Option<String>,
     display_mode: PreviewDisplayMode,
+    syntax: MarkdownSyntax,
 ) -> RenderedPreviewPayload {
-    let rendered_preview = render_markdown_preview_with_model_resolver(
+    let rendered_preview = render_markdown_preview_with_model_resolver_and_syntax(
         &content,
         file_path.as_deref(),
         prepare_markdown_model_asset,
+        syntax,
     );
 
     RenderedPreviewPayload::from_pages(
@@ -25,14 +41,17 @@ fn render_markdown_preview_payload(
 
 #[tauri::command]
 pub async fn render_markdown_preview(
+    state: State<'_, AppState>,
     content: String,
     file_path: Option<String>,
     display_mode: String,
+    syntax: Option<MarkdownSyntaxPayload>,
 ) -> Result<RenderedPreviewPayload, String> {
     let display_mode = PreviewDisplayMode::from_str(&display_mode)
         .ok_or_else(|| format!("unsupported preview display mode: {display_mode}"))?;
+    let syntax = resolve_syntax(&state, syntax);
     tauri::async_runtime::spawn_blocking(move || {
-        render_markdown_preview_payload(content, file_path, display_mode)
+        render_markdown_preview_payload(content, file_path, display_mode, syntax)
     })
     .await
     .map_err(|error| error.to_string())
@@ -45,9 +64,11 @@ pub async fn render_portable_markdown(
     session_id: Option<String>,
     revision: Option<u64>,
     content: Option<String>,
+    syntax: Option<MarkdownSyntaxPayload>,
 ) -> Result<RenderedPreviewPayload, CommandErrorPayload> {
     let application = state.application.clone();
     let label = window.label().to_owned();
+    let syntax = resolve_syntax(&state, syntax);
     tauri::async_runtime::spawn_blocking(move || {
         let content = match (session_id, revision, content) {
             (Some(id), Some(revision), None) => {
@@ -62,7 +83,7 @@ pub async fn render_portable_markdown(
                 "書き出す文書を特定できませんでした。",
             )),
         };
-        let preview = kmark_core::render_portable_markdown_preview(&content);
+        let preview = kmark_core::render_portable_markdown_preview_with_syntax(&content, syntax);
         Ok(RenderedPreviewPayload::from_pages(
             PreviewDisplayMode::Standard,
             preview.pages,
@@ -85,6 +106,7 @@ pub async fn render_editor_session_preview(
     revision: u64,
     base_revision: Option<u64>,
     display_mode: String,
+    syntax: Option<MarkdownSyntaxPayload>,
 ) -> Result<SessionPreviewPayload, CommandErrorPayload> {
     eprintln!(
         "[kmark:ipc] begin command=render_editor_session_preview session={} op=preview-{} rev={}",
@@ -100,12 +122,14 @@ pub async fn render_editor_session_preview(
             )
         })?;
         let application = state.application.clone();
+        let syntax = resolve_syntax(&state, syntax);
         let change = tauri::async_runtime::spawn_blocking(move || {
-            application.render_session_preview(
+            application.render_session_preview_with_syntax(
                 &session_id,
                 revision,
                 base_revision,
                 prepare_markdown_model_asset,
+                syntax,
             )
         })
         .await
@@ -146,6 +170,7 @@ mod tests {
             markdown.to_owned(),
             None,
             kmark_core::PreviewDisplayMode::Standard,
+            Default::default(),
         );
 
         let kmark_contract::RenderedPreviewPayload::Standard { html, .. } = payload else {
@@ -173,6 +198,7 @@ mod tests {
             "<!-- kmark 3d_projection:perspective 3d_fov:45 3d_camera_position:1,2,3 3d_camera_target:0,0,0 3d_camera_zoom:1.5 -->\n![基板写真](./gear.glb)".to_owned(),
             Some(markdown_path.to_string_lossy().into_owned()),
             kmark_core::PreviewDisplayMode::Standard,
+            Default::default(),
         );
 
         let kmark_contract::RenderedPreviewPayload::Standard { html, .. } = payload else {
@@ -207,6 +233,7 @@ mod tests {
             "<!--k{ layout:row -->\n<!-- kmark 3d_projection:perspective 3d_fov:45 3d_camera_position:69.42524,69.42524,56.685471 3d_camera_target:0,0,0 -->\n<!-- kmark 3d_projection:perspective 3d_fov:45 3d_camera_position:69.42524,69.42524,56.685471 3d_camera_target:0,0,0 -->\n![1](3x3フック-Body.stl)\n<!-- kmark 3d_projection:perspective 3d_fov:45 3d_camera_position:56.209225,58.217715,44.846884 3d_camera_target:0,0,0 -->\n![](dcdcps_buckle-Body.stl)\n<!-- kmark 3d_projection:perspective 3d_fov:45 3d_camera_position:194.335673,194.335673,158.674412 3d_camera_target:0,0,0 -->\n![](poop_shooter-Body.stl)\n<!--k}-->".to_owned(),
             Some(markdown_path.to_string_lossy().into_owned()),
             kmark_core::PreviewDisplayMode::Standard,
+            Default::default(),
         );
 
         let kmark_contract::RenderedPreviewPayload::Standard { html, .. } = payload else {

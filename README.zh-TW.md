@@ -2,19 +2,26 @@
 
 [日本語](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-**用 Markdown 筆記製作附有圖表和頁碼的講義。**
+## 寫下心中所想。成品，就在身旁。
 
-在 kMark 編輯原始碼時，旁邊就能看到列印版面。工具列會將 `**粗體**` 直接寫入 `.md` 檔案，文字色彩和頁面設定則儲存在 kMark 註解裡，方便微調數值或比對版本。
+**用 Markdown 寫作，直接印出漂亮的版面。**
 
 [在瀏覽器試用](https://ki2neon.github.io/kMark/) · [下載桌面版](https://github.com/Ki2Neon/kMark/releases) · [簡體中文說明](https://ki2neon.github.io/kMark/help.html?lang=zh)
 
 ![海邊觀察筆記的原始碼與預覽，包含行程表、流程圖和工作清單](docs/screenshots/editor.png)
 
-[第一份文件](#第一份文件) · [文字與段落](#文字與段落) · [表格與圖解](#表格與圖解) · [3D 與列印](#3d-與列印) · [快速鍵與說明](#快速鍵與說明) · [桌面版檔案管理](#桌面版檔案管理)
+**一個 `#`，寫出一章的開頭。** 用 Markdown 標示標題和表格，旁邊的頁面也跟著成形。這就是 WYSIWYM（What You See Is What You Mean，所見即所思）。
+
+**連頁邊距都存在同一份 `.md` 檔案。** 色彩和頁面設定會寫進 `<!-- kmark … -->` 這樣的 HTML 註解，隨著內文儲存，列印時不會出現這些標記。
+
+**完全離線。** 桌面版搭配本機檔案與素材，就能從寫作、預覽一路到列印。照片、影片、圖表和能旋轉的 3D 模型都能放在同一份文件。
+
+[第一份文件](#第一份文件) · [文字與段落](#文字與段落) · [程式碼醒目提示](#程式碼醒目提示) · [表格與圖解](#表格與圖解) · [3D 與列印](#3d-與列印) · [快速鍵與說明](#快速鍵與說明) · [桌面版檔案管理](#桌面版檔案管理)
 
 ## 第一份文件
 
-- **[下載桌面版](https://github.com/Ki2Neon/kMark/releases)** Windows x64（`.exe` 或 `.msi`，需要 WebView2）、macOS（Apple 晶片或 Intel 版 `.dmg`）、Linux x64（`.AppImage`、`.deb` 或 `.rpm`）。使用本機檔案相對路徑或整合 REST / MCP 時，請選桌面版。
+- **[下載桌面版](https://github.com/Ki2Neon/kMark/releases)** Windows x64（`.exe` 或 `.msi`，需要 WebView2）、macOS（Apple 晶片或 Intel 版 `.dmg`）、Linux x64（`.deb` 或 `.rpm`）。使用本機檔案相對路徑或整合 REST / MCP 時，請選桌面版。
+  - Windows x64 — 若尚未安裝 WebView2 或不確定，請選 `with-webview2`。若已安裝，可選較小的 `no-webview2`。兩種版本都能離線安裝。
 - **[在瀏覽器試用](https://ki2neon.github.io/kMark/)** 免安裝。若瀏覽器無法直接寫回原檔，儲存時會下載副本。
 
 本頁介紹目前原始碼的功能，已發布的版本可能有所不同。畫面擷取自日文介面。 從側邊欄的**語言**選項選擇簡體中文、日文、英文或韓文。
@@ -42,7 +49,32 @@
 | **設定選取文字的格式** | **直接修改原始碼** |
 | --- | --- |
 | ![選取文字後開啟工具列的文字色盤](docs/screenshots/toolbar.png) | ![在原始碼中顯示字型粗細選項](docs/screenshots/completion.png) |
-| `**粗體**`、`*斜體*`、`~~刪除線~~` 會套用到選取的文字或接著輸入的文字。清除直接格式會移除這些標記與行內 kMark 樣式，回復繼承的樣式。按 `Ctrl+Z` 復原。 | `font(size:14pt)` 與 `font_size:14pt` 意義相同。在值的中間按一下查看建議，按 `Tab` 確認。 |
+| 將 `**粗體**`、`*斜體*`、`_底線_` 或 `~~刪除線~~` 套用到選取的文字或接著輸入的文字。清除直接格式可回復繼承的樣式。按 `Ctrl+Z` 復原。 | `font(size:14pt)` 與 `font_size:14pt` 意義相同。在值的中間按一下查看建議，按 `Tab` 確認。 |
+
+**按 `Ctrl+U` 加上底線。** 預設以 `_文字_` 加上底線，`__文字__` 表示粗體。前後緊接其他文字時，可以寫成 `前<u>重點</u>後`。如要回復標準 Markdown 的斜體寫法，請到 Markdown 語法設定關閉以底線字元加上底線的選項。
+
+如果舊文件中用 `_文字_` 表示斜體，可從工具列的進階設定將整份文件的舊版斜體寫法轉為 `*文字*`。
+
+## 程式碼醒目提示
+
+![以不同色彩標示的 TypeScript 程式碼，以及 kMark 色彩值旁的色票](docs/screenshots/code.png)
+
+第一行的 `typescript` 指定程式語言。按 `Ctrl+Space` 查看語言或程式碼建議，按 `Tab` 確認。kMark 會用顏色區分參數名稱、值和括號層次，並在色彩值旁顯示色票。
+
+````markdown
+<!-- kmark font(size:13pt weight:bold) color:#117464 -->
+TypeScript
+
+```typescript
+function total(prices: number[]): number {
+  return prices.reduce((sum, price) => sum + price, 0)
+}
+
+console.log(total([450, 1200, 800])) // 2450
+```
+````
+
+編輯區、預覽、列印與可攜式 HTML 都會保留程式碼的色彩標示。在側邊欄的程式碼區塊設定中，可調整輸入輔助或離線匯入能獨立使用的 `.tmLanguage.json` 檔案。
 
 ## 表格與圖解
 
@@ -110,3 +142,9 @@ flowchart LR
 [操作指南](docs/usage.md) · [使用手冊](Manual/kmark-user-manual.md) · [參數一覽](Manual/kmark-parameter-reference.md) · [舊語法移轉](Manual/kmark-parameter-reference.md#旧記法からの移行)
 
 [外部 API 與 MCP](docs/external-api-mcp.md) · [開發](docs/development.md) · [測試](docs/testing.md) · [MIT 授權條款](LICENSE) · [第三方授權聲明](THIRD-PARTY-NOTICES.md)
+
+## 還沒完成。
+
+kMark 是我一個人開發的。我還在學，有些地方用起來難免有點怪。
+
+我想做出最好的寫作工具。所以，我會一直修，一點一點，讓它更好。

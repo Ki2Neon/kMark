@@ -5,6 +5,8 @@ import {
 import { Prec, Transaction, type Extension } from "@codemirror/state";
 import { keymap, ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
 import { kmarkDirectiveAt } from "../../../domain/kmarkScopeSyntax";
+import { codeContext } from "../../code/regions";
+import { canReopenCode, completeCode } from "../../code/completion";
 import {
   completionMarkdown, createCodeMirrorKmarkCompletionSource, type CodeMirrorKmarkCompletionSourceOptions,
 } from "./codeMirrorKmarkCompletionSource";
@@ -17,7 +19,7 @@ const EXPLICIT_QUERY_DELAY_MS = 50;
 
 function insideKmark(view: EditorView) {
   const { doc, selection } = view.state;
-  return kmarkDirectiveAt(completionMarkdown(doc), selection.main.head) !== null;
+  return !codeContext(view.state, selection.main.head) && kmarkDirectiveAt(completionMarkdown(doc), selection.main.head) !== null;
 }
 
 /**
@@ -32,6 +34,7 @@ class KmarkCompletionIntent {
   private destroyed = false;
   typing = false;
   navigated = false;
+  automatic = false;
 
   constructor(private readonly view: EditorView) {}
 
@@ -51,12 +54,14 @@ class KmarkCompletionIntent {
     this.dismissed = false;
     this.navigated = false;
     this.typing = typing;
+    this.automatic = true;
     if (this.blocked) return;
     this.timer = window.setTimeout(() => {
       this.timer = null;
       const { view } = this;
       if (this.blocked || !view.hasFocus || completionStatus(view.state) !== null
-          || hasNextSnippetField(view.state) || hasPrevSnippetField(view.state) || !insideKmark(view)) return;
+          || hasNextSnippetField(view.state) || hasPrevSnippetField(view.state)
+          || (!insideKmark(view) && !canReopenCode(view.state, view.state.selection.main.head, typing))) return;
       startCompletion(view);
     }, (typing ? EDIT_IDLE_MS : CARET_IDLE_MS) - EXPLICIT_QUERY_DELAY_MS);
   }
@@ -71,6 +76,7 @@ class KmarkCompletionIntent {
       this.cancel();
       this.navigated = false;
       this.dismissed = false;
+      this.automatic = false;
       this.typing = update.transactions.some(tr => tr.isUserEvent("input.type") || tr.isUserEvent("delete"));
       // CodeMirror re-queries typing natively, but does not always re-query
       // delete/backspace when the previous token had no matching result.
@@ -92,6 +98,7 @@ class KmarkCompletionIntent {
     this.dismissed = false;
     this.navigated = false;
     this.typing = false;
+    this.automatic = false;
     return !this.blocked && startCompletion(this.view);
   }
 
@@ -148,6 +155,12 @@ function completionKeys(managedShortcuts: boolean) {
       ...binding,
       run(view: EditorView) {
         if (!completionStatus(view.state)) return false;
+        const intent = view.plugin(intentPlugin);
+        if (codeContext(view.state, view.state.selection.main.head)?.part === "info"
+            && !intent?.navigated && (intent?.typing || intent?.automatic)) {
+          closeCompletion(view);
+          return false;
+        }
         if (view.plugin(intentPlugin)?.navigated || !insideKmark(view)) return acceptCompletion(view);
         // Fall through to the normal kMark newline/indent command.
         closeCompletion(view);
@@ -183,7 +196,10 @@ export function createCodeMirrorKmarkCompletionExtension(
         const intent = context.view?.plugin(intentPlugin);
         const blocked = () => intent?.blocked || context.view?.hasFocus === false;
         if (blocked()) return null;
-        const result = await source(context, context.explicit && !intent?.typing);
+        const region = codeContext(context.state, context.pos);
+        const explicit = context.explicit && !intent?.typing && (!region || !intent?.automatic);
+        if (region && !explicit && (hasNextSnippetField(context.state) || hasPrevSnippetField(context.state))) return null;
+        const result = region ? await completeCode(context, region, explicit) : await source(context, explicit);
         // A font or path lookup can finish after focus left this editor.
         return blocked() ? null : result;
       }],

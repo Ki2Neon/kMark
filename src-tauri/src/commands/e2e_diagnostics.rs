@@ -42,6 +42,34 @@ pub(crate) fn enable_background_input(window: &WebviewWindow) -> tauri::Result<(
     })
 }
 
+/// Read the live setting so a working DOM fallback cannot conceal a failed
+/// WebView2 initialization. This command exists only in Windows E2E builds.
+#[cfg(windows)]
+#[tauri::command]
+pub async fn get_e2e_default_context_menus_enabled(window: WebviewWindow) -> Result<bool, String> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    window
+        .with_webview(move |platform| {
+            let mut enabled = windows::core::BOOL::default();
+            // SAFETY: the controller remains on the UI thread and the output
+            // pointer is valid until the synchronous property read returns.
+            let result = unsafe {
+                platform
+                    .controller()
+                    .CoreWebView2()
+                    .and_then(|view| view.Settings())
+                    .and_then(|settings| settings.AreDefaultContextMenusEnabled(&mut enabled))
+            };
+            let _ = sender.send(
+                result
+                    .map(|()| enabled.as_bool())
+                    .map_err(|e| e.to_string()),
+            );
+        })
+        .map_err(|e| e.to_string())?;
+    receiver.await.map_err(|e| e.to_string())?
+}
+
 /// Read-only state projected from the live application. No test may mutate Core state through it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

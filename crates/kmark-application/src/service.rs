@@ -532,6 +532,26 @@ impl ApplicationService {
     where
         F: Fn(Option<&str>, &KmarkModelReference) -> Option<KmarkModelAssetResolution>,
     {
+        self.render_session_preview_with_syntax(
+            session_id,
+            expected_revision,
+            base_revision,
+            resolve_assets,
+            Default::default(),
+        )
+    }
+
+    pub fn render_session_preview_with_syntax<F>(
+        &self,
+        session_id: &str,
+        expected_revision: u64,
+        base_revision: Option<u64>,
+        resolve_assets: F,
+        syntax: kmark_core::MarkdownSyntax,
+    ) -> Result<PreviewRenderChange, ApplicationError>
+    where
+        F: Fn(Option<&str>, &KmarkModelReference) -> Option<KmarkModelAssetResolution>,
+    {
         let (document, file_path, cache, impact) = {
             let mut state = self.lock_state();
             let session = state
@@ -555,19 +575,23 @@ impl ApplicationService {
 
         let mut patched = None;
         if let (Some(mut cache), Some(base_revision)) = (cache, base_revision) {
-            if let Some(patch) =
-                cache.patch_with_cached_assets(&document, impact.as_ref(), file_path.as_deref())
-            {
+            if let Some(patch) = cache.patch_with_cached_assets_and_syntax(
+                &document,
+                impact.as_ref(),
+                file_path.as_deref(),
+                syntax,
+            ) {
                 if patch.base_revision == base_revision {
                     patched = Some((cache, PreviewRenderChange::Patch(patch)));
                 }
             }
         }
         let (cache, change) = patched.unwrap_or_else(|| {
-            let (cache, preview) = PreviewRenderCache::with_asset_resolver(
+            let (cache, preview) = PreviewRenderCache::with_asset_resolver_and_syntax(
                 &document,
                 file_path.as_deref(),
                 resolve_assets,
+                syntax,
             );
             (
                 cache,

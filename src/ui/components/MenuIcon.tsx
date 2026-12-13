@@ -3,6 +3,7 @@ import { memo, type ReactNode } from "react";
 export type MenuIconName =
   | "arrow-left"
   | "check"
+  | "copyright"
   | "document"
   | "fit-page"
   | "fit-width"
@@ -31,6 +32,8 @@ function renderMenuIconPath(name: MenuIconName): ReactNode {
       return <path d="M10.5 4.5 5 10l5.5 5.5M5.75 10H16" />;
     case "check":
       return <path d="m5 10.5 3 3 7-7" />;
+    case "copyright":
+      return <><circle cx="10" cy="10" r="7.25" /><path d="M12 7.6a3.1 3.1 0 1 0 0 4.8" /></>;
     case "document":
       return <path d="M6 3.5h5l3 3V16.5H6zM11 3.5V7h3" />;
     case "fit-page":

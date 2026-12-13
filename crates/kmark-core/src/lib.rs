@@ -1,3 +1,4 @@
+pub mod code_blocks;
 mod desktop_layout;
 mod diagram;
 mod editor_document;
@@ -11,6 +12,7 @@ mod kmark_ratio;
 mod kmark_syntax;
 mod markdown_document;
 mod markdown_document_error;
+mod markdown_syntax;
 mod math_render;
 mod memo;
 mod plantuml;
@@ -57,6 +59,8 @@ pub use markdown_document::{
     is_supported_markdown_path, MarkdownDocument, LARGE_MARKDOWN_OPEN_WARNING_BYTES,
 };
 pub use markdown_document_error::MarkdownDocumentError;
+pub(crate) use markdown_syntax::underline_html_tag;
+pub use markdown_syntax::MarkdownSyntax;
 pub use memo::MemoFileName;
 pub use plantuml::{normalize_plantuml_source, PlantUmlSourceError, MAX_PLANTUML_SOURCE_BYTES};
 pub use preview_preferences::{
@@ -71,7 +75,10 @@ pub use render_markdown_preview::{
     index_explicit_source_sections, render_markdown_preview,
     render_markdown_preview_with_file_path,
     render_markdown_preview_with_file_path_and_model_assets,
-    render_markdown_preview_with_model_resolver, render_portable_markdown_preview, CssLength,
+    render_markdown_preview_with_file_path_and_model_assets_and_syntax,
+    render_markdown_preview_with_model_resolver,
+    render_markdown_preview_with_model_resolver_and_syntax, render_markdown_preview_with_syntax,
+    render_portable_markdown_preview, render_portable_markdown_preview_with_syntax, CssLength,
     ExplicitSourceSection, KmarkModelAssetError, KmarkModelAssetResolution,
     KmarkModelConvertOptions, KmarkModelReference, KmarkModelUpAxis, PageChromeConfig,
     PageChromeRegionConfig, PageNumberConfig, PageNumberPosition, PageNumberStyle, PageStyle,

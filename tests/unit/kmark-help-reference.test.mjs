@@ -1,26 +1,61 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { guideTopics } from "../../src/features/help/guides.ts";
+import { codeLabels } from "../../src/i18n/code.ts";
+import { parse_custom_grammar_json } from "../../src/wasm/pkg/kmark_web.js";
 import { editorLabels } from "../../src/i18n/editor.ts";
+import { menuLabels } from "../../src/i18n/menu.ts";
 import { referenceTopics } from "../../src/features/help/reference.ts";
 import { referenceCopy } from "../../src/features/help/referenceContent.ts";
 import { parameterLocale } from "../../src/features/help/parameterLocale.ts";
 import { translations } from "../../src/features/help/referenceTranslations.ts";
 import { KMARK_PARAM_GROUPS, KMARK_PARAM_SPECS, isValidKmarkValue } from "../../src/features/kmark-completion/schema/kmarkParamSpecs.ts";
 import { validateKmarkDocument } from "../../src/features/kmark-completion/core/validateKmarkDirective.ts";
+import { highlightKmarkSource } from "../../src/features/kmark-completion/core/kmarkHighlight.ts";
 
 const topics = new Map(referenceTopics.map(topic => [topic.id, topic]));
 const languages = ["ja", "en", "zh", "ko"];
 
-test("proportion instructions match the localized toolbar and provide valid insertable examples", () => {
-  const guide = guideTopics.find(topic => topic.id === "formatting.ratio");
-  for (const key of ["詳細", "適用範囲", "表の列幅", "横に分割", "縦に分割", "均等分割", "適用", "指定を削除"]) {
-    const labels = [key, ...editorLabels[key]];
+test.each([
+  ["formatting.ratio", ["詳細", "適用範囲", "表の列幅", "横に分割", "縦に分割", "均等分割", "適用", "指定を削除"]],
+  ["formatting.underline", ["下線", "Markdown記法", "アンダースコアを下線に使う", "二重アンダースコアも下線にする", "詳細", "旧斜体記法を変換"]],
+  ["start.workspace", ["表示", "非表示", "表示形式", "通常", "用紙", "配色", "固定色", "アプリテーマ色"]],
+  ["writing.code", ["コードブロック", "自動インデント", "括弧の自動補完", "コードの入力候補"]],
+  ["writing.code.languages", [
+    "言語を検索", "色分け", "コードの入力支援", "この言語のインデント", "自動判定に戻す",
+    "TextMate 文法を追加", "この文法を有効にする", "文法を削除",
+  ]],
+])("%s matches the localized controls and has valid example syntax", (id, keys) => {
+  const guide = guideTopics.find(topic => topic.id === id);
+  for (const key of keys) {
+    const labels = [key, ...(editorLabels[key] ?? menuLabels[key] ?? codeLabels[key])];
     for (const [index, lang] of languages.entries()) {
       assert.ok(guide.body[lang].includes("**" + labels[index] + "**"), lang + " " + labels[index]);
     }
   }
-  for (const example of guide.examples) assert.deepEqual(validateKmarkDocument(example.code), [], example.code);
+  for (const example of guide.examples ?? []) assert.deepEqual(validateKmarkDocument(example.code), [], example.code);
+});
+
+test("the offline grammar example can be imported and matches the demonstration block", () => {
+  const [grammar, demo] = guideTopics.find(topic => topic.id === "writing.code.languages").examples;
+  const parsed = JSON.parse(parse_custom_grammar_json(grammar.code));
+  assert.equal(parsed.id, "kmdemo");
+  const [opening, ...body] = demo.code.split("\n");
+  assert.equal(opening, "~~~" + parsed.id);
+  assert.equal(body.pop(), "~~~");
+  assert.deepEqual(body, parsed.grammar.patterns[0].match.split("|"));
+});
+
+test("the color guide demonstrates a live swatch and an inert nested kMark example", () => {
+  const [live, sample] = guideTopics.find(topic => topic.id === "formatting.input").examples;
+  assert.deepEqual(validateKmarkDocument(live.code), []);
+  const ranges = highlightKmarkSource(live.code);
+  assert.ok(ranges.some(range => range.swatch === "#1769aa"));
+  assert.ok(ranges.some(range => range.kind === "unit" && live.code.slice(range.from, range.to) === "pt"));
+  assert.deepEqual(highlightKmarkSource(sample.code), []);
+  const code = sample.code.split("\n")[1];
+  const levels = highlightKmarkSource(code, "kmark").filter(range => range.kind === "delimiter");
+  assert.equal(new Set(levels.map(range => range.depth)).size, 3);
 });
 
 test("the reference has one reachable entry per schema parameter and group", () => {

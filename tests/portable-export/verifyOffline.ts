@@ -9,8 +9,14 @@ async function checkToolbar(page: Page) {
   const lightIcon = toggle.locator('svg[data-kmark-theme-icon="light"]');
   const darkIcon = toggle.locator('svg[data-kmark-theme-icon="dark"]');
   const diagrams = page.locator(".kmark-generated-svg-rendered svg:visible");
+  const code = page.locator("pre > code.language-js");
+  const keyword = code.locator(".kmark-code-keyword").first();
 
   assert.equal(await documentTheme(), "dark");
+  assert.equal(await code.textContent(), "const offline = true;\n");
+  assert.equal(await keyword.textContent(), "const");
+  const darkKeywordColor = await keyword.evaluate(node => getComputedStyle(node).color);
+  assert.notEqual(darkKeywordColor, await code.evaluate(node => getComputedStyle(node).color));
   assert.equal((await toggle.textContent())?.trim(), "");
   assert.equal(await toolbar.getByRole("button", { name: "ライト表示", exact: true }).count(), 1);
   assert.equal(await toggle.getAttribute("title"), "ライト表示");
@@ -22,6 +28,9 @@ async function checkToolbar(page: Page) {
   assert.ok(await toggle.evaluate(button => document.activeElement === button));
   await page.keyboard.press("Enter");
   assert.equal(await documentTheme(), "light");
+  const lightKeywordColor = await keyword.evaluate(node => getComputedStyle(node).color);
+  assert.notEqual(lightKeywordColor, darkKeywordColor);
+  assert.notEqual(lightKeywordColor, await code.evaluate(node => getComputedStyle(node).color));
   assert.equal(await toolbar.getByRole("button", { name: "ダーク表示", exact: true }).count(), 1);
   assert.equal(await toggle.getAttribute("title"), "ダーク表示");
   assert.equal(await lightIcon.isVisible(), false);

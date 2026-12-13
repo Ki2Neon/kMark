@@ -2,19 +2,26 @@
 
 [日本語](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-**Aus Markdown-Notizen wird ein Handout mit Tabellen, Diagrammen und Seitenzahlen.**
+## Schreib, was du meinst. Die fertige Seite steht gleich daneben.
 
-In kMark steht die Druckvorschau direkt neben dem Quelltext. Die Symbolleiste schreibt `**Fettdruck**` direkt in die `.md`-Datei und speichert Farben und Seiteneinstellungen in kMark-Kommentaren. So lassen sich einzelne Werte anpassen und Versionen vergleichen.
+**In Markdown schreiben. Direkt und schön drucken.**
 
 [Im Browser testen](https://ki2neon.github.io/kMark/) · [Desktop-App herunterladen](https://github.com/Ki2Neon/kMark/releases) · [Englische Hilfe](https://ki2neon.github.io/kMark/help.html?lang=en)
 
 ![Quelltext und Vorschau eines Küstenführers mit Zeitplan, Ablaufdiagramm und Checkliste](docs/screenshots/editor.png)
 
-[Erstes Dokument](#erstes-dokument) · [Text und Absätze](#text-und-absätze) · [Tabellen und Diagramme](#tabellen-und-diagramme) · [3D und Druck](#3d-und-druck) · [Tastenkürzel und Hilfe](#tastenkürzel-und-hilfe) · [Dateien in der Desktop-App](#dateien-in-der-desktop-app)
+**Ein Kapitel beginnt mit `#`.** Markiere Überschriften und Tabellen in Markdown. Daneben nimmt die Seite Gestalt an. Das ist WYSIWYM (What You See Is What You Mean).
+
+**Selbst die Seitenränder stecken in deiner `.md`-Datei.** Farben und Seiteneinstellungen speichert kMark in HTML-Kommentaren wie `<!-- kmark … -->`. Sie bleiben beim Text und sind im Ausdruck unsichtbar.
+
+**Komplett offline.** Mit lokalen Dateien und Medien kannst du in der Desktop-App schreiben, die Vorschau prüfen und drucken. Fotos, Videos, Diagramme und drehbare 3D-Modelle passen alle in dasselbe Dokument.
+
+[Erstes Dokument](#erstes-dokument) · [Text und Absätze](#text-und-absätze) · [Syntaxhervorhebung](#syntaxhervorhebung) · [Tabellen und Diagramme](#tabellen-und-diagramme) · [3D und Druck](#3d-und-druck) · [Tastenkürzel und Hilfe](#tastenkürzel-und-hilfe) · [Dateien in der Desktop-App](#dateien-in-der-desktop-app)
 
 ## Erstes Dokument
 
-- **[Desktop-App herunterladen](https://github.com/Ki2Neon/kMark/releases)** Windows x64 (`.exe` oder `.msi`, benötigt WebView2), macOS (`.dmg` für Apple Silicon oder Intel) und Linux x64 (`.AppImage`, `.deb` oder `.rpm`). Die Desktop-App unterstützt relative Pfade zu lokalen Dateien sowie REST und MCP.
+- **[Desktop-App herunterladen](https://github.com/Ki2Neon/kMark/releases)** Windows x64 (`.exe` oder `.msi`, benötigt WebView2), macOS (`.dmg` für Apple Silicon oder Intel) und Linux x64 (`.deb` oder `.rpm`). Die Desktop-App unterstützt relative Pfade zu lokalen Dateien sowie REST und MCP.
+  - Windows x64 — Falls WebView2 fehlt oder du unsicher bist, wähle `with-webview2`. Wenn WebView2 bereits installiert ist, reicht die kleinere Variante `no-webview2`. Beide lassen sich offline installieren.
 - **[Im Browser testen](https://ki2neon.github.io/kMark/)** Keine Installation nötig. Kann der Browser die Originaldatei nicht überschreiben, lädt er beim Speichern eine Kopie herunter.
 
 Die Anleitung beschreibt den aktuellen Quellstand. Veröffentlichte Versionen können davon abweichen. Die Bildschirmfotos zeigen die japanische Oberfläche. Wähle in der Seitenleiste unter **Language** (言語) Englisch, Japanisch, vereinfachtes Chinesisch oder Koreanisch.
@@ -42,7 +49,32 @@ Mit `Ctrl+F` suchst du im Dokument, mit `Ctrl+Shift+F` ersetzt du Text. `[Zur Pr
 | **Auswahl formatieren** | **Quelltext bearbeiten** |
 | --- | --- |
 | ![Markierter Satz mit geöffneter Farbpalette für die Schrift](docs/screenshots/toolbar.png) | ![Vorschläge für die Schriftstärke im Quelltext](docs/screenshots/completion.png) |
-| `**Fett**`, `*kursiv*` und `~~durchgestrichen~~` gelten für die Auswahl oder die nächste Eingabe. Beim Löschen der direkten Formatierung entfallen diese Zeichen und die kMark-Formatierung der Textstelle. Der geerbte Stil gilt wieder. `Ctrl+Z` macht dies rückgängig. | `font(size:14pt)` entspricht `font_size:14pt`. Klicke in einen Wert, um Alternativen zu sehen. Mit `Tab` übernimmst du einen Vorschlag. |
+| `**Fett**`, `*kursiv*`, `_unterstrichen_` und `~~durchgestrichen~~` gelten für die Auswahl oder die nächste Eingabe. Das Löschen der direkten Formatierung stellt den geerbten Stil wieder her. Mit `Ctrl+Z` machst du den letzten Schritt rückgängig. | `font(size:14pt)` entspricht `font_size:14pt`. Klicke in einen Wert, um Alternativen zu sehen. Mit `Tab` übernimmst du einen Vorschlag. |
+
+**Unterstreichen mit `Ctrl+U`.** Standardmäßig unterstreicht `_Wort_` ein Wort und `__Wort__` setzt es fett. Mit `Vor<u>schau</u>` lässt sich ein Wortteil unterstreichen. Für die übliche Markdown-Kursivschrift deaktiviere unter **Markdown syntax** die Option **Use underscores for underline**.
+
+Wenn du in älteren Dokumenten `_Wort_` für Kursivschrift verwendet hast, kannst du diese Schreibweise mit **More → Convert legacy italics** im ganzen Dokument in `*Wort*` umwandeln.
+
+## Syntaxhervorhebung
+
+![Hervorgehobener TypeScript-Code und ein Farbmuster neben einem kMark-Farbwert](docs/screenshots/code.png)
+
+Das Wort `typescript` in der ersten Zeile legt die Sprache fest. `Ctrl+Space` zeigt Vorschläge für die Sprache oder den Code, `Tab` übernimmt die Auswahl. Farben unterscheiden Schlüssel, Werte und Klammerebenen in kMark. Neben Farbwerten erscheint ein Farbmuster.
+
+````markdown
+<!-- kmark font(size:13pt weight:bold) color:#117464 -->
+TypeScript
+
+```typescript
+function total(prices: number[]): number {
+  return prices.reduce((sum, price) => sum + price, 0)
+}
+
+console.log(total([450, 1200, 800])) // 2450
+```
+````
+
+Die Hervorhebung bleibt im Editor, in der Vorschau, beim Drucken und im portablen HTML erhalten. Unter **Code blocks** in der Seitenleiste kannst du Eingabehilfen anpassen und eine eigenständige `.tmLanguage.json`-Datei offline importieren.
 
 ## Tabellen und Diagramme
 
@@ -110,3 +142,9 @@ Die folgenden Anleitungen sind auf Japanisch. Die Hilfe in der App ist auch auf 
 [Bedienung](docs/usage.md) · [Handbuch](Manual/kmark-user-manual.md) · [Parameter](Manual/kmark-parameter-reference.md) · [Migration](Manual/kmark-parameter-reference.md#旧記法からの移行)
 
 [Externe API und MCP](docs/external-api-mcp.md) · [Entwicklung](docs/development.md) · [Tests](docs/testing.md) · [MIT-Lizenz](LICENSE) · [Hinweise zu Drittanbietern](THIRD-PARTY-NOTICES.md)
+
+## Noch nicht fertig.
+
+Ich entwickle kMark allein. Ich lerne selbst noch dazu, und ein paar Ecken und Kanten wirst du sicher entdecken.
+
+Ich möchte das bestmögliche Werkzeug zum Schreiben entwickeln. Also mache ich weiter. Fehler für Fehler, Schritt für Schritt.

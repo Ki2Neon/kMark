@@ -1,0 +1,9 @@
+{
+  "version": "1.94.1",
+  "commit": "e408947bfd200af42db322daf0fadfe7e26d3bd1",
+  "sha256": {
+    "COPYRIGHT-library.html": "af70aaabed1b73e872f14f9130db37e09f3f4d73a5f7c598b9173697a5d2729f",
+    "licenses/Unicode-3.0.txt": "f5062c9a188d81dfe66b56db4182dcf9e4b17c0d9b0d311a8e20b3a1b075c443",
+    "licenses/BSD-2-Clause.txt": "f32fb3b417a194167cfad068223fc975ba96c5960513a10f66a3c28720aec1df"
+  }
+}

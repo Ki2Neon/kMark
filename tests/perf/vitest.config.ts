@@ -3,13 +3,17 @@ import { playwright } from "@vitest/browser-playwright";
 import react from "@vitejs/plugin-react";
 
 import { plantUmlAssetsPlugin } from "../../tools/vite-plantuml-assets.mjs";
+import { reviewedGrammars } from "../../tools/vite-reviewed-grammars.mjs";
 
 export default defineConfig({
   cacheDir: "node_modules/.vite-kmark-perf-tests",
   optimizeDeps: {
-    include: ["@codemirror/autocomplete", "@codemirror/commands", "@codemirror/state", "@codemirror/view"],
+    include: [
+      "@codemirror/autocomplete", "@codemirror/commands", "@codemirror/state", "@codemirror/view",
+      "@codemirror/language-data", "@lezer/highlight", "shiki/core", "shiki/engine/oniguruma", "shiki/wasm",
+    ],
   },
-  plugins: [react(), plantUmlAssetsPlugin()],
+  plugins: [react(), reviewedGrammars(), plantUmlAssetsPlugin()],
   worker: { format: "es" },
   test: {
     include: ["tests/perf/**/*.perf.browser.test.{ts,tsx}"],

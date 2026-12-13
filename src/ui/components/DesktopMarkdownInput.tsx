@@ -1,7 +1,6 @@
 import { closeBrackets, closeBracketsKeymap, completeFromList, completionStatus, hasNextSnippetField, hasPrevSnippetField, snippetCompletion, type Completion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
-import { indentUnit } from "@codemirror/language";
 import { Annotation, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, drawSelection, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, placeholder, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react";
@@ -11,6 +10,7 @@ import { createCodeMirrorEditorTheme, resolveCodeMirrorSyntaxHighlighting } from
 import { CODE_MIRROR_SEARCH_EXTENSION, editorPhrases, openCodeMirrorReplace, openCodeMirrorSearch, preserveSearchPanel } from "../../adapters/editor/codeMirrorSearch";
 import { t, useUiLanguage } from "../../i18n";
 import { KmarkFormatting } from "../../adapters/editor/codeMirrorKmarkFormatting";
+import type { MarkdownSyntax } from "../../domain/markdownSyntax";
 import { insertKmarkInput, kmarkInputExtension, toggleKmarkComment } from "../../adapters/editor/codeMirrorKmarkInput";
 import { MARKDOWN_SNIPPET_DEFINITIONS, getMarkdownEnterAction, getMarkdownSelectionWrapAction, getMarkdownTabAction } from "../../domain/markdownEditing";
 import { type EditFontId, type MultiCursorModifier } from "../../domain/editorPreferences";
@@ -20,6 +20,8 @@ import { createCodeMirrorShiftWheelHorizontalScrollExtension } from "../../featu
 import { createCodeMirrorKmarkCompletionExtension, requestKmarkCompletion } from "../../features/kmark-completion/adapter/codeMirrorKmarkCompletionExtension";
 import { createCodeMirrorKmarkValidationExtension } from "../../features/kmark-completion/adapter/codeMirrorKmarkValidationExtension";
 import { createCodeMirrorKmarkScopeDisplayExtension } from "../../features/kmark-scope-display/adapter/codeMirrorKmarkScopeDisplayExtension";
+import { codeHighlightExtension } from "../../features/code/editorHighlight";
+import { codeComment, codeEnter, codeInputExtension, codeTab, insertCodeInput, touchesCode } from "../../features/code/input";
 import { createCodeMirrorMarkdownTableEditExtension, markdownTableCommands, isMarkdownTableActive } from "../../features/table-assist/adapter/codeMirrorMarkdownTableEditExtension";
 import { EditorShortcutBoundary, useShortcutCommands, useShortcuts } from "../shortcuts";
 import { listMarkdownPathSuggestions } from "../../infra/markdownPathSuggestions";
@@ -107,7 +109,6 @@ const MARKDOWN_SNIPPET_COMPLETIONS: readonly Completion[] = MARKDOWN_SNIPPET_DEF
   })
 ));
 
-const MARKDOWN_SNIPPET_COMPLETION_SOURCE = completeFromList(MARKDOWN_SNIPPET_COMPLETIONS);
 const KMARK_VALIDATION_EXTENSION = createCodeMirrorKmarkValidationExtension();
 const KMARK_SCOPE_DISPLAY_EXTENSION = createCodeMirrorKmarkScopeDisplayExtension();
 const MARKDOWN_TABLE_EDIT_EXTENSION = createCodeMirrorMarkdownTableEditExtension();
@@ -262,7 +263,7 @@ function isCompletionOrSnippetActive(view: EditorView): boolean {
 }
 
 function runMarkdownSelectionWrap(view: EditorView, inputText: string): boolean {
-  if (view.state.selection.ranges.length === 0 || isCompletionOrSnippetActive(view)) {
+  if (view.state.selection.ranges.length === 0 || isCompletionOrSnippetActive(view) || touchesCode(view.state)) {
     return false;
   }
 
@@ -347,7 +348,7 @@ const KMARK_SHORTCUT_INSERTIONS: Record<"close" | "open" | "parameter", KmarkSho
 };
 
 function runKmarkShortcutInsertion(view: EditorView, insertion: KmarkShortcutInsertion, formatting: KmarkFormatting): void {
-  if (view.composing) return;
+  if (view.composing || touchesCode(view.state)) return;
   if (view.state.selection.ranges.some(range => !range.empty)) {
     if (formatting.run({ action: "wrap" })) requestKmarkCompletion(view);
     return;
@@ -373,6 +374,7 @@ function runKmarkShortcutInsertion(view: EditorView, insertion: KmarkShortcutIns
 }
 
 function runMarkdownEnter(view: EditorView): boolean {
+  if (touchesCode(view.state)) return codeEnter(view);
   if (view.state.selection.ranges.length !== 1 || !view.state.selection.main.empty || isCompletionOrSnippetActive(view)) {
     return false;
   }
@@ -400,6 +402,7 @@ function runMarkdownEnter(view: EditorView): boolean {
 }
 
 function runMarkdownTab(view: EditorView, isOutdent: boolean): boolean {
+  if (touchesCode(view.state)) return codeTab(view, isOutdent);
   if (view.state.selection.ranges.length !== 1 || isCompletionOrSnippetActive(view)) {
     return false;
   }
@@ -538,6 +541,7 @@ type DesktopMarkdownInputProps = {
   };
   readonly currentDocumentFilePath?: string | null;
   readonly editFontId: EditFontId;
+  readonly syntax?: MarkdownSyntax;
   readonly lineWrappingEnabled: boolean;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
@@ -572,6 +576,7 @@ function DesktopMarkdownInputComponent({
   document,
   currentDocumentFilePath = null,
   editFontId,
+  syntax,
   lineWrappingEnabled,
   multiCursorModifier,
   showLineNumbers,
@@ -592,6 +597,7 @@ function DesktopMarkdownInputComponent({
   const editorRef = useRef<EditorView | null>(null);
   const externalReloadLockedRef = useRef(false);
   const formatting = useMemo(() => new KmarkFormatting(), []);
+  useEffect(() => { formatting.configureSyntax(syntax); }, [formatting, syntax]);
   const appliedDocumentKeyRef = useRef<string | null>(null);
   const onEditorHandleChangeRef = useRef(onEditorHandleChange);
   const onTransactionRef = useRef(onTransaction);
@@ -652,7 +658,7 @@ function DesktopMarkdownInputComponent({
       });
     }
 
-    if (!insertKmarkInput(editor, text)) {
+    if (!insertCodeInput(editor, text) && !insertKmarkInput(editor, text)) {
       editor.dispatch({
         ...editor.state.replaceSelection(text),
         scrollIntoView: true,
@@ -689,7 +695,7 @@ function DesktopMarkdownInputComponent({
         "edit.find": command(openCodeMirrorSearch),
         "edit.replace": command(openCodeMirrorReplace),
       } : {}),
-      "kmark.comment": command(toggleKmarkComment),
+      "kmark.comment": command(view => touchesCode(view.state) ? codeComment(view) : toggleKmarkComment(view)),
       "kmark.complete": command(view => {
         view.focus();
         return requestKmarkCompletion(view);
@@ -704,6 +710,8 @@ function DesktopMarkdownInputComponent({
   useShortcutCommands(editorCommands, !mobile || showMobileInputHelperBar, id => {
     const view = editorRef.current;
     if (!view || view.compositionStarted || externalReloadLockedRef.current) return false;
+    if ((id === "table.insert" || ["kmark.insert", "kmark.open", "kmark.close"].includes(id))
+        && touchesCode(view.state)) return false;
     if (!id.startsWith("table.")) return true;
     // Let snippet navigation and the completion list consume Tab/Enter first.
     if (isCompletionOrSnippetActive(view)) return false;
@@ -715,9 +723,17 @@ function DesktopMarkdownInputComponent({
       managedShortcuts: true,
       markdownFilePath: currentDocumentFilePath,
       pathCompletionProvider: listMarkdownPathSuggestions,
-      markdownFallback: MARKDOWN_SNIPPET_COMPLETION_SOURCE,
+      markdownFallback: completeFromList([
+        ...MARKDOWN_SNIPPET_COMPLETIONS,
+        snippetCompletion(syntax?.underscoreUnderline === false ? "<u>${1:text}</u>" : "_${1:text}_", {
+          label: "underline",
+          detail: syntax?.underscoreUnderline === false ? "<u>text</u>" : "_text_",
+          info: t("下線", language),
+          type: "keyword",
+        }),
+      ]),
     }),
-    [currentDocumentFilePath],
+    [currentDocumentFilePath, language, syntax?.underscoreUnderline],
   );
 
   const applyRequestedLineSelection = useCallback((view: EditorView, request: NonNullable<DesktopMarkdownInputProps["requestedLineSelection"]>) => {
@@ -953,7 +969,8 @@ function DesktopMarkdownInputComponent({
           ? []
           : transaction
       )),
-      indentUnit.of("  "),
+      codeInputExtension,
+      codeHighlightExtension,
       history(),
       highlightSpecialChars(),
       drawSelection(),

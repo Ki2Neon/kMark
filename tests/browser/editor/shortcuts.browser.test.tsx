@@ -115,7 +115,7 @@ test("toolbar commands survive shortcut removal, rebound actions preserve select
   await userEvent.keyboard("{Control>}b{/Control}");
   expect(handle.getSnapshot()).toBe("*word*!");
   await userEvent.keyboard("{F4}u");
-  expect(handle.getSnapshot()).toContain("underline:true");
+  expect(handle.getSnapshot()).toBe("*_word_*!");
   await userEvent.click(button("太字"));
   expect(handle.getSnapshot()).toContain("**word**");
   expect(button("太字").title).not.toContain("Ctrl+B");

@@ -5,6 +5,7 @@ import { invokeTauriCommand } from "../../infra/tauriCommand";
 export type { PortableExportReview };
 
 export type PortableExportSource = {
+  readonly syntax?: import("../../domain/markdownSyntax").MarkdownSyntax;
   readonly title: string;
   readonly filePath: string | null;
   readonly plantumlHttpsHosts: readonly string[];

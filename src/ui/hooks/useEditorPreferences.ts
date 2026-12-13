@@ -7,6 +7,7 @@ import {
   type EditFontId,
   type EditFontSizePx,
   type EditorPreferences,
+  type MarkdownSyntaxSetting,
   type MultiCursorModifier,
   type StartupDocumentMode,
   type StartupEditMode,
@@ -205,6 +206,10 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     scheduleChange((current) => controller.changeLineWrappingEnabled(current, lineWrappingEnabled));
   }, [controller, scheduleChange]);
 
+  const handleMarkdownSyntaxChange = useCallback((key: MarkdownSyntaxSetting, enabled: boolean) => {
+    scheduleChange((current) => controller.changeMarkdownSyntax(current, key, enabled));
+  }, [controller, scheduleChange]);
+
   const handleStartupEditModeChange = useCallback((startupEditMode: StartupEditMode) => {
     scheduleChange((current) => controller.changeStartupEditMode(current, startupEditMode));
   }, [controller, scheduleChange]);
@@ -276,6 +281,8 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     editFontSizePx: editorPreferences.editFontSizePx,
     isReady,
     lineWrappingEnabled: editorPreferences.lineWrappingEnabled,
+    underscoreUnderline: editorPreferences.underscoreUnderline,
+    doubleUnderscoreUnderline: editorPreferences.doubleUnderscoreUnderline,
     memoSettings,
     multiCursorModifier: editorPreferences.multiCursorModifier,
     showLineNumbers: editorPreferences.showLineNumbers,
@@ -287,6 +294,7 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     onEditFontChange: handleEditFontChange,
     onEditFontSizeChange: handleEditFontSizeChange,
     onLineWrappingEnabledChange: handleLineWrappingEnabledChange,
+    onMarkdownSyntaxChange: handleMarkdownSyntaxChange,
     onSystemFontSizeChange: handleSystemFontSizeChange,
     onMultiCursorModifierChange: handleMultiCursorModifierChange,
     onShowLineNumbersChange: handleShowLineNumbersChange,

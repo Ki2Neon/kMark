@@ -1,4 +1,5 @@
 import { EditorSelection } from "@codemirror/state";
+import { currentCompletions, startCompletion } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -19,7 +20,7 @@ function GuardedEditor(props: ComponentProps<typeof DesktopMarkdownInput>) {
   return <DesktopMarkdownInput {...props} />;
 }
 
-async function mount(content: string, mobile = false) {
+async function mount(content: string, mobile = false, syntax?: ComponentProps<typeof DesktopMarkdownInput>["syntax"]) {
   const host = document.createElement("div");
   host.className = "edit-section__editor";
   host.style.cssText = "height:440px;width:960px";
@@ -33,6 +34,7 @@ async function mount(content: string, mobile = false) {
   };
   flushSync(() => root.render(
     <GuardedEditor
+      syntax={syntax}
       document={{ key: "test", content }} appThemeId="vscode-dark" editFontId="Consolas"
       showMobileInputHelperBar={mobile} blurOnEscapeWhenSelectionEmpty={mobile}
       lineWrappingEnabled showLineNumbers multiCursorModifier="alt"
@@ -58,6 +60,98 @@ async function mount(content: string, mobile = false) {
   };
   return { host, view, handle, transactions, button, select, shortcut };
 }
+
+test.each([true, false])("underline completion matches the editor mode (%s)", async (underscoreUnderline) => {
+  const { view, select } = await mount("under", false, { underscoreUnderline, doubleUnderscoreUnderline: false });
+  select([5, 5]);
+  startCompletion(view);
+  await vi.waitFor(() => {
+    const option = currentCompletions(view.state).find(item => item.label === "underline");
+    expect(option?.detail).toBe(underscoreUnderline ? "_text_" : "<u>text</u>");
+  });
+});
+
+test("typing an underscore wraps the selection once and keeps the body selected", async () => {
+  const { view, select, handle } = await mount("word");
+  select([0, 4]);
+  view.contentDOM.dispatchEvent(new InputEvent("beforeinput", {
+    data: "_", inputType: "insertText", bubbles: true, cancelable: true,
+  }));
+  expect(handle.getSnapshot()).toBe("_word_");
+  expect(view.state.selection.main.from).toBe(1);
+  expect(view.state.selection.main.to).toBe(5);
+});
+
+test("underline writes a single underscore pair and coexists with nested bold and HTML", async () => {
+  const { host, button, select, handle, view } = await mount("日本語 <u>HTML</u> **_both_**");
+  select([3, 0]);
+  button("下線").click();
+  expect(handle.getSnapshot()).toBe("_日本語_ <u>HTML</u> **_both_**");
+  expect(view.state.selection.main.anchor).toBe(4);
+  expect(view.state.selection.main.head).toBe(1);
+  await vi.waitFor(() => {
+    expect(host.querySelector(".cm-kmark-underline")?.textContent).toBe("_日本語_");
+    expect(host.querySelector(".cm-kmark-bold .cm-kmark-underline")?.textContent).toContain("both");
+    expect(button("下線").getAttribute("aria-pressed")).toBe("true");
+  });
+  button("下線").click();
+  expect(handle.getSnapshot()).toBe("日本語 <u>HTML</u> **_both_**");
+});
+
+test("overwriting a mixed selection keeps both new underline delimiters", async () => {
+  const { select, view, button, handle } = await mount("_abc_ def");
+  select([9, 0]);
+  button("下線").click();
+  expect(handle.getSnapshot()).toBe("_abc def_");
+  expect(view.state.selection.main.anchor).toBe(8);
+  expect(view.state.selection.main.head).toBe(1);
+  view.dispatch({ ...view.state.replaceSelection("new"), userEvent: "input.type" });
+  expect(handle.getSnapshot()).toBe("_new_");
+});
+
+test("escaped comment boundaries preserve the source and explain why", async () => {
+  const { select, button, handle } = await mount("C:\\Temp");
+  select([3, 7]);
+  button("下線").click();
+  expect(handle.getSnapshot()).toBe("C:\\Temp");
+  await vi.waitFor(() => expect(document.querySelector(".kmark-tools__notice")?.textContent).toContain("バックスラッシュ"));
+});
+
+test("standard Markdown keeps italics and Ctrl+U writes a paired HTML underline", async () => {
+  const { host, button, handle, select, shortcut } = await mount("text _old_ __bold__", false, {
+    underscoreUnderline: false, doubleUnderscoreUnderline: true,
+  });
+  select([6, 9]);
+  await vi.waitFor(() => expect(button("斜体").getAttribute("aria-pressed")).toBe("true"));
+  expect(host.querySelector(".cm-kmark-italic")?.textContent).toBe("_old_");
+  select([0, 4]);
+  shortcut("u");
+  expect(handle.getSnapshot()).toBe("<u>text</u> _old_ __bold__");
+  shortcut("u");
+  expect(handle.getSnapshot()).toBe("text _old_ __bold__");
+});
+
+test("legacy italics require confirmation, ignore code and undo as one edit", async () => {
+  const input = "_旧_ _語_ __bold__ `_code_`";
+  const { button, handle, transactions } = await mount(input);
+  const click = async (text: string) => {
+    const item = () => [...document.querySelectorAll<HTMLButtonElement>(".kmark-format-panel button")]
+      .find(node => node.textContent === text);
+    await vi.waitFor(() => expect(item()).toBeDefined());
+    item()!.click();
+  };
+  button("詳細設定").click();
+  await click("旧斜体記法を変換");
+  await click("キャンセル");
+  expect(transactions).toHaveLength(0);
+  button("詳細設定").click();
+  await click("旧斜体記法を変換");
+  await click("2件を変換");
+  expect(handle.getSnapshot()).toBe("*旧* *語* __bold__ `_code_`");
+  expect(transactions).toHaveLength(1);
+  button("元に戻す").click();
+  expect(handle.getSnapshot()).toBe(input);
+});
 
 test("toolbar keeps reverse and multiple selections; each edit has one undo step", async () => {
   const { view, handle, transactions, button, select } = await mount("前 🎨 中 後ろ");
@@ -99,13 +193,13 @@ test("Ctrl+U reaches CodeMirror through the app guard and Ctrl+Z restores select
   const { view, handle, select, shortcut } = await mount("本文後");
   select([0, 2]);
   shortcut("u");
-  expect(handle.getSnapshot()).toMatch(/underline:true.*-->本文<!--/u);
+  expect(handle.getSnapshot()).toBe("<u>本文</u>後");
   expect(document.activeElement).toBe(view.contentDOM);
   shortcut("z");
   expect(handle.getSnapshot()).toBe("本文後");
   expect(view.state.selection.main.to).toBe(2);
   shortcut("z", { shiftKey: true });
-  expect(handle.getSnapshot()).toMatch(/underline:true.*-->本文<!--/u);
+  expect(handle.getSnapshot()).toBe("<u>本文</u>後");
   const outside = new KeyboardEvent("keydown", { key: "u", ctrlKey: true, bubbles: true, cancelable: true });
   document.body.dispatchEvent(outside);
   expect(outside.defaultPrevented).toBe(true);
@@ -172,6 +266,7 @@ test("mobile kmark shortcut preserves selected text and shares the formatting ba
   const { select, handle } = await mount("abc def", true);
   select([0, 3]);
   const helper = document.querySelector(".mobile-input-helper-bar")!;
+  expect(helper.querySelector('[role="switch"]')).toBeNull();
   expect(helper.querySelector('[aria-label="太字"]')).not.toBeNull();
   [...helper.querySelectorAll("button")].find(button => button.textContent === "kmark")!.click();
   expect(handle.getSnapshot()).toMatch(/-->abc<!--.*--> def/u);
@@ -228,7 +323,7 @@ test("composition is formatted after commit only, one undo restores the original
     userEvent: "input.type.compose",
   });
   view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "仮名" }));
-  await vi.waitFor(() => expect(handle.getSnapshot()).toBe("前<!-- kmark { underline:true -->**仮名**<!-- kmark } -->後"));
+  await vi.waitFor(() => expect(handle.getSnapshot()).toBe("前<u>**仮名**</u>後"));
   button("元に戻す").click();
   expect(handle.getSnapshot()).toBe("前後");
 });
@@ -288,17 +383,55 @@ test("no accidental formatting in code, with a broken offset or while a selectio
   await vi.waitFor(() => expect(button("太字").disabled).toBe(false));
 });
 
-test("narrow and full-width edit panels keep the controls inside the editor", async () => {
+test("desktop tools wrap as groups and keep every control across split positions", async () => {
   const { host } = await mount("本文");
   const toolbar = host.querySelector<HTMLElement>(".kmark-tools")!;
-  const detail = host.querySelector<HTMLButtonElement>('[aria-label="詳細設定"]')!;
-  for (const width of [180, 210, 250, 280, 330, 370, 445, 470, 555, 620, 640, 745, 805, 840, 1080]) {
+  const buttons = [...toolbar.querySelectorAll("button")].filter(button => button.offsetWidth);
+  expect(buttons.map(button => button.getAttribute("aria-label"))).toContain("中央揃え");
+  for (const width of [180, 210, 250, 280, 330, 370, 445, 470, 555, 620, 640, 745, 805, 840, 1080, 1440]) {
     host.style.width = width + "px";
     expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
-    expect(detail.getBoundingClientRect().right).toBeLessThanOrEqual(host.getBoundingClientRect().right);
-    const alignment = width < 555 ? "段落の配置" : "中央揃え";
-    expect(host.querySelector<HTMLElement>(`[aria-label="${alignment}"]`)!.offsetWidth).toBeGreaterThan(0);
+    expect(toolbar.scrollHeight).toBeLessThanOrEqual(toolbar.clientHeight);
+    expect(host.querySelector<HTMLElement>(".kmark-editor-host")!.clientHeight).toBeGreaterThan(80);
+    const bounds = toolbar.getBoundingClientRect();
+    for (const caption of toolbar.querySelectorAll(".kmark-tools__field span")) {
+      expect(caption.scrollWidth, width + " " + caption.textContent).toBeLessThanOrEqual(caption.clientWidth);
+    }
+    for (const button of buttons) {
+      const rect = button.getBoundingClientRect();
+      expect(rect.width, width + " " + button.getAttribute("aria-label")).toBeGreaterThan(0);
+      expect(rect.right).toBeLessThanOrEqual(bounds.right);
+      expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
+    }
+    for (const group of toolbar.querySelectorAll(".kmark-tools__history, .kmark-tools__fonts, .kmark-tools__emphasis, .kmark-tools__colors, .kmark-tools__alignment")) {
+      expect(new Set([...group.querySelectorAll("button")].map(b => b.offsetTop)).size).toBe(1);
+    }
+    if (width === 180) expect(buttons[buttons.length - 1].offsetTop).toBeGreaterThan(buttons[0].offsetTop);
+    if (width === 1440) expect(buttons[buttons.length - 1].offsetTop).toBe(buttons[0].offsetTop);
   }
+});
+
+test("an open details panel follows its wrapped button when a split moves and the toolbar scrolls", async () => {
+  const { host, button, select, view } = await mount("sample");
+  select([1, 4]);
+  const selection = view.state.selection;
+  const detail = button("詳細設定");
+  detail.click();
+  const toolbar = host.querySelector<HTMLElement>(".kmark-tools")!;
+  await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).not.toBeNull());
+  const panel = document.querySelector<HTMLElement>(".kmark-format-panel")!;
+  const expectBelow = () => expect(panel.getBoundingClientRect().top)
+    .toBeCloseTo(detail.getBoundingClientRect().bottom + 6, 0);
+  expectBelow();
+  const initialTop = detail.offsetTop;
+  host.style.width = "180px";
+  expect(detail.offsetTop).toBeGreaterThan(initialTop);
+  await vi.waitFor(expectBelow);
+  host.style.height = "135px";
+  toolbar.scrollTop = toolbar.scrollHeight;
+  expect(toolbar.scrollTop).toBeGreaterThan(0);
+  await vi.waitFor(expectBelow);
+  expect(view.state.selection.eq(selection)).toBe(true);
 });
 
 test("editing an existing page group through the panel preserves nested values, comments and selections", async () => {

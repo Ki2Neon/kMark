@@ -10,6 +10,18 @@ mod markdown;
 mod rewrite;
 
 const CLOSE: &str = "<!-- kmark } -->";
+const PROTECTED: &str = "コード・数式・コメントの内部は書式設定の対象外";
+
+/// Carry Markdown's backslash parity across adjacent source and edit chunks.
+fn trailing_escape(text: &str, previous: bool) -> bool {
+    let count = text
+        .as_bytes()
+        .iter()
+        .rev()
+        .take_while(|&&b| b == b'\\')
+        .count();
+    (count % 2 != 0) ^ (previous && count == text.len())
+}
 
 #[derive(Debug, Clone)]
 struct Patch {
@@ -125,9 +137,16 @@ impl FormatDocument {
             self.migrate(&mut patches)?;
             return self.finish(ranges, patches);
         }
+        if matches!(action, FormatAction::MigrateItalic) {
+            for (start, end) in self.legacy_italic_ranges() {
+                patches.push(Patch::replace(start..start + 1, "*".into()));
+                patches.push(Patch::replace(end - 1..end, "*".into()));
+            }
+            return self.finish(ranges, patches);
+        }
         let inspection = self.inspect(ranges, main)?;
         if inspection.protected {
-            return Err("コード・数式・コメントの内部は書式設定の対象外");
+            return Err(PROTECTED);
         }
         let mut remove: BTreeSet<_> = keys.iter().cloned().collect();
         if matches!(action, FormatAction::Toggle) {
@@ -953,13 +972,27 @@ impl FormatDocument {
         patches.sort_by_key(|p| (p.range.start, p.range.end));
         let mut changes: Vec<FormatChange> = Vec::new();
         let mut left = Vec::new();
+        let mut previous = 0;
+        let mut escaped = false;
         for p in patches {
+            if p.range.start < previous {
+                return Err("複数の変更範囲が競合");
+            }
+            // An escaped comment would appear as literal markup. Check both
+            // sides of a wrapper, including input inserted in the same patch.
+            escaped = trailing_escape(&self.text[previous..p.range.start], escaped);
+            for (i, chunk) in p.insert.split("<!--").enumerate() {
+                if i > 0 && escaped {
+                    return Err(
+                        "バックスラッシュで書式記号が無効になるため、選択範囲を変更してください",
+                    );
+                }
+                escaped = trailing_escape(chunk, i == 0 && escaped);
+            }
+            previous = p.range.end;
             let from = self.utf16(p.range.start);
             let to = self.utf16(p.range.end);
             if let Some(last) = changes.last_mut() {
-                if from < last.to {
-                    return Err("複数の変更範囲が競合");
-                }
                 if from == last.from && from == to && last.to == from {
                     last.insert.push_str(&p.insert);
                     if let Some(before) = left.last_mut() {

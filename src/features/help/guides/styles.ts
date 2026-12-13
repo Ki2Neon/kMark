@@ -217,6 +217,6 @@ Notes
 - \`align\`은 글자, 상자, 배치 안의 하위 항목 중 무엇을 정렬할지 확인한다. 모호한 곳은 표준 키로 직접 바꾼다.`,
     },
     keywords: ["旧記法", "移行", "変換", "互換", "migration", "aliases", "legacy", "迁移", "이전"],
-    related: ["formatting.layout", "param.page_direction", "reference"],
+    related: ["formatting.underline", "formatting.layout", "param.page_direction", "reference"],
   },
 ];

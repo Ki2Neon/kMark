@@ -20,6 +20,7 @@ test("a moved portable HTML opens offline with live media, diagrams, links and a
     "![Model](model.obj)",
     "[Attachment](../配布資料.bin)",
     "[Start](#portable) [External](https://example.org/guide)",
+    "```js\nconst offline = true;\n```",
     "```mermaid\ngraph LR\nA --> B\n```",
     "```plantuml\n@startuml\nAlice -> Bob\n@enduml\n```",
     "```dot\ndigraph G { x -> y; }\n```",
@@ -28,6 +29,8 @@ test("a moved portable HTML opens offline with live media, diagrams, links and a
   const body = await preparePortableBody(rawHtml, []);
   expect(body.resources.filter(item => item.issue)).toEqual([]);
   const { css, script } = await loadPortableViewerAssets(true);
+  expect(body.html).toContain('class="kmark-code-keyword"');
+  expect(css).toContain(".kmark-code-keyword");
   const report = await commands.portableFixture({
     title: "Portable",
     filePath: null,

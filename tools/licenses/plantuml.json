@@ -1,0 +1,196 @@
+{
+  "version": "1.2026.6",
+  "upstreamCommit": "6287b33c5d1be2f7b0d480687d0b5a1accbd7971",
+  "stdlibCommit": "bdbb819f76c75e7a23af582b2a63ea7dc43eed7c",
+  "core": {
+    "plantuml.js": "87b8c74c1b9520ee659f4d2c8de16ae19c9f21365856a53d0766a8fa602b24d8",
+    "viz-global.js": "fc6ca2de83dd4e3fca967d5214122777890a5cd1ab101115a1f716fc84e6dc5e",
+    "openiconic.js": "b34a6d7c0315ad4c1d780bcfe92e7bfa89abbd4fa20ae419e3409f1cc4f56c52",
+    "emoji.js": "e3b97a103b48bb00a6d77cf0667f3a0fda0a3799cfbc5e22494fcde024a18e49",
+    "LICENSE": "b0475db7325c48eede0eee5e44aea92dad28c755aed4484a6cdde99cedea9446"
+  },
+  "documents": {
+    "plantuml.txt": "fbcead15df5420678e8d8fa7c7298f37bab89622b64f6de4a8b09677ec72778c",
+    "plantuml-sources/AdaML.puml.txt": "9cca832b7cbdae913786cc0d4efbfb31a7a7959076b44bdefdfc4e73761f2daa",
+    "plantuml-sources/example.puml.txt": "a0ae9df43de2994bd6fc1ddac8a0628ecd0751bb2f17f639d7e026868d38396b"
+  },
+  "approved": {
+    "adaml": {
+      "sha256": "9e2c58ce9a6a9ad898acade9dc2759f2d326dedeac49605a4c4c419f23bc7673",
+      "license": "GPL-3.0-or-later (independent .puml files); MIT (loader)",
+      "source": "https://github.com/plantuml/plantuml-stdlib/tree/bdbb819f76c75e7a23af582b2a63ea7dc43eed7c/stdlib/adaml",
+      "review": "Unmodified GPL source and example. Loaded as separate PlantUML text only on an explicit include. No generated AdaML data in the MIT adapter."
+    },
+    "archimate": {
+      "sha256": "5a06d2cc43cecff2b720cd6cbc08d60a6259211316f779c9f666c8c5988dfd85",
+      "license": "MIT",
+      "source": "https://github.com/plantuml-stdlib/Archimate-PlantUML/tree/52a6cdde1574664dee8bb1c137d75d50ee5d834f",
+      "review": "MIT source release v3.2.2."
+    },
+    "awslib": {
+      "sha256": "b6184dae90807c6863a7b527fcc2bcc2e4dbf9b62e6161dd81a625ce0b78c14e",
+      "license": "MIT (code); CC-BY-ND-2.0 (icons)",
+      "source": "https://github.com/awslabs/aws-icons-for-plantuml/tree/c2a8677c8cf61464786ad6dc71a74616cf787f29",
+      "review": "Local alias of awslib14."
+    },
+    "awslib10": {
+      "sha256": "019f09186ae77196d81b47a7ab94c1f2b9b9e841f75d6051e69c48d1ea14c7af",
+      "license": "MIT (code); CC-BY-ND-2.0 (icons)",
+      "source": "https://github.com/awslabs/aws-icons-for-plantuml/tree/a0b518b7e98ad3774716e1e7be05954b8055388a",
+      "review": "MIT code. All 670 distinct compressed icon payloads match the v10.0 dist/*.puml.txt originals (CC BY-ND 2.0)."
+    },
+    "awslib14": {
+      "sha256": "b6391f87a7efb7f59a92c1ec07d2cc7e85de190e1bfd2155967e4afbbf7525c7",
+      "license": "MIT (code); CC-BY-ND-2.0 (icons)",
+      "source": "https://github.com/awslabs/aws-icons-for-plantuml/tree/c2a8677c8cf61464786ad6dc71a74616cf787f29",
+      "review": "MIT code. All 830 distinct compressed sprites and 843 PNGs match the v14.0 dist/ originals (CC BY-ND 2.0)."
+    },
+    "awslib20": {
+      "sha256": "1ecae17a7fa4059c7984bbc665e581225288e6c0591e6a8e07519643f2385f41",
+      "license": "MIT (code); CC-BY-ND-2.0 (icons)",
+      "source": "https://github.com/awslabs/aws-icons-for-plantuml/tree/11cbe08742e1d548f83612beba1d45de4358ac3f",
+      "review": "MIT code. All 819 distinct compressed sprites and 878 PNGs match the v20.0 dist/ originals (CC BY-ND 2.0)."
+    },
+    "bootstrap": {
+      "sha256": "66649652b2973a66973df95d41fd34478ba889c690237484aae03f588dbf0ad0",
+      "license": "MIT",
+      "source": "https://github.com/twbs/icons/tree/ce0e49dd063243118a115f17ad1fe1fe7576d552",
+      "review": "Local alias of bootstrap1.13.1."
+    },
+    "bootstrap1.12.1": {
+      "sha256": "1fdac426724029de00f08a3a58eb88770185038211baf9e61726d89fdbeb2a5c",
+      "license": "MIT",
+      "source": "https://github.com/twbs/icons/tree/805db3aa03e9a6e07d658ebe360e38b0a70c1b1c",
+      "review": "1,973 icons. Excludes 73 Brand-tagged releases and five additional marks. Checked docs/content/icons at the indicated upstream revision."
+    },
+    "bootstrap1.13.1": {
+      "sha256": "1956b0a242c238110910d5ef8c376c00df708335aacfd7216b6437781466dbc0",
+      "license": "MIT",
+      "source": "https://github.com/twbs/icons/tree/ce0e49dd063243118a115f17ad1fe1fe7576d552",
+      "review": "1,991 icons. Excludes 82 Brand-tagged releases and five additional marks. Checked docs/content/icons at the indicated upstream revision."
+    },
+    "c4": {
+      "sha256": "961653a412fa60ca3f0a262f788a3b65c8e9c8fbf6475df7beb79b11bb22c7be",
+      "license": "MIT",
+      "source": "https://github.com/plantuml-stdlib/C4-PlantUML/tree/1e785da2dbb84bf1c5ecf7e0692154a5e2a0de0f",
+      "review": "MIT v2.13.0. Some optional examples reference the excluded Office pack."
+    },
+    "cloudinsight": {
+      "sha256": "e8b77fb6fe38b3932ab2451793c22d6662714c1916a922da9dae9579c706e2a2",
+      "license": "MIT; OFL-1.1",
+      "source": "https://github.com/plantuml-stdlib/cicon-plantuml-sprites/tree/b019d7530afc6f44f0190d706449c2f2a2af5661",
+      "review": "Only 25 generic interface icon names retained. Originals redistributed under OFL-1.1, generator under MIT. Rebuilt all and example without references to removed icons."
+    },
+    "domainstory": {
+      "sha256": "87bd5b5c166510e1dfcf157c28c68f7d1ec90b77cde81d45e76586c54f91c864",
+      "license": "MIT",
+      "source": "https://github.com/johthor/DomainStory-PlantUML/tree/c4ed0a6c83aaee1e4c1cee5f998a36343c3b3c7a",
+      "review": "MIT v0.4.0."
+    },
+    "eip": {
+      "sha256": "1b075a46c425c3f83e4aa6c9e980cae117c0a4f772db0599498a4be7540a1774",
+      "license": "MIT",
+      "source": "https://github.com/plantuml-stdlib/EIP-PlantUML/tree/22dcb7d5f755b5140f4c32999b4d7d8a8e9973a3",
+      "review": "MIT v1.0.0."
+    },
+    "k8s": {
+      "sha256": "ae7f34bd12855986701d0190f2d1cb9a82c71f82ccc3bf855e013c5074dfe891",
+      "license": "MIT; Apache-2.0",
+      "source": "https://github.com/dcasati/kubernetes-PlantUML/tree/dee6e17448ddc348a8e5a739419e5b1946f8db53",
+      "review": "MIT macros. Upstream Kubernetes Icons Set Apache-2.0 option, https://github.com/kubernetes/community/tree/master/icons#license"
+    },
+    "kubernetes": {
+      "sha256": "5f901a02b3398d2a6987af32df106c97ecc6ce449b8ce78940076b2f4c2839b5",
+      "license": "Apache-2.0",
+      "source": "https://github.com/plantuml-stdlib/plantuml-kubernetes-sprites/tree/5c0d9c5c326b5e4b0da5f82b0544085f946c5fb2",
+      "review": "Apache-2.0. The project identifies https://github.com/octo-technology/kubernetes-icons as the image source."
+    },
+    "material": {
+      "sha256": "1aaf3af0e4c5d9c2c4fd1e487d4707dde5f3d709531907fbd792b1b93051a8b5",
+      "license": "Apache-2.0; OFL-1.1",
+      "source": "https://github.com/Templarian/MaterialDesign/blob/1128bc59313b9f9ad359eecbbafe3eeaa44cb1a8/README.md",
+      "review": "Local alias of material2.1.19."
+    },
+    "material2.1.19": {
+      "sha256": "ba4a795fb7cf1fea8762b4a54aab1f1f5c6e50b4c67180cda45245132ba7b46c",
+      "license": "Apache-2.0; OFL-1.1",
+      "source": "https://github.com/Templarian/MaterialDesign/blob/1128bc59313b9f9ad359eecbbafe3eeaa44cb1a8/README.md",
+      "review": "1,842 original names plus a document compatibility alias pointing to file_document. Source names compared with 78b94a6f95896c0f618b888f95d5cfd6b3e94b5e/meta.json. Removed all Brand / Logo names, historical brand matches, names with unconfirmed origin and additional marks."
+    },
+    "material2": {
+      "sha256": "9fad39687c9a23cffa5ad5ad0b11fb0ed7f03dd97e2ce4f8836abc2f7b7b7bd4",
+      "license": "Apache-2.0; OFL-1.1",
+      "source": "https://github.com/Templarian/MaterialDesign/blob/1128bc59313b9f9ad359eecbbafe3eeaa44cb1a8/README.md",
+      "review": "Local alias of material2.1.19."
+    },
+    "material7.4.47": {
+      "sha256": "973b1c05225947087c6b1187484cf65cd10a584d79752b66f70a548fa8cd34b6",
+      "license": "Apache-2.0; Pictogrammers Free License",
+      "source": "https://github.com/Templarian/MaterialDesign-SVG/tree/9e04201d4557e729822fb57f62a316c3dea1d4a8",
+      "review": "7,124 icons. All 7,447 distinct original path values matched official MaterialDesign-JS v7.4.47. Removed 242 Brand / Logo names, their duplicate paths in 88 other category entries, deprecated icons and additional uncertain names. Removed the same icons from category aggregates."
+    },
+    "material7": {
+      "sha256": "7f537722af787a914f247fed79bb5a522e1508bf13589b0f55f9fc29483d8b4b",
+      "license": "Apache-2.0; Pictogrammers Free License",
+      "source": "https://github.com/Templarian/MaterialDesign-SVG/tree/9e04201d4557e729822fb57f62a316c3dea1d4a8",
+      "review": "Local alias of material7.4.47."
+    },
+    "tupadr3": {
+      "sha256": "006acbc7d90b689309044d1c5d25a16328a1fbd18d0bba71d87ff75830b5bbc1",
+      "license": "MIT; OFL-1.1; CC-BY-4.0; Apache-2.0",
+      "source": "https://github.com/tupadr3/plantuml-icon-font-sprites/tree/8bfe1996a40054bb1dfbfe090f3b1d01c671d283",
+      "review": "4,511 sprites retained. Withheld all Devicons and Devicon 2, all Font Awesome brand and unknown names across 4.x src/icons.yml including aliases, 5.x and 6.x metadata/icons.json and other ambiguous marks in Gov and Google icons."
+    }
+  },
+  "excluded": {
+    "azure": {
+      "source": "https://github.com/plantuml-stdlib/Azure-PlantUML/tree/fd46c4c5b3999b7c289f1bb755adc59cdbf82aaf",
+      "review": "MIT macro license. Redistribution permission for the Microsoft artwork and manually extracted icons unconfirmed. https://learn.microsoft.com/en-us/azure/architecture/icons/"
+    },
+    "classy-c4": {
+      "source": "https://github.com/james-gadrow-kr/classy-c4/tree/9db3502b888a7258f71fd648908b1017ff59101c",
+      "review": "No grant in the upstream source tree or stdlib metadata."
+    },
+    "classy": {
+      "source": "https://github.com/james-gadrow-kr/classy-plantuml/tree/d17feb27ea2c349408458a734c0740dae805de19",
+      "review": "No grant in the upstream source tree or stdlib metadata."
+    },
+    "cloudogu": {
+      "source": "https://github.com/cloudogu/plantuml-cloudogu-sprites/tree/455b3f4e75f3379c57bb69c1a8bf3eaaf16b9367",
+      "review": "The README reserves rights to third-party artwork. A general product license does not identify permission for all bundled icons."
+    },
+    "edgy": {
+      "source": "https://github.com/boessu/plantuml-stdlib/tree/1809d7414650d6115d633a5a1b9c4a6b7ccd205f",
+      "review": "No license in the upstream bundle metadata or macro sources. The visual terms at https://enterprise.design/wiki/License do not establish a license for this implementation."
+    },
+    "elastic": {
+      "source": "https://github.com/Crashedmind/PlantUML-Elastic-icons/tree/55c0a243bfe36402adccc26164977329ea6139de",
+      "review": "Source refers to Elastic brand resources. No clear grant covering redistribution of generated sprites."
+    },
+    "gcp": {
+      "source": "https://github.com/Crashedmind/PlantUML-icons-GCP/tree/1db2dc723ec2f842df964171e34aa9da41bb3b99",
+      "review": "The v6.0 tag contains AWS-derived notices and files. No clear grant for the actual GCP artwork at https://github.com/Crashedmind/PlantUML-icons-GCP/tree/fbd746f0d5c6382432adb7c1984fbb67eddb279f"
+    },
+    "ibm": {
+      "source": "https://github.com/XReyRobert/ibm-icons-for-plantuml/tree/7f6b6791db372d1e6dc931f0f6b94cd581162f90",
+      "review": "Both LICENSE and LICENSE-CODE state CC BY-ND 2.0. The dist/UIIcons/logogithub.puml header names Amazon and links to AWS terms. The grant for these icons is unclear. https://www.ibm.com/design/language/iconography/ui-icons/usage/"
+    },
+    "logos": {
+      "source": "https://github.com/plantuml-stdlib/gilbarbara-plantuml-sprites/tree/3624655691d29dbbcc5f76e507d791ee5a57c18a",
+      "review": "MIT sprite generator. The logo collection refers individual logo rights to their owners."
+    },
+    "office": {
+      "source": "https://github.com/Roemer/plantuml-office/tree/46d4844493607cb2793b0ef54436dec53c2c501a",
+      "review": "MIT macro license. Original Microsoft Office artwork redistribution unconfirmed."
+    },
+    "osa": {
+      "source": "https://github.com/Crashedmind/PlantUML-opensecurityarchitecture-icons/tree/3bd3032e4275396749fd8471505b13148f7130bc",
+      "review": "The README references an older share-alike grant without an identified license version for the distributed sprites. https://opensecurityarchitecture.org/about/license-terms/ describes the current SVG set."
+    },
+    "osa2": {
+      "source": "https://github.com/Crashedmind/PlantUML-opensecurityarchitecture2-icons/tree/5c65df35487b3a0fc2e7c660b55c8a525a515c62",
+      "review": "No clear terms covering the full collection and implementation. An MIT header in Common.puml covers only part."
+    }
+  },
+  "iconPolicy": "b86fed577b34f4e53f5115f70deb7635ef8348cbb3317b05d0b0eada42ee9d22"
+}

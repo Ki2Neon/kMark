@@ -14,6 +14,7 @@ import {
   type AppFontId,
   type EditFontId,
   type EditFontSizePx,
+  type MarkdownSyntaxSetting,
   type MultiCursorModifier,
   type StartupEditMode,
   type SystemFontSizePx,
@@ -35,6 +36,7 @@ import { type MemoSettings } from "../hooks/useEditorPreferences";
 import { useExternalMarkdownRequests } from "../hooks/useExternalMarkdownRequests";
 import { type EditorSearchMode, type InitialEditorDocumentMode, useMarkdownEditor } from "../hooks/useMarkdownEditor";
 import { MenuExpandedContext, useShortcutCommands, useShortcuts } from "../shortcuts";
+import { ToolbarPreviewContext } from "../toolbarPreview";
 import { useHelpWindow } from "../hooks/useHelpWindow";
 import { usePortableExport } from "../hooks/usePortableExport";
 import { type MobileSectionId, useMobileSectionNavigation } from "../hooks/useMobileSectionNavigation";
@@ -76,6 +78,8 @@ type MarkdownEditorScreenProps = {
   readonly initialDocumentMode: InitialEditorDocumentMode;
   readonly initialExternalSessionId: string | null;
   readonly lineWrappingEnabled: boolean;
+  readonly underscoreUnderline: boolean;
+  readonly doubleUnderscoreUnderline: boolean;
   readonly memoSettings?: MemoSettings | null;
   readonly systemFontSizePx: SystemFontSizePx;
   readonly multiCursorModifier: MultiCursorModifier;
@@ -87,6 +91,7 @@ type MarkdownEditorScreenProps = {
   readonly onEditFontChange: (editFontId: EditFontId) => void;
   readonly onEditFontSizeChange: (editFontSizePx: EditFontSizePx) => void;
   readonly onLineWrappingEnabledChange: (lineWrappingEnabled: boolean) => void;
+  readonly onMarkdownSyntaxChange: (key: MarkdownSyntaxSetting, enabled: boolean) => void;
   readonly onSystemFontSizeChange: (systemFontSizePx: SystemFontSizePx) => void;
   readonly onMultiCursorModifierChange: (multiCursorModifier: MultiCursorModifier) => void;
   readonly onPreviewUsesAppThemeColorsChange: (previewUsesAppThemeColors: boolean) => void;
@@ -127,6 +132,8 @@ export function MarkdownEditorScreen({
   initialDocumentMode,
   initialExternalSessionId,
   lineWrappingEnabled,
+  underscoreUnderline,
+  doubleUnderscoreUnderline,
   memoSettings,
   systemFontSizePx,
   multiCursorModifier,
@@ -138,6 +145,7 @@ export function MarkdownEditorScreen({
   onEditFontChange,
   onEditFontSizeChange,
   onLineWrappingEnabledChange,
+  onMarkdownSyntaxChange,
   onSystemFontSizeChange,
   onMultiCursorModifierChange,
   onPreviewUsesAppThemeColorsChange,
@@ -157,6 +165,12 @@ export function MarkdownEditorScreen({
     onPreviewDisplayModeChange,
     onPreviewVisibilityChange: onStoredPreviewVisibilityChange,
   } = usePreviewPreferences({ manageVisibilityByAppInstance: true });
+  const toolbarPreview = useMemo(() => ({
+    isPreviewVisible, previewDisplayMode, previewUsesAppThemeColors,
+  }), [isPreviewVisible, previewDisplayMode, previewUsesAppThemeColors]);
+  const syntax = useMemo(() => ({
+    underscoreUnderline, doubleUnderscoreUnderline,
+  }), [underscoreUnderline, doubleUnderscoreUnderline]);
   const {
     canOpenDocumentWithNativePicker,
     document: editorDocument,
@@ -212,6 +226,7 @@ export function MarkdownEditorScreen({
     handleImportDroppedAssets,
     handleImportPastedAssets,
   } = useMarkdownEditor(startupEditMode, {
+    syntax,
     initialDocumentMode,
     initialExternalSessionId,
     previewColorKey: previewUsesAppThemeColors ? `app:${appThemeId}` : "fixed",
@@ -838,6 +853,8 @@ export function MarkdownEditorScreen({
     isPreviewVisible,
     layoutMode,
     lineWrappingEnabled,
+    underscoreUnderline,
+    doubleUnderscoreUnderline,
     memoSettings,
     multiCursorModifier,
     onAppFontChange,
@@ -848,6 +865,7 @@ export function MarkdownEditorScreen({
     onExternalApiEnabledChange: externalApi.setEnabled,
     onExternalApiRemoveRoot: externalApi.removeRoot,
     onLineWrappingEnabledChange,
+    onMarkdownSyntaxChange,
     onSystemFontSizeChange,
     onLayoutModeChange: handleLayoutModeChange,
     onMultiCursorModifierChange,
@@ -911,7 +929,7 @@ export function MarkdownEditorScreen({
         ) : null}
 
         {layoutMode === "desktop" ? (
-          <>
+          <ToolbarPreviewContext.Provider value={toolbarPreview}>
             <section
               ref={desktopWorkspaceRef}
               inert={isDesktopMenuVisible}
@@ -924,6 +942,7 @@ export function MarkdownEditorScreen({
                   document={editorDocument}
                   currentDocumentFilePath={currentDocumentFilePath}
                   editFontId={editFontId}
+                  syntax={syntax}
                   layoutMode={layoutMode}
                   lineWrappingEnabled={lineWrappingEnabled}
                   multiCursorModifier={multiCursorModifier}
@@ -993,7 +1012,7 @@ export function MarkdownEditorScreen({
                 </div>
               </div>
             ) : null}
-          </>
+          </ToolbarPreviewContext.Provider>
         ) : (
           <>
             <section
@@ -1017,6 +1036,7 @@ export function MarkdownEditorScreen({
                         document={editorDocument}
                         currentDocumentFilePath={currentDocumentFilePath}
                         editFontId={editFontId}
+                        syntax={syntax}
                         layoutMode={layoutMode}
                         lineWrappingEnabled={lineWrappingEnabled}
                         multiCursorModifier={multiCursorModifier}

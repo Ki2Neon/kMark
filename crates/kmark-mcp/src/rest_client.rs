@@ -15,6 +15,8 @@ pub struct RestClient {
 impl RestClient {
     pub fn new(record: DiscoveryRecord) -> Result<Self, RestClientError> {
         let client = reqwest::Client::builder()
+            // Loopback requests carry a per-instance token and must never use a proxy.
+            .no_proxy()
             .timeout(Duration::from_secs(15))
             .redirect(reqwest::redirect::Policy::none())
             .build()
@@ -127,4 +129,56 @@ pub enum RestClientError {
         code: String,
         message: String,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{env, io, net::TcpListener, process::Command};
+
+    #[tokio::test]
+    async fn loopback_bypasses_proxy() {
+        // Keep proxy settings local to a child process, even during parallel tests.
+        const CHILD: &str = "KMARK_TEST_LOOPBACK_PROXY";
+        if env::var_os(CHILD).is_none() {
+            let proxy = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}", proxy.local_addr().unwrap());
+            let output = Command::new(env::current_exe().unwrap())
+                .args(["--exact", "rest_client::tests::loopback_bypasses_proxy"])
+                .env(CHILD, "1")
+                .env("HTTP_PROXY", &url)
+                .env("ALL_PROXY", &url)
+                .env_remove("NO_PROXY")
+                .env_remove("no_proxy")
+                .env_remove("REQUEST_METHOD")
+                .output()
+                .unwrap();
+            proxy.set_nonblocking(true).unwrap();
+            assert!(
+                matches!(proxy.accept(), Err(err) if err.kind() == io::ErrorKind::WouldBlock),
+                "loopback request reached the proxy"
+            );
+            let summary = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success() && summary.contains("1 passed"),
+                "{summary}"
+            );
+            return;
+        }
+
+        let api = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = RestClient::new(DiscoveryRecord {
+            schema_version: 1,
+            instance_id: "test".into(),
+            endpoint: format!("http://{}", api.local_addr().unwrap()),
+            auth_token: "test".into(),
+        })
+        .unwrap();
+        // Observe the destination without reading or logging any request headers.
+        tokio::select! {
+            accepted = api.accept() => { accepted.unwrap(); }
+            _ = client.get_bytes("/probe") => panic!("request did not reach the local API"),
+            _ = tokio::time::sleep(Duration::from_secs(3)) => panic!("local API not contacted"),
+        }
+    }
 }

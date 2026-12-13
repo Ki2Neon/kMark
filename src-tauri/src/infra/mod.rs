@@ -17,6 +17,8 @@ mod recent_files_store;
 mod sub_window_registry;
 mod theme_preferences_store;
 mod tray_coordinator;
+#[cfg(desktop)]
+pub(crate) mod webview_context_menu;
 mod window_state;
 
 #[cfg(feature = "e2e")]

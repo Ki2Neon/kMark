@@ -1,0 +1,54 @@
+/* The editor, print frame, capture window and static HTML viewer share
+   semantic classes. No grammar or user-controlled CSS enters the output. */
+:root, .cm-editor.cm-light {
+  --km-syntax-keyword: #8b209c;
+  --km-syntax-type: #006a74;
+  --km-syntax-function: #6844aa;
+  --km-syntax-string: #a33214;
+  --km-syntax-comment: #537747;
+  --km-syntax-number: #0b7462;
+  --km-syntax-variable: #16589a;
+  --km-syntax-operator: #9c4208;
+  --km-syntax-tag: #9e2445;
+  --km-syntax-punctuation: #52637c;
+}
+:root[data-theme="dark"],
+:root[data-preview-colors="app"]:is([data-app-theme="vscode-dark"], [data-app-theme="github-dark"], [data-app-theme="monokai"], [data-app-theme="night-owl"], [data-app-theme="dracula"]),
+.cm-editor.cm-dark {
+  --km-syntax-keyword: #dc9eeb;
+  --km-syntax-type: #66d4c6;
+  --km-syntax-function: #f5dc9e;
+  --km-syntax-string: #f5b592;
+  --km-syntax-comment: #90b788;
+  --km-syntax-number: #bcdea7;
+  --km-syntax-variable: #94d4fe;
+  --km-syntax-operator: #f5c181;
+  --km-syntax-tag: #ff97a5;
+  --km-syntax-punctuation: #bbc4d7;
+}
+/* The script-free capture document follows the OS, independently of app and viewer settings. */
+@media (prefers-color-scheme: dark) {
+  .kmark-preview {
+    --km-syntax-keyword: #dc9eeb;
+    --km-syntax-type: #66d4c6;
+    --km-syntax-function: #f5dc9e;
+    --km-syntax-string: #f5b592;
+    --km-syntax-comment: #90b788;
+    --km-syntax-number: #bcdea7;
+    --km-syntax-variable: #94d4fe;
+    --km-syntax-operator: #f5c181;
+    --km-syntax-tag: #ff97a5;
+    --km-syntax-punctuation: #bbc4d7;
+  }
+}
+.kmark-code-line { display: inline; }
+:is(pre code, .cm-content) .kmark-code-keyword { color: var(--km-syntax-keyword); }
+:is(pre code, .cm-content) .kmark-code-type { color: var(--km-syntax-type); }
+:is(pre code, .cm-content) .kmark-code-function { color: var(--km-syntax-function); }
+:is(pre code, .cm-content) .kmark-code-string { color: var(--km-syntax-string); }
+:is(pre code, .cm-content) .kmark-code-comment { color: var(--km-syntax-comment); }
+:is(pre code, .cm-content) .kmark-code-number { color: var(--km-syntax-number); }
+:is(pre code, .cm-content) .kmark-code-variable { color: var(--km-syntax-variable); }
+:is(pre code, .cm-content) .kmark-code-operator { color: var(--km-syntax-operator); }
+:is(pre code, .cm-content) .kmark-code-tag { color: var(--km-syntax-tag); }
+:is(pre code, .cm-content) .kmark-code-punctuation { color: var(--km-syntax-punctuation); }

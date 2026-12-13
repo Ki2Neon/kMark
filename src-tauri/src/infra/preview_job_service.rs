@@ -239,8 +239,8 @@ async fn render_preview_job(
 
 fn preview_document(fragment: &str) -> String {
     format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: blob: asset: tauri: http://asset.localhost\"><meta name=\"color-scheme\" content=\"light dark\"><style>{}</style></head><body><main class=\"kmark-preview\">{fragment}</main></body></html>",
-        PREVIEW_CSS
+        "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: blob: asset: tauri: http://asset.localhost\"><meta name=\"color-scheme\" content=\"light dark\"><style>{PREVIEW_CSS}{code_css}</style></head><body><main class=\"kmark-preview\">{fragment}</main></body></html>",
+        code_css = include_str!("../../../src/features/code/code.css"),
     )
 }
 
@@ -304,6 +304,7 @@ async fn hydrate_preview(
             .decorations(false)
             .resizable(false)
             .visible(false)
+            .focused(false)
             .initialization_script(&script)
             .build()
         {
@@ -459,3 +460,18 @@ fn preview_job_not_found() -> ApplicationError {
 const PREVIEW_CSS: &str = r#"
 :root{font-family:"Segoe UI",sans-serif;color:#202124;background:#fff}*{box-sizing:border-box}body{margin:0;background:#fff;color:#202124}.kmark-preview{max-width:920px;margin:0 auto;padding:36px 44px;line-height:1.65;overflow-wrap:anywhere}.kmark-preview h1,.kmark-preview h2,.kmark-preview h3{line-height:1.3;color:#202124}.kmark-preview img{max-width:100%;height:auto}.kmark-preview pre{padding:14px;overflow:auto;background:#f4f5f6;border:1px solid #d9dcdf}.kmark-preview code{font-family:Consolas,monospace}.kmark-preview table{width:100%;border-collapse:collapse}.kmark-preview th,.kmark-preview td{padding:7px 9px;border:1px solid #c9cdd1}.kmark-preview blockquote{margin-left:0;padding-left:16px;border-left:3px solid #b8bec5;color:#555}@media(prefers-color-scheme:dark){:root,body,.kmark-preview,.kmark-preview h1,.kmark-preview h2,.kmark-preview h3{color:#e7e8ea;background:#1b1c1e}.kmark-preview pre{background:#25272a;border-color:#464a50}.kmark-preview th,.kmark-preview td{border-color:#4b5057}.kmark-preview blockquote{color:#bdc1c6}}
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::preview_document;
+
+    #[test]
+    fn capture_html_contains_code_styles_without_a_runtime() {
+        let fragment = r#"<pre><code><span class="kmark-code-keyword">let</span></code></pre>"#;
+        let document = preview_document(fragment);
+        assert!(document.contains(fragment));
+        assert!(document.contains(".kmark-code-keyword"));
+        assert!(!document.contains("<script"));
+        assert!(!document.contains("<link"));
+    }
+}

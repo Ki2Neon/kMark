@@ -37,6 +37,7 @@
   {"id": "format.page", "label": "用紙設定", "labelEn": "Page setup", "labelZh": "页面设置", "labelKo": "용지 설정", "group": "format", "scope": "editor", "defaults": ["F2 P"]},
   {"id": "format.styles", "label": "スタイル", "labelEn": "Styles", "labelZh": "样式", "labelKo": "스타일", "group": "format", "scope": "editor", "defaults": []},
   {"id": "format.migrate", "label": "文書の旧記法を変換", "labelEn": "Migrate legacy syntax", "labelZh": "转换文档中的旧语法", "labelKo": "문서의 이전 문법 변환", "group": "format", "scope": "editor", "defaults": []},
+  {"id": "format.migrateItalic", "label": "旧斜体記法を変換", "labelEn": "Convert legacy italics", "labelZh": "转换旧版斜体语法", "labelKo": "이전 기울임꼴 문법 변환", "group": "format", "scope": "editor", "defaults": []},
   {"id": "kmark.insert", "label": "設定を挿入", "labelEn": "Insert directive", "labelZh": "插入设置", "labelKo": "설정 삽입", "group": "kmark", "scope": "editor", "defaults": ["Mod+Shift+/"]},
   {"id": "kmark.open", "label": "範囲の開始を挿入", "labelEn": "Insert scope start", "labelZh": "插入范围起始标记", "labelKo": "범위 시작 표시 삽입", "group": "kmark", "scope": "editor", "defaults": ["Mod+Shift+["]},
   {"id": "kmark.close", "label": "範囲の終了を挿入", "labelEn": "Insert scope end", "labelZh": "插入范围结束标记", "labelKo": "범위 종료 표시 삽입", "group": "kmark", "scope": "editor", "defaults": ["Mod+Shift+]"]},

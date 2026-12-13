@@ -2,19 +2,26 @@
 
 [日本語](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-**Convierte tus notas de Markdown en un documento con tablas, diagramas y páginas numeradas.**
+## Escribe lo que quieres decir. La página, justo al lado.
 
-En kMark puedes escribir y ver al lado cómo quedará la página impresa. La barra de herramientas escribe `**negrita**` directamente en el archivo `.md` y guarda los colores y la configuración del papel en comentarios de kMark. Así puedes ajustar valores o comparar versiones.
+**Escribe en Markdown. Imprime con una presentación impecable.**
 
 [Probar en el navegador](https://ki2neon.github.io/kMark/) · [Descargar la aplicación](https://github.com/Ki2Neon/kMark/releases) · [Ayuda en inglés](https://ki2neon.github.io/kMark/help.html?lang=en)
 
 ![Fuente y vista previa de una guía costera con horario, diagrama de flujo y lista de tareas](docs/screenshots/editor.png)
 
-[Primer documento](#primer-documento) · [Texto y párrafos](#texto-y-párrafos) · [Tablas y diagramas](#tablas-y-diagramas) · [3D e impresión](#3d-e-impresión) · [Atajos y ayuda](#atajos-y-ayuda) · [Archivos en el escritorio](#archivos-en-el-escritorio)
+**Un capítulo empieza con `#`.** Marca títulos y tablas en Markdown y mira cómo va tomando forma la página. Es la idea de WYSIWYM (What You See Is What You Mean).
+
+**Hasta los márgenes caben en tu archivo `.md`.** kMark guarda los colores y la configuración de página en comentarios HTML como `<!-- kmark … -->`. Acompañan al texto y son invisibles al imprimir.
+
+**Todo sin conexión.** Con archivos y recursos locales, la aplicación de escritorio te lleva del borrador a la vista previa y a la impresión. Combina fotos, vídeos, diagramas y modelos 3D que puedes girar en un mismo documento.
+
+[Primer documento](#primer-documento) · [Texto y párrafos](#texto-y-párrafos) · [Resaltado de código](#resaltado-de-código) · [Tablas y diagramas](#tablas-y-diagramas) · [3D e impresión](#3d-e-impresión) · [Atajos y ayuda](#atajos-y-ayuda) · [Archivos en el escritorio](#archivos-en-el-escritorio)
 
 ## Primer documento
 
-- **[Descargar la aplicación](https://github.com/Ki2Neon/kMark/releases)** Windows x64 (`.exe` o `.msi`, requiere WebView2), macOS (`.dmg` para Apple Silicon o Intel) y Linux x64 (`.AppImage`, `.deb` o `.rpm`). Usa la aplicación de escritorio para las rutas relativas a archivos locales y la integración con REST o MCP.
+- **[Descargar la aplicación](https://github.com/Ki2Neon/kMark/releases)** Windows x64 (`.exe` o `.msi`, requiere WebView2), macOS (`.dmg` para Apple Silicon o Intel) y Linux x64 (`.deb` o `.rpm`). Usa la aplicación de escritorio para las rutas relativas a archivos locales y la integración con REST o MCP.
+  - Windows x64 — Si no tienes WebView2 o no lo sabes, elige `with-webview2`. Si ya lo tienes, elige `no-webview2`, que pesa menos. Ambos se instalan sin conexión.
 - **[Probar en el navegador](https://ki2neon.github.io/kMark/)** No requiere instalación. Si el navegador no puede sobrescribir el original, descarga una copia al guardar.
 
 Esta guía describe el código actual. Las versiones publicadas pueden tener menos funciones. Las capturas muestran la interfaz en japonés. En la barra lateral, abre **Language** (言語) y elige inglés, japonés, chino simplificado o coreano.
@@ -42,7 +49,32 @@ Busca con `Ctrl+F` y reemplaza con `Ctrl+Shift+F`. El enlace `[Ir a revisión](#
 | **Dar formato a la selección** | **Editar el código** |
 | --- | --- |
 | ![Paleta de color de texto abierta con una frase seleccionada](docs/screenshots/toolbar.png) | ![Opciones de autocompletado para el grosor de letra](docs/screenshots/completion.png) |
-| Aplica `**negrita**`, `*cursiva*` o `~~tachado~~` a la selección o a la siguiente entrada. Al borrar el formato directo, se quitan estas marcas y los estilos en línea de kMark y se recupera el estilo heredado. Deshazlo con `Ctrl+Z`. | `font(size:14pt)` equivale a `font_size:14pt`. Haz clic dentro de un valor para ver las alternativas y pulsa `Tab` para confirmar. |
+| Aplica `**negrita**`, `*cursiva*`, `_subrayado_` o `~~tachado~~` a la selección o a la siguiente entrada. Borrar el formato directo recupera el estilo heredado. Deshazlo con `Ctrl+Z`. | `font(size:14pt)` equivale a `font_size:14pt`. Haz clic dentro de un valor para ver las alternativas y pulsa `Tab` para confirmar. |
+
+**Subraya con `Ctrl+U`.** De forma predeterminada, `_texto_` subraya y `__texto__` aplica negrita. Para una parte de la palabra, escribe `pre<u>visualizar</u>`. Para recuperar la cursiva de Markdown estándar, desactiva **Use underscores for underline** en **Markdown syntax**.
+
+Si en un documento antiguo usabas `_texto_` para la cursiva, **More → Convert legacy italics** cambia esa sintaxis a `*texto*` en todo el documento.
+
+## Resaltado de código
+
+![Código TypeScript resaltado y una muestra junto a un valor de color de kMark](docs/screenshots/code.png)
+
+La primera línea indica el lenguaje, aquí `typescript`. Usa `Ctrl+Space` para ver sugerencias de lenguaje o código y `Tab` para aceptarlas. En kMark, los colores distinguen claves, valores y niveles de paréntesis. Junto a cada color aparece una muestra.
+
+````markdown
+<!-- kmark font(size:13pt weight:bold) color:#117464 -->
+TypeScript
+
+```typescript
+function total(prices: number[]): number {
+  return prices.reduce((sum, price) => sum + price, 0)
+}
+
+console.log(total([450, 1200, 800])) // 2450
+```
+````
+
+El resaltado se conserva en el editor, la vista previa, la impresión y el HTML portátil. En **Code blocks** de la barra lateral puedes ajustar las ayudas de escritura e importar sin conexión un archivo `.tmLanguage.json` autónomo.
 
 ## Tablas y diagramas
 
@@ -110,3 +142,9 @@ Las guías detalladas están en japonés. La ayuda de la aplicación también es
 [Guía de uso](docs/usage.md) · [Manual](Manual/kmark-user-manual.md) · [Parámetros](Manual/kmark-parameter-reference.md) · [Migración](Manual/kmark-parameter-reference.md#旧記法からの移行)
 
 [API externa y MCP](docs/external-api-mcp.md) · [Desarrollo](docs/development.md) · [Pruebas](docs/testing.md) · [Licencia MIT](LICENSE) · [Avisos de terceros](THIRD-PARTY-NOTICES.md)
+
+## Aún queda camino.
+
+Desarrollo kMark por mi cuenta. Sigo aprendiendo y seguro que encontrarás algún detalle extraño.
+
+Quiero crear la mejor herramienta posible para escribir. Por eso seguiré corrigiendo errores y mejorándola, paso a paso.

@@ -76,6 +76,7 @@ pub static COMMANDS: &[CommandSpec] = &[
     command("format.page", "用紙設定", "Page setup", "页面设置", "용지 설정", "editor", &["F2 P"]),
     command("format.styles", "スタイル", "Styles", "样式", "스타일", "editor", &[]),
     command("format.migrate", "文書の旧記法を変換", "Migrate legacy syntax", "转换文档中的旧语法", "문서의 이전 문법 변환", "editor", &[]),
+    command("format.migrateItalic", "旧斜体記法を変換", "Convert legacy italics", "转换旧版斜体语法", "이전 기울임꼴 문법 변환", "editor", &[]),
     command("kmark.insert", "設定を挿入", "Insert directive", "插入设置", "설정 삽입", "editor", &["Mod+Shift+/"]),
     command("kmark.open", "範囲の開始を挿入", "Insert scope start", "插入范围起始标记", "범위 시작 표시 삽입", "editor", &["Mod+Shift+["]),
     command("kmark.close", "範囲の終了を挿入", "Insert scope end", "插入范围结束标记", "범위 종료 표시 삽입", "editor", &["Mod+Shift+]"]),

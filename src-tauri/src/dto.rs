@@ -34,6 +34,9 @@ mod tests {
         .expect("legacy editor preferences should deserialize");
 
         assert!(payload.line_wrapping_enabled);
+        assert!(payload.underscore_underline);
+        assert!(!payload.double_underscore_underline);
+        assert_eq!(payload.edit_font_id, "Iosevka Term");
         assert_eq!(payload.startup_document_mode, "untitled");
         assert!(payload.memo_directory.is_none());
         assert!(payload.shortcut_overrides.bindings.is_empty());

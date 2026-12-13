@@ -54,6 +54,8 @@ function App() {
     editFontId,
     editFontSizePx,
     lineWrappingEnabled,
+    underscoreUnderline,
+    doubleUnderscoreUnderline,
     memoSettings,
     multiCursorModifier,
     showLineNumbers,
@@ -67,6 +69,7 @@ function App() {
     onEditFontChange,
     onEditFontSizeChange,
     onLineWrappingEnabledChange,
+    onMarkdownSyntaxChange,
     onMultiCursorModifierChange,
     onShowLineNumbersChange,
     onStartupEditModeChange,
@@ -115,6 +118,8 @@ function App() {
         initialDocumentMode={detectInitialEditorDocumentMode()}
         initialExternalSessionId={detectInitialExternalSessionId()}
         lineWrappingEnabled={lineWrappingEnabled}
+        underscoreUnderline={underscoreUnderline}
+        doubleUnderscoreUnderline={doubleUnderscoreUnderline}
         memoSettings={memoSettings}
         multiCursorModifier={multiCursorModifier}
         showLineNumbers={showLineNumbers}
@@ -126,6 +131,7 @@ function App() {
         onEditFontChange={onEditFontChange}
         onEditFontSizeChange={onEditFontSizeChange}
         onLineWrappingEnabledChange={onLineWrappingEnabledChange}
+        onMarkdownSyntaxChange={onMarkdownSyntaxChange}
         onMultiCursorModifierChange={onMultiCursorModifierChange}
         onPreviewUsesAppThemeColorsChange={onPreviewUsesAppThemeColorsChange}
         onShowLineNumbersChange={onShowLineNumbersChange}

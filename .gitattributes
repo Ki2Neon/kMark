@@ -1,1 +1,2 @@
 vendor/plantuml-stdlib/*.min.js -text
+public/licenses/plantuml-sources/*.puml.txt -text

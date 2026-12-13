@@ -4,6 +4,7 @@ import { type EditFontId, type MultiCursorModifier } from "../../domain/editorPr
 import { type AppThemeId } from "../../domain/theme";
 import { type EditorTransaction } from "../../application/editorSession/editorDocumentPort";
 import { type MarkdownEditorHandle } from "./DesktopMarkdownInput";
+import type { MarkdownSyntax } from "../../domain/markdownSyntax";
 
 const DesktopMarkdownInput = lazy(async () => {
   const module = await import("./DesktopMarkdownInput");
@@ -21,6 +22,7 @@ type MarkdownInputProps = {
   };
   readonly currentDocumentFilePath?: string | null;
   readonly editFontId: EditFontId;
+  readonly syntax?: MarkdownSyntax;
   readonly layoutMode: LayoutMode;
   readonly lineWrappingEnabled: boolean;
   readonly multiCursorModifier: MultiCursorModifier;
@@ -49,6 +51,7 @@ function MarkdownInputComponent({
   document,
   currentDocumentFilePath = null,
   editFontId,
+  syntax,
   layoutMode,
   lineWrappingEnabled,
   multiCursorModifier,
@@ -73,6 +76,7 @@ function MarkdownInputComponent({
             document={document}
             currentDocumentFilePath={currentDocumentFilePath}
             editFontId={editFontId}
+            syntax={syntax}
             lineWrappingEnabled={lineWrappingEnabled}
             multiCursorModifier={multiCursorModifier}
             showLineNumbers={showLineNumbers}

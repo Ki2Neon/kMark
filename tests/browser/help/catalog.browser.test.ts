@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { renderHelpContent } from "../../../src/adapters/browser/browserHelpContent";
+import { getCodePreferences, setCodePreferences } from "../../../src/features/code/preferences";
+import { importGrammar } from "../../../src/features/code/settings";
 import { exampleId, exampleText, HELP_TOPICS } from "../../../src/features/help/catalog";
 import { KMARK_PARAM_GROUPS, KMARK_PARAM_SPECS } from "../../../src/features/kmark-completion/schema/kmarkParamSpecs";
 import { childTopics, topicFor } from "../../../src/ui/screens/helpNavigation";
@@ -85,6 +87,37 @@ test("every example ID resolves to its original source and demonstrations can be
   for (const id of ["start", "start:01", "start:0:1", "start:-1", "start:99999", "unknown:0"]) {
     expect(exampleText(id)).toBeUndefined();
   }
+});
+
+test("code demonstrations show the built-in syntax and switch from plain text after grammar import", async () => {
+  const template = document.createElement("template");
+  template.innerHTML = await renderHelpContent(exampleText("writing.code:0")!);
+  expect(template.content.querySelector(".kmark-code-keyword")?.textContent).toBe("function");
+
+  const previous = getCodePreferences();
+  const grammar = new File([exampleText("writing.code.languages:0")!], "demo.tmLanguage.json");
+  const code = exampleText("writing.code.languages:1")!;
+  try {
+    setCodePreferences({ ...previous, grammars: [] });
+    template.innerHTML = await renderHelpContent(code);
+    expect(template.content.querySelector("pre > code")?.textContent).toBe("READY\nWAIT\n");
+    expect(template.content.querySelector("pre > code span")).toBeNull();
+    await importGrammar(grammar);
+    template.innerHTML = await renderHelpContent(code);
+    expect(Array.from(template.content.querySelectorAll(".kmark-code-keyword"), el => el.textContent)).toEqual(["READY", "WAIT"]);
+  } finally {
+    setCodePreferences(previous);
+  }
+});
+
+test("the underline example demonstrates the default syntax and plain tags in the offline viewer", async () => {
+  const template = document.createElement("template");
+  template.innerHTML = await renderHelpContent(exampleText("formatting.underline:0")!);
+  const example = template.content;
+  expect(Array.from(example.querySelectorAll("u"), node => node.textContent)).toEqual(["A", "C"]);
+  expect(example.querySelector("strong")?.textContent).toBe("B");
+  expect(example.querySelector("em")?.textContent).toBe("D");
+  expect(example.textContent).toContain("snake_case_word");
 });
 
 test("ratio examples keep column widths and both grid directions in the offline viewer", async () => {

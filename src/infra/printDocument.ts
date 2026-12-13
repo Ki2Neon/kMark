@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import codeStyles from "../features/code/code.css?inline";
 import { fitPreviewTables } from "../adapters/browser/browserTableLayout";
 import { syncA4PageLayout } from "../adapters/browser/browserPageLayout";
 import {
@@ -912,6 +913,8 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
   .markdown-body table[style*="background:"] :is(th, tr) {
     background: transparent;
   }
+
+  ${codeStyles}
 `;
 
 const PRINT_DOCUMENT_PREVIEW_DERIVED_OVERRIDE_STYLE = `

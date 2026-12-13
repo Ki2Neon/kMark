@@ -6,7 +6,7 @@ use super::{
     trim_kmark_quotes,
 };
 use crate::kmark_param_schema::{canonical_name, canonical_value, param_spec, KMARK_PARAM_SPECS};
-use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
@@ -49,6 +49,7 @@ pub enum FormatAction {
     Wrap,
     Insert(String),
     Migrate,
+    MigrateItalic,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -173,10 +174,20 @@ fn scan_tokens(body: &str, offset: usize, inline: bool) -> Vec<Token> {
         .collect()
 }
 
-/// One snapshot per editor document revision. Reusing this value on selection changes
+/// Keep the parsed delimiter as well as its effective style. In ___word___
+/// both nested spans may be underlined but their delimiters differ in size.
+struct MarkdownSpan {
+    range: Range<usize>,
+    token: &'static str,
+    key: &'static str,
+    value: &'static str,
+}
+
+/// One snapshot per editor document revision and syntax. Reusing this value on selection changes
 /// avoids running the Markdown parser and scanning code fences on every cursor move.
 pub struct FormatDocument {
     text: String,
+    syntax: crate::MarkdownSyntax,
     table_columns: BTreeMap<usize, usize>,
     image_counts: BTreeMap<usize, usize>,
     block_wrappers: BTreeSet<usize>,
@@ -186,7 +197,7 @@ pub struct FormatDocument {
     protected: Vec<Range<usize>>,
     runs: Vec<Range<usize>>,
     non_text: Vec<Range<usize>>,
-    markdown: Vec<(Range<usize>, &'static str, &'static str)>,
+    markdown: Vec<MarkdownSpan>,
     markdown_ends: Vec<usize>,
     non_ascii: Vec<(usize, usize)>,
     layers: Vec<Layer>,
@@ -197,6 +208,10 @@ pub struct FormatDocument {
 
 impl FormatDocument {
     pub fn new(text: String) -> Self {
+        Self::new_with_syntax(text, crate::MarkdownSyntax::default())
+    }
+
+    pub fn new_with_syntax(text: String, syntax: crate::MarkdownSyntax) -> Self {
         let mut lines: Vec<_> = collect_markdown_line_spans(&text)
             .iter()
             .enumerate()
@@ -238,6 +253,7 @@ impl FormatDocument {
         let comments = markdown_comment_index(&text);
         let mut doc = Self {
             text,
+            syntax,
             table_columns: BTreeMap::new(),
             image_counts: BTreeMap::new(),
             block_wrappers: BTreeSet::new(),
@@ -260,6 +276,84 @@ impl FormatDocument {
         doc.index_layers();
         doc.index_layout_counts();
         doc
+    }
+
+    /// Highlight the parsed source, including delimiters, in UTF-16 coordinates.
+    /// Passing the resolved mark keeps nested emphasis independent of spelling.
+    pub fn emphasis_spans(&self) -> Vec<(usize, usize, &'static str)> {
+        self.markdown
+            .iter()
+            .filter_map(|span| {
+                let mark = match span.key {
+                    "font_style" => "italic",
+                    "font_weight" => "bold",
+                    "underline" => "underline",
+                    _ => return None,
+                };
+                Some((
+                    self.utf16(span.range.start),
+                    self.utf16(span.range.end),
+                    mark,
+                ))
+            })
+            .collect()
+    }
+
+    /// Number of safe, paired replacements for the explicit migration command.
+    /// Reading or opening a document never rewrites the source.
+    pub fn legacy_italic_count(&self) -> usize {
+        self.legacy_italic_ranges().len()
+    }
+
+    fn legacy_italic_ranges(&self) -> BTreeSet<(usize, usize)> {
+        // The Markdown parser always emits standard emphasis events. Syntax
+        // preferences change their displayed style, never their source token.
+        let mut candidates: BTreeSet<_> = self
+            .markdown
+            .iter()
+            .filter(|span| span.token == "_")
+            .map(|span| (span.range.start, span.range.end))
+            .collect();
+        // Asterisks can combine with adjacent delimiters, e.g. *_word_*
+        // would become strong. Drop ambiguous pairs and validate the reduced
+        // set once more. The replacement preserves byte and UTF-16 offsets.
+        for _ in 0..2 {
+            if candidates.is_empty() {
+                break;
+            }
+            let mut text = self.text.clone();
+            for &(start, end) in &candidates {
+                text.replace_range(start..start + 1, "*");
+                text.replace_range(end - 1..end, "*");
+            }
+            let next = Self::new_with_syntax(text, self.syntax);
+            if self.runs == next.runs
+                && self.non_text == next.non_text
+                && self.markdown.len() == next.markdown.len()
+                && self.markdown.iter().zip(&next.markdown).all(|(old, new)| {
+                    let token = if candidates.contains(&(old.range.start, old.range.end)) {
+                        "*"
+                    } else {
+                        old.token
+                    };
+                    old.range == new.range && new.token == token
+                })
+            {
+                return candidates;
+            }
+            let count = candidates.len();
+            candidates.retain(|&(start, end)| {
+                next.markdown
+                    .binary_search_by_key(&start, |span| span.range.start)
+                    .is_ok_and(|i| {
+                        next.markdown[i].range.end == end && next.markdown[i].token == "*"
+                    })
+            });
+            if candidates.len() == count {
+                break;
+            }
+        }
+        BTreeSet::new()
     }
 
     fn byte(&self, offset: usize) -> Result<usize, &'static str> {
@@ -403,9 +497,17 @@ impl FormatDocument {
             let i = gaps.partition_point(|&(at, _)| at < offset || (at == offset && after));
             offset + if i == 0 { 0 } else { gaps[i - 1].1 }
         };
-        let mut image = false;
         let mut bound = None;
+        let mut underlines = super::UnderlinePairs::default();
         for (event, range) in Parser::new_ext(&plain, markdown_options()).into_offset_iter() {
+            if let Some([open, close]) = underlines.observe(&event, &range) {
+                self.markdown.push(MarkdownSpan {
+                    range: original(open.start, true)..original(close.end, false),
+                    token: "<u>",
+                    key: "underline",
+                    value: "true",
+                });
+            }
             let start = original(range.start, true);
             let end = original(range.end, false);
             if end <= start {
@@ -429,16 +531,39 @@ impl FormatDocument {
                     }
                 }
             }
-            let style = match &event {
-                Event::Start(Tag::Strong) => Some(("font_weight", "bold")),
-                Event::Start(Tag::Emphasis) => Some(("font_style", "italic")),
-                Event::Start(Tag::Strikethrough) => Some(("strike", "true")),
-                _ => None,
-            };
-            if let Some((key, value)) = style {
-                self.markdown.push((start..end, key, value));
-                self.markdown_ends
-                    .push(end.max(self.markdown_ends.last().copied().unwrap_or(0)));
+            if !underlines.text_suppressed() {
+                let raw = &plain[range.clone()];
+                let style = match &event {
+                    Event::Start(Tag::Strong) => Some((
+                        if raw.starts_with('_') { "__" } else { "**" },
+                        "font_weight",
+                        "bold",
+                    )),
+                    Event::Start(Tag::Emphasis) => Some((
+                        if raw.starts_with('_') { "_" } else { "*" },
+                        "font_style",
+                        "italic",
+                    )),
+                    Event::Start(Tag::Strikethrough) => Some((
+                        if raw.starts_with("~~") { "~~" } else { "~" },
+                        "strike",
+                        "true",
+                    )),
+                    _ => None,
+                };
+                if let Some((token, key, value)) = style {
+                    let (key, value) = if self.syntax.underline_delimiter(token) {
+                        ("underline", "true")
+                    } else {
+                        (key, value)
+                    };
+                    self.markdown.push(MarkdownSpan {
+                        range: start..end,
+                        token,
+                        key,
+                        value,
+                    });
+                }
             }
             let target = match &event {
                 Event::Start(Tag::Heading { .. }) => Some("heading"),
@@ -456,7 +581,6 @@ impl FormatDocument {
                 Event::Start(Tag::CodeBlock(_)) => Some("code"),
                 Event::Start(Tag::Paragraph | Tag::List(_) | Tag::BlockQuote(_)) => Some("text"),
                 Event::Start(Tag::Image { dest_url, .. }) => {
-                    image = true;
                     self.non_text.push(start..end);
                     // An inline illustration in a cell must not turn the row into an image block.
                     if self.lines[first].target == "table" {
@@ -476,15 +600,15 @@ impl FormatDocument {
                     l.last = last;
                     None
                 }
-                Event::End(TagEnd::Image) => {
-                    image = false;
-                    None
-                }
                 Event::Start(Tag::Link { .. }) | Event::InlineHtml(_) | Event::Html(_) => {
                     self.non_text.push(start..end);
                     None
                 }
-                Event::Text(_) if !image && !self.is_protected(start) => {
+                Event::Text(_) if underlines.text_suppressed() => {
+                    self.non_text.push(start..end);
+                    None
+                }
+                Event::Text(_) if !self.is_protected(start) => {
                     let mut from = start;
                     for m in &self.markers[self.markers.partition_point(|m| m.span.end <= start)..]
                     {
@@ -515,6 +639,14 @@ impl FormatDocument {
                     line.target = kind;
                 }
             }
+        }
+        // An HTML pair becomes known only at its closing tag. Restore the
+        // source order expected by styles_at and its prefix maximum index.
+        self.markdown.sort_unstable_by_key(|span| span.range.start);
+        let mut end = 0;
+        for span in &self.markdown {
+            end = end.max(span.range.end);
+            self.markdown_ends.push(end);
         }
         let mut chain_start = 0;
         for (i, m) in self.markers.iter().enumerate() {
@@ -792,12 +924,12 @@ impl FormatDocument {
     fn styles_at(&self, pos: usize) -> Styles {
         let mut result = Styles::new();
         let first = self.markdown_ends.partition_point(|end| *end <= pos);
-        for (range, key, value) in &self.markdown[first..] {
-            if range.start > pos {
+        for span in &self.markdown[first..] {
+            if span.range.start > pos {
                 break;
             }
-            if range.contains(&pos) {
-                result.insert(key.to_string(), (value.to_string(), "markdown"));
+            if span.range.contains(&pos) {
+                result.insert(span.key.to_string(), (span.value.to_string(), "markdown"));
             }
         }
         for l in self.layers_at(pos) {

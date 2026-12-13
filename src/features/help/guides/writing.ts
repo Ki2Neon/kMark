@@ -8,34 +8,34 @@ export const writingTopics: readonly HelpTopic[] = [
       ja: `## 見出しと段落
 行頭に \`# \` を置くと章、\`## \` で節になる。見出しの前後に空行を入れ、本文の段落も空行で分ける。見出しを順番に使うと [目次](#paper.toc) が作りやすい。
 
-文中では \`**太字**\`、\`*斜体*\`、\`~~取り消し線~~\` が使える。色や大きさは [書式設定](#formatting) で加える。入力中に \`Ctrl+Space\` で見出し、リスト、コード、リンク、表、改ページなどのひな形を探せる。
+文中では \`**太字**\`、\`*斜体*\`、\`_下線_\`（初期設定）、\`~~取り消し線~~\` が使える。色や大きさは [書式設定](#formatting) で加える。入力中に \`Ctrl+Space\` で見出し、リスト、コード、リンク、表、改ページなどのひな形を探せる。
 
 ## リストを続ける
 行頭の \`- \` は箇条書き、\`1. \` は番号付きリスト。\`- [ ] \` は未完了、\`- [x] \` は完了を表す。項目の末尾で \`Enter\` を押して続け、空の項目でもう一度押すと抜けられる。\`Tab\` と \`Shift+Tab\` で字下げを変える。`,
       en: `## Headings and paragraphs
 Start a line with \`# \` for a chapter or \`## \` for a section. Leave a blank line around headings and between paragraphs. Consistent heading levels make it easy to [build a contents list](#paper.toc).
 
-Use \`**bold**\`, \`*italic*\` and \`~~strikethrough~~\` within text. Add size or color through [Formatting](#formatting). Press \`Ctrl+Space\` in ordinary text for snippets such as headings, lists, code fences, links, tables and page breaks.
+Use \`**bold**\`, \`*italic*\`, \`_underline_\` (default) and \`~~strikethrough~~\` within text. Add size or color through [Formatting](#formatting). Press \`Ctrl+Space\` in ordinary text for snippets such as headings, lists, code fences, links, tables and page breaks.
 
 ## Continue a list
 Begin with \`- \` for a bullet or \`1. \` for a numbered list. Mark a task with \`- [ ] \` and change it to \`- [x] \` when complete. Press \`Enter\` at the end of an item to continue. Press it again on an empty item to leave the list. Use \`Tab\` and \`Shift+Tab\` to indent and outdent.`,
       zh: `## 标题和段落
 在行首输入 \`# \` 创建章标题，输入 \`## \` 创建节标题。标题前后和段落之间各留一空行。按层级使用标题，便于 [生成目录](#paper.toc)。
 
-在正文中使用 \`**粗体**\`、\`*斜体*\` 和 \`~~删除线~~\`。通过 [格式设置](#formatting) 调整字号或颜色。编辑普通文本时按 \`Ctrl+Space\`，可以查找标题、列表、代码块、链接、表格、分页符等模板。
+在正文中使用 \`**粗体**\`、\`*斜体*\`、\`_下划线_\`（默认设置）和 \`~~删除线~~\`。通过 [格式设置](#formatting) 调整字号或颜色。编辑普通文本时按 \`Ctrl+Space\`，可以查找标题、列表、代码块、链接、表格、分页符等模板。
 
 ## 继续输入列表
 行首用 \`- \` 创建无序列表，用 \`1. \` 创建有序列表。\`- [ ] \` 表示未完成的任务，\`- [x] \` 表示已完成。在项目末尾按 \`Enter\` 添加下一项，在空白项目中再按一次即可退出列表。用 \`Tab\` 和 \`Shift+Tab\` 增加或减少缩进。`,
       ko: `## 제목과 문단
 줄 맨 앞에 \`# \`를 입력하면 장 제목, \`## \`를 입력하면 절 제목이 된다. 제목 앞뒤와 문단 사이에는 한 줄을 비운다. 제목 단계를 순서대로 사용하면 [목차를 만들기](#paper.toc) 쉽다.
 
-본문에서 \`**굵게**\`, \`*기울임꼴*\`, \`~~취소선~~\`을 사용할 수 있다. 크기나 색상은 [서식 설정](#formatting)에서 바꾼다. 일반 텍스트를 입력하다가 \`Ctrl+Space\`를 누르면 제목, 목록, 코드 블록, 링크, 표, 페이지 나누기 등의 예시를 찾을 수 있다.
+본문에서 \`**굵게**\`, \`*기울임꼴*\`, \`_밑줄_\`(기본 설정), \`~~취소선~~\`을 사용할 수 있다. 크기나 색상은 [서식 설정](#formatting)에서 바꾼다. 일반 텍스트를 입력하다가 \`Ctrl+Space\`를 누르면 제목, 목록, 코드 블록, 링크, 표, 페이지 나누기 등의 예시를 찾을 수 있다.
 
 ## 목록 이어 쓰기
 줄 앞에 \`- \`를 쓰면 글머리 기호 목록, \`1. \`을 쓰면 번호 매기기 목록이 된다. 할 일은 \`- [ ] \`로 표시하고 완료하면 \`- [x] \`로 바꾼다. 항목 끝에서 \`Enter\`를 누르면 다음 항목이 생긴다. 빈 항목에서 한 번 더 누르면 목록을 끝낸다. \`Tab\`과 \`Shift+Tab\`으로 들여쓰기를 조절한다.`,
     },
     keywords: ["Markdown", "見出し", "リスト", "task", "checklist", "snippet", "箇条書き", "チェックボックス"],
-    related: ["writing.links", "writing.math", "writing.tables", "paper.toc"],
+    related: ["writing.links", "writing.math", "writing.tables", "writing.code", "formatting.underline", "paper.toc"],
     examples: [
       {
         code: `# Open studio

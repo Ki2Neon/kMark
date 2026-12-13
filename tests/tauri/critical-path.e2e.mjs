@@ -14,6 +14,43 @@ async function diagnostic() {
   });
 }
 
+async function verifyWebviewMenuPolicy() {
+  if (process.platform === 'win32') {
+    const enabled = await browser.executeAsync((done) => {
+      window.__TAURI__.core.invoke('get_e2e_default_context_menus_enabled')
+        .then(done, (reason) => done({ diagnosticError: String(reason) }));
+    });
+    assert.equal(enabled, false, 'WebView2 still permits its default context menu');
+  }
+  const canceled = await browser.execute(() => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  assert.equal(canceled, true, 'A right-click outside custom menus was not canceled');
+}
+
+async function verifyMarkdownSyntax() {
+  const runs = await browser.executeAsync((done) => {
+    const content = '_one_ __two__ <u>three</u>';
+    const modes = [
+      undefined,
+      { underscoreUnderline: true, doubleUnderscoreUnderline: true },
+      { underscoreUnderline: false, doubleUnderscoreUnderline: true },
+    ];
+    const render = async (command, syntax) => {
+      const { html } = await window.__TAURI__.core.invoke(command, { content, syntax, displayMode: 'standard' });
+      const document = new DOMParser().parseFromString(html, 'text/html');
+      return [...document.querySelectorAll('u, em, strong')].map(mark => mark.localName);
+    };
+    Promise.all(['render_markdown_preview', 'render_portable_markdown'].flatMap(command =>
+      modes.map(syntax => render(command, syntax))))
+      .then(done, error => done({ diagnosticError: String(error) }));
+  });
+  const expected = [['u', 'strong', 'u'], ['u', 'u', 'u'], ['em', 'strong', 'u']];
+  assert.deepEqual(runs, [...expected, ...expected], 'Preview and portable export must share underscore settings');
+}
+
 async function editorDraft() {
   return browser.executeAsync((done) => {
     window.__TAURI__.core.invoke('get_editor_draft').then(done, (reason) => done({ diagnosticError: String(reason) }));
@@ -170,6 +207,26 @@ async function replaceParagraph(paragraph, block) {
   assert.equal(inserted, true);
 }
 
+async function verifyCodeHighlighting(before) {
+  const body = 'const total = 42; // literal \\n';
+  const block = ['<!-- kmark color:#1769aa -->', 'Example', '', '```ts', body, '```'].join('\n');
+  await replaceParagraph('Ordinary paragraph between the diagrams.', block);
+  const highlighted = await afterEdit('Code block did not reach Rust', before, true);
+  await waitForDom('Offline code colors missing in WebView2 source or paper preview', () => {
+    const edit = [...document.querySelectorAll('.cm-content .kmark-code-keyword')].find(node => node.textContent === 'const');
+    const code = document.querySelector('.section--preview code.language-ts');
+    const keyword = code?.querySelector('.kmark-code-keyword');
+    const number = code?.querySelector('.kmark-code-number');
+    return edit?.textContent === 'const' && keyword?.textContent === 'const'
+      && number?.textContent === '42' && !!document.querySelector('.cm-kmark-swatch')
+      && getComputedStyle(number).color !== getComputedStyle(keyword).color;
+  });
+  const literal = await browser.execute(() => document.querySelector('.section--preview code.language-ts')?.textContent);
+  assert.equal(literal, body + '\n');
+  await browser.keys([Key.Ctrl, 'z']);
+  return afterEdit('Undo left highlighted code in the document', highlighted, false);
+}
+
 async function verifyPaperRatio(before) {
   const paragraph = 'Ordinary paragraph between the diagrams.';
   const block = [
@@ -303,6 +360,24 @@ async function verifyHandbook(before) {
   const main = await browser.getWindowHandle();
   await $('.kmark-tools button:first-child.kmark-tools__menu').click({ button: 0 });
   await $('.menu-language select').waitForDisplayed();
+  await $('.menu-licenses').click({ button: 0 });
+  await waitForDom('License text missing in the packaged WebView', () =>
+    document.querySelector('dialog.license-dialog[open] pre')?.textContent?.includes('MIT License'));
+  const noticeIndex = JSON.parse(readFileSync(new URL('../../public/licenses/index.json', import.meta.url), 'utf8'));
+  const names = await browser.execute(() => [...document.querySelectorAll('.license-dialog option')].map(opt => opt.value));
+  assert.deepEqual(names, noticeIndex.files.map(item => item.file));
+  for (const file of names) {
+    const expected = readFileSync(new URL('../../public/licenses/' + file, import.meta.url), 'utf8').trim().replaceAll('\r\n', '\n').length;
+    await browser.execute(name => {
+      const select = document.querySelector('.license-dialog select');
+      select.value = name;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, file);
+    await browser.waitUntil(async () => (await browser.execute(() =>
+      document.querySelector('.license-dialog pre')?.textContent?.trim().replaceAll('\r\n', '\n').length)) === expected,
+    { timeout: 5000, timeoutMsg: 'Missing offline notice ' + file });
+  }
+  await $('.license-dialog header button').click({ button: 0 });
   for (const [value, lang] of [['en', 'en'], ['zh', 'zh-CN'], ['ko', 'ko'], ['ja', 'ja']]) {
     await browser.execute((language) => {
       const select = document.querySelector('.menu-language select');
@@ -320,6 +395,7 @@ async function verifyHandbook(before) {
   }, { timeout: 15000, timeoutMsg: 'Tauri did not create a handbook window' });
   await browser.switchToWindow(help);
   await $('[data-help-topic="start"]').waitForDisplayed();
+  await verifyWebviewMenuPolicy();
   await $('[data-help-language="en"]').click({ button: 0 });
   await $('.help-screen[lang="en"]').waitForDisplayed();
   const insert = await $('[data-help-insert="start:0"]:enabled');
@@ -340,9 +416,11 @@ async function verifyHandbook(before) {
 
 describe('real Tauri critical path', () => {
   it('opens, edits, previews, saves, reloads and reports Rust errors through WebView2', async () => {
-    // Exercise the full toolbar, including the history group hidden on narrow screens.
+    // Use the wide layout for the full editor workflow.
     await browser.setWindowSize(1520, 900);
     await $(editorSelector).waitForDisplayed();
+    await verifyWebviewMenuPolicy();
+    await verifyMarkdownSyntax();
     await browser.execute((selector) => document.querySelector(selector)?.focus(), editorSelector);
     await browser.keys([Key.Ctrl, 'f']);
     await waitForDom('Ctrl+F did not open Edit search in WebView2', () => document.querySelector('.section--edit .cm-search input[name="search"]') !== null);
@@ -461,7 +539,8 @@ describe('real Tauri critical path', () => {
     }
 
     const restored = await verifyToolbarRoundTrip(fitted, savedContent);
-    const afterRatio = await verifyPaperRatio(restored);
+    const afterCode = await verifyCodeHighlighting(restored);
+    const afterRatio = await verifyPaperRatio(afterCode);
     await verifyHierarchicalCompletion(afterRatio, savedContent);
 
     const cleanExternalContent = `${savedContent}\nexternal-clean-marker\n`;

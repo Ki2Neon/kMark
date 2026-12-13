@@ -1,3 +1,5 @@
+mod code_blocks;
+mod code_preferences;
 mod help;
 mod kmark_format;
 mod kmark_syntax;
@@ -13,7 +15,7 @@ use kmark_contract::{
 use kmark_core::{
     create_localized_startup_editor_state, derive_editor_stats, ensure_markdown_file_name,
     finalize_generated_svg, format_markdown_tables, format_markdown_tables_in_line_ranges,
-    normalize_plantuml_https_hosts, reduce_editor_state, render_markdown_preview_with_file_path,
+    normalize_plantuml_https_hosts, reduce_editor_state, render_markdown_preview_with_syntax,
     resolve_app_font_family, resolve_document_file_stem, resolve_edit_font_family,
     DesktopLayoutPreferences, EditorDocument, EditorMutationImpact, EditorPreferences, EditorState,
     EditorStateAction, GeneratedSvgPresentation, PreviewDisplayMode, PreviewPreferences,
@@ -51,6 +53,8 @@ struct EditorPreferencesInput {
     edit_font_size_px: Option<u32>,
     multi_cursor_modifier: Option<String>,
     line_wrapping_enabled: Option<bool>,
+    underscore_underline: Option<bool>,
+    double_underscore_underline: Option<bool>,
     show_line_numbers: Option<bool>,
     startup_edit_mode: Option<String>,
     startup_document_mode: Option<String>,
@@ -115,6 +119,7 @@ struct WebSessionPreviewRequest {
     revision: u64,
     base_revision: Option<u64>,
     file_path: Option<String>,
+    syntax: Option<kmark_contract::MarkdownSyntaxPayload>,
 }
 
 #[wasm_bindgen]
@@ -164,6 +169,7 @@ impl WebEditorDocument {
         if self.document.revision() != request.revision {
             return Err(JsValue::from_str("preview_revision_gap"));
         }
+        let syntax = request.syntax.map(Into::into).unwrap_or_default();
         let impact = self
             .preview_impact
             .as_ref()
@@ -171,9 +177,12 @@ impl WebEditorDocument {
             .and_then(|(_, impact)| impact.as_ref());
         if let (Some(cache), Some(base_revision)) = (&mut self.preview_cache, request.base_revision)
         {
-            if let Some(patch) =
-                cache.patch_with_cached_assets(&self.document, impact, request.file_path.as_deref())
-            {
+            if let Some(patch) = cache.patch_with_cached_assets_and_syntax(
+                &self.document,
+                impact,
+                request.file_path.as_deref(),
+                syntax,
+            ) {
                 if patch.base_revision == base_revision {
                     return Ok(stringify(&SessionPreviewPayload::from(
                         PreviewRenderChange::Patch(patch),
@@ -181,10 +190,11 @@ impl WebEditorDocument {
                 }
             }
         }
-        let (cache, preview) = PreviewRenderCache::new(
+        let (cache, preview) = PreviewRenderCache::new_with_syntax(
             &self.document,
             request.file_path.as_deref(),
             &std::collections::HashMap::new(),
+            syntax,
         );
         self.preview_cache = Some(cache);
         Ok(stringify(&SessionPreviewPayload::from(
@@ -215,8 +225,13 @@ pub fn render_markdown_preview_json(
     content: String,
     file_path: Option<String>,
     display_mode: String,
+    underline: Option<bool>,
+    double: Option<bool>,
 ) -> String {
-    let rendered_preview = render_markdown_preview_with_file_path(&content, file_path.as_deref());
+    let syntax =
+        kmark_core::MarkdownSyntax::new(underline.unwrap_or(true), double.unwrap_or(false));
+    let rendered_preview =
+        render_markdown_preview_with_syntax(&content, file_path.as_deref(), syntax);
     let display_mode = PreviewDisplayMode::from_str(&display_mode).unwrap_or_default();
     stringify(&RenderedPreviewPayload::from_pages(
         display_mode,
@@ -309,6 +324,14 @@ pub fn normalize_editor_preferences_json(input: Option<String>, mac: Option<bool
         payload
             .as_ref()
             .and_then(|value| value.windows_startup_tray_resident_enabled),
+    )
+    .with_underscore_preferences(
+        payload
+            .as_ref()
+            .and_then(|value| value.underscore_underline),
+        payload
+            .as_ref()
+            .and_then(|value| value.double_underscore_underline),
     )
     .with_memo_preferences(
         payload
@@ -564,6 +587,30 @@ mod tests {
     };
 
     #[test]
+    fn editor_syntax_and_font_round_trip_with_old_preferences() {
+        let normalize = |source: &str| {
+            let json = super::normalize_editor_preferences_json(Some(source.to_owned()), None);
+            serde_json::from_str::<kmark_contract::EditorPreferencesPayload>(&json).unwrap()
+        };
+        let defaults = normalize("{}");
+        assert_eq!(defaults.edit_font_id, "monospace");
+        assert!(defaults.underscore_underline);
+        assert!(!defaults.double_underscore_underline);
+        let legacy = normalize(r#"{"editFontId":"Iosevka Term"}"#);
+        assert_eq!(legacy.edit_font_id, "Iosevka Term");
+        assert!(legacy.underscore_underline);
+        let stored = normalize(r#"{"underscoreUnderline":false,"doubleUnderscoreUnderline":true}"#);
+        assert!(!stored.underscore_underline);
+        assert!(stored.double_underscore_underline);
+        let state = kmark_core::EditorPreferences::from(stored.clone());
+        assert!(!state.markdown_syntax().double_underscore_underline);
+        assert_eq!(
+            kmark_contract::EditorPreferencesPayload::from(&state),
+            stored
+        );
+    }
+
+    #[test]
     fn shortcut_preferences_handle_legacy_memo_and_corrupt_bindings() {
         let normalize = |json: &str, mac| {
             let raw = super::normalize_editor_preferences_json(Some(json.to_owned()), Some(mac));
@@ -613,7 +660,13 @@ mod tests {
         let markdown = "| Left | Right |\n| :--- | ----: |\n| ~~a~~ | [x] |\n\n- [x] done\n\nNote[^alpha].\n\n[^alpha]: Footnote";
         let core_output = kmark_core::render_markdown_preview(markdown);
         let wasm_output = serde_json::from_str::<kmark_contract::RenderedPreviewPayload>(
-            &render_markdown_preview_json(markdown.to_owned(), None, "standard".to_owned()),
+            &render_markdown_preview_json(
+                markdown.to_owned(),
+                None,
+                "standard".to_owned(),
+                None,
+                None,
+            ),
         )
         .expect("wasm render payload parse failed");
 

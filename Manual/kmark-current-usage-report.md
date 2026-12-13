@@ -23,6 +23,9 @@
 | UI | preview描画 A4 pagination page番号 TOC page補完 table fit | `src/ui/components/MarkdownPreview.tsx` |
 | Editor Feature | kmark補完 validation | `src/features/kmark-completion/*` |
 | 書式ツールバー | 選択・操作・編集履歴を CodeMirror に接続 | `src/adapters/editor/codeMirrorKmarkFormatting.ts` |
+| コードブロック | Markdown 内のコード範囲とコメント記法・インデントの既定値 | `crates/kmark-core/src/code_blocks.rs` |
+| コード設定 | TextMate 文法の検証と端末別の設定 | `crates/kmark-web/src/code_preferences.rs`、`src/features/code/preferences.ts` |
+| 色分け | 言語識別子と別名の照合、コードと kMark 設定の色分け | `src/features/code/registry.ts`、`src/features/kmark-completion/core/kmarkHighlight.ts` |
 | 用紙内の縦分割 | 本文領域の残量を計測し、各枠の描画寸法を調整 | `src/adapters/browser/browserPageRatio.ts` |
 
 ## Tauri Adapter
@@ -52,6 +55,8 @@
 | table | enabled |
 | footnote | enabled |
 | strikethrough | enabled |
+| `_語_` と `__語__` | 初期設定は下線と太字。二重も下線に変更できる。標準Markdownモードは斜体と太字。`crates/kmark-core/src/markdown_syntax.rs` で解釈を共有 |
+| `<u>語</u>` | 属性なしで同じ段落・セル内に対があるとき下線を適用。下線ボタンは単語内や標準モードでこの記法を使う |
 | task list | enabled |
 | heading attributes | enabled |
 | inline unsafe HTML | suppressed |
@@ -137,7 +142,10 @@
 | 機能 | 内容 |
 | --- | --- |
 | trigger | `<!-- kmark` comment内 cursor |
-| inactive | fenced code内 inline code内 comment close後 |
+| kMark 設定の対象外 | コードブロック内、インラインコード内、設定コメントを閉じた後 |
+| 設定の色分け | 文字列・数値・単位・真偽値・選択値などを区別。階層ごとの括弧と対応箇所を強調し、固定色に見本を表示 |
+| コードの補完 | 開始行では言語名、コード内では対応言語の候補。`Ctrl+Space` で手動起動。未指定・未知の言語はプレーンテキスト |
+| コードの表示 | `kmark` フェンス内の設定は例として表示。`mermaid`・`plantuml`・`dot` は図を生成。ほかの対応言語は編集・プレビュー・印刷・ポータブルHTMLで色分け |
 | context推定 | 連続コメント・空行・定義・文字範囲の位置と、直後の Markdown 対象を組み合わせる |
 | グループ補完 | 入れ子の位置までの接頭辞を除いたキー名・グループ名を提示 |
 | 既存指定の編集 | クリック・カーソル停止・手動補完で候補表示。`Tab` で確定、`Esc` で閉じる |

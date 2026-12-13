@@ -2,19 +2,26 @@
 
 [日本語](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-**Markdown 메모로 표와 도해, 페이지 번호를 갖춘 배포 자료를 만드세요.**
+## 생각을 글로. 완성된 페이지는 바로 옆에.
 
-kMark에서는 원문을 쓰면서 옆에서 인쇄 레이아웃을 확인할 수 있습니다. 도구 모음에서 지정한 `**굵게**`는 `.md`에 그대로 기록되고 글자색과 용지 설정은 kMark 주석에 남아 수치를 바꾸거나 버전 간 차이를 비교하기 쉽습니다.
+**Markdown으로 쓰고, 그대로 아름답게 인쇄하세요.**
 
 [브라우저에서 사용](https://ki2neon.github.io/kMark/) · [데스크톱 앱 다운로드](https://github.com/Ki2Neon/kMark/releases) · [한국어 도움말](https://ki2neon.github.io/kMark/help.html?lang=ko)
 
 ![시간표, 순서도, 체크리스트가 있는 해변 관찰 노트의 원문과 미리 보기](docs/screenshots/editor.png)
 
-[첫 문서 만들기](#첫-문서-만들기) · [문자와 단락](#문자와-단락) · [표와 도해](#표와-도해) · [3D와 인쇄](#3d와-인쇄) · [단축키와 도움말](#단축키와-도움말) · [데스크톱 파일 관리](#데스크톱-파일-관리)
+**장 하나가 `#` 하나로 시작됩니다.** Markdown으로 제목과 표를 표시하면 바로 옆에서 페이지가 완성됩니다. 글의 의미를 눈으로 확인하는 WYSIWYM(What You See Is What You Mean) 방식입니다.
+
+**여백까지 `.md` 파일 하나에.** 글자색과 용지 설정은 `<!-- kmark … -->` 같은 HTML 주석에 저장됩니다. 주석은 본문과 함께 저장되고 인쇄할 때는 보이지 않습니다.
+
+**완전한 오프라인 작업.** 데스크톱 앱에 로컬 파일과 자료만 있으면 집필부터 미리보기, 인쇄까지 가능합니다. 사진, 동영상, 도표와 직접 돌려 볼 수 있는 3D 모델도 한 문서에 담으세요.
+
+[첫 문서 만들기](#첫-문서-만들기) · [문자와 단락](#문자와-단락) · [코드 구문 강조](#코드-구문-강조) · [표와 도해](#표와-도해) · [3D와 인쇄](#3d와-인쇄) · [단축키와 도움말](#단축키와-도움말) · [데스크톱 파일 관리](#데스크톱-파일-관리)
 
 ## 첫 문서 만들기
 
-- **[데스크톱 앱 다운로드](https://github.com/Ki2Neon/kMark/releases)** Windows x64(`.exe` 또는 `.msi`, WebView2 필요), macOS(Apple Silicon 또는 Intel용 `.dmg`), Linux x64(`.AppImage`, `.deb`, `.rpm`). 로컬 파일의 상대 경로와 REST / MCP 연동은 데스크톱 앱에서 지원합니다.
+- **[데스크톱 앱 다운로드](https://github.com/Ki2Neon/kMark/releases)** Windows x64(`.exe` 또는 `.msi`, WebView2 필요), macOS(Apple Silicon 또는 Intel용 `.dmg`), Linux x64(`.deb`, `.rpm`). 로컬 파일의 상대 경로와 REST / MCP 연동은 데스크톱 앱에서 지원합니다.
+  - Windows x64 — WebView2가 없거나 설치 여부를 모르면 `with-webview2`를 선택하세요. 이미 설치했다면 용량이 작은 `no-webview2`를 사용할 수 있습니다. 둘 다 오프라인으로 설치할 수 있습니다.
 - **[브라우저에서 사용](https://ki2neon.github.io/kMark/)** 설치 없이 바로 사용할 수 있습니다. 원본에 덮어쓸 수 없는 브라우저에서는 저장할 때 사본을 다운로드합니다.
 
 이 설명은 현재 소스 코드를 기준으로 하며 배포된 버전과 차이가 있을 수 있습니다. 화면은 일본어 인터페이스입니다. 사이드바의 **언어**에서 한국어, 일본어, 영어, 중국어 간체 중 하나를 선택하세요.
@@ -42,7 +49,32 @@ kMark에서는 원문을 쓰면서 옆에서 인쇄 레이아웃을 확인할 �
 | **선택한 부분 꾸미기** | **원문에서 값 편집하기** |
 | --- | --- |
 | ![글자를 선택하고 도구 모음에서 글자색 팔레트를 연 화면](docs/screenshots/toolbar.png) | ![원문에 표시된 글꼴 굵기 자동 완성 후보](docs/screenshots/completion.png) |
-| `**굵게**`, `*기울임*`, `~~취소선~~`은 선택한 글자나 다음 입력에 적용됩니다. 직접 서식을 지우면 이 기호와 인라인 kMark 서식이 제거되어 상위 서식으로 돌아갑니다. `Ctrl+Z`로 실행을 취소하세요. | `font(size:14pt)`는 `font_size:14pt`와 같습니다. 값 중간을 클릭해 후보를 확인한 다음 `Tab`으로 확정하세요. |
+| `**굵게**`, `*기울임꼴*`, `_밑줄_`, `~~취소선~~`을 선택한 글자나 다음 입력에 적용합니다. 직접 서식을 지우면 상위 서식으로 돌아갑니다. `Ctrl+Z`로 실행을 취소하세요. | `font(size:14pt)`는 `font_size:14pt`와 같습니다. 값 중간을 클릭해 후보를 확인한 다음 `Tab`으로 확정하세요. |
+
+**밑줄은 `Ctrl+U`로.** 기본 설정에서 `_단어_`는 밑줄, `__단어__`는 굵게 표시됩니다. 단어 중간에는 `앞<u>강조</u>뒤`처럼 씁니다. 표준 Markdown의 기울임꼴로 돌아가려면 **Markdown 문법** 설정에서 **밑줄 문자로 밑줄 표시**를 끄세요.
+
+기존 문서에서 `_단어_`를 기울임꼴로 사용했다면 **상세 → 이전 기울임꼴 문법 변환**으로 문서 전체의 해당 표기를 `*단어*`로 바꿀 수 있습니다.
+
+## 코드 구문 강조
+
+![색상으로 구분한 TypeScript 코드와 kMark 색상 값 옆의 색상 견본](docs/screenshots/code.png)
+
+첫 줄의 `typescript`가 언어를 지정합니다. `Ctrl+Space`로 언어나 코드 후보를 열고 `Tab`으로 확정하세요. kMark 설정에서는 키, 값, 괄호 깊이를 색상으로 구분하며 색상 값 옆에 견본이 표시됩니다.
+
+````markdown
+<!-- kmark font(size:13pt weight:bold) color:#117464 -->
+TypeScript
+
+```typescript
+function total(prices: number[]): number {
+  return prices.reduce((sum, price) => sum + price, 0)
+}
+
+console.log(total([450, 1200, 800])) // 2450
+```
+````
+
+편집 영역부터 미리보기, 인쇄, 휴대용 HTML까지 구문 강조가 유지됩니다. 사이드바의 **코드 블록**에서 입력 보조를 설정하거나 단독으로 쓸 수 있는 `.tmLanguage.json` 파일을 오프라인으로 가져오세요.
 
 ## 표와 도해
 
@@ -110,3 +142,9 @@ flowchart LR
 [작업 안내](docs/usage.md) · [사용 설명서](Manual/kmark-user-manual.md) · [매개변수 목록](Manual/kmark-parameter-reference.md) · [이전 문법 변환](Manual/kmark-parameter-reference.md#旧記法からの移行)
 
 [외부 API 및 MCP](docs/external-api-mcp.md) · [개발](docs/development.md) · [테스트](docs/testing.md) · [MIT 라이선스](LICENSE) · [타사 라이선스](THIRD-PARTY-NOTICES.md)
+
+## 아직 완성은 아닙니다.
+
+kMark는 혼자 만들고 있습니다. 저도 아직 배우는 중이라 어딘가 조금 어색한 곳이 있을 겁니다.
+
+그래도 최고의 글쓰기 도구를 만들고 싶습니다. 그래서 계속 고칩니다. 조금씩, 더 좋게요.

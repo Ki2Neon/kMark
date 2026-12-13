@@ -1,0 +1,18 @@
+{
+  "files": [
+    { "file": "kmark.txt", "title": "kMark · MIT" },
+    { "file": "syntax-highlighting.txt", "title": "Shiki · CodeMirror · Lezer" },
+    { "file": "grammar-sources.txt", "title": "TextMate · Source" },
+    { "file": "tm-grammars-NOTICE.txt", "title": "TextMate · Licenses" },
+    { "file": "grammar-supplement.txt", "title": "TextMate · Contributors" },
+    { "file": "npm.txt", "title": "npm · JavaScript" },
+    { "file": "npm-bundled.txt", "title": "Mermaid · Graphviz · PlantUML" },
+    { "file": "rust.txt", "title": "Rust · Tauri · WebView2" },
+    { "file": "windows.txt", "title": "Windows · Microsoft Edge WebView2 Runtime" },
+    { "file": "webview2-terms.txt", "title": "Microsoft Edge WebView2 · License terms" },
+    { "file": "linux.txt", "title": "Linux · GTK · WebKitGTK" },
+    { "file": "plantuml.txt", "title": "PlantUML · Libraries" },
+    { "file": "plantuml-sources/AdaML.puml.txt", "title": "AdaML · Source" },
+    { "file": "plantuml-sources/example.puml.txt", "title": "AdaML · Example" }
+  ]
+}

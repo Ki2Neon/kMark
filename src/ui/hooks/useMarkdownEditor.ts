@@ -1,11 +1,11 @@
 import { t } from "../../i18n";
-import { startTransition, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { createBrowserDraftStore } from "../../adapters/browser/browserDraftStore";
 import { createBrowserEditorStateRules } from "../../adapters/browser/browserEditorStateRules";
 import { createBrowserMarkdownAssetImporter } from "../../adapters/browser/browserMarkdownAssetImporter";
 import { createBrowserMarkdownDocumentGateway } from "../../adapters/browser/browserMarkdownDocumentGateway";
 import { createBrowserMarkdownDocumentPrinter } from "../../adapters/browser/browserMarkdownDocumentPrinter";
-import { createBrowserMarkdownRenderer } from "../../adapters/browser/browserMarkdownRenderer";
+import { createBrowserMarkdownRenderer, getCodeGrammarRevision, subscribeCodePreferences } from "../../adapters/browser/browserMarkdownRenderer";
 import { createBrowserRecentFileStore } from "../../adapters/browser/browserRecentFileStore";
 import { createEditorDocumentGateway } from "../../adapters/editor/createEditorDocumentGateway";
 import { EditorMutationQueue } from "../../adapters/editor/editorMutationQueue";
@@ -55,6 +55,7 @@ const EMPTY_PLANTUML_HTTPS_HOSTS: readonly string[] = [];
 const MEMO_AUTOSAVE_DELAY_MS = 400;
 
 type UseMarkdownEditorOptions = {
+  readonly syntax?: import("../../domain/markdownSyntax").MarkdownSyntax;
   readonly initialExternalSessionId?: string | null;
   readonly initialDocumentMode?: InitialEditorDocumentMode;
   readonly previewColorKey?: string;
@@ -69,6 +70,7 @@ export function useMarkdownEditor(
 ) {
   const {
     initialDocumentMode = "stored",
+    syntax,
     initialExternalSessionId = null,
     previewColorKey = "",
     previewDisplayMode = "standard",
@@ -76,6 +78,7 @@ export function useMarkdownEditor(
     activeSourceLine = null,
   } = options;
   const renderRequestIdRef = useRef(0);
+  const grammarRevision = useSyncExternalStore(subscribeCodePreferences, getCodeGrammarRevision);
   const plantUmlDocumentKeyRef = useRef<string | null>(null);
   const recentFilesRequestIdRef = useRef(0);
   const shouldSkipInitialEditPersistRef = useRef(false);
@@ -495,6 +498,7 @@ export function useMarkdownEditor(
           ? getCurrentEditorContent(editorHandleRef.current, documentBindingRef.current)
           : null;
         return controller.renderPreview(content, state.filePath, previewDisplayMode, {
+          syntax,
           revision: requestId,
           documentKey: plantUmlDocumentKey,
           documentSessionId: active?.sessionId,
@@ -526,7 +530,7 @@ export function useMarkdownEditor(
       window.clearTimeout(timeoutId);
       abortController.abort();
     };
-  }, [activeSourceLine, contentEpoch, controller, currentDocumentFilePath, isReady, plantUmlDocumentKey, plantumlHttpsHosts, plantumlRenderEpoch, previewColorKey, previewDisplayMode, state.fileName, state.filePath, store]);
+  }, [activeSourceLine, contentEpoch, controller, currentDocumentFilePath, grammarRevision, isReady, plantUmlDocumentKey, plantumlHttpsHosts, plantumlRenderEpoch, previewColorKey, previewDisplayMode, state.fileName, state.filePath, store, syntax]);
 
   const executeWithErrorHandling = useCallback(
     async (operation: () => Promise<void>) => {
@@ -1118,9 +1122,10 @@ export function useMarkdownEditor(
         plantumlRenderEpoch,
         activeDocumentSessionRef.current?.sessionId,
         activeDocumentSessionRef.current?.revision,
+        syntax,
       );
     });
-  }, [controller, executeWithErrorHandling, flushEditorSession, plantUmlDocumentKey, plantumlHttpsHosts, plantumlRenderEpoch, store]);
+  }, [controller, executeWithErrorHandling, flushEditorSession, plantUmlDocumentKey, plantumlHttpsHosts, plantumlRenderEpoch, store, syntax]);
 
   const handleImportDroppedAssets = useCallback(async (droppedFilePaths: readonly string[]) => {
     try {
@@ -1203,11 +1208,11 @@ export function useMarkdownEditor(
     if (sessionId !== active?.sessionId) {
       throw new Error(t("編集中の文書が切り替わりました。もう一度書き出してください。"));
     }
-    const source = { title, plantumlHttpsHosts };
+    const source = { title, plantumlHttpsHosts, syntax };
     return active === null
       ? { ...source, filePath: stateRef.current.filePath, content: getContentSnapshot() }
       : { ...source, filePath: active.filePath, sessionId: active.sessionId, revision: active.revision };
-  }, [flushEditorSession, getContentSnapshot, plantumlHttpsHosts]);
+  }, [flushEditorSession, getContentSnapshot, plantumlHttpsHosts, syntax]);
 
 
   const insertHelpExample = useCallback((key: string, text: string) => {

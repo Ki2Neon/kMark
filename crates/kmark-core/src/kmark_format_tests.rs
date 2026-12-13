@@ -57,6 +57,209 @@ fn edit(
     (apply(s, &output), output.ranges[0])
 }
 
+fn syntax_toggle(
+    s: &str,
+    part: &str,
+    syntax: crate::MarkdownSyntax,
+    key: &str,
+) -> (String, FormatRange) {
+    let doc = FormatDocument::new_with_syntax(s.into(), syntax);
+    let output = doc
+        .edit(
+            &[selected(s, part)],
+            0,
+            FormatAction::Toggle,
+            FormatScope::Auto,
+            Values::new(),
+            vec![key.into()],
+        )
+        .unwrap();
+    (apply(s, &output), output.ranges[0])
+}
+
+#[test]
+fn underline_inspection_follows_the_parsed_delimiter_and_active_syntax() {
+    let source = "_single_ __double__ *italic* **bold** <U>html</U> snake_case_here \\_escaped\\_";
+    for syntax in [
+        crate::MarkdownSyntax::default(),
+        crate::MarkdownSyntax::new(true, true),
+        crate::MarkdownSyntax::new(false, true),
+    ] {
+        let doc = FormatDocument::new_with_syntax(source.into(), syntax);
+        let active = |part: &str, key: &str| {
+            doc.inspect(&[selected(source, part)], 0).unwrap().params[key].source == "markdown"
+        };
+        assert_eq!(active("single", "underline"), syntax.underscore_underline);
+        assert_eq!(active("single", "font_style"), !syntax.underscore_underline);
+        assert_eq!(
+            active("double", "underline"),
+            syntax.double_underscore_underline
+        );
+        assert_eq!(
+            active("double", "font_weight"),
+            !syntax.double_underscore_underline
+        );
+        assert!(active("italic", "font_style"));
+        assert!(active("bold", "font_weight"));
+        assert!(active("html", "underline"));
+        assert!(!active("case", "underline"));
+        assert!(!active("escaped", "underline"));
+    }
+}
+
+#[test]
+fn underline_highlighting_keeps_utf16_delimiters_and_excludes_suppressed_content() {
+    let s = "😀 _絵🎨_ __二重__ <U>下線</U> <code>_skip_</code> ![_alt_](path)";
+    let expected = |part: &str, token| {
+        let r = selected(s, part);
+        (r.anchor, r.head, token)
+    };
+    let single = expected("_絵🎨_", "underline");
+    let double = expected("__二重__", "underline");
+    let italic = expected("_絵🎨_", "italic");
+    let bold = expected("__二重__", "bold");
+    let html = expected("<U>下線</U>", "underline");
+    for (syntax, spans) in [
+        (crate::MarkdownSyntax::default(), vec![single, bold, html]),
+        (
+            crate::MarkdownSyntax::new(true, true),
+            vec![single, double, html],
+        ),
+        (
+            crate::MarkdownSyntax::new(false, true),
+            vec![italic, bold, html],
+        ),
+    ] {
+        let doc = FormatDocument::new_with_syntax(s.into(), syntax);
+        assert_eq!(doc.emphasis_spans(), spans);
+        assert_eq!(doc.legacy_italic_count(), 1);
+    }
+}
+
+#[test]
+fn underline_html_must_be_paired_safe_and_local_to_one_block() {
+    let source = "<u>first\n\nsecond</u>\n\n<u class=x>attr</u>\n\n<u>**nested**</u> end\n\n| <u>left | right</u> |\n|---|---|";
+    let doc = FormatDocument::new(source.to_owned());
+    for part in ["first", "second", "attr", "end", "left", "right"] {
+        assert_eq!(
+            doc.inspect(&[selected(source, part)], 0).unwrap().params["underline"].source,
+            "default",
+            "{part}"
+        );
+    }
+    let r = selected(source, "nested");
+    let state = doc.inspect(&[r], 0).unwrap();
+    assert_eq!(state.params["underline"].source, "markdown");
+    assert_eq!(state.params["font_weight"].source, "markdown");
+    let (plain, r) = edit(source, r, FormatAction::Clear, FormatScope::Auto, &[], &[]);
+    assert_eq!(plain, source.replace("<u>**nested**</u>", "nested"));
+    assert_eq!(r, selected(&plain, "nested"));
+}
+
+#[test]
+fn underline_toolbar_round_trip_in_both_modes_and_inside_words() {
+    let default = crate::MarkdownSyntax::default();
+    let standard = crate::MarkdownSyntax::new(false, false);
+    for (s, word, syntax, expected) in [
+        ("a word!", "word", default, "a _word_!"),
+        ("a word!", "word", standard, "a <u>word</u>!"),
+        ("word", "word", standard, "<u>word</u>"),
+        ("本文後", "本文", default, "<u>本文</u>後"),
+        ("前本文後", "本文", default, "前<u>本文</u>後"),
+        ("abc", "b", default, "a<u>b</u>c"),
+        ("*word*!", "word", default, "*_word_*!"),
+    ] {
+        let (actual, r) = syntax_toggle(s, word, syntax, "underline");
+        assert_eq!(actual, expected);
+        assert_eq!(r, selected(&actual, word));
+        assert_eq!(
+            syntax_toggle(&actual, word, syntax, "underline"),
+            (s.to_owned(), selected(s, word))
+        );
+    }
+    for s in ["_abc_", "<u>abc</u>", "__abc__"] {
+        let (actual, r) =
+            syntax_toggle(s, "b", crate::MarkdownSyntax::new(true, true), "underline");
+        assert_eq!(actual, "<u>a</u>b<u>c</u>");
+        assert_eq!(r, selected(&actual, "b"));
+    }
+    assert_eq!(
+        syntax_toggle("_word_", "word", standard, "font_style").0,
+        "word"
+    );
+    assert_eq!(
+        syntax_toggle("__word__", "word", default, "font_weight").0,
+        "word"
+    );
+}
+
+#[test]
+fn underline_pending_off_and_explicit_panel_value() {
+    for source in ["_ab_", "<u>ab</u>"] {
+        let pos = selected(source, "b").anchor;
+        let (result, r) = edit(
+            source,
+            FormatRange {
+                anchor: pos,
+                head: pos,
+            },
+            FormatAction::Insert("x".into()),
+            FormatScope::Auto,
+            &[("underline", "false")],
+            &[],
+        );
+        assert_eq!(result, "<u>a</u>x<u>b</u>");
+        assert_eq!(r.head, selected(&result, "x").head);
+    }
+    let (result, _) = edit(
+        "",
+        FormatRange { anchor: 0, head: 0 },
+        FormatAction::Insert("text".into()),
+        FormatScope::Auto,
+        &[("underline", "true")],
+        &["underline"],
+    );
+    assert_eq!(
+        result,
+        "<!-- kmark { underline:true -->text<!-- kmark } -->"
+    );
+}
+
+#[test]
+fn legacy_italic_migration_is_explicit_parser_driven_and_idempotent() {
+    let source = "😀 _italics_ __bold__ [ _label_ ](dest_with_underscores) snake_case_x \\_plain\\_ `_code_` $_math_$ ![_alt_](file) <!-- k color:_red_ -->\n\n*_ambiguous_*\n\n```\n_fenced_\n```";
+    for syntax in [
+        crate::MarkdownSyntax::default(),
+        crate::MarkdownSyntax::new(false, false),
+    ] {
+        let doc = FormatDocument::new_with_syntax(source.into(), syntax);
+        assert_eq!(doc.legacy_italic_count(), 2);
+        let range = selected(source, "italics");
+        let result = doc
+            .edit(
+                &[range],
+                0,
+                FormatAction::MigrateItalic,
+                FormatScope::Auto,
+                Values::new(),
+                vec![],
+            )
+            .unwrap();
+        let converted = apply(source, &result);
+        assert_eq!(result.ranges, vec![range]);
+        assert_eq!(
+            converted,
+            source
+                .replace("_italics_", "*italics*")
+                .replace("_label_", "*label*")
+        );
+        assert_eq!(
+            FormatDocument::new_with_syntax(converted, syntax).legacy_italic_count(),
+            0
+        );
+    }
+}
+
 #[test]
 fn markdown_mixed_toggle_and_clear_preserve_selection() {
     let source = "**機器** ABC";
@@ -92,6 +295,171 @@ fn markdown_mixed_toggle_and_clear_preserve_selection() {
         &["font_weight"],
     );
     assert_eq!(whole, "**機器 ABC**");
+}
+
+#[test]
+fn merged_markdown_maps_both_selection_directions_inside_the_replacement_pair() {
+    for (source, key, expected, body) in [
+        ("_abc_ def", "underline", "_abc def_", "abc def"),
+        ("a _b_", "underline", "_a b_", "a b"),
+        ("<u>a</u> b", "underline", "_a b_", "a b"),
+        ("a <u>b</u>", "underline", "_a b_", "a b"),
+        (
+            "_絵🎨_ と _文字_",
+            "underline",
+            "_絵🎨 と 文字_",
+            "絵🎨 と 文字",
+        ),
+        ("**abc** def", "font_weight", "**abc def**", "abc def"),
+        ("a *b*", "font_style", "*a b*", "a b"),
+        ("~~a~~ b ~~c~~", "strike", "~~a b c~~", "a b c"),
+    ] {
+        let direction = |r: FormatRange, reverse| {
+            if reverse {
+                FormatRange {
+                    anchor: r.head,
+                    head: r.anchor,
+                }
+            } else {
+                r
+            }
+        };
+        for reverse in [false, true] {
+            let (actual, selection) = edit(
+                source,
+                direction(selected(source, source), reverse),
+                FormatAction::Toggle,
+                FormatScope::Auto,
+                &[],
+                &[key],
+            );
+            assert_eq!(actual, expected, "{source}");
+            assert_eq!(
+                selection,
+                direction(selected(expected, body), reverse),
+                "{source}"
+            );
+            let (plain, restored) = edit(
+                &actual,
+                selection,
+                FormatAction::Toggle,
+                FormatScope::Auto,
+                &[],
+                &[key],
+            );
+            assert_eq!(plain, body);
+            assert_eq!(restored, direction(selected(body, body), reverse));
+        }
+    }
+}
+
+#[test]
+fn escaped_kmark_fallback_cannot_inject_visible_comments() {
+    for (source, part) in [(r"C:\Temp", "Temp"), (r"A\_B", "_B"), (r"C:\Temp", r"C:\")] {
+        let doc = FormatDocument::new(source.to_owned());
+        for (action, values, keys) in [
+            (
+                FormatAction::Toggle,
+                Values::new(),
+                vec!["underline".into()],
+            ),
+            (
+                FormatAction::Set,
+                Values::from([("color".into(), "red".into())]),
+                vec![],
+            ),
+        ] {
+            let result = doc.edit(
+                &[selected(source, part)],
+                0,
+                action,
+                FormatScope::Auto,
+                values,
+                keys,
+            );
+            assert_eq!(
+                result.unwrap_err(),
+                "バックスラッシュで書式記号が無効になるため、選択範囲を変更してください",
+                "{source}"
+            );
+        }
+    }
+}
+
+#[test]
+fn kmark_wrappers_allow_paired_backslashes_and_guard_the_typed_closing_boundary() {
+    let path = r"C:\\Temp";
+    let (actual, r) = edit(
+        path,
+        selected(path, "Temp"),
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("color", "red")],
+        &[],
+    );
+    assert_eq!(
+        actual,
+        r"C:\\<!-- kmark { color:red -->Temp<!-- kmark } -->"
+    );
+    assert_eq!(r, selected(&actual, "Temp"));
+    assert_eq!(
+        FormatDocument::new(actual).inspect(&[r], 0).unwrap().params["color"]
+            .value
+            .as_deref(),
+        Some("red")
+    );
+
+    let doc = FormatDocument::new(String::new());
+    let insert = |s: &str| {
+        doc.edit(
+            &[FormatRange { anchor: 0, head: 0 }],
+            0,
+            FormatAction::Insert(s.into()),
+            FormatScope::Auto,
+            Values::from([("color".into(), "red".into())]),
+            vec![],
+        )
+    };
+    assert_eq!(
+        insert(r"end\").unwrap_err(),
+        "バックスラッシュで書式記号が無効になるため、選択範囲を変更してください"
+    );
+    assert_eq!(
+        apply("", &insert(r"end\\").unwrap()),
+        r"<!-- kmark { color:red -->end\\<!-- kmark } -->"
+    );
+}
+
+#[test]
+fn merged_html_in_standard_mode_maps_each_selection_independently() {
+    let source = "<u>abc</u> def\n\nghi <u>jkl</u>";
+    let doc =
+        FormatDocument::new_with_syntax(source.into(), crate::MarkdownSyntax::new(false, false));
+    let first = selected(source, "<u>abc</u> def");
+    let reverse = |r: FormatRange| FormatRange {
+        anchor: r.head,
+        head: r.anchor,
+    };
+    let last = reverse(selected(source, "ghi <u>jkl</u>"));
+    let result = doc
+        .edit(
+            &[first, last],
+            1,
+            FormatAction::Toggle,
+            FormatScope::Auto,
+            Values::new(),
+            vec!["underline".into()],
+        )
+        .unwrap();
+    let text = apply(source, &result);
+    assert_eq!(text, "<u>abc def</u>\n\n<u>ghi jkl</u>");
+    assert_eq!(
+        result.ranges,
+        vec![
+            selected(&text, "abc def"),
+            reverse(selected(&text, "ghi jkl"))
+        ]
+    );
 }
 
 #[test]
@@ -257,16 +625,13 @@ fn markdown_typing_keeps_carets_inside_and_respects_explicit_values() {
         )
     };
     let (styled, caret) = insert(&[]);
-    assert_eq!(
-        styled,
-        "前<!-- kmark { underline:true -->***仮名***<!-- kmark } -->後"
-    );
+    assert_eq!(styled, "前<u>***仮名***</u>後");
     assert_eq!(caret.head, selected(&styled, "仮名").head);
     assert_eq!(caret.head, caret.anchor);
     let (panel, _) = insert(&["font_weight"]);
     assert_eq!(
         panel,
-        "前<!-- kmark { font_weight:bold underline:true -->*仮名*<!-- kmark } -->後"
+        "前<!-- kmark { font_weight:bold --><u>*仮名*</u><!-- kmark } -->後"
     );
 }
 

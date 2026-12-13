@@ -1,4 +1,14 @@
 export const editorLabels: Record<string, readonly [string, string, string]> = {
+  "Markdown記法": ["Markdown syntax", "Markdown 语法", "Markdown 문법"],
+  "アンダースコアを下線に使う": ["Use underscores for underline", "使用下划线字符标记下划线", "밑줄 문자로 밑줄 표시"],
+  "二重アンダースコアも下線にする": ["Underline double underscores too", "双下划线字符也表示下划线", "밑줄 문자 두 개도 밑줄로 표시"],
+  "旧斜体記法を変換": ["Convert legacy italics", "转换旧版斜体语法", "이전 기울임꼴 문법 변환"],
+  "文書全体で _文字_ を *文字* に置き換えます。新しく付けた下線も斜体に変わります。": [
+    "Replace _text_ with *text* throughout this document. This also turns new underscore underlines into italics.",
+    "将整篇文档中的 _文字_ 替换为 *文字*。新加的单下划线标记也会变为斜体。",
+    "문서 전체에서 _문자_ 를 *문자* 로 바꿉니다. 밑줄 문자로 새로 표시한 밑줄도 기울임꼴로 바뀝니다.",
+  ],
+  "{count}件を変換": ["Convert all ({count})", "转换 {count} 处", "{count}건 변환"],
   "表の列幅": ["Table columns", "表格列宽", "표 열 너비"],
   "横に分割": ["Split horizontally", "横向分割", "가로로 나누기"],
   "縦に分割": ["Split vertically", "纵向分割", "세로로 나누기"],
@@ -153,6 +163,11 @@ export const editorLabels: Record<string, readonly [string, string, string]> = {
   "切り替えできない項目": ["This parameter cannot be toggled", "此参数无法切换", "전환할 수 없는 항목"],
   "主選択が不正": ["Invalid primary selection", "主选区无效", "기본 선택 영역이 잘못됨"],
   "コード・数式・コメントの内部は書式設定の対象外": ["Formatting is unavailable inside code, math or comments", "代码、公式或注释内部无法设置格式", "코드, 수식, 주석 안에는 서식을 적용할 수 없음"],
+  "バックスラッシュで書式記号が無効になるため、選択範囲を変更してください": [
+    "A backslash would escape the formatting marker. Adjust the selection.",
+    "反斜杠会使格式标记失效。请调整选区。",
+    "백슬래시로 인해 서식 기호가 무효화됩니다. 선택 범위를 변경하세요.",
+  ],
   "項目が見つからない": ["Parameter not found", "未找到参数", "매개 변수를 찾을 수 없음"],
   "未登録の項目": ["Unknown parameter", "未知参数", "알 수 없는 매개 변수"],
   "スタイルが未定義": ["Style not defined", "样式未定义", "정의되지 않은 스타일"],

@@ -1,3 +1,4 @@
+import { highlightCodeHtml } from "../../features/code/highlight";
 import type { HelpLanguage } from "../../features/help/types";
 import { renderMarkdownPreviewWithWasm } from "../../wasm/kmarkWeb";
 
@@ -61,7 +62,7 @@ export async function renderHelpContent(source: string): Promise<string> {
   const rendered = await renderMarkdownPreviewWithWasm(source);
   if (rendered.mode !== "standard") throw new Error("Expected standard help content");
   const template = document.createElement("template");
-  template.innerHTML = rendered.html;
+  template.innerHTML = await highlightCodeHtml(rendered.html);
   for (const node of template.content.querySelectorAll("*")) {
     if (node instanceof SVGElement && (node.localName === "svg" || node.localName === "path")
       && node.closest(".markdown-task-checkbox")) {

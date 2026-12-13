@@ -42,6 +42,21 @@ impl WebKmarkFormat {
         Self(FormatDocument::new(markdown))
     }
 
+    pub fn with_syntax(markdown: String, underline: bool, double: bool) -> Self {
+        Self(FormatDocument::new_with_syntax(
+            markdown,
+            kmark_core::MarkdownSyntax::new(underline, double),
+        ))
+    }
+
+    pub fn legacy_italic_count(&self) -> usize {
+        self.0.legacy_italic_count()
+    }
+
+    pub fn emphasis_spans_json(&self) -> String {
+        super::stringify(&self.0.emphasis_spans())
+    }
+
     pub fn query(&self, request: &str) -> Result<String, JsValue> {
         self.query_json(request).map_err(|e| JsValue::from_str(&e))
     }
@@ -81,6 +96,7 @@ impl WebKmarkFormat {
             Some("toggle") => FormatAction::Toggle,
             Some("clear") => FormatAction::Clear,
             Some("migrate") => FormatAction::Migrate,
+            Some("migrateItalic") => FormatAction::MigrateItalic,
             Some("wrap") => FormatAction::Wrap,
             Some("insert") => FormatAction::Insert(req.insert.ok_or("missing_insert")?),
             _ => return Err("unknown_action".into()),

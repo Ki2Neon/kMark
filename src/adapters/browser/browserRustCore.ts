@@ -1,6 +1,6 @@
 import { type EditorSessionAction } from "../../application/editorSession/editorSessionAction";
 import type { KmarkFormatInput, KmarkFormatEdit, KmarkFormatInspection, KmarkFormatResult } from "../../domain/kmarkFormat";
-import { kmarkFormatWithWasmSync } from "../../wasm/kmarkWeb";
+import { emphasisSpansWithWasmSync, kmarkFormatWithWasmSync, legacyItalicCountWithWasmSync } from "../../wasm/kmarkWeb";
 import {
   type EditorStateActionPayload,
   type EditorStatePayload,
@@ -29,13 +29,21 @@ import {
 } from "../../wasm/kmarkWeb";
 
 export function inspectKmarkFormat(input: KmarkFormatInput): KmarkFormatInspection {
-  const { markdown, ...request } = input;
-  return parseJsonPayload<KmarkFormatInspection>(kmarkFormatWithWasmSync(markdown, JSON.stringify(request)));
+  const { markdown, syntax, ...request } = input;
+  return parseJsonPayload<KmarkFormatInspection>(kmarkFormatWithWasmSync(markdown, JSON.stringify(request), syntax));
+}
+
+export function legacyItalicCount({ markdown, syntax }: KmarkFormatInput): number {
+  return legacyItalicCountWithWasmSync(markdown, syntax);
+}
+
+export function emphasisSpans({ markdown, syntax }: KmarkFormatInput) {
+  return emphasisSpansWithWasmSync(markdown, syntax);
 }
 
 export function editKmarkFormat(input: KmarkFormatEdit): KmarkFormatResult {
-  const { markdown, ...request } = input;
-  return parseJsonPayload<KmarkFormatResult>(kmarkFormatWithWasmSync(markdown, JSON.stringify(request)));
+  const { markdown, syntax, ...request } = input;
+  return parseJsonPayload<KmarkFormatResult>(kmarkFormatWithWasmSync(markdown, JSON.stringify(request), syntax));
 }
 
 export function createDefaultThemePreferences(): ThemePreferences {

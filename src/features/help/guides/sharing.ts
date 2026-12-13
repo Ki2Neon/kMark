@@ -28,7 +28,7 @@ Open the finished \`.html\` in a desktop browser. The document is continuous. Us
 PC 브라우저에서 \`.html\`을 열어 연속 보기를 확인한다. 달과 해 버튼으로 색상을 바꾸고 3D 시점을 초기화할 수 있다. 글꼴과 동영상 재생은 열람 환경에 따라 달라진다.`,
     },
     keywords: ["HTML", "export", "portable", "オフライン", "書き出し", "添付", "offline", "attachment", "导出", "내보내기"],
-    related: ["media", "media.conversion", "media.diagrams", "paper.print"],
+    related: ["media", "media.conversion", "media.diagrams", "writing.code", "paper.print"],
     examples: [
       {
         code: `# Equipment guide

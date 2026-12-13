@@ -2,19 +2,26 @@
 
 [日本語](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
-**Turn Markdown notes into a handout with diagrams, tables and page numbers.**
+## Write what you mean. See the page beside it.
 
-Write in kMark and check the printed layout alongside your source. The toolbar writes `**bold**` directly in the `.md` file and stores colors and page settings in kMark comments. Edit a value or compare versions at any time.
+**Write in Markdown. Print beautifully.**
 
 [Try it in your browser](https://ki2neon.github.io/kMark/) · [Download the desktop app](https://github.com/Ki2Neon/kMark/releases) · [English help](https://ki2neon.github.io/kMark/help.html?lang=en)
 
 ![Source and preview of a seaside field guide with a schedule, flowchart and checklist](docs/screenshots/editor.png)
 
-[First document](#first-document) · [Text and paragraphs](#text-and-paragraphs) · [Tables and diagrams](#tables-and-diagrams) · [3D and printing](#3d-and-printing) · [Shortcuts and help](#shortcuts-and-help) · [Desktop files](#desktop-files)
+**A chapter starts with `#`.** Mark a heading or a table and watch the page take shape beside your words. That’s WYSIWYM (What You See Is What You Mean).
+
+**Even the margins live in your `.md` file.** kMark saves colors and page settings in HTML comments like `<!-- kmark … -->`. They stay with the text and off the printed page.
+
+**Fully offline.** With local files and media, the desktop app takes you from first draft to print. Bring photos, video, diagrams and 3D models you can rotate into the same document.
+
+[First document](#first-document) · [Text and paragraphs](#text-and-paragraphs) · [Code highlighting](#code-highlighting) · [Tables and diagrams](#tables-and-diagrams) · [3D and printing](#3d-and-printing) · [Shortcuts and help](#shortcuts-and-help) · [Desktop files](#desktop-files)
 
 ## First document
 
-- **[Download the desktop app](https://github.com/Ki2Neon/kMark/releases)** Windows x64 (`.exe` or `.msi`, requires WebView2), macOS (Apple silicon or Intel `.dmg`), Linux x64 (`.AppImage`, `.deb` or `.rpm`). Use the desktop app for relative paths to local files and REST or MCP integration.
+- **[Download the desktop app](https://github.com/Ki2Neon/kMark/releases)** Windows x64 (`.exe` or `.msi`, requires WebView2), macOS (Apple silicon or Intel `.dmg`), Linux x64 (`.deb` or `.rpm`). Use the desktop app for relative paths to local files and REST or MCP integration.
+  - Windows x64 — Choose `with-webview2` if WebView2 is missing or you’re unsure. If it’s already installed, use the smaller `no-webview2`. Both installers work offline.
 - **[Try it in your browser](https://ki2neon.github.io/kMark/)** No installation required. Browsers without direct write access download a copy when you save.
 
 These examples cover the current source. Published builds may have fewer features. Screenshots show the Japanese interface. Use **Language** in the sidebar to choose English, Japanese, Simplified Chinese or Korean.
@@ -42,7 +49,32 @@ Find text with `Ctrl+F` and replace it with `Ctrl+Shift+F`. Link to `## Inspecti
 | **Format a selection** | **Edit the source** |
 | --- | --- |
 | ![Text selection with the toolbar color palette open](docs/screenshots/toolbar.png) | ![Completion choices for font weight in the source](docs/screenshots/completion.png) |
-| Apply `**bold**`, `*italics*` or `~~strikethrough~~` to a selection or your next input. Clear direct formatting removes these markers and inline kMark styles, restoring inherited styles. Undo with `Ctrl+Z`. | `font(size:14pt)` and `font_size:14pt` mean the same thing. Click inside a value to see alternatives, then press `Tab` to accept one. |
+| Apply `**bold**`, `*italics*`, `_underline_` or `~~strikethrough~~` to a selection or your next input. Clear direct formatting restores inherited styles. Undo with `Ctrl+Z`. | `font(size:14pt)` and `font_size:14pt` mean the same thing. Click inside a value to see alternatives, then press `Tab` to accept one. |
+
+**Underline with `Ctrl+U`.** By default `_word_` underlines and `__word__` makes text bold. Inside a word, use `pre<u>view</u>`. For standard Markdown italics, turn off **Use underscores for underline** in **Markdown syntax** settings.
+
+For older documents that used `_word_` for italics, **More → Convert legacy italics** rewrites this markup as `*word*` throughout the document.
+
+## Code highlighting
+
+![Highlighted TypeScript and a color swatch next to a kMark color value](docs/screenshots/code.png)
+
+The opening line names the language, here `typescript`. Use `Ctrl+Space` for language or code suggestions and `Tab` to accept one. In kMark settings, colors distinguish keys, values and nesting levels. Swatches show the actual colors.
+
+````markdown
+<!-- kmark font(size:13pt weight:bold) color:#117464 -->
+TypeScript
+
+```typescript
+function total(prices: number[]): number {
+  return prices.reduce((sum, price) => sum + price, 0)
+}
+
+console.log(total([450, 1200, 800])) // 2450
+```
+````
+
+Code highlighting carries through the editor, preview, print and portable HTML. In **Code blocks** in the sidebar, adjust typing aids or import a self-contained `.tmLanguage.json` file offline.
 
 ## Tables and diagrams
 
@@ -110,3 +142,9 @@ The detailed guides below are in Japanese. The in-app help is available in Engli
 [User guide](docs/usage.md) · [Manual](Manual/kmark-user-manual.md) · [Parameter reference](Manual/kmark-parameter-reference.md) · [Migration](Manual/kmark-parameter-reference.md#旧記法からの移行)
 
 [External API and MCP](docs/external-api-mcp.md) · [Development](docs/development.md) · [Testing](docs/testing.md) · [MIT license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+
+## Still a work in progress.
+
+I build kMark on my own. I’m still learning, and you’ll probably find a few quirks.
+
+I want to make the best writing tool I can. So I’ll keep fixing things. And keep making it better.

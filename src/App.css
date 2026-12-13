@@ -1,3 +1,5 @@
+@import "./features/code/code.css";
+
 :root {
   --app-bg: #1e1e1e;
   --surface: #252526;
@@ -26,7 +28,7 @@
   --preview-code-block-border: color-mix(in srgb, var(--preview-text) 28%, var(--preview-border));
   --app-font-family: "Aptos", "Segoe UI Variable", "Segoe UI", sans-serif;
   --app-font-size: 16px;
-  --edit-font-family: "Iosevka Term", "Cascadia Code", Consolas, monospace;
+  --edit-font-family: monospace;
   --edit-font-size: 15px;
   --preview-font-family: "BIZ UDPGothic", "Yu Gothic UI", sans-serif;
   --scrollbar-size: 7px;
@@ -817,6 +819,11 @@ input:focus-visible,
   display: flex;
   align-items: center;
   min-width: 0;
+}
+
+.menu-section__mode-switch:has(.menu-section__switch-input:disabled) {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .menu-section__mode-switch-values {

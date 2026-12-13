@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "licenseFile": "../public/licenses/webview2-terms.txt",
+    "windows": {
+      "webviewInstallMode": { "type": "offlineInstaller", "silent": true }
+    }
+  }
+}

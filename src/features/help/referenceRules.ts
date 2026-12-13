@@ -162,10 +162,10 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
     "merge와 user-first는 도표 설정을, kmark-first는 kMark 설정을 우선한다. replace는 도표 초기 설정을 기준으로 한다.",
   )[lang]);
   if (spec.contexts.includes("inline") && spec.name !== "ruby" && spec.name !== "use") notes.push(pair(
-    "「直接書式をクリア」は文字単位の kMark 指定と Markdown の太字・斜体・取り消し線を外し、親の書式に戻す。",
-    "Clear direct formatting removes inline kMark styles and Markdown bold, italics and strikethrough, restoring inherited styles.",
-    "清除直接格式会移除行内 kMark 样式以及 Markdown 粗体、斜体和删除线，恢复继承的样式。",
-    "직접 서식 지우기는 인라인 kMark 서식과 Markdown의 굵게, 기울임꼴, 취소선을 제거하여 상위 서식으로 되돌린다.",
+    "「直接書式をクリア」は文字単位の kMark 指定と太字・斜体・下線・取り消し線の記号やタグを外し、親の書式に戻す。",
+    "Clear direct formatting removes inline kMark styles and the markers for bold, italics, underline and strikethrough, restoring inherited styles.",
+    "清除直接格式会移除行内 kMark 样式以及粗体、斜体、下划线和删除线标记，恢复继承的样式。",
+    "직접 서식 지우기는 인라인 kMark 서식과 굵게, 기울임꼴, 밑줄, 취소선 표시를 제거하여 상위 서식으로 되돌린다.",
   )[lang]);
   return [intro, rows.join("\n"), ...notes].join("\n\n");
 }

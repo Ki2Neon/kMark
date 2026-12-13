@@ -1,4 +1,5 @@
 import { t } from "../../i18n";
+import { highlightCodeHtml } from "../../features/code/highlight";
 import type {
   PortableExportReference,
   PreviewTextStylePayload,
@@ -158,7 +159,8 @@ export async function preparePortableBody(
 ): Promise<PortableBody> {
   signal?.throwIfAborted();
   const template = document.createElement("template");
-  template.innerHTML = html;
+  template.innerHTML = await highlightCodeHtml(html, signal);
+  signal?.throwIfAborted();
   const root = template.content;
   const resources = new PortableResources();
   resources.captureMedia(root);
@@ -190,6 +192,7 @@ export async function preparePortableBody(
 }
 
 export async function renderPortableDocument(input: {
+  readonly syntax?: import("../../domain/markdownSyntax").MarkdownSyntax;
   readonly content?: string;
   readonly sessionId?: string | null;
   readonly revision?: number | null;
@@ -201,7 +204,7 @@ export async function renderPortableDocument(input: {
     : { content: input.content };
   const preview = await invokeTauriCommand<RenderedPreviewPayload>(
     "render_portable_markdown",
-    snapshot,
+    { ...snapshot, syntax: input.syntax },
     "HTML用の本文を生成できませんでした。",
   );
   if (preview.mode !== "standard") throw new Error(t("HTML用の本文形式が不正です。"));

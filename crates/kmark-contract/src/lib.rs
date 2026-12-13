@@ -654,12 +654,33 @@ pub struct DesktopLayoutPreferencesPayload {
     pub desktop_split_ratio: u32,
 }
 
+/// Rendering needs only the two delimiter settings, never the rest of a
+/// user's editor preferences. Resolve their interaction at the core boundary.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub struct MarkdownSyntaxPayload {
+    pub underscore_underline: bool,
+    pub double_underscore_underline: bool,
+}
+
+impl From<MarkdownSyntaxPayload> for kmark_core::MarkdownSyntax {
+    fn from(value: MarkdownSyntaxPayload) -> Self {
+        Self::new(
+            value.underscore_underline,
+            value.double_underscore_underline,
+        )
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
 pub struct EditorPreferencesPayload {
     pub app_font_id: String,
+    #[serde(default = "default_edit_font_id")]
     pub edit_font_id: String,
     #[serde(default = "default_system_font_size_px")]
     pub system_font_size_px: u32,
@@ -667,6 +688,10 @@ pub struct EditorPreferencesPayload {
     pub multi_cursor_modifier: String,
     #[serde(default = "default_line_wrapping_enabled")]
     pub line_wrapping_enabled: bool,
+    #[serde(default = "default_underscore_underline")]
+    pub underscore_underline: bool,
+    #[serde(default)]
+    pub double_underscore_underline: bool,
     pub show_line_numbers: bool,
     pub startup_edit_mode: String,
     #[serde(default = "default_startup_document_mode")]
@@ -1152,6 +1177,10 @@ impl From<EditorPreferencesPayload> for EditorPreferences {
             Some(&value.startup_edit_mode),
             Some(value.windows_startup_tray_resident_enabled),
         )
+        .with_underscore_preferences(
+            Some(value.underscore_underline),
+            Some(value.double_underscore_underline),
+        )
         .with_memo_preferences(
             Some(&value.startup_document_mode),
             value.memo_directory.as_deref(),
@@ -1172,6 +1201,8 @@ impl From<&EditorPreferences> for EditorPreferencesPayload {
             edit_font_size_px: value.edit_font_size_px(),
             multi_cursor_modifier: value.multi_cursor_modifier().as_str().to_owned(),
             line_wrapping_enabled: value.line_wrapping_enabled(),
+            underscore_underline: value.underscore_underline(),
+            double_underscore_underline: value.double_underscore_underline(),
             show_line_numbers: value.show_line_numbers(),
             startup_edit_mode: value.startup_edit_mode().as_str().to_owned(),
             startup_document_mode: value.startup_document_mode().as_str().to_owned(),
@@ -1413,4 +1444,12 @@ fn default_system_font_size_px() -> u32 {
 
 fn default_line_wrapping_enabled() -> bool {
     kmark_core::DEFAULT_LINE_WRAPPING_ENABLED
+}
+
+fn default_edit_font_id() -> String {
+    EditorPreferences::default().edit_font_id().to_owned()
+}
+
+fn default_underscore_underline() -> bool {
+    kmark_core::MarkdownSyntax::default().underscore_underline
 }

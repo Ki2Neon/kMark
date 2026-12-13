@@ -1,0 +1,60 @@
+.code-settings {
+  font-size: .9em;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+
+.code-settings > * { flex-shrink: 0; }
+.code-settings h3 { margin: 7px 0 0; font-size: .95em; }
+.code-settings h3 span, .code-settings small, .code-settings dt { color: var(--text-soft); }
+.code-settings h3 span { margin-inline-start: 5px; font-weight: 500; }
+
+.code-settings__check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 26px;
+  cursor: pointer;
+}
+
+.code-settings input[type="checkbox"] {
+  accent-color: var(--focus);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.code-settings__import, .code-settings__indent, .code-settings__indent label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.code-settings__import {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 6px;
+}
+
+.code-settings select, .code-settings button {
+  font-size: .94em;
+  min-height: 30px;
+  max-width: 100%;
+  padding: 4px 8px;
+  color: var(--text);
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+}
+
+.code-settings button:hover { border-color: var(--focus); }
+.code-settings > select { width: 100%; padding: 0; }
+.code-settings option { padding: 4px 8px; }
+.code-settings dl {
+  display: grid;
+  grid-template-columns: minmax(5em, 28%) 1fr;
+  gap: 3px 10px;
+  font-size: .92em;
+  margin: 3px 0;
+}
+.code-settings dd { margin: 0; min-width: 0; }

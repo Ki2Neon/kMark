@@ -65,9 +65,13 @@ function createFrameDocument(nonce: string, httpsHosts: readonly string[]): stri
   (() => {
     const NativeXHR = window.XMLHttpRequest;
     const allowedHosts = new Set(${serializedHosts});
+    // In srcdoc, location.origin may be "null". Pin only the two static
+    // include documents relative to the application-controlled base URL.
+    const localIncludes = new Set(["AdaML.puml.txt", "example.puml.txt"].map(name =>
+      new URL("../licenses/plantuml-sources/" + name, document.baseURI).href));
     const isAllowed = (raw) => {
       const url = new URL(String(raw), document.baseURI);
-      if (url.origin === location.origin) return true;
+      if (url.origin === location.origin || localIncludes.has(url.href)) return true;
       return url.protocol === 'https:' && allowedHosts.has(url.host.toLowerCase());
     };
     class SafeXHR extends NativeXHR {

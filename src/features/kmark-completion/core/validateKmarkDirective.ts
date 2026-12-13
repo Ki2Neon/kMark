@@ -2,7 +2,8 @@ import { collectKmarkDirectiveOccurrences, isKmarkParserReady, parseKmarkBody, p
 import { isKmarkGroup, isValidKmarkValue, KMARK_PARAM_SPECS } from "../schema/kmarkParamSpecs";
 import { coreRatioWarnings } from "../schema/kmarkValueValidator";
 import { kmarkDefinitionName, normalizeKmarkDefinitionName } from "./collectKmarkDefinitions";
-import { ambiguousKmarkKeys, applicableParam, bindKmarkDirectives, isTableDelimiter, resolveKmarkSpec } from "./kmarkBindings";
+import { ambiguousKmarkKeys, applicableParam, bindKmarkDirectives, resolveKmarkSpec } from "./kmarkBindings";
+import { collectKmarkScopeDelimiters } from "./kmarkScopeDelimiters";
 import { type KmarkParamContext, type KmarkValidationWarning } from "./types";
 
 export function validateKmarkDirective(input: {
@@ -31,23 +32,22 @@ function structuralWarnings({ directiveText, rangeStart }: Pick<KmarkDirectiveOc
   return warnings;
 }
 
-function missingClose(occurrence: KmarkDirectiveOccurrence): KmarkValidationWarning {
-  const start = occurrence.rangeStart + visibleKmarkBody(occurrence.directiveText).indexOf("{");
-  return { message: "Missing kmark scope close comment", range: { start, end: start + 1 } };
-}
-
 export function validateKmarkDocument(markdown: string): readonly KmarkValidationWarning[] {
   if (!isKmarkParserReady()) return [];
   const warnings: KmarkValidationWarning[] = [];
-  const blocks: KmarkDirectiveOccurrence[] = [];
-  const inline: KmarkDirectiveOccurrence[] = [];
   const definitions = new Set<string>();
-  const bindings = bindKmarkDirectives(markdown, collectKmarkDirectiveOccurrences(markdown));
+  const occurrences = collectKmarkDirectiveOccurrences(markdown);
+  const bindings = bindKmarkDirectives(markdown, occurrences);
   const seen = new Set<string>();
-  const endsInlineContainer = inlineBoundaryChecker(markdown);
   let previousContexts: readonly KmarkParamContext[] | undefined;
-  let previous: KmarkDirectiveOccurrence | undefined;
 
+  for (const { from, opening, partner } of collectKmarkScopeDelimiters(markdown, occurrences)) {
+    if (partner !== undefined) continue;
+    warnings.push({
+      message: opening ? "Missing kmark scope close comment" : "Unexpected kmark scope close comment",
+      range: { start: from, end: from + 1 },
+    });
+  }
   for (const { occurrence, tokens, contexts } of bindings) {
     if (!occurrence.closed) {
       warnings.push({ message: "Unclosed kmark comment", range: occurrence.markerRange });
@@ -55,29 +55,13 @@ export function validateKmarkDocument(markdown: string): readonly KmarkValidatio
     }
     if (contexts !== previousContexts) seen.clear();
     previousContexts = contexts;
-    if (inline.length > 0 && previous && (!occurrence.inline || endsInlineContainer(previous, occurrence))) {
-      warnings.push(...inline.map(missingClose));
-      inline.length = 0;
-    }
-    previous = occurrence;
-    const stack = occurrence.inline ? inline : blocks;
-    const body = visibleKmarkBody(occurrence.directiveText);
-    const text = body.trim();
     warnings.push(...structuralWarnings(occurrence));
-    if (text === "}") {
-      if (stack.pop() === undefined) {
-        const start = occurrence.rangeStart + body.indexOf("}");
-        warnings.push({ message: "Unexpected kmark scope close comment", range: { start, end: start + 1 } });
-      }
-      continue;
-    }
-    if (text.startsWith("{")) stack.push(occurrence);
+    if (visibleKmarkBody(occurrence.directiveText).trim() === "}") continue;
     warnings.push(...validateTokens(tokens, seen, contexts, definitions));
     // Forward references are not visible, even in the definition's own declaration.
     const name = kmarkDefinitionName(occurrence, tokens);
     if (name !== null) definitions.add(name);
   }
-  warnings.push(...inline.map(missingClose), ...blocks.map(missingClose));
   if (coreRatioWarnings && markdown.includes("ratio:") && bindings.some(({ tokens, contexts }) =>
     tokens.some(token => resolveKmarkSpec(token.name, contexts)?.name === "ratio"))) {
     for (const { start, end, expected, actual } of coreRatioWarnings(markdown)) {
@@ -88,37 +72,6 @@ export function validateKmarkDocument(markdown: string): readonly KmarkValidatio
     }
   }
   return warnings.sort(compareWarnings);
-}
-
-function inlineBoundaryChecker(markdown: string) {
-  // A pipe is literal outside tables. Build the sparse row index only when a
-  // pair of markers spans a possible cell boundary.
-  let tableRows: Set<number> | undefined;
-  const hasPipes = markdown.includes("|");
-  return (left: KmarkDirectiveOccurrence, right: KmarkDirectiveOccurrence): boolean => {
-    const gap = markdown.slice(left.commentEnd, right.commentStart);
-    const multiline = left.lineNumber !== right.lineNumber;
-    if (multiline) {
-      const prefix = markdown.slice(markdown.lastIndexOf("\n", left.commentStart) + 1, left.commentStart);
-      if (/^\s*#{1,6}\s/u.test(prefix)
-        || /\r?\n[ \t]*(?:\r?\n|#{1,6}\s|[>*+-]\s|\d+[.)]\s|[-=]+[ \t]*\r?\n|`{3,}|~{3,})/u.test(gap)) return true;
-    }
-    if (!multiline && !/(?:^|[^\\])(?:\\\\)*\|/u.test(gap)) return false;
-    if (!hasPipes) return false;
-    if (!tableRows) {
-      tableRows = new Set();
-      const lines = markdown.split(/\r\n?|\n/u);
-      for (let i = 1; i < lines.length; i += 1) {
-        if (!lines[i].includes("|")) continue;
-        // Index by one-based source line, including both header and delimiter.
-        if (tableRows.has(i) || (lines[i - 1].includes("|") && isTableDelimiter(lines[i]))) {
-          tableRows.add(i);
-          tableRows.add(i + 1);
-        }
-      }
-    }
-    return tableRows.has(left.lineNumber) || tableRows.has(right.lineNumber);
-  };
 }
 
 function validateTokens(

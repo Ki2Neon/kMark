@@ -143,19 +143,27 @@ Use \`video_poster_time:5s\` to select a still for printing, or supply a separat
     body: {
       ja: `コードフェンスの言語名を \`mermaid\`、\`plantuml\`、\`dot\` にして空行に挿入する。下の例は1つずつ試す。図の幅・配置はフェンス直前の行で指定する。Mermaid のガント図は日付とタスクの単位を先に確認し、詳細でバーの高さや間隔を調整する。
 
+PlantUML の同梱ライブラリはオフラインで使える。サイドバーの **著作権とライセンス** で「PlantUML · Libraries」を開くと、利用可能な素材と利用条件を確認できる。未同梱のライブラリは自動取得しない。
+
 PlantUML の再取得はメニューの **PlantUMLを再生成**。外部リソースを使うときは **PlantUML HTTPS Host** で必要なホストだけを許可する。`,
       en: `Use a fenced code block labeled \`mermaid\`, \`plantuml\` or \`dot\` on a blank line. Try the examples individually. Set width and alignment directly above the fence. For a Mermaid Gantt chart, check date and task units first, then adjust bar dimensions and spacing under **More**.
+
+Bundled PlantUML libraries work offline. Open **Copyright and licenses** in the sidebar and select “PlantUML · Libraries” for a list of assets and their terms. Missing libraries are never downloaded automatically.
 
 Choose **Regenerate PlantUML** to refresh a diagram. If it uses external resources, allow only the required hosts under **PlantUML HTTPS Host**.`,
       zh: `在空行插入语言为 \`mermaid\`、\`plantuml\` 或 \`dot\` 的围栏代码块。逐个尝试下方示例。在围栏上一行设置宽度和对齐方式。制作 Mermaid 甘特图时，先检查日期和任务单位，再在详细中调整条形高度和间距。
 
+内置 PlantUML 库可离线使用。在侧边栏打开 **版权和许可证**，选择“PlantUML · Libraries”查看素材和使用条款。缺少的库不会自动下载。
+
 用 **重新生成 PlantUML** 刷新图表。需要外部资源时，仅在 **PlantUML HTTPS Host** 中允许必要的主机。`,
       ko: `빈 줄에 언어가 \`mermaid\`, \`plantuml\` 또는 \`dot\`인 코드 블록을 넣는다. 아래 예제를 하나씩 시도한다. 코드 블록 바로 위에서 너비와 배치를 지정한다. Mermaid 간트 차트는 날짜와 작업 단위를 먼저 확인한 뒤 상세에서 막대 높이와 간격을 조정한다.
+
+내장 PlantUML 라이브러리는 오프라인에서 쓸 수 있다. 사이드바의 **저작권 및 라이선스**에서 “PlantUML · Libraries”를 선택하면 포함된 자료와 이용 조건을 확인할 수 있다. 누락된 라이브러리는 자동으로 다운로드하지 않는다.
 
 **PlantUML 다시 생성**으로 갱신한다. 외부 리소스가 필요하면 **PlantUML HTTPS Host**에서 필요한 호스트만 허용한다.`,
     },
     keywords: ["図", "図表", "フローチャート", "ガント図", "シーケンス図", "diagrams", "flowchart", "graphviz", "dot", "mermaid", "gantt", "PlantUML", "图表", "다이어그램"],
-    related: ["param.mermaid_theme", "param.mermaid_gantt_bar_gap", "paper.portable"],
+    related: ["writing.code", "param.mermaid_theme", "param.mermaid_gantt_bar_gap", "paper.portable"],
     examples: [
       {
         code: `<!-- kmark width:100mm block_align:center -->

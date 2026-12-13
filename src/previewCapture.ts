@@ -1,6 +1,7 @@
 import { emit } from "@tauri-apps/api/event";
 import "./App.css";
 import { renderMarkdownPreview } from "./adapters/browser/browserMarkdownPreviewRenderer";
+import { initializeKmarkWeb } from "./wasm/kmarkWeb";
 
 declare global {
   interface Window {
@@ -38,6 +39,7 @@ async function renderCapture(): Promise<void> {
   document.head.appendChild(style);
 
   try {
+    await initializeKmarkWeb();
     const rendered = await renderMarkdownPreview(
       window.__KMARK_CAPTURE_CONTENT__ ?? "",
       window.__KMARK_CAPTURE_FILE_PATH__ ?? null,

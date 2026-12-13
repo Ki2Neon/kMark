@@ -7,6 +7,7 @@ import { getUiLanguage, t } from "../../../i18n";
 import { buildInsertedMarkdownTable } from "../core/markdownTableInsert";
 import { resolveMarkdownTableFormatTextChanges } from "./markdownTableFormatTextChanges";
 import { resolveAnchoredDialogGroupPosition } from "./tableInsertDialogGeometry";
+import { codeContext } from "../../code/regions";
 
 type TableAlignment = "default" | "left" | "center" | "right";
 
@@ -245,7 +246,7 @@ function openEditorContextMenu(event: MouseEvent, view: EditorView): boolean {
     y: event.clientY,
   });
 
-  if (position === null) {
+  if (position === null || codeContext(view.state, position)) {
     return false;
   }
 
@@ -836,6 +837,7 @@ function findCellInTable(state: EditorState, table: MarkdownTable, position: num
 const activeTableByDocument = new WeakMap<Text, MarkdownTable>();
 
 function findMarkdownTableAtPosition(state: EditorState, position: number): MarkdownTable | null {
+  if (codeContext(state, position)) return null;
   const currentLineNumber = state.doc.lineAt(clamp(position, 0, state.doc.length)).number;
   const cached = activeTableByDocument.get(state.doc);
   if (cached && currentLineNumber >= cached.startLineNumber && currentLineNumber <= cached.endLineNumber) {

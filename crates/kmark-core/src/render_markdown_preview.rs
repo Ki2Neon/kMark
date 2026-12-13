@@ -5,6 +5,10 @@ pub(crate) mod kmark_format;
 mod kmark_ratio_render;
 use kmark_ratio_render::RatioGrid;
 
+#[path = "render_markdown_preview_underline.rs"]
+mod underline;
+use underline::UnderlinePairs;
+
 #[path = "kmark_values.rs"]
 mod kmark_values;
 pub(crate) use kmark_values::accepts_kmark_value;
@@ -32,6 +36,7 @@ use crate::{
     kmark_ratio::Ratio,
     math_render::{render_math_html, MarkdownMathDisplay},
     table_format::{has_table_delimiter_pipe, split_table_cells},
+    MarkdownSyntax,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,6 +179,7 @@ enum RenderTarget {
 /// whenever an edit changes cross-section Markdown semantics.
 struct PreviewDocumentContext {
     target: RenderTarget,
+    syntax: MarkdownSyntax,
     headings: KmarkHeadingDocument,
     heading_numbers: KmarkHeadingNumberDocument,
     page_config: DocumentPageConfig,
@@ -187,13 +193,14 @@ struct PreviewRenderParts {
 }
 
 impl PreviewDocumentContext {
-    fn collect(content: &str, target: RenderTarget) -> Self {
+    fn collect(content: &str, target: RenderTarget, syntax: MarkdownSyntax) -> Self {
         // A single parse keeps heading numbers, anchors and source offsets
         // identical, including when the preview cache checks a changed page.
         let preprocessed = preprocess_markdown_comments(content, 0);
         let events = collect_preprocessed_markdown_events(&preprocessed);
         Self {
             target,
+            syntax,
             headings: collect_kmark_heading_document(&preprocessed, &events),
             heading_numbers: collect_kmark_heading_number_document(&preprocessed, events),
             page_config: DocumentPageConfig::default_config(),
@@ -234,16 +241,31 @@ impl PreviewRenderCache {
         self.revision
     }
 
+    /// Syntax is part of the cache key even when the document revision is unchanged.
+    pub fn syntax(&self) -> MarkdownSyntax {
+        self.parts.context.syntax
+    }
+
     pub fn new(
         document: &EditorDocument,
         file_path: Option<&str>,
         model_assets: &HashMap<String, KmarkModelAssetResolution>,
+    ) -> (Self, RenderedMarkdownPreview) {
+        Self::new_with_syntax(document, file_path, model_assets, MarkdownSyntax::default())
+    }
+
+    pub fn new_with_syntax(
+        document: &EditorDocument,
+        file_path: Option<&str>,
+        model_assets: &HashMap<String, KmarkModelAssetResolution>,
+        syntax: MarkdownSyntax,
     ) -> (Self, RenderedMarkdownPreview) {
         let parts = render_preview_parts(
             &document.canonical_text(),
             file_path,
             model_assets,
             RenderTarget::Preview,
+            syntax,
         );
         Self::from_parts(document, file_path, parts, model_assets.clone())
     }
@@ -258,9 +280,32 @@ impl PreviewRenderCache {
     where
         F: Fn(Option<&str>, &KmarkModelReference) -> Option<KmarkModelAssetResolution>,
     {
+        Self::with_asset_resolver_and_syntax(
+            document,
+            file_path,
+            resolve_assets,
+            MarkdownSyntax::default(),
+        )
+    }
+
+    pub fn with_asset_resolver_and_syntax<F>(
+        document: &EditorDocument,
+        file_path: Option<&str>,
+        resolve_assets: F,
+        syntax: MarkdownSyntax,
+    ) -> (Self, RenderedMarkdownPreview)
+    where
+        F: Fn(Option<&str>, &KmarkModelReference) -> Option<KmarkModelAssetResolution>,
+    {
         let content = document.canonical_text();
         let resolver = ModelResolver::new(|reference| resolve_assets(file_path, reference));
-        let parts = render_preview_parts(&content, file_path, &resolver, RenderTarget::Preview);
+        let parts = render_preview_parts(
+            &content,
+            file_path,
+            &resolver,
+            RenderTarget::Preview,
+            syntax,
+        );
         Self::from_parts(document, file_path, parts, resolver.into_cache())
     }
 
@@ -294,12 +339,26 @@ impl PreviewRenderCache {
         file_path: Option<&str>,
         model_assets: &HashMap<String, KmarkModelAssetResolution>,
     ) -> PreviewRenderChange {
+        self.update_with_syntax(document, impact, file_path, model_assets, self.syntax())
+    }
+
+    pub fn update_with_syntax(
+        &mut self,
+        document: &EditorDocument,
+        impact: Option<&EditorMutationImpact>,
+        file_path: Option<&str>,
+        model_assets: &HashMap<String, KmarkModelAssetResolution>,
+        syntax: MarkdownSyntax,
+    ) -> PreviewRenderChange {
         if &self.model_assets == model_assets {
-            if let Some(patch) = self.patch_with_cached_assets(document, impact, file_path) {
+            if let Some(patch) =
+                self.patch_with_cached_assets_and_syntax(document, impact, file_path, syntax)
+            {
                 return PreviewRenderChange::Patch(patch);
             }
         }
-        let (replacement, preview) = Self::new(document, file_path, model_assets);
+        let (replacement, preview) =
+            Self::new_with_syntax(document, file_path, model_assets, syntax);
         *self = replacement;
         PreviewRenderChange::Full {
             revision: document.revision(),
@@ -315,8 +374,19 @@ impl PreviewRenderCache {
         impact: Option<&EditorMutationImpact>,
         file_path: Option<&str>,
     ) -> Option<PreviewSectionPatch> {
+        self.patch_with_cached_assets_and_syntax(document, impact, file_path, self.syntax())
+    }
+
+    pub fn patch_with_cached_assets_and_syntax(
+        &mut self,
+        document: &EditorDocument,
+        impact: Option<&EditorMutationImpact>,
+        file_path: Option<&str>,
+        syntax: MarkdownSyntax,
+    ) -> Option<PreviewSectionPatch> {
         let impact = impact?;
-        if document.revision() != self.revision.checked_add(1)?
+        if syntax != self.syntax()
+            || document.revision() != self.revision.checked_add(1)?
             || self.file_path.as_deref() != file_path
             || self.sections.len() < 2
         {
@@ -344,7 +414,7 @@ impl PreviewRenderCache {
         }
         let new_end = old_section.char_range.end.checked_add_signed(char_delta)?;
         let new_text = document.canonical_text_range(old_section.char_range.start..new_end)?;
-        if !section_has_stable_document_context(&old_text, &new_text) {
+        if !section_has_stable_document_context(&old_text, &new_text, syntax) {
             return None;
         }
         let new_sections = reindex_unchanged_section_boundaries(
@@ -471,7 +541,11 @@ fn reindex_unchanged_section_boundaries(
         .collect()
 }
 
-fn section_has_stable_document_context(old_text: &str, new_text: &str) -> bool {
+fn section_has_stable_document_context(
+    old_text: &str,
+    new_text: &str,
+    syntax: MarkdownSyntax,
+) -> bool {
     if old_text.bytes().filter(|byte| *byte == b'\n').count()
         != new_text.bytes().filter(|byte| *byte == b'\n').count()
     {
@@ -516,8 +590,8 @@ fn section_has_stable_document_context(old_text: &str, new_text: &str) -> bool {
     }) {
         return false;
     }
-    let old = PreviewDocumentContext::collect(old_text, RenderTarget::Preview);
-    let new = PreviewDocumentContext::collect(new_text, RenderTarget::Preview);
+    let old = PreviewDocumentContext::collect(old_text, RenderTarget::Preview, syntax);
+    let new = PreviewDocumentContext::collect(new_text, RenderTarget::Preview, syntax);
     old.headings == new.headings && old.heading_numbers == new.heading_numbers
 }
 
@@ -1157,6 +1231,7 @@ enum KmarkComment {
 
 struct HtmlEmitter<'a> {
     target: RenderTarget,
+    syntax: MarkdownSyntax,
     content: &'a str,
     line_offset: usize,
     source_line_by_clean_line: &'a [usize],
@@ -1188,6 +1263,8 @@ struct HtmlEmitter<'a> {
     kmark_inline_scope_stack: Vec<KmarkTextParams>,
     strike_depth: usize,
     underline_depth: usize,
+    source_underline_depth: usize,
+    paired_underline_tags: HashSet<usize>,
     has_inline_styles: bool,
     pending_kmark_params: Option<PendingKmarkParams>,
     active_kmark_single_block: Option<ActiveKmarkSingleBlock>,
@@ -1195,6 +1272,7 @@ struct HtmlEmitter<'a> {
     pending_kmark_block_style: Option<String>,
     pending_kmark_image_paragraph_style: Option<String>,
     pending_kmark_page_valign: Option<KmarkPageValign>,
+    in_code_block: bool,
     active_mermaid_block: Option<ActiveMermaidBlock>,
     active_generated_svg_block: Option<ActiveGeneratedSvgBlock>,
     next_mermaid_block_index: usize,
@@ -1285,11 +1363,19 @@ pub fn render_markdown_preview_with_file_path(
     content: &str,
     markdown_file_path: Option<&str>,
 ) -> RenderedMarkdownPreview {
-    let model_assets = HashMap::new();
-    render_markdown_preview_with_file_path_and_model_assets(
+    render_markdown_preview_with_syntax(content, markdown_file_path, MarkdownSyntax::default())
+}
+
+pub fn render_markdown_preview_with_syntax(
+    content: &str,
+    markdown_file_path: Option<&str>,
+    syntax: MarkdownSyntax,
+) -> RenderedMarkdownPreview {
+    render_markdown_preview_with_file_path_and_model_assets_and_syntax(
         content,
         markdown_file_path,
-        &model_assets,
+        &HashMap::new(),
+        syntax,
     )
 }
 
@@ -1298,11 +1384,26 @@ pub fn render_markdown_preview_with_file_path_and_model_assets(
     markdown_file_path: Option<&str>,
     model_assets: &HashMap<String, KmarkModelAssetResolution>,
 ) -> RenderedMarkdownPreview {
+    render_markdown_preview_with_file_path_and_model_assets_and_syntax(
+        content,
+        markdown_file_path,
+        model_assets,
+        MarkdownSyntax::default(),
+    )
+}
+
+pub fn render_markdown_preview_with_file_path_and_model_assets_and_syntax(
+    content: &str,
+    markdown_file_path: Option<&str>,
+    model_assets: &HashMap<String, KmarkModelAssetResolution>,
+    syntax: MarkdownSyntax,
+) -> RenderedMarkdownPreview {
     render_preview_parts(
         content,
         markdown_file_path,
         model_assets,
         RenderTarget::Preview,
+        syntax,
     )
     .preview
 }
@@ -1310,7 +1411,21 @@ pub fn render_markdown_preview_with_file_path_and_model_assets(
 /// Produces inert attachment markers and original model references for the
 /// exporter's asset collector. Never install this intermediate HTML as a preview.
 pub fn render_portable_markdown_preview(content: &str) -> RenderedMarkdownPreview {
-    render_preview_parts(content, None, &HashMap::new(), RenderTarget::Portable).preview
+    render_portable_markdown_preview_with_syntax(content, MarkdownSyntax::default())
+}
+
+pub fn render_portable_markdown_preview_with_syntax(
+    content: &str,
+    syntax: MarkdownSyntax,
+) -> RenderedMarkdownPreview {
+    render_preview_parts(
+        content,
+        None,
+        &HashMap::new(),
+        RenderTarget::Portable,
+        syntax,
+    )
+    .preview
 }
 
 /// Lazily resolve each effective conversion once, after Markdown scoping.
@@ -1319,8 +1434,29 @@ pub fn render_markdown_preview_with_model_resolver(
     markdown_file_path: Option<&str>,
     resolve: impl Fn(Option<&str>, &KmarkModelReference) -> Option<KmarkModelAssetResolution>,
 ) -> RenderedMarkdownPreview {
+    render_markdown_preview_with_model_resolver_and_syntax(
+        content,
+        markdown_file_path,
+        resolve,
+        MarkdownSyntax::default(),
+    )
+}
+
+pub fn render_markdown_preview_with_model_resolver_and_syntax(
+    content: &str,
+    markdown_file_path: Option<&str>,
+    resolve: impl Fn(Option<&str>, &KmarkModelReference) -> Option<KmarkModelAssetResolution>,
+    syntax: MarkdownSyntax,
+) -> RenderedMarkdownPreview {
     let assets = ModelResolver::new(|reference| resolve(markdown_file_path, reference));
-    render_preview_parts(content, markdown_file_path, &assets, RenderTarget::Preview).preview
+    render_preview_parts(
+        content,
+        markdown_file_path,
+        &assets,
+        RenderTarget::Preview,
+        syntax,
+    )
+    .preview
 }
 
 fn render_preview_parts(
@@ -1328,8 +1464,9 @@ fn render_preview_parts(
     markdown_file_path: Option<&str>,
     model_assets: &dyn ModelAssets,
     target: RenderTarget,
+    syntax: MarkdownSyntax,
 ) -> PreviewRenderParts {
-    let context = PreviewDocumentContext::collect(content, target);
+    let context = PreviewDocumentContext::collect(content, target, syntax);
     let markdown_pages = split_markdown_pages(content);
     let mut next_mermaid_block_index = 1usize;
     let mut mermaid_start_indices = Vec::with_capacity(markdown_pages.segments.len());
@@ -1422,7 +1559,7 @@ fn render_markdown_page(
     for layer in &segment.inherited.scopes {
         emitter.start_kmark_block_scope(layer.clone());
     }
-    emitter.prepare_footnotes(&events);
+    emitter.prepare_inline_events(&events);
     emitter.render(events)
 }
 
@@ -1664,7 +1801,7 @@ fn decode_markdown_entity(entity: &str) -> Option<String> {
     char::from_u32(codepoint).map(|character| character.to_string())
 }
 
-fn is_block_start_event(event: &Event<'static>) -> bool {
+fn is_block_start_event(event: &Event<'_>) -> bool {
     matches!(
         event,
         Event::Start(
@@ -1796,7 +1933,7 @@ fn restore_escaped_definition_markers_in_event(event: Event<'static>) -> Event<'
     }
 }
 
-fn markdown_options() -> Options {
+pub(crate) fn markdown_options() -> Options {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_FOOTNOTES);
@@ -2937,6 +3074,7 @@ impl<'a> HtmlEmitter<'a> {
             markdown_file_path,
             model_assets,
             target: context.target,
+            syntax: context.syntax,
             heading_document: &context.headings,
             heading_number_document: &context.heading_numbers,
             line_starts: collect_line_starts(&preprocessed.content),
@@ -2963,6 +3101,8 @@ impl<'a> HtmlEmitter<'a> {
             kmark_inline_scope_stack: Vec::new(),
             strike_depth: 0,
             underline_depth: 0,
+            source_underline_depth: 0,
+            paired_underline_tags: HashSet::new(),
             has_inline_styles: preprocessed.kmark_directives.iter().any(|d| d.is_inline),
             pending_kmark_params: None,
             active_kmark_single_block: None,
@@ -2970,6 +3110,7 @@ impl<'a> HtmlEmitter<'a> {
             pending_kmark_block_style: None,
             pending_kmark_image_paragraph_style: None,
             pending_kmark_page_valign: None,
+            in_code_block: false,
             active_mermaid_block: None,
             active_generated_svg_block: None,
             next_mermaid_block_index,
@@ -2977,8 +3118,13 @@ impl<'a> HtmlEmitter<'a> {
         }
     }
 
-    fn prepare_footnotes(&mut self, events: &[OwnedEvent]) {
+    fn prepare_inline_events(&mut self, events: &[OwnedEvent]) {
+        let mut underlines = UnderlinePairs::default();
         for owned_event in events {
+            if let Some([open, close]) = underlines.observe(&owned_event.event, &owned_event.range)
+            {
+                self.paired_underline_tags.extend([open.start, close.start]);
+            }
             match &owned_event.event {
                 Event::FootnoteReference(label) => {
                     let label = label.to_string();
@@ -3063,6 +3209,15 @@ impl<'a> HtmlEmitter<'a> {
             return;
         }
 
+        if is_inline_context && self.suppressed_html_text_depth == 0 {
+            if let Some(open) = crate::underline_html_tag(&html) {
+                if self.paired_underline_tags.contains(&range.start) {
+                    self.set_source_underline(open);
+                }
+                return;
+            }
+        }
+
         if self.suppressed_html_text_depth == 0 && is_html_line_break(html.as_ref()) {
             self.flush_pending_kmark_toc();
             self.pending_kmark_params = None;
@@ -3073,7 +3228,7 @@ impl<'a> HtmlEmitter<'a> {
 
         self.flush_pending_kmark_toc();
         self.pending_kmark_params = None;
-        self.update_html_text_suppression(html.as_ref());
+        underline::update_suppression(&mut self.suppressed_html_text_depth, html.as_ref());
     }
 
     fn push_footnote_reference(&mut self, label: &str) {
@@ -3252,6 +3407,7 @@ impl<'a> HtmlEmitter<'a> {
                     return;
                 }
 
+                self.in_code_block = true;
                 let mut html = format!(
                     "<pre{}{}><code",
                     self.source_line_attributes(range),
@@ -3371,6 +3527,8 @@ impl<'a> HtmlEmitter<'a> {
                 self.table_cell_index += 1;
                 self.push_raw(&html);
             }
+            Tag::Emphasis if self.is_underline(range, 1) => self.set_source_underline(true),
+            Tag::Strong if self.is_underline(range, 2) => self.set_source_underline(true),
             Tag::Emphasis => {
                 self.push_raw(if self.active_block_text().font_style.is_some() {
                     "<em style=\"font-style:inherit\">"
@@ -3544,6 +3702,7 @@ impl<'a> HtmlEmitter<'a> {
                 } else if self.active_generated_svg_block.is_some() {
                     self.finish_generated_svg_block();
                 } else {
+                    self.in_code_block = false;
                     self.push_raw("</code></pre>");
                 }
             }
@@ -3581,6 +3740,8 @@ impl<'a> HtmlEmitter<'a> {
                 };
                 self.push_raw(&format!("</{tag_name}>"));
             }
+            TagEnd::Emphasis if self.is_underline(range, 1) => self.set_source_underline(false),
+            TagEnd::Strong if self.is_underline(range, 2) => self.set_source_underline(false),
             TagEnd::Emphasis => self.push_raw("</em>"),
             TagEnd::Strong => self.push_raw("</strong>"),
             TagEnd::Strikethrough => {
@@ -4088,7 +4249,11 @@ impl<'a> HtmlEmitter<'a> {
             self.mark_paragraph_non_image_content();
         }
 
-        if let Some(style) = self.text_run_style() {
+        let (underline, style) = self.text_run_style();
+        if underline {
+            self.push_raw("<u>");
+        }
+        if let Some(style) = style {
             self.push_raw("<span class=\"kmark-inline\" style=\"");
             self.push_raw(&escape_html(&style));
             self.push_raw("\">");
@@ -4096,6 +4261,9 @@ impl<'a> HtmlEmitter<'a> {
             self.push_raw("</span>");
         } else {
             self.push_text_with_literal_line_breaks(text);
+        }
+        if underline {
+            self.push_raw("</u>");
         }
     }
 
@@ -4142,6 +4310,11 @@ impl<'a> HtmlEmitter<'a> {
     }
 
     fn push_text_with_literal_line_breaks(&mut self, text: &str) {
+        // Backslash escapes in code are part of the source, even on styled runs.
+        if self.in_code_block {
+            self.html.push_str(&escape_html(text));
+            return;
+        }
         let mut remaining = text;
 
         while let Some(line_break_index) = remaining.find("\\n") {
@@ -5000,15 +5173,16 @@ impl<'a> HtmlEmitter<'a> {
     // CSS decorations on an ancestor cannot be switched off by a child.
     // Emit them on leaf runs, preserving Markdown's structural elements and
     // preventing crossing tags when a selection intersects emphasis or links.
-    fn text_run_style(&self) -> Option<String> {
+    fn text_run_style(&self) -> (bool, Option<String>) {
         if self.kmark_scope_stack.is_empty()
             && self.callout_stack.is_empty()
             && self.active_kmark_single_block.is_none()
             && self.kmark_inline_scope_stack.is_empty()
             && self.strike_depth == 0
             && self.underline_depth == 0
+            && self.source_underline_depth == 0
         {
-            return None;
+            return (false, None);
         }
         let base = self.active_block_text();
         let mut run = KmarkTextParams {
@@ -5032,10 +5206,19 @@ impl<'a> HtmlEmitter<'a> {
                 run.merge(style);
             }
         }
+        // Matched source delimiters never enclose an explicit underline:false
+        // override, even if a raw <u> boundary crosses Markdown emphasis.
+        let underline = self.source_underline_depth > 0 && run.underline != Some(false);
+        if underline {
+            run.underline = None;
+        }
         let mut rules = Vec::new();
         run.push_style_rules(&mut rules);
         run.push_range_rules(&mut rules);
-        (!rules.is_empty()).then(|| format!("{};", rules.join(";")))
+        (
+            underline,
+            (!rules.is_empty()).then(|| format!("{};", rules.join(";"))),
+        )
     }
 
     fn close_kmark_scope(&mut self) {
@@ -5120,23 +5303,6 @@ impl<'a> HtmlEmitter<'a> {
             if range.end <= self.html.len() {
                 self.html.replace_range(range.clone(), "");
             }
-        }
-    }
-
-    fn update_html_text_suppression(&mut self, html: &str) {
-        let trimmed = html.trim();
-
-        if trimmed.starts_with("<!--") {
-            return;
-        }
-
-        if trimmed.starts_with("</") {
-            self.suppressed_html_text_depth = self.suppressed_html_text_depth.saturating_sub(1);
-            return;
-        }
-
-        if trimmed.starts_with('<') && trimmed.ends_with('>') && !trimmed.ends_with("/>") {
-            self.suppressed_html_text_depth += 1;
         }
     }
 
@@ -12363,6 +12529,25 @@ mod tests {
             rendered_preview.html,
             "<pre data-source-line-start=\"0\" data-source-line-end=\"2\"><code class=\"language-rust\">&lt;script&gt;alert(1)&lt;/script&gt;\n</code></pre>"
         );
+    }
+
+    #[test]
+    fn code_blocks_preserve_literal_backslash_n_while_prose_uses_hard_breaks() {
+        for block in [
+            "```js\nlet x = \"a\\nb\";\n```",
+            "~~~unknown\nlet x = \"a\\nb\";\n~~~",
+            "    let x = \"a\\nb\";",
+        ] {
+            let preview = render_markdown_preview(&format!("{block}\n\nline\\nbreak"));
+            assert!(
+                preview
+                    .html
+                    .contains("let x = &quot;a\\nb&quot;;\n</code></pre>"),
+                "{}",
+                preview.html
+            );
+            assert!(preview.html.contains("line<br />\nbreak"));
+        }
     }
 
     #[test]

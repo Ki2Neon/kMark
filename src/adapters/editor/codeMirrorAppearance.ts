@@ -62,8 +62,6 @@ const oneDarkEditorSyntaxHighlightStyle = HighlightStyle.define([
     color: ONE_DARK_EDITOR_COLORS.cyan,
   },
   { tag: [tags.meta, tags.comment], color: ONE_DARK_EDITOR_COLORS.stone },
-  { tag: tags.strong, fontWeight: "bold" },
-  { tag: tags.emphasis, fontStyle: "italic" },
   { tag: tags.strikethrough, textDecoration: "line-through" },
   {
     tag: tags.link,
@@ -87,7 +85,11 @@ const oneDarkEditorSyntaxHighlightStyle = HighlightStyle.define([
 ]);
 
 const DARK_SYNTAX_HIGHLIGHTING = syntaxHighlighting(oneDarkEditorSyntaxHighlightStyle);
-const LIGHT_SYNTAX_HIGHLIGHTING = syntaxHighlighting(defaultHighlightStyle, { fallback: true });
+// The Rust Markdown index resolves both spellings of emphasis, including the
+// user's underscore settings. Leave the other CodeMirror tokens unchanged.
+const LIGHT_SYNTAX_HIGHLIGHTING = syntaxHighlighting(HighlightStyle.define(
+  defaultHighlightStyle.specs.filter(spec => spec.tag !== tags.emphasis && spec.tag !== tags.strong),
+), { fallback: true });
 
 export type CodeMirrorEditorThemeOptions = {
   readonly mode: CodeMirrorThemeMode;
@@ -120,6 +122,9 @@ export function createCodeMirrorEditorTheme({
       caretColor: "var(--text)",
       padding: "0 16px",
     },
+    ".cm-kmark-underline": { textDecorationLine: "underline" },
+    ".cm-kmark-italic": { fontStyle: "italic" },
+    ".cm-kmark-bold": { fontWeight: "bold" },
     ".cm-cursor, .cm-dropCursor": {
       borderLeftColor: "var(--text)",
     },

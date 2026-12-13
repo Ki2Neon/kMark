@@ -32,6 +32,7 @@ export type { MarkdownDocumentPayload } from "./MarkdownDocumentPayload";
 export type { MarkdownPathSuggestionEntryKindPayload } from "./MarkdownPathSuggestionEntryKindPayload";
 export type { MarkdownPathSuggestionFilterPayload } from "./MarkdownPathSuggestionFilterPayload";
 export type { MarkdownPathSuggestionPayload } from "./MarkdownPathSuggestionPayload";
+export type { MarkdownSyntaxPayload } from "./MarkdownSyntaxPayload";
 export type { MemoFilePayload } from "./MemoFilePayload";
 export type { OpenSubWindowExternalBrowserResponsePayload } from "./OpenSubWindowExternalBrowserResponsePayload";
 export type { PageChromeConfigPayload } from "./PageChromeConfigPayload";

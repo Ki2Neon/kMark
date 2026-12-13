@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "licenseFile": "../public/licenses/windows.txt",
+    "windows": {
+      "nsis": { "compression": "zlib" },
+      "webviewInstallMode": { "type": "skip" }
+    }
+  }
+}

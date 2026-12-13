@@ -134,7 +134,8 @@ test("Enter aligns a generated close and highlights matching group and scope del
   input("(");
   expect(host.querySelectorAll(".cm-kmark-match")).toHaveLength(2);
   expect(host.querySelector(".cm-kmark-key")?.textContent).toBe("size");
-  expect(host.querySelector(".cm-kmark-value")?.textContent).toBe("12pt");
+  expect(host.querySelector(".cm-kmark-number")?.textContent).toBe("12");
+  expect(host.querySelector(".cm-kmark-unit")?.textContent).toBe("pt");
   expect(host.querySelector(".cm-kmark-comment")?.textContent).toBe("/* color:red */");
   key("Enter");
   expect(text()).toContain("  page(\n    \n  )");

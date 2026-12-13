@@ -3,6 +3,7 @@ import {
   type EditFontId,
   type EditFontSizePx,
   type EditorPreferences,
+  type MarkdownSyntaxSetting,
   type MultiCursorModifier,
   type StartupDocumentMode,
   type StartupEditMode,
@@ -150,6 +151,11 @@ export class EditorPreferencesController {
       ...currentPreferences,
       showLineNumbers,
     });
+  }
+
+  changeMarkdownSyntax(current: EditorPreferences, key: MarkdownSyntaxSetting, enabled: boolean): EditorPreferences {
+    if (current[key] === enabled) return current;
+    return this.#preferencesGateway.normalize({ ...current, [key]: enabled });
   }
 
   changeLineWrappingEnabled(

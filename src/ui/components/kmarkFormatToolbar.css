@@ -42,6 +42,23 @@
   border-right: 1px solid var(--border);
 }
 
+/* Wrap whole groups first. Only a group wider than the available row
+   wraps its children. A short window keeps room for the editing caret. */
+.kmark-tools:not(.kmark-tools--mobile) {
+  flex-wrap: wrap;
+  max-height: max(42px, calc(100% - clamp(48px, 25%, 128px)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.kmark-tools:not(.kmark-tools--mobile) > div {
+  flex: none;
+  max-width: 100%;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
 .kmark-tools button,
 .kmark-format-panel button {
   border: 1px solid transparent;
@@ -148,23 +165,80 @@
   background: linear-gradient(90deg, var(--text) 50%, var(--focus) 50%);
 }
 
-.kmark-tools .kmark-tools__details {
-  margin-left: auto;
-}
-
 .kmark-tools .kmark-tools__menu {
   order: -2;
 }
 
-.kmark-tools:not(.kmark-tools--mobile) .kmark-tools__paragraph {
-  display: none;
+.kmark-tools > .kmark-tools__preview {
+  margin-left: auto;
+  padding-right: 0;
+  border-right: 0;
+  gap: 4px;
+}
+
+.kmark-tools__preview button {
+  font-size: 12px;
+  max-width: 100%;
+}
+
+.kmark-tools__preview svg {
+  flex: none;
+}
+
+.kmark-tools__switch-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Reserve the wider caption so adjacent controls do not jump on toggle. */
+.kmark-tools__switch-value::before {
+  content: attr(data-alternate);
+  display: block;
+  visibility: hidden;
+  height: 0;
+}
+
+.kmark-tools__switch-track {
+  flex: none;
+  display: flex;
+  width: 22px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.kmark-tools__switch-track::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-soft);
+}
+
+.kmark-tools [aria-checked="true"] .kmark-tools__switch-track {
+  justify-content: flex-end;
+  border-color: var(--focus);
+  background: var(--selection);
+}
+
+.kmark-tools [aria-checked="true"] .kmark-tools__switch-track::after {
+  background: var(--focus);
+}
+
+.kmark-tools__feedback {
+  position: relative;
+  flex: none;
+  font-size: 13px;
 }
 
 .kmark-tools__notice {
   position: absolute;
   z-index: 3;
-  top: 40px;
+  top: 0;
   right: 6px;
+  max-width: calc(100% - 12px);
+  pointer-events: none;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
@@ -174,40 +248,26 @@
   overflow-wrap: anywhere;
 }
 
-@container (width < 840px) {
-  .kmark-tools__styles span { display: none; }
+.kmark-tools--mobile .kmark-tools__notice {
+  top: 40px;
 }
+
 @container (width < 780px) {
   .kmark-tools { --tool-size: 26px; gap: 3px; }
   .kmark-tools button { padding-inline: 3px; }
-  .kmark-tools > div { padding-right: 3px; }
-  .kmark-tools .kmark-tools__styles { display: none; }
-  .kmark-tools__details span, .kmark-tools__details svg:last-child { display: none; }
-}
-@container (width < 650px) {
-  .kmark-tools .kmark-tools__history { display: none; }
-}
-@container (width < 580px) {
-  .kmark-tools__font_family { width: 76px; }
-}
-@container (width < 555px) {
-  .kmark-tools .kmark-tools__alignment { display: none; }
-  .kmark-tools:not(.kmark-tools--mobile) .kmark-tools__paragraph { display: flex; }
-}
-@container (width < 500px) {
-  .kmark-tools .kmark-tools__font_family { display: none; }
-}
-@container (width < 400px) {
-  .kmark-tools .kmark-tools__fonts, .kmark-tools .kmark-tools__extras { display: none; }
+  .kmark-tools > div:not(.kmark-tools__preview) { padding-right: 3px; }
 }
 @container (width < 310px) {
-  .kmark-tools .kmark-tools__colors { display: none; }
+  .kmark-tools--mobile .kmark-tools__colors { display: none; }
+  .kmark-tools button.kmark-tools__field { padding-inline: 3px; gap: 1px; }
+  .kmark-tools__font_family { width: 76px; }
+  .kmark-tools__font_size { width: 60px; }
 }
 @container (width < 240px) {
-  .kmark-tools .kmark-tools__emphasis button:last-child { display: none; }
+  .kmark-tools--mobile .kmark-tools__emphasis button:last-child { display: none; }
 }
 @container (width < 210px) {
-  .kmark-tools { --tool-size: 23px; padding-left: 12px; gap: 1px; }
+  .kmark-tools { --tool-size: 24px; gap: 2px; }
   .kmark-tools button { padding-inline: 1px; }
 }
 
@@ -220,10 +280,11 @@
   border-right: 1px solid var(--border-strong);
   background: transparent;
 }
+.kmark-tools--mobile .kmark-tools__extras { display: contents; }
 .kmark-tools--mobile .kmark-tools__history,
 .kmark-tools--mobile .kmark-tools__fonts,
 .kmark-tools--mobile .kmark-tools__alignment,
-.kmark-tools--mobile .kmark-tools__extras,
+.kmark-tools--mobile .kmark-tools__extras button:not(.kmark-tools__details),
 .kmark-tools--mobile .kmark-tools__details span,
 .kmark-tools--mobile .kmark-tools__details svg:last-child {
   display: none;

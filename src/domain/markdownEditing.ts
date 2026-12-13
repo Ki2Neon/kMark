@@ -41,6 +41,7 @@ const FENCED_CODE_BLOCK_PATTERN = /^\s*(`{3,}|~{3,})/u;
 const MARKDOWN_SELECTION_WRAP_PAIRS: ReadonlyMap<string, readonly [string, string]> = new Map([
   ["`", ["`", "`"]],
   ["*", ["*", "*"]],
+  ["_", ["_", "_"]],
   ["(", ["(", ")"]],
   [")", ["(", ")"]],
   ["[", ["[", "]"]],
@@ -110,7 +111,7 @@ export const MARKDOWN_SNIPPET_DEFINITIONS: readonly MarkdownSnippetDefinition[] 
     label: "code fence",
     detail: "```lang",
     documentation: "コードブロックを挿入します。",
-    insertText: "```$1\n$2\n```",
+    insertText: "```${1}\n${2}\n```",
     filterText: "code fence block コード",
   },
   {

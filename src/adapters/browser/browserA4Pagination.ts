@@ -368,9 +368,14 @@ function codeShell(pre: HTMLElement, continuation: boolean): Shell {
 }
 
 function* codeUnits(pre: HTMLElement): Generator<Node, void> {
-  // The renderer emits either plain text or decorated text runs inside code.
   const code = pre.querySelector(":scope > code");
   for (const run of (code ?? pre).childNodes) {
+    // A highlighted line already includes its newline, tokens and kMark styling.
+    // appendUnits deep-clones it into whichever sheet has room for the line.
+    if (run instanceof Element && run.classList.contains("kmark-code-line")) {
+      yield run;
+      continue;
+    }
     for (const line of codeLines(run.textContent ?? "")) {
       const unit = run.cloneNode(false);
       unit.textContent = line;
@@ -482,7 +487,7 @@ function minimumNextNode(node: Node): Node {
   if (node.tagName === "PRE") {
     const { root, slot } = codeShell(node, false);
     const first = codeUnits(node).next().value;
-    if (first) slot.append(first);
+    if (first) slot.append(first.cloneNode(true));
     return root;
   }
   return node.cloneNode(true);

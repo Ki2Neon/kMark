@@ -6,6 +6,8 @@ export type StartupEditMode = "start-page" | "blank";
 
 export type StartupDocumentMode = "untitled" | "memo";
 
+export type MarkdownSyntaxSetting = "underscoreUnderline" | "doubleUnderscoreUnderline";
+
 export type AppFontId = string;
 
 export type EditFontId = string;
@@ -41,6 +43,8 @@ export type EditorPreferences = {
   readonly editFontSizePx: EditFontSizePx;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly lineWrappingEnabled: boolean;
+  readonly underscoreUnderline: boolean;
+  readonly doubleUnderscoreUnderline: boolean;
   readonly memoDirectory: string | null;
   readonly shortcutOverrides: ShortcutOverrides;
   readonly showLineNumbers: boolean;
@@ -83,6 +87,7 @@ export const APP_FONT_OPTIONS: readonly AppFontOption[] = [
 ] as const;
 
 export const EDIT_FONT_OPTIONS: readonly EditFontOption[] = [
+  { value: "monospace", label: "monospace" },
   { value: "Iosevka Term", label: "Iosevka Term" },
   { value: "Cascadia Code", label: "Cascadia Code" },
   { value: "Consolas", label: "Consolas" },

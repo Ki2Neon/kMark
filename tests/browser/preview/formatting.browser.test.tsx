@@ -227,12 +227,38 @@ test("automatic page breaks preserve every styled line in a code block", async (
   if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
   await onPaper(rendered.pages.map((item) => ({ ...item, pageStyle })), (root) => {
     expect(root.querySelectorAll("pre").length).toBeGreaterThan(1);
-    const spans = Array.from(root.querySelectorAll("pre > code.language-sh > .kmark-inline"));
+    const spans = Array.from(root.querySelectorAll("pre > code.language-sh .kmark-inline"));
     expect(spans.map((span) => span.textContent).join("")).toBe(source);
     for (const span of spans) {
       const style = span.ownerDocument.defaultView!.getComputedStyle(span);
       expect(style.backgroundColor).toBe("rgb(255, 0, 0)");
       expect(style.textDecorationLine).toBe("underline");
+    }
+  });
+});
+
+test("A4 and print keep highlighted lines and nested kMark styles across page boundaries", async () => {
+  const lines = [
+    "const first = 0;\n",
+    "/* comment\n", "\n", "   continued */\n",
+    ...Array.from({ length: 32 }, (_, index) => `const n${index} = ${index};\n`),
+  ];
+  const markdown = "Intro\n\n## Example\n\n<!-- kmark underline:true -->\n```js\n" + lines.join("") + "```";
+  const rendered = await renderMarkdownPreview(markdown, null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  await onPaper(rendered.pages.map((item) => ({ ...item, pageStyle })), (root) => {
+    const blocks = root.querySelectorAll("pre > code.language-js");
+    expect(blocks.length).toBeGreaterThan(1);
+    expect(Array.from(blocks, (code) => code.textContent).join("")).toBe(lines.join(""));
+    const runs = Array.from(root.querySelectorAll("pre > code.language-js > .kmark-code-line"));
+    expect(runs.map((line) => line.textContent)).toEqual(lines);
+    expect(runs[3].querySelector(".kmark-code-comment")?.textContent).toContain("continued");
+    for (const line of runs.filter((entry) => entry.textContent?.startsWith("const"))) {
+      const keyword = line.querySelector(".kmark-code-keyword")!;
+      expect(keyword.textContent).toBe("const");
+      const view = line.ownerDocument.defaultView!;
+      expect(view.getComputedStyle(keyword).color).not.toBe(view.getComputedStyle(line).color);
+      expect(view.getComputedStyle(line.querySelector(".kmark-inline")!).textDecorationLine).toBe("underline");
     }
   });
 });

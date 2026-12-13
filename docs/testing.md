@@ -26,13 +26,16 @@ No real Tauri E2E test may mock IPC, desktop Rust, or filesystem. Browser tests 
 | `pnpm test` | Daily fast Rust Core + TypeScript Unit |
 | `pnpm test:unit` | `cargo test` for Core/Application, then Vitest Unit |
 | `pnpm test:browser` | Fresh WASM build, then Vitest Browser functional suite |
-| `pnpm check:docs` | README navigation, local screenshots, document links and generated parameter reference |
+| `pnpm check:docs` | README navigation, local screenshots, document links, the generated parameter reference and the code language catalogue |
 | `pnpm test:handbook` | Build the app and test both pages together with external traffic blocked in Chromium |
 | `pnpm test:tauri` | E2E-feature Tauri build, then real desktop critical path |
 | `pnpm test:tauri --memo` | Real WebView2 memo setup and restart with the native window hidden |
 | `pnpm test:tauri --portable` | Hidden WebView2 export through the file menu, cancel, confirm missing assets and save to an isolated destination |
 | `pnpm test:portable` | Render and save with the Rust exporter, move the HTML, then check offline media, diagrams, 3D controls and attachment bytes in a new browser context |
+| `pnpm check:licenses` | Verify the reviewed package versions, grammar data, diagram assets and local notices. Use `node tools/check-licenses.mjs --dist dist` to check a built distribution. |
+| `node tests/production/offline-syntax.mjs` | Load the 308 languages from the built worker and kMark parser with all non-local requests blocked. Run after a web build. |
 | `pnpm test:perf` | Fresh WASM build, then Node and headless Browser performance measurements |
+| `pnpm build:web && node tests/perf/code-startup.mjs` | Cold editor startup, lazy syntax worker assets, 100 TypeScript blocks, typing latency and renderer JavaScript heap in a fresh Chromium profile with external requests blocked |
 | `pnpm test:perf:tauri` | E2E-feature desktop build, then WebView2/IPC performance measurements |
 | `pnpm test:ci` | Fresh WASM build, typecheck, lint, Rust fmt/Clippy, unit, Browser, Tauri smoke |
 | `pnpm test:all` | Functional, Browser performance and Tauri performance suites |

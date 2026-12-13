@@ -54,6 +54,8 @@ jobs:
         run: pnpm test:tauri:smoke
       - name: Exercise the bundled handbook and shortcuts in Chromium
         run: node tests/help/handbook.mjs
+      - name: Load all 308 packaged code languages with external requests blocked
+        run: node tests/production/offline-syntax.mjs
       - name: Failure artifacts
         if: failure()
         uses: actions/upload-artifact@v6

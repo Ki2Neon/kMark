@@ -1,4 +1,5 @@
 import { type PreviewDisplayMode } from "../domain/preview";
+import type { MarkdownSyntaxPayload } from "../contracts/generated";
 import {
   type EditorDocumentSnapshotPayload,
   type EditorMutationAckPayload,
@@ -21,17 +22,48 @@ type KmarkWebModule = typeof import("./pkg/kmark_web");
 let loadedModule: KmarkWebModule | null = null;
 let pendingModule: Promise<KmarkWebModule> | null = null;
 
-// Keep one immutable source index per active editor. A caret move sends only ranges.
-let formatIndex: { source: string; index: InstanceType<KmarkWebModule["WebKmarkFormat"]> } | null = null;
+/** CodeMirror may mount while the shared WASM module is still initializing. */
+export function codeBlocksJsonWithWasmSync(markdown: string): string | undefined {
+  return loadedModule?.code_blocks_json(markdown);
+}
 
-export function kmarkFormatWithWasmSync(source: string, request: string): string {
-  if (formatIndex?.source !== source) {
+export function codeLanguageDefaultsJsonWithWasmSync(languageId: string): string | undefined {
+  return loadedModule?.code_language_defaults_json(languageId);
+}
+
+// Keep one immutable source index per active editor. A caret move sends only ranges.
+let formatIndex: {
+  source: string;
+  syntax?: MarkdownSyntaxPayload;
+  index: InstanceType<KmarkWebModule["WebKmarkFormat"]>;
+} | null = null;
+
+function getFormatIndex(source: string, syntax?: MarkdownSyntaxPayload) {
+  if (formatIndex?.source !== source
+    || formatIndex.syntax?.underscoreUnderline !== syntax?.underscoreUnderline
+    || formatIndex.syntax?.doubleUnderscoreUnderline !== syntax?.doubleUnderscoreUnderline) {
     const { WebKmarkFormat } = loadKmarkWebModuleSync();
-    const index = new WebKmarkFormat(source);
+    const index = syntax
+      ? WebKmarkFormat.with_syntax(source, syntax.underscoreUnderline, syntax.doubleUnderscoreUnderline)
+      : new WebKmarkFormat(source);
     formatIndex?.index.free();
-    formatIndex = { source, index };
+    formatIndex = { source, syntax, index };
   }
-  return formatIndex.index.query(request);
+  return formatIndex.index;
+}
+
+export function kmarkFormatWithWasmSync(source: string, request: string, syntax?: MarkdownSyntaxPayload): string {
+  return getFormatIndex(source, syntax).query(request);
+}
+
+export function legacyItalicCountWithWasmSync(source: string, syntax?: MarkdownSyntaxPayload): number {
+  return getFormatIndex(source, syntax).legacy_italic_count();
+}
+
+export function emphasisSpansWithWasmSync(source: string, syntax?: MarkdownSyntaxPayload) {
+  return parseJsonPayload<readonly [number, number, "italic" | "bold" | "underline"][]>(
+    getFormatIndex(source, syntax).emphasis_spans_json(),
+  );
 }
 
 export type RenderedMarkdownPreviewPayload = Readonly<RenderedPreviewPayload>;
@@ -80,6 +112,7 @@ export function applyWebEditorMutationBatch(
 export function renderWebSessionPreview(
   document: WebEditorDocumentHandle,
   request: {
+    readonly syntax?: MarkdownSyntaxPayload;
     readonly revision: number;
     readonly baseRevision: number | null;
     readonly filePath: string | null;
@@ -113,6 +146,18 @@ function loadKmarkWebModuleSync(): KmarkWebModule {
   return loadedModule;
 }
 
+export function parseCustomGrammarWithWasmSync(text: string): string {
+  return loadKmarkWebModuleSync().parse_custom_grammar_json(text);
+}
+
+export function normalizeCodePreferencesWithWasmSync(text: string): string {
+  return loadKmarkWebModuleSync().normalize_code_preferences_json(text);
+}
+
+export function isKmarkWebInitialized(): boolean {
+  return loadedModule !== null;
+}
+
 export async function initializeKmarkWeb(): Promise<void> {
   if (loadedModule !== null) {
     return;
@@ -141,10 +186,13 @@ export async function renderMarkdownPreviewWithWasm(
   content: string,
   filePath?: string | null,
   displayMode: PreviewDisplayMode = "standard",
+  syntax?: MarkdownSyntaxPayload,
 ): Promise<RenderedMarkdownPreviewPayload> {
   await initializeKmarkWeb();
   return parseJsonPayload<RenderedMarkdownPreviewPayload>(
-    loadKmarkWebModuleSync().render_markdown_preview_json(content, filePath ?? null, displayMode),
+    loadKmarkWebModuleSync().render_markdown_preview_json(
+      content, filePath ?? null, displayMode, syntax?.underscoreUnderline, syntax?.doubleUnderscoreUnderline,
+    ),
   );
 }
 

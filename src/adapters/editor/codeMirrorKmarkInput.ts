@@ -7,6 +7,7 @@ import { EditorView, keymap, ViewPlugin } from "@codemirror/view";
 import { isKmarkLiteral, kmarkGroupAt, toggleKmarkSettings, type InputChange } from "../../domain/kmarkInput";
 import { kmarkDirectiveAt, parseKmarkScopeCommentBody } from "../../domain/kmarkScopeSyntax";
 import { kmarkHighlight } from "./codeMirrorKmarkHighlight";
+import { codeContext } from "../../features/code/regions";
 
 type Pair = { readonly open: number; readonly close: number };
 const mapPair = (pair: Pair, changes: ChangeDesc): Pair | undefined => {
@@ -52,6 +53,7 @@ const compositionKeys = ViewPlugin.define(view => {
 export function insertKmarkInput(view: EditorView, text: string): boolean {
   if (!inputEnabled(view) || !["(", ")", "'", '"'].includes(text)) return false;
   const { state } = view;
+  if (state.selection.ranges.some(range => codeContext(state, range.from))) return false;
   const markdown = state.doc.toString();
   const directives = state.selection.ranges.map(r => kmarkDirectiveAt(markdown, r.from));
   if (directives.some((d, i) => d === null || state.selection.ranges[i].to > d.rangeStart + d.directiveText.length)) {
@@ -100,6 +102,7 @@ function deletePair(view: EditorView): boolean {
 function indentGroup(view: EditorView): boolean {
   if (!inputEnabled(view)) return false;
   const { state } = view;
+  if (state.selection.ranges.some(range => codeContext(state, range.from))) return false;
   const markdown = state.doc.toString();
   const groups = state.selection.ranges.map(range => {
     if (!range.empty) return null;

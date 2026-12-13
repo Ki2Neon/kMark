@@ -1,8 +1,9 @@
 import { closeCompletion, hasNextSnippetField, hasPrevSnippetField } from "@codemirror/autocomplete";
 import { isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
-import { EditorSelection, EditorState, Transaction, type Text, type TransactionSpec } from "@codemirror/state";
-import { EditorView, type ViewUpdate } from "@codemirror/view";
-import { editKmarkFormat, inspectKmarkFormat } from "../browser/browserRustCore";
+import { EditorSelection, EditorState, StateEffect, StateField, Transaction, type Text, type TransactionSpec } from "@codemirror/state";
+import { Decoration, EditorView, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { editKmarkFormat, emphasisSpans, inspectKmarkFormat, legacyItalicCount } from "../browser/browserRustCore";
+import type { MarkdownSyntax } from "../../domain/markdownSyntax";
 import type {
   KmarkFormatEdit, KmarkFormatInspection, KmarkFormatParam, KmarkFormatResult,
 } from "../../domain/kmarkFormat";
@@ -11,13 +12,28 @@ import {
   inspectTableColumnAlignment, setTableColumnAlignment, TABLE_ALIGNMENT_EVENT,
 } from "../../features/table-assist/adapter/codeMirrorMarkdownTableEditExtension";
 
-export type FormatCommand = Omit<KmarkFormatEdit, "markdown" | "ranges" | "mainIndex">;
+export type FormatCommand = Omit<KmarkFormatEdit, "markdown" | "ranges" | "mainIndex" | "syntax">;
 type Pending = Readonly<Record<string, string>>;
 
 // A caret move reads the cached source index. Rapid typing in a long document
 // invalidates the index on every keystroke, so rebuild it after a short pause.
 const LARGE_BUFFER_UTF16 = 64 * 1024;
 const TYPING_IDLE_MS = 180;
+
+const emphasisStyles = {
+  underline: Decoration.mark({ class: "cm-kmark-underline" }),
+  italic: Decoration.mark({ class: "cm-kmark-italic" }),
+  bold: Decoration.mark({ class: "cm-kmark-bold" }),
+};
+const setEmphasis = StateEffect.define<DecorationSet>();
+const emphasisField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(previous, tr) {
+    for (const effect of tr.effects) if (effect.is(setEmphasis)) return effect.value;
+    return tr.docChanged ? previous.map(tr.changes) : previous;
+  },
+  provide: field => EditorView.decorations.from(field),
+});
 
 export type ToolbarState = {
   readonly inspection: KmarkFormatInspection;
@@ -73,6 +89,8 @@ function toInput(markdown: string, selection: EditorSelection) {
  * remains responsible for undo history, saving, revision checks and preview.
  */
 export class KmarkFormatting {
+  private syntax?: MarkdownSyntax;
+  private highlighted?: Text;
   private view: EditorView | null = null;
   private source?: { doc: Text; markdown: string };
   private snapshot: ToolbarState | null = null;
@@ -105,17 +123,37 @@ export class KmarkFormatting {
     this.endPending();
     this.composing = false;
     this.source = undefined;
+    this.highlighted = undefined;
     this.message = "";
     this.view = view;
     this.revision++;
     this.refresh();
   }
 
-  private input(state: EditorState) {
-    if (this.source?.doc !== state.doc) {
-      this.source = { doc: state.doc, markdown: state.doc.toString() };
+  private input({doc, selection}: Pick<EditorState, "doc" | "selection">) {
+    if (this.source?.doc !== doc) {
+      this.source = { doc, markdown: doc.toString() };
     }
-    return toInput(this.source.markdown, state.selection);
+    return { ...toInput(this.source.markdown, selection), syntax: this.syntax };
+  }
+
+  private highlight(doc: Text, selection: EditorSelection) {
+    const spans = emphasisSpans(this.input({ doc, selection }));
+    this.highlighted = doc;
+    return Decoration.set(spans.map(([from, to, mark]) => emphasisStyles[mark].range(from, to)), true);
+  }
+
+  configureSyntax(syntax?: MarkdownSyntax) {
+    if (this.syntax === syntax) return;
+    this.syntax = syntax;
+    this.highlighted = undefined;
+    this.message = "";
+    this.revision++;
+    this.refresh();
+  }
+
+  legacyItalicCount() {
+    return this.view ? legacyItalicCount(this.input(this.view.state)) : 0;
   }
 
   private endPending() {
@@ -142,6 +180,17 @@ export class KmarkFormatting {
         inspection = this.snapshot?.revision === this.revision && !this.snapshot.blocked
           ? this.snapshot.inspection
           : inspectKmarkFormat(this.input(state));
+        if (this.highlighted !== state.doc && !this.composing) {
+          const marks = this.highlight(state.doc, state.selection);
+          if (marks.size || state.field(emphasisField).size) {
+            // A refresh can originate in a view update. Never dispatch into it.
+            queueMicrotask(() => {
+              if (view === this.view && view.state.doc === state.doc && !this.composing) {
+                view.dispatch({ effects: setEmphasis.of(marks) });
+              }
+            });
+          }
+        }
       } catch (error) {
         // A programmatic selection can land between UTF-16 surrogate halves.
         // Keep the source editor usable and refuse to apply an invalid patch.
@@ -276,7 +325,7 @@ export class KmarkFormatting {
           this.explicitKeys = explicitKeys;
         }
       }
-      if (action === "migrate") {
+      if (action === "migrate" || action === "migrateItalic") {
         this.message = result.changes.length ? "旧記法を変換した" : "変換対象なし";
       }
     }
@@ -348,6 +397,16 @@ export class KmarkFormatting {
   };
 
   readonly extension = [
+    emphasisField,
+    // Replacing a DOM text node in a second transaction during keydown can
+    // collapse a reverse selection. Commit marks together with the edit.
+    EditorState.transactionExtender.of(tr => {
+      if (!tr.docChanged || this.composing
+        || (tr.newDoc.length >= LARGE_BUFFER_UTF16 && (tr.isUserEvent("input.type") || tr.isUserEvent("delete")))) {
+        return null;
+      }
+      return { effects: setEmphasis.of(this.highlight(tr.newDoc, tr.newSelection)) };
+    }),
     EditorState.transactionFilter.of(this.formatTyped),
     EditorView.updateListener.of(this.onUpdate),
     EditorView.domEventObservers({

@@ -16,6 +16,7 @@ import {
   type AppFontId,
   type EditFontId,
   type EditFontSizePx,
+  type MarkdownSyntaxSetting,
   type MultiCursorModifier,
   type StartupEditMode,
   type SystemFontSizePx,
@@ -34,6 +35,8 @@ import {
 } from "../../application/subWindow/subWindowPorts";
 import { MenuIcon } from "./MenuIcon";
 import { SavedMemosPanel } from "./SavedMemosPanel";
+import { CodeSettingsPanel } from "./CodeSettingsPanel";
+import { LicenseDialog } from "./LicenseDialog";
 import { type MemoSettings } from "../hooks/useEditorPreferences";
 import {
   type ExternalApiPreferences,
@@ -63,6 +66,8 @@ type MenuSectionProps = {
   readonly isPreviewVisible: boolean;
   readonly layoutMode: LayoutMode;
   readonly lineWrappingEnabled: boolean;
+  readonly underscoreUnderline: boolean;
+  readonly doubleUnderscoreUnderline: boolean;
   readonly memoSettings?: MemoSettings | null;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
@@ -80,6 +85,7 @@ type MenuSectionProps = {
   readonly onSystemFontSizeChange: (systemFontSizePx: SystemFontSizePx) => void;
   readonly onLayoutModeChange: (layoutMode: LayoutMode) => void;
   readonly onLineWrappingEnabledChange: (lineWrappingEnabled: boolean) => void;
+  readonly onMarkdownSyntaxChange: (key: MarkdownSyntaxSetting, enabled: boolean) => void;
   readonly onMultiCursorModifierChange: (multiCursorModifier: MultiCursorModifier) => void;
   readonly onNewDocument: () => void;
   readonly onOpenCurrentDocumentFolder: () => void;
@@ -110,7 +116,7 @@ type NumberDraftField =
   | "subwindow-browser-fade"
   | "subwindow-page-transition-fade"
   | "system-font-size";
-type MenuPanel = "root" | "recent-files" | "saved-memos";
+type MenuPanel = "root" | "recent-files" | "saved-memos" | "code";
 
 function normalizeMenuSearchValue(value: string): string {
   return value.trim().toLocaleLowerCase("ja-JP");
@@ -153,6 +159,8 @@ function MenuSectionComponent({
   isPreviewVisible,
   layoutMode,
   lineWrappingEnabled,
+  underscoreUnderline,
+  doubleUnderscoreUnderline,
   memoSettings = null,
   multiCursorModifier,
   showLineNumbers,
@@ -170,6 +178,7 @@ function MenuSectionComponent({
   onSystemFontSizeChange,
   onLayoutModeChange,
   onLineWrappingEnabledChange,
+  onMarkdownSyntaxChange,
   onMultiCursorModifierChange,
   onNewDocument,
   onOpenCurrentDocumentFolder,
@@ -194,6 +203,7 @@ function MenuSectionComponent({
   const language = useUiLanguage();
   const { label } = useShortcuts();
   const [menuPanel, setMenuPanel] = useState<MenuPanel>(requestedPanel);
+  const [licensesOpen, setLicensesOpen] = useState(false);
   useEffect(() => { setMenuPanel(requestedPanel); }, [requestedPanel]);
   const hint = (id: string) => label(id) ? <kbd aria-hidden="true">{label(id)}</kbd> : null;
   const [menuSearchText, setMenuSearchText] = useState("");
@@ -293,6 +303,14 @@ function MenuSectionComponent({
     || startupDocumentModeVisible
     || memoDirectoryVisible
     || windowsStartupTrayResidentVisible;
+  const markdownSyntaxVisible = matchesMenuSearch(
+    "Markdown記法", "アンダースコアを下線に使う", "二重アンダースコアも下線にする",
+    "太字", "斜体", "下線", "underscore", "__",
+  );
+  const codeVisible = matchesMenuSearch(
+    "コードブロック", "自動インデント", "括弧の自動補完", "コードの入力候補", "言語を検索", "対応言語",
+    "色分け", "TextMate 文法を追加", "Shiki", "CodeMirror", "code", "autocomplete", "snippet",
+  );
   const fontGroupMatched = matchesMenuSearch("フォント", "font", "family");
   const editFontVisible = fontGroupMatched || matchesMenuSearch("Edit フォント", "edit font");
   const appFontVisible = fontGroupMatched || matchesMenuSearch("アプリフォント", "app font");
@@ -312,6 +330,8 @@ function MenuSectionComponent({
     fileGroupVisible ||
     previewGroupVisible ||
     editGroupVisible ||
+    markdownSyntaxVisible ||
+    codeVisible ||
     fontGroupVisible ||
     appThemeGroupVisible ||
     layoutModeGroupVisible ||
@@ -319,7 +339,8 @@ function MenuSectionComponent({
     // Keep the empty state aware of the external API group.
   const languageVisible = matchesMenuSearch("言語", "language", ...Object.values(LANGUAGES));
   const helpVisible = matchesMenuSearch("説明書", "ヘルプ", "help", "ショートカット", "キーボードショートカット", "shortcuts");
-  const hasAnyVisibleMenuItems = hasVisibleMenuItems || externalApiGroupVisible || languageVisible || helpVisible;
+  const licensesVisible = matchesMenuSearch("著作権とライセンス", "第三者ライセンス", "license", "copyright", "MIT", "OSS");
+  const hasAnyVisibleMenuItems = hasVisibleMenuItems || externalApiGroupVisible || languageVisible || helpVisible || licensesVisible;
 
   useEffect(() => {
     if (focusedFontField !== "app") {
@@ -726,6 +747,10 @@ function MenuSectionComponent({
     setMenuPanel("root");
   };
 
+  if (menuPanel === "code") {
+    return <CodeSettingsPanel onBack={handleRootPanelReturn} />;
+  }
+
   if (menuPanel === "saved-memos" && savedMemosRevision !== undefined) {
     return (
       <SavedMemosPanel
@@ -796,12 +821,19 @@ function MenuSectionComponent({
           {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key} lang={key}>{name}</option>)}
         </select>
       </label>}
-      {helpVisible && <div className="menu-section__actions menu-quick">
-        <button type="button" onClick={onHelp}><MenuIcon name="document" />
-          <span>{t("説明書")}</span>{hint("help.manual")}</button>
-        <button type="button" onClick={onShortcuts}><MenuIcon name="source" />
-          <span>{t("キーボードショートカット")}</span>{hint("help.shortcuts")}</button>
+      {(helpVisible || licensesVisible) && <div className="menu-section__actions menu-quick">
+        {helpVisible && <>
+          <button type="button" onClick={onHelp}><MenuIcon name="document" />
+            <span>{t("説明書")}</span>{hint("help.manual")}</button>
+          <button type="button" onClick={onShortcuts}><MenuIcon name="source" />
+            <span>{t("キーボードショートカット")}</span>{hint("help.shortcuts")}</button>
+        </>}
+        {licensesVisible && <button type="button" className="menu-licenses" aria-haspopup="dialog"
+          onClick={() => setLicensesOpen(true)}>
+          <MenuIcon name="copyright" /><span>{t("著作権とライセンス")}</span>
+        </button>}
       </div>}
+      {licensesOpen && <LicenseDialog onClose={() => setLicensesOpen(false)} />}
 
       {fileGroupVisible ? (
         <div className="menu-section__group">
@@ -1210,6 +1242,49 @@ function MenuSectionComponent({
         </div>
       ) : null}
 
+      {markdownSyntaxVisible ? (
+        <div className="menu-section__group">
+          <div className="menu-section__group-header">
+            <h2 className="menu-section__group-title">{t("Markdown記法")}</h2>
+          </div>
+          {([
+            ["underscoreUnderline", "アンダースコアを下線に使う", "斜体", underscoreUnderline, false],
+            ["doubleUnderscoreUnderline", "二重アンダースコアも下線にする", "太字", doubleUnderscoreUnderline, !underscoreUnderline],
+          ] as const).map(([key, title, standard, stored, disabled]) => {
+            const checked = stored && !disabled;
+            return (
+              <label key={key} className="menu-section__mode-switch">
+                <span className="menu-section__field-label">{t(title)}</span>
+                <span className="menu-section__mode-switch-values">
+                  <span className={checked ? "menu-section__mode-label" : "menu-section__mode-label is-active"}>
+                    {t(standard)}
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="menu-section__switch-input"
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={event => onMarkdownSyntaxChange(key, event.currentTarget.checked)}
+                    aria-label={t(title)}
+                  />
+                  <span className="menu-section__switch" aria-hidden="true" />
+                  <span className={checked ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
+                    {t("下線")}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {codeVisible && <div className="menu-section__actions">
+        <button type="button" onClick={() => setMenuPanel("code")}>
+          <MenuIcon name="source" /><span>{t("コードブロック")}</span>
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>}
+
       {fontGroupVisible ? (
         <div className="menu-section__group">
           <div className="menu-section__group-header">
@@ -1247,7 +1322,7 @@ function MenuSectionComponent({
                 aria-label={t("Edit フォント")}
                 className="menu-section__select"
                 list={EDIT_FONT_DATALIST_ID}
-                placeholder='Iosevka Term, "Fira Code", monospace'
+                placeholder="monospace"
                 spellCheck={false}
               />
               <datalist id={EDIT_FONT_DATALIST_ID}>

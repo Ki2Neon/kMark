@@ -12,6 +12,7 @@ import type { BrowserCommand } from "vitest/node";
 import type { PortableExportRequest } from "../../src/contracts/generated";
 import { plantUmlAssetsPlugin } from "../../tools/vite-plantuml-assets.mjs";
 import { portableViewerPlugin } from "../../tools/vite-portable-viewer.mjs";
+import { reviewedGrammars } from "../../tools/vite-reviewed-grammars.mjs";
 import { verifyOffline } from "./verifyOffline";
 
 // Run the production Rust pipeline on both sides of the web renderer.
@@ -60,8 +61,14 @@ const channel = target === "msedge" ? "msedge" : "chromium";
 
 export default defineConfig({
   cacheDir: "node_modules/.vite-kmark-portable-tests",
-  optimizeDeps: { include: ["react"] },
-  plugins: [plantUmlAssetsPlugin(), portableViewerPlugin()],
+  optimizeDeps: {
+    include: [
+      "react", "mermaid", "@codemirror/language-data", "@lezer/highlight",
+      "shiki/core", "shiki/engine/oniguruma", "shiki/wasm",
+    ],
+  },
+  worker: { format: "es" },
+  plugins: [reviewedGrammars(), plantUmlAssetsPlugin(), portableViewerPlugin()],
   test: {
     include: ["tests/portable-export/*.browser.test.ts"],
     testTimeout: 600_000,

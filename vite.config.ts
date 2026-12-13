@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 import { plantUmlAssetsPlugin, plantUmlBuildAssetsPlugin } from "./tools/vite-plantuml-assets.mjs";
 import { portableViewerPlugin } from "./tools/vite-portable-viewer.mjs";
+import { reviewedGrammars } from "./tools/vite-reviewed-grammars.mjs";
 
 // @ts-expect-error process is a nodejs global
 const env = process.env;
@@ -14,7 +15,8 @@ export default defineConfig(async () => ({
   base,
   // Browser test Vite servers must not replace the live app's optimized chunks.
   cacheDir: "node_modules/.vite-kmark-app",
-  plugins: [react(), plantUmlAssetsPlugin(), plantUmlBuildAssetsPlugin(), portableViewerPlugin()],
+  optimizeDeps: { include: ["@codemirror/language-data", "shiki/core", "shiki/engine/oniguruma", "shiki/wasm"] },
+  plugins: [react(), reviewedGrammars(), plantUmlAssetsPlugin(), plantUmlBuildAssetsPlugin(), portableViewerPlugin()],
   build: {
     rollupOptions: {
       input: {
@@ -35,6 +37,7 @@ export default defineConfig(async () => ({
   },
   worker: {
     format: "es",
+    plugins: () => [reviewedGrammars()],
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

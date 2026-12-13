@@ -5,6 +5,10 @@
 - 書込先: `instance_id -> session_id -> document` 明示指定
 - `current`: read-only convenience限定
 
+Windows x64 の `kmark-mcp.exe` は Microsoft Visual C++ v14 ランタイムを使う。未導入の端末では [Microsoft の x64 再頒布可能パッケージ](https://learn.microsoft.com/ja-jp/cpp/windows/latest-supported-vc-redist?view=msvc-170) を事前にインストールする。オフライン環境にはインストーラーを持ち込める。
+
+MCP とアプリ間の HTTP 通信は `127.0.0.1` に限定し、環境変数や OS の HTTP プロキシ設定を使用しない。
+
 # Architecture Core
 
 ```text

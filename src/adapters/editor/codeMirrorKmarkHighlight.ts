@@ -1,8 +1,26 @@
-import { StateEffect, type Range } from "@codemirror/state";
-import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import { collectKmarkDirectiveOccurrences, parseKmarkBody } from "../../domain/kmarkScopeSyntax";
+import { Prec, StateEffect, type Range } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { highlightKmarkSource, type KmarkHighlightKind } from "../../features/kmark-completion/core/kmarkHighlight";
 
 const refresh = StateEffect.define<void>();
+
+class ColorSwatch extends WidgetType {
+  constructor(private readonly color: string) {
+    super();
+  }
+
+  eq(other: ColorSwatch) {
+    return this.color === other.color;
+  }
+
+  toDOM(view: EditorView) {
+    const element = view.dom.ownerDocument.createElement("span");
+    element.className = "cm-kmark-swatch";
+    element.setAttribute("aria-hidden", "true");
+    element.style.backgroundColor = this.color;
+    return element;
+  }
+}
 
 /** Decoration positions come from the same parser as completion and diagnostics.
  * Changing the selection only updates the delimiter pair under the caret. */
@@ -18,6 +36,7 @@ class KmarkHighlight {
 
   update(update: ViewUpdate) {
     if (update.docChanged) {
+      window.clearTimeout(this.timer);
       if (update.state.doc.length < 32_768) {
         this.rebuild(update.view);
       } else {
@@ -26,7 +45,6 @@ class KmarkHighlight {
         this.tokens = this.tokens.map(update.changes);
         this.decorations = this.tokens;
         this.partners.clear();
-        window.clearTimeout(this.timer);
         this.timer = window.setTimeout(() => {
           this.timer = undefined;
           update.view.dispatch({ effects: refresh.of(undefined) });
@@ -44,45 +62,13 @@ class KmarkHighlight {
   }
 
   private rebuild(view: EditorView) {
-    const source = view.state.doc.toString();
     const tokens: Range<Decoration>[] = [];
-    const scopes: number[] = [];
     this.partners.clear();
-    const mark = (from: number, to: number, name: string) => {
-      if (from < to && to <= source.length) tokens.push(Decoration.mark({ class: "cm-kmark-" + name }).range(from, to));
-    };
-    const pair = (open: number, close: number) => {
-      this.partners.set(open, close);
-      this.partners.set(close, open);
-    };
-    for (const d of collectKmarkDirectiveOccurrences(source)) {
-      if (!d.executable) continue;
-      const base = d.rangeStart;
-      const body = d.directiveText;
-      const first = body.search(/\S/u);
-      mark(d.markerRange.start, d.markerRange.end, "marker");
-      if (body[first] === "{") {
-        scopes.push(base + first);
-        mark(base + first, base + first + 1, "delimiter");
-      } else if (body[first] === "}") {
-        const start = scopes.pop();
-        if (start !== undefined) pair(start, base + first);
-        mark(base + first, base + first + 1, "delimiter");
-      }
-      const parsed = parseKmarkBody(body);
-      for (const node of parsed.nodes) {
-        mark(base + node.nameStart, base + node.nameEnd, node.open === undefined ? "key" : "group");
-        if (node.valueStart !== undefined && node.valueEnd !== undefined) {
-          mark(base + node.valueStart, base + node.valueEnd, "value");
-        }
-        if (node.open === undefined) continue;
-        mark(base + node.open, base + node.open + 1, "delimiter");
-        if (node.close !== undefined) {
-          mark(base + node.close, base + node.close + 1, "delimiter");
-          pair(base + node.open, base + node.close);
-        }
-      }
-      for (const comment of parsed.comments) mark(base + comment.start, base + comment.end, "comment");
+    for (const { from, to, kind, depth, partner, swatch } of highlightKmarkSource(view.state.doc.toString())) {
+      const level = depth === undefined ? "" : " cm-kmark-depth-" + depth % 3;
+      tokens.push(Decoration.mark({ class: "cm-kmark-" + kind + level }).range(from, to));
+      if (partner !== undefined) this.partners.set(from, partner);
+      if (swatch) tokens.push(Decoration.widget({ widget: new ColorSwatch(swatch), side: -1 }).range(from));
     }
     this.tokens = Decoration.set(tokens, true);
     this.match(view);
@@ -106,19 +92,46 @@ class KmarkHighlight {
   }
 }
 
+// Each pair is foreground on light and dark editor surfaces respectively.
+const colors = {
+  boundary: ["#59636e", "#afbacb"],
+  marker: ["#97326c", "#f7b0dc"],
+  group: ["#733791", "#dfb1ff"],
+  key: ["#005c9c", "#89cfff"],
+  separator: ["#4a5663", "#bfcbdd"],
+  delimiter: ["#934400", "#ffcc75"],
+  "depth-1": ["#853589", "#efadff"],
+  "depth-2": ["#006776", "#6ee2ff"],
+  comment: ["#57656c", "#acb6c7"],
+  string: ["#26621f", "#b0e696"],
+  boolean: ["#a6214d", "#ffadc1"],
+  enum: ["#5845a1", "#c4bbfc"],
+  identifier: ["#006560", "#82e2dc"],
+  number: ["#953f09", "#ffc793"],
+  unit: ["#795700", "#f4e195"],
+  color: ["#096746", "#84e2b6"],
+  value: ["#444f5e", "#d0d9e8"],
+} satisfies Record<KmarkHighlightKind | "depth-1" | "depth-2", [string, string]>;
+
+const foregrounds: Record<string, { color: string }> = {};
+for (const [name, [light, dark]] of Object.entries(colors)) {
+  const selector = ".cm-kmark-" + name;
+  foregrounds[selector] = { color: light };
+  foregrounds["&dark " + selector] = { color: dark };
+}
+
 export const kmarkHighlight = [
-  ViewPlugin.fromClass(KmarkHighlight, { decorations: plugin => plugin.decorations }),
+  // Place our spans inside the Markdown HTML-comment highlighter. Otherwise
+  // its innermost foreground overrides every parameter in actual documents.
+  Prec.highest(ViewPlugin.fromClass(KmarkHighlight, { decorations: plugin => plugin.decorations })),
   EditorView.baseTheme({
-    ".cm-kmark-marker, .cm-kmark-group": { color: "#7843a8" },
-    ".cm-kmark-key": { color: "#005da3" },
-    ".cm-kmark-value": { color: "#13704c" },
-    ".cm-kmark-delimiter": { color: "#9e4d04" },
-    ".cm-kmark-comment": { color: "#637280", fontStyle: "italic" },
-    "&dark .cm-kmark-marker, &dark .cm-kmark-group": { color: "#d7a2f6" },
-    "&dark .cm-kmark-key": { color: "#82c7ff" },
-    "&dark .cm-kmark-value": { color: "#a9d881" },
-    "&dark .cm-kmark-delimiter": { color: "#f7cc78" },
-    "&dark .cm-kmark-comment": { color: "#93a2b4" },
+    ...foregrounds,
+    ".cm-kmark-comment": { ...foregrounds[".cm-kmark-comment"], fontStyle: "italic" },
+    ".cm-kmark-swatch": {
+      display: "inline-block", boxSizing: "border-box", width: "0.78em", height: "0.78em",
+      marginInline: "0.12em 0.22em", border: "1px solid currentColor", borderRadius: "0.15em",
+      verticalAlign: "-0.02em", pointerEvents: "none",
+    },
     ".cm-kmark-match": {
       borderRadius: "2px", backgroundColor: "color-mix(in srgb, currentColor 20%, transparent)",
       outline: "1px solid currentColor",

@@ -1,13 +1,16 @@
+import type { MarkdownSyntax } from "./markdownSyntax";
+
 /** CodeMirror offsets, in UTF-16 code units, relative to the same document snapshot. */
 export type KmarkFormatRange = { readonly anchor: number; readonly head: number };
 export type KmarkFormatInput = {
+  readonly syntax?: MarkdownSyntax;
   readonly markdown: string;
   readonly ranges: readonly KmarkFormatRange[];
   readonly mainIndex: number;
 };
 export type KmarkFormatScope = "auto" | "inline" | "block" | "scope" | "page" | "section" | "document" | "selection";
 export type KmarkFormatEdit = KmarkFormatInput & {
-  readonly action: "set" | "toggle" | "clear" | "migrate" | "wrap" | "insert" | "tableColumns";
+  readonly action: "set" | "toggle" | "clear" | "migrate" | "migrateItalic" | "wrap" | "insert" | "tableColumns";
   /** Previous column indices in new order, null for an inserted column. */
   readonly columns?: readonly (number | null)[];
   readonly scope?: KmarkFormatScope;

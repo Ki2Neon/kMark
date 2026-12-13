@@ -3,10 +3,14 @@ import { currentParam, isFormatOn, type KmarkFormatting } from "../../adapters/e
 import { t, useUiLanguage } from "../../i18n";
 import { ALIGNMENT_CHOICES, KmarkFormatPanel } from "./KmarkFormatPanel";
 import { MenuExpandedContext, useShortcutCommands, useShortcuts } from "../shortcuts";
+import { ToolbarPreviewContext } from "../toolbarPreview";
 import "./kmarkFormatToolbar.css";
 
 const paths = {
   menu: "M3 5h18M3 12h18M3 19h18",
+  preview: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  paper: "M5 2h9l5 5v15H5ZM14 2v6h5M9 13h6M9 17h6",
+  colors: "M12 3a9 9 0 1 0 0 18c3 0 3-2 2-3.5-1-1.4 0-3 2-3H18c2 0 3-1.5 3-3.5 0-4.5-4.5-8-9-8ZM7 12h.5M10 8h.5M15 8h.5",
   undo: "M8 4 3 9l5 5M3 9h11a5.5 5.5 0 0 1 0 11H9",
   redo: "m16 4 5 5-5 5m5-5H10a5.5 5.5 0 0 0 0 11h5",
   bold: "M6 4h8a4 4 0 0 1 0 8H7m0-8v16h8a4 4 0 0 0 0-8H7",
@@ -49,11 +53,38 @@ const panelCommands: Record<string, string> = {
 type OpenPanel = { name: string; anchor: HTMLElement; revision: number };
 
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-  if (!(event.target instanceof HTMLButtonElement) || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!(event.target instanceof HTMLButtonElement) || event.altKey || event.ctrlKey || event.metaKey
+      || event.nativeEvent.isComposing || event.defaultPrevented) return;
+  if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")]
     .filter(button => button.offsetWidth > 0);
   if (!buttons.length) return;
   const index = buttons.indexOf(event.target);
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    // Rows depend on the editor split, font and language. Measure only on
+    // vertical navigation and skip hidden controls and disabled commands.
+    const origin = event.target.getBoundingClientRect();
+    const sign = event.key === "ArrowDown" ? 1 : -1;
+    let row = Infinity;
+    let distance = Infinity;
+    let closest: HTMLButtonElement | undefined;
+    for (const button of buttons) {
+      const rect = button.getBoundingClientRect();
+      const dy = sign * (rect.top - origin.top);
+      if (dy <= 0 || dy > row) continue;
+      const dx = Math.abs((rect.left + rect.right) - (origin.left + origin.right));
+      if (dy < row || dx < distance) {
+        closest = button;
+        row = dy;
+        distance = dx;
+      }
+    }
+    if (closest) {
+      event.preventDefault();
+      closest.focus();
+    }
+    return;
+  }
   const next = event.key === "ArrowLeft" ? index - 1 : event.key === "ArrowRight" ? index + 1
     : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : null;
   if (next !== null) {
@@ -72,11 +103,16 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
   const toolbarRef = useRef<HTMLDivElement>(null);
   const shortcuts = useShortcuts();
   const expanded = useContext(MenuExpandedContext);
+  const preview = useContext(ToolbarPreviewContext);
   function togglePanel(name: string, button?: HTMLElement) {
     const bar = toolbarRef.current;
     const field = button ?? bar?.querySelector<HTMLElement>(`[data-panel="${name}"]`);
     const anchor = field?.offsetWidth ? field : bar?.querySelector<HTMLElement>(".kmark-tools__details");
     if (!anchor || field?.matches(":disabled")) return;
+    // Keyboard commands can target a button scrolled out of a short toolbar.
+    if (!mobile && !button && bar && bar.scrollHeight > bar.clientHeight) {
+      anchor.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     const revision = formatting.currentRevision();
     if (name === "text_align" || name === "column-align") {
       name = formatting.getSnapshot()?.columnAlignment ? "column-align" : "text_align";
@@ -92,6 +128,7 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
     "edit.redo": () => formatting.history("redo"),
     "format.clear": () => { formatting.run({ action: "clear" }); },
     "format.migrate": () => { formatting.run({ action: "migrate" }); },
+    "format.migrateItalic": () => togglePanel("migrateItalic"),
     "format.alignLeft": () => alignBlock("left"),
     "format.alignCenter": () => alignBlock("center"),
     "format.alignRight": () => alignBlock("right"),
@@ -137,11 +174,12 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
     name?: string;
     panelName?: string;
     pressed?: boolean | "mixed";
+    checked?: boolean;
     disabled?: boolean;
     title?: string;
     className?: string;
   }) {
-    const { panelName, pressed, name } = options;
+    const { panelName, pressed, checked, name } = options;
     const param = name && state ? currentParam(state, name) : undefined;
     const unavailable = param?.applicable === false;
     const id = options.command ?? (panelName && panelCommands[panelName]);
@@ -150,12 +188,15 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
     const title = description ? t(label) + "  " + description : t(label);
     return (
       <button key={label} type="button" aria-label={t(label)} title={title} className={options.className}
+        role={checked === undefined ? undefined : "switch"}
+        aria-checked={checked}
+        aria-description={checked !== undefined ? description : undefined}
         aria-pressed={pressed}
         aria-haspopup={panelName || id === "view.menu" ? "dialog" : undefined}
         data-panel={panelName}
         aria-expanded={id === "view.menu" ? expanded : panelName ? panelName === panel?.name : undefined}
         data-pending={name && state?.pending[name] !== undefined || undefined}
-        disabled={(blocked && id !== "view.menu") || options.disabled || unavailable}
+        disabled={(blocked && !id?.startsWith("view.")) || options.disabled || unavailable}
         onMouseDown={event => event.preventDefault()}
         onClick={event => {
           if (panelName && state) {
@@ -175,6 +216,15 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
     return button(label, <><span>{param?.mixed ? t("混在") : param?.value || t(label)}</span><Icon name="down" /></>, {
       panelName: name, name, className: "kmark-tools__field kmark-tools__" + name,
     });
+  }
+
+  function viewSwitch(icon: "preview" | "paper" | "colors", label: string, checked: boolean, off: string, on: string) {
+    const current = checked ? on : off;
+    return button(label, <>
+      <Icon name={icon} />
+      <span className="kmark-tools__switch-value" data-alternate={t(checked ? off : on)}>{t(current)}</span>
+      <span aria-hidden="true" className="kmark-tools__switch-track" />
+    </>, { command: "view." + icon, title: current, checked });
   }
 
   const align = state.columnAlignment ?? currentParam(state, "text_align");
@@ -219,7 +269,7 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
             }))}
           {button("行間", <Icon name="leading" />, { panelName: "line_height", name: "line_height" })}
         </div>
-        {button(state.columnAlignment ? "列の配置" : "段落の配置",
+        {mobile && button(state.columnAlignment ? "列の配置" : "段落の配置",
           <Icon name={align?.value === "center" || align?.value === "right" ? align.value : "left"} />, {
           panelName: state.columnAlignment ? "column-align" : "text_align", name: "text_align", className: "kmark-tools__paragraph",
         })}
@@ -228,12 +278,22 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
             disabled: inspection.protected, title: "継承された書式に戻す", command: "format.clear",
           })}
           {button("スタイル", <><Icon name="styles" /><span>{t("スタイル")}</span></>, { panelName: "style", className: "kmark-tools__styles" })}
+          {button("詳細設定", <><Icon name="detail" /><span>{t("詳細")}</span><Icon name="down" /></>, {
+            panelName: "details", className: "kmark-tools__details",
+          })}
         </div>
-        {button("詳細設定", <><Icon name="detail" /><span>{t("詳細")}</span><Icon name="down" /></>, {
-          panelName: "details", className: "kmark-tools__details",
-        })}
-        {!panel && state.message && <output className="kmark-tools__notice">{t(state.message)}</output>}
+        {!mobile && preview && <div className="kmark-tools__preview" role="group" aria-label={t("プレビュー")}>
+          {viewSwitch("preview", "プレビューの表示を切り替え", preview.isPreviewVisible, "非表示", "表示")}
+          {viewSwitch("paper", "プレビュー表示形式を切り替え", preview.previewDisplayMode === "a4", "通常", "用紙")}
+          {viewSwitch("colors", "プレビューでアプリテーマ色を使うか切り替え", preview.previewUsesAppThemeColors, "固定色", "アプリテーマ色")}
+        </div>}
+        {mobile && !panel && state.message && <output className="kmark-tools__notice">{t(state.message)}</output>}
       </div>
+      {!mobile && !panel && state.message && (
+        <div className="kmark-tools__feedback">
+          <output className="kmark-tools__notice">{t(state.message)}</output>
+        </div>
+      )}
       {panel && panel.revision === state.revision && (
         <KmarkFormatPanel key={panel.name} anchor={panel.anchor} panel={panel.name}
           state={state} formatting={formatting} mobile={mobile} close={() => setPanel(null)} />
