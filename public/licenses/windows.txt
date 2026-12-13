@@ -6,16 +6,18 @@ components have their own terms. Microsoft trademarks belong to Microsoft.
 
 Microsoft Edge WebView2 Runtime
 ------------------------------
-The Windows installer marked "with-webview2" contains the unmodified
-Microsoft Edge WebView2 Evergreen Standalone Installer for x64, distributed
-by Microsoft. It installs the runtime locally if required. The installer
-marked "no-webview2" needs the runtime to be installed beforehand. It does
-not download or install a runtime.
+Both Windows installers marked "no-webview2" (EXE and MSI) require an
+existing Microsoft Edge WebView2 Runtime. They do not contain, download,
+install or update the Runtime or its bootstrapper. If the Runtime is
+missing, obtain it separately from Microsoft before running kMark. For
+offline installation you can prepare Microsoft's standalone installer on
+a connected device and install it separately on the destination computer.
 
 Microsoft Edge WebView2 Runtime is a separate Microsoft product subject to
-the applicable Microsoft software license terms. See webview2-terms.txt for
-the terms supplied with the bundled installer. The WebView2 SDK loader
-has a separate notice in rust.txt.
+the applicable Microsoft software license terms. The WebView2 SDK loader
+included in the kMark binary has a separate notice in rust.txt. This
+notice does not change those terms or require acceptance on Microsoft's
+behalf. See the bundled terms of use and privacy notice in your language.
 
 Privacy and updates
 -------------------
@@ -28,7 +30,6 @@ https://aka.ms/privacy
 https://learn.microsoft.com/en-us/microsoft-edge/privacy-whitepaper#smartscreen
 https://learn.microsoft.com/en-us/legal/microsoft-edge/privacy#webview2
 
-https://developer.microsoft.com/en-us/microsoft-edge/webview2/
 https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution
 
 Windows runtime prerequisites

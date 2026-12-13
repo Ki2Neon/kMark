@@ -28,16 +28,23 @@ kMark はローカルの Markdown 文書を編集しながらプレビューで�
 
 ### Windows のインストーラーを選ぶ
 
-通常は `.exe` を開く。Windows Installer で管理する場合は `.msi` を選ぶ。どちらもファイル名で WebView2 Runtime の有無を見分けられる。
+Windows x64 用には `no-webview2` と表示された EXE と MSI がある。通常は EXE を開く。Windows Installer で管理する場合は MSI を選ぶ。
 
-| Windows x64 の状態 | 選ぶファイル | インストール時の動作 |
-| --- | --- | --- |
-| WebView2 が未導入または不明 | `with-webview2` | 必要なら同梱の Microsoft 製インストーラーで導入 |
-| WebView2 導入済み | `no-webview2` | kMark のみを導入。WebView2 のダウンロードなし |
+1. Microsoft Edge WebView2 Runtime がインストール済みなら、そのまま kMark を導入する。
+2. Runtime がない場合は、[Microsoft の案内](https://learn.microsoft.com/ja-jp/microsoft-edge/webview2/concepts/distribution)に従って別途導入する。オフライン端末には Microsoft のスタンドアロンインストーラーを事前に用意する。
+3. kMark を起動する。kMark のインストーラーは Runtime の取得・導入・更新を行わない。外部連携の `kmark-mcp` には Microsoft Visual C++ v14 x64 ランタイムも必要。
 
-どちらもオフラインで導入できる。非同梱版で起動できず WebView2 が未導入なら、同梱版を使う。外部ツール連携の `kmark-mcp` には別途 Microsoft Visual C++ v14 x64 ランタイムが必要。
+### 規約と保存データを確認する
 
-手元の文書と素材の編集・印刷にインターネット接続は不要。WebView2 自体には Microsoft Defender SmartScreen、診断情報の送信、自動更新の機能がある。[Windows の利用条件とプライバシー](../public/licenses/windows.txt)はサイドバーの「著作権とライセンス」でも確認できる。
+サイドバーの **著作権とライセンス** を開き、利用規約またはプライバシーポリシーと文書の言語を選ぶ。アプリの表示言語を変えずに10言語の説明を読める。[利用規約と免責事項](../TERMS_OF_USE.md)・[プライバシーポリシー](../PRIVACY.md)はインストール前にも確認できる。
+
+編集した文書が開発者へ自動送信されることはない。Web 版では GitHub Pages に接続する。外部素材の読み込みはクリック前や書き出し確定前にも発生し得る。機密文書ではローカル素材を使い、必要ならネットワークを切断する。WebView2 の診断・更新・SmartScreen については [Windows の案内](../public/licenses/windows.txt)を参照。
+
+初期化の前に、残したい文書を別の場所に保存する。外部 API を無効化し、トレイも含めて kMark を終了する。
+
+- Web 版はブラウザーで対象サイトのストレージを消去する。同じオリジンを使う別ページのデータにも影響することがある。
+- デスクトップ版では、アプリ専用の設定データに下書き、最近のパス、プレビュー情報等が残り得る。WebView のデータには取り込んだ文法や言語設定も保存される。設定の初期化だけではメモや書き出したファイルは消えない。
+- メモ、貼り付けたファイル、変換済みモデル（`kmark-cache/models`）、出力先、バックアップ、同期先は別途確認する。公開フォルダーの解除だけでは既存の API セッションに関するアクセスが残ることがある。
 
 ### 最初の文書
 

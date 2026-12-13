@@ -2,15 +2,30 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { t, useUiLanguage } from "../../i18n";
 import "./licenseDialog.css";
 
-type Entry = { readonly file: string; readonly title: string };
+const documentLanguages = {
+  ja: "日本語", en: "English", "zh-CN": "简体中文", "zh-TW": "繁體中文", ko: "한국어",
+  es: "Español", fr: "Français", de: "Deutsch", "pt-BR": "Português (Brasil)", ru: "Русский",
+} as const;
+type DocumentLanguage = keyof typeof documentLanguages;
+type Policy = "terms" | "privacy";
+type Entry = {
+  readonly file: string;
+  readonly title: string;
+  readonly lang?: DocumentLanguage;
+  readonly kind?: Policy;
+};
 type Notice = Entry & { readonly text: string | null };
 const sourceFiles = new Set(["plantuml-sources/AdaML.puml.txt", "plantuml-sources/example.puml.txt"]);
 
 function isEntry(value: unknown): value is Entry {
   if (!value || typeof value !== "object") return false;
-  const { file, title } = value as Partial<Entry>;
-  return typeof file === "string" && (sourceFiles.has(file) || /^[a-z0-9_][a-z0-9_.-]*\.txt$/iu.test(file))
-    && typeof title === "string" && !!title.trim();
+  const { file, title, kind, lang } = value as Partial<Entry>;
+  if (typeof file !== "string" || typeof title !== "string" || !title.trim()) return false;
+  if (kind === undefined && lang === undefined) {
+    return sourceFiles.has(file) || /^(?!(?:terms|privacy)-)[a-z0-9_][a-z0-9_.-]*\.txt$/iu.test(file);
+  }
+  return (kind === "terms" || kind === "privacy") && typeof lang === "string"
+    && Object.prototype.hasOwnProperty.call(documentLanguages, lang) && file === `${kind}-${lang}.txt`;
 }
 
 /** Open only the local release's notice files. Neither upstream URLs nor
@@ -28,13 +43,13 @@ async function readNotices(signal: AbortSignal): Promise<Notice[]> {
   if (!Array.isArray(files) || !files.every(isEntry) || new Set(files.map(entry => entry.file)).size !== files.length) {
     throw new Error("Invalid notice index");
   }
-  return Promise.all(files.map(async ({ file, title }) => {
+  return Promise.all(files.map(async ({ file, title, kind, lang }) => {
     try {
       const text = await (await read(file)).text();
-      return { file, title, text: text.trim() ? text : null };
+      return { file, title, kind, lang, text: text.trim() ? text : null };
     } catch {
       // Keep the other notices accessible after an incomplete installation.
-      return { file, title, text: null };
+      return { file, title, kind, lang, text: null };
     }
   }));
 }
@@ -63,7 +78,7 @@ function findNotices(notices: readonly Notice[], query: string) {
 }
 
 export function LicenseDialog({ onClose }: { readonly onClose: () => void }) {
-  useUiLanguage();
+  const uiLanguage = useUiLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLPreElement>(null);
@@ -71,11 +86,25 @@ export function LicenseDialog({ onClose }: { readonly onClose: () => void }) {
   const [reload, setReload] = useState(0);
   const [query, setQuery] = useState("");
   const [current, setCurrent] = useState(0);
+  const [preferredLanguage, setPreferredLanguage] = useState<DocumentLanguage>();
   const needle = query.trim();
   const { results, count } = useMemo(() => findNotices(notices ?? [], needle), [notices, needle]);
   const active = results.find(r => current >= r.first && current < r.first + r.positions.length);
   const start = active ? active.positions[current - active.first] : -1;
   const text = active?.notice.text;
+  // The visible search result takes precedence. This choice is local to this dialog.
+  const kind = active?.notice.kind;
+  const language = active?.notice.lang ?? preferredLanguage ?? (uiLanguage === "zh" ? "zh-CN" : uiLanguage);
+  const policyIndex = (policy: Policy, lang: DocumentLanguage) =>
+    notices?.findIndex(item => item.kind === policy && item.lang === lang) ?? -1;
+  const showPolicy = (policy: Policy, lang: DocumentLanguage) => {
+    const index = policyIndex(policy, lang);
+    if (index < 0) return;
+    setPreferredLanguage(lang);
+    // An unfiltered list has exactly one entry per document, in index order.
+    setQuery("");
+    setCurrent(index);
+  };
   const move = (delta: number) => {
     if (count) setCurrent(previous => (previous + count + delta) % count);
   };
@@ -116,15 +145,40 @@ export function LicenseDialog({ onClose }: { readonly onClose: () => void }) {
       <button type="button" aria-label={t("閉じる")} onClick={onClose}>×</button>
     </header>
     <p><strong>kMark · MIT</strong> {t("第三者の著作物にはそれぞれのライセンスを適用。")}</p>
+    {notices?.some(item => item.kind) && <div className="license-dialog__policies" role="group"
+      aria-label={t("利用規約とプライバシー")}>
+      {(["terms", "privacy"] as const).map(policy =>
+        <button type="button" key={policy} data-kind={policy} aria-pressed={kind === policy}
+          disabled={policyIndex(policy, language) < 0} onClick={() => showPolicy(policy, language)}>
+          {policy === "terms" ? t("利用規約と免責事項") : t("プライバシーポリシー")}
+        </button>)}
+      <label>
+        <span>{t("文書の言語")}</span>
+        <select className="license-dialog__language" value={language} onChange={event => {
+          const lang = event.currentTarget.value as DocumentLanguage;
+          if (kind) showPolicy(kind, lang);
+          else setPreferredLanguage(lang);
+        }}>
+          {Object.entries(documentLanguages).map(([lang, name]) =>
+            <option key={lang} value={lang} lang={lang}
+              disabled={!notices.some(item => item.lang === lang && (!kind || item.kind === kind))}>{name}</option>)}
+        </select>
+      </label>
+    </div>}
     <div className="license-dialog__tools">
-      <select value={active?.notice.file ?? ""} aria-label={t("ライセンス一覧")} disabled={!count}
-        onChange={event => setCurrent(results[event.currentTarget.selectedIndex].first)}>
+      <select className="license-dialog__documents" value={active?.notice.file ?? ""}
+        aria-label={t("文書一覧")} disabled={!count}
+        onChange={event => {
+          const result = results[event.currentTarget.selectedIndex];
+          if (result.notice.lang) setPreferredLanguage(result.notice.lang);
+          setCurrent(result.first);
+        }}>
         {results.map(({ notice }) =>
-          <option key={notice.file} value={notice.file}>{notice.title}</option>)}
+          <option key={notice.file} value={notice.file} lang={notice.lang}>{notice.title}</option>)}
       </select>
       <div className="license-dialog__find">
         <input type="search" ref={search} value={query}
-          aria-label={t("名前とライセンス全文を検索")} placeholder={t("名前とライセンス全文を検索")}
+          aria-label={t("文書名と全文を検索")} placeholder={t("文書名と全文を検索")}
           onChange={event => { setCurrent(0); setQuery(event.currentTarget.value); }}
           onKeyDown={event => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -137,13 +191,18 @@ export function LicenseDialog({ onClose }: { readonly onClose: () => void }) {
         <button type="button" disabled={count < 2} onClick={() => move(1)} aria-label={t("次へ")} title={t("次へ")}>↓</button>
       </div>
     </div>
+    <span className="visually-hidden" aria-live="polite" lang={active?.notice.lang}>{active?.notice.title}</span>
     {!notices ? <p role="status">{t("読込中")}</p>
       : !notices.length || active?.notice.text === null ? <p role="alert">
-        {t("同梱ライセンスを読み込めませんでした。")} {active?.notice.file}
-        <button type="button" onClick={() => { setNotices(null); setCurrent(0); setReload(n => n + 1); }}>{t("再試行")}</button>
+        {t("同梱文書を読み込めませんでした。")} {active?.notice.file}
+        <button type="button" onClick={() => {
+          search.current?.focus();
+          setNotices(null);
+          setReload(n => n + 1);
+        }}>{t("再試行")}</button>
       </p>
-      : !text ? <p role="status">{t("一致するライセンスなし")}</p>
-      : <pre className="license-dialog__text" ref={body} tabIndex={0} aria-label={active?.notice.title}>
+      : !text ? <p role="status">{t("一致する文書なし")}</p>
+      : <pre className="license-dialog__text" ref={body} tabIndex={0} aria-label={active?.notice.title} lang={active?.notice.lang}>
         {start < 0 ? text : <>{text.slice(0, start)}<mark>{text.slice(start, start + needle.length)}</mark>{text.slice(start + needle.length)}</>}
       </pre>}
   </dialog>;

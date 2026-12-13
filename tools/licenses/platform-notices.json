@@ -1,6 +1,25 @@
 {
-  "windows.txt": "ab2d9b409499ca89c870077b9030e079eced39d061505c39fee86defdd18eb8b",
-  "webview2-terms.txt": "69d5df9b3be4c82ff78f902753fe6bd434833d7d179cdfd2f762ebd23c3fc5a5",
+  "windows.txt": "653aebf4cbe7b5e51bbc96451f3310400c9c3021c83d200beeefb5204a787e37",
   "linux.txt": "4e68b05dab85d7603f4cb775af410294824783c3e080c2bb5eec230787926969",
-  "index.json": "2742dd9e2b78a6397b610f6fd19112a1142e6986e41caca5c32128ff818612b9"
+  "index.json": "0172e355369d995c4110bc8e431c67da30bdf08545b66366b72df59c6eaf7dad",
+  "terms-ja.txt": "b8325e40b0ead2797ccffc98528ce72e95d228940caa8b02275348f5583c82ec",
+  "privacy-ja.txt": "17a4769b90d8dd67f7484377580e438a2c7a7d7f0653be396d0a554312ed81c7",
+  "terms-en.txt": "6b44639731cd7f8701eb4d037fe356811e863a029237a43449944d78d4df52c5",
+  "privacy-en.txt": "43e240ac221b1605f862e5bdb2586e5c5db793eb9185f20c15417233b5478e5c",
+  "terms-zh-CN.txt": "b447fc109904ca309218aa21d25be5886260d88b5ac44eb1e5fed7e1c9e0fa8d",
+  "privacy-zh-CN.txt": "35d5778f0de50bd1fdcad51f310f8ecff800650bf15f59979a48e1bef3df35d5",
+  "terms-zh-TW.txt": "46a09206c5d8c7971b807f2edcec1be2cbd0f902d5fedf0f57d9abc0e8bdf928",
+  "privacy-zh-TW.txt": "7882d34e5f46c91e5345c6d66bcab988022419c0e20f3751be5b669526392ac4",
+  "terms-ko.txt": "7a12e75d4c94e76f3b997815e1aff1bebe487c3e693b27f44bd9162bcdeaef8b",
+  "privacy-ko.txt": "09ade8769b7da141675690b4732dc8d3bf29639b3d576214a2261a58f92668e5",
+  "terms-es.txt": "99309fbbdea6c256c7d6a1b123f2f97c4b1fde59e7292e2dd32769b263bf95cc",
+  "privacy-es.txt": "0365bd6123644f13add4a4c2a590555bdd80be550422acf877f6aa079dbb9c81",
+  "terms-fr.txt": "42fcfb3368fe445c76d8aec54a902bf68b75fa3db6601b5dfcd44962be449f6b",
+  "privacy-fr.txt": "c9fecacf36d19b9389f26d032620a6363f9d378bf5857943e70cf847c03b190b",
+  "terms-de.txt": "680645a07cd89afdefe3e0c7908df96599212ff7b58ca6a5aead5e1d159c788c",
+  "privacy-de.txt": "bc1bded2e872cbd8ddfcbb3213c5fb52faead77695cffda4c46d308bc4463c36",
+  "terms-pt-BR.txt": "09aaceeea3d7092a8011ea3cb55d42a6916a52447f09fff586c10ec4e229bb48",
+  "privacy-pt-BR.txt": "ac3d4e9083e8e2409257dd6fcc659fb34cf8540caa47211bc1efbbe071b51139",
+  "terms-ru.txt": "b9fa421a044fe0ee389fe8eb077562ac92b98ce8916ccc747db8df3caea18326",
+  "privacy-ru.txt": "d0b9d28059352f51b31e2ffdbb1277338904895a484e3ec2dd756b82fd295425"
 }

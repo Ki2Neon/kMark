@@ -364,12 +364,12 @@ async function verifyHandbook(before) {
   await waitForDom('License text missing in the packaged WebView', () =>
     document.querySelector('dialog.license-dialog[open] pre')?.textContent?.includes('MIT License'));
   const noticeIndex = JSON.parse(readFileSync(new URL('../../public/licenses/index.json', import.meta.url), 'utf8'));
-  const names = await browser.execute(() => [...document.querySelectorAll('.license-dialog option')].map(opt => opt.value));
+  const names = await browser.execute(() => [...document.querySelectorAll('.license-dialog__documents option')].map(opt => opt.value));
   assert.deepEqual(names, noticeIndex.files.map(item => item.file));
   for (const file of names) {
     const expected = readFileSync(new URL('../../public/licenses/' + file, import.meta.url), 'utf8').trim().replaceAll('\r\n', '\n').length;
     await browser.execute(name => {
-      const select = document.querySelector('.license-dialog select');
+      const select = document.querySelector('.license-dialog__documents');
       select.value = name;
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }, file);

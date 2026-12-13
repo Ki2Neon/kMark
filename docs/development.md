@@ -38,20 +38,20 @@ pnpm tauri dev
 
 ```powershell
 pnpm build:web           # ブラウザ版を dist/ に生成
-pnpm build:windows       # Windows x64 で EXE・MSI を各2種生成して検査
+pnpm build:windows       # Windows x64 用の非同梱 EXE・MSI を生成して検査
 pnpm tauri build         # macOS または Linux でデスクトップ配布物を生成
 ```
 
 ### デスクトップ配布物
 
-- Windows では 7-Zip の `7z.exe` を標準フォルダーか PATH に置く。`pnpm build:windows` は本体を一度ビルドし、`artifacts/windows/` に [WebView2 の有無で選べる4ファイル](usage.md#windows-のインストーラーを選ぶ)、対応ソース、SHA-256 一覧を出力する。通常の `tauri build` 単独では配布用の2構成と検査がそろわない。
-- Windows の梱包時に Microsoft のオフライン用インストーラーを取得する。両形式を実行せず展開し、本体・MCP・署名確認済みランタイムを照合する。Microsoft の配布条件と利用者への告知を公開前に確認する。無人導入では利用条件への事前同意が必要。
+- Windows では 7-Zip の `7z.exe` を標準フォルダーか PATH に置く。`pnpm build:windows` は本体を一度ビルドし、`artifacts/windows/` に [WebView2 非同梱の EXE・MSI](usage.md#windows-のインストーラーを選ぶ)、対応ソース、SHA-256 一覧を出力する。
+- 両形式の生成スクリプトと完成パッケージを検査する。Runtime および自動取得用プログラムを含めず、本体・MCP を照合する。旧同梱版が出力先に残っている場合は、退避先を確認して過去のビルドと分離する。
 - 同じ本体のインストーラーだけを作り直す場合に限り `pnpm build:windows --bundle-only` を使う。コード・埋め込み資産の変更後は通常のビルドを行う。WiX の対応ソースは `KMARK_WIX_SOURCE` でローカル ZIP を指定できる。SHA-256 の不一致はエラーになる。
 - Linux では `.deb` と `.rpm` を作成する。AppImage は同梱する共有ライブラリの正確な版、著作権表示、対応ソースの提供方法を確認するまで公開を保留。リリースの下書きに AppImage が含まれている場合も公開処理を停止する。
 
 ## 配布物のライセンス
 
-Windows の同梱物、Linux の実物比較、AppImage の再開条件は[配布物の確認記録](distribution-review.md)にまとめた。
+Windows の配布物と AppImage の公開保留は[配布物の確認記録](distribution-review.md)、10言語の案内と各国・地域の追加確認事項は[法域別の確認記録](legal-regions.md)を参照。
 
 `pnpm check:licenses` で、ローカルにある依存・文法・PlantUML 素材・同梱告知を照合する。通常ビルドはこの確認に加え、生成後の `dist` も検査する。検査はオフラインで動作する。判断根拠とソースの入手先は [第三者ライセンス情報](../THIRD-PARTY-NOTICES.md) を参照。
 

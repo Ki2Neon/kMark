@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build, for example v1.0.0"
+        description: "Release tag using the default branch's current Windows packaging policy"
         required: true
         type: string
   push:
@@ -17,6 +17,7 @@ permissions:
 env:
   WIX_SOURCE_FILE: wix3-3.14.1-source.zip
   WIX_SOURCE_SHA256: 3cc4bdaca8070042a182675b047882211d042f35139efcb0eeac35eeb81bf9d3
+  EXCLUDED_ASSET_PATTERN: '\.AppImage($|\.)|with[-_.]?webview2|MicrosoftEdgeWebView2'
 
 concurrency:
   group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
@@ -49,6 +50,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           CREATED: ${{ github.event.created }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid release tag"; exit 1; }
@@ -58,6 +60,14 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             [[ "$CREATED" == true && "$COMMIT" == "$(git rev-parse --verify "$GITHUB_SHA^{commit}")" ]] ||
               { echo "::error::Refusing a changed release tag"; exit 1; }
+          else
+            # Never execute an older tag's installer builder under a newer release policy.
+            [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]] ||
+              { echo "::error::Run manual releases from the default branch"; exit 1; }
+            git diff --quiet "$GITHUB_SHA" "$COMMIT" -- .github/workflows/release.yml \
+              tools/build-windows.mjs tools/verify-windows-installers.mjs \
+              src-tauri/tauri.windows.conf.json src-tauri/tauri.webview2.conf.json ||
+              { echo "::error::The tag uses a different Windows packaging policy"; exit 1; }
           fi
 
           # Dispatch and push must both use the reviewed tree, including its source pins.
@@ -68,6 +78,12 @@ jobs:
           fi
           jq -e '.dependencies["@plantuml/core"] == "1.2026.6"' package.json >/dev/null ||
             { echo "::error::Review the Graphviz source for this PlantUML version"; exit 1; }
+          jq -e '.scripts["build:windows"] == "node tools/build-windows.mjs"' package.json >/dev/null
+          if [[ -e src-tauri/tauri.webview2.conf.json ]] ||
+             ! jq -e '.bundle.windows.webviewInstallMode.type == "skip"' src-tauri/tauri.windows.conf.json >/dev/null; then
+            echo "::error::The release must use the system WebView2 runtime"
+            exit 1
+          fi
           node tools/release-changelog.mjs "$RELEASE_TAG" > "$RUNNER_TEMP/notes.md"
           printf '\n<!-- kmark-source %s %s -->' "$OBJECT" "$COMMIT" >> "$RUNNER_TEMP/notes.md"
           node tools/check-npm-licenses.mjs --graphviz-source "$RUNNER_TEMP/source"
@@ -93,10 +109,12 @@ jobs:
             gh release create "$RELEASE_TAG" --verify-tag --draft --title "kmark $RELEASE_TAG" --notes-file "$RUNNER_TEMP/notes.md"
             META="$(gh release view "$RELEASE_TAG" --json databaseId,isDraft,body,assets)"
           fi
-          jq -e --arg marker "<!-- kmark-source $OBJECT $COMMIT -->" \
-            '.isDraft and (.body | endswith($marker)) and
+          jq -e --arg marker "<!-- kmark-source $OBJECT $COMMIT -->" --arg win "kmark_${RELEASE_TAG#v}_x64-no-webview2" \
+            '[$win + "-setup.exe", $win + ".msi"] as $windows |
+             .isDraft and (.body | endswith($marker)) and
              all(.assets[] | select(.name == $ENV.WIX_SOURCE_FILE); .digest == ("sha256:" + $ENV.WIX_SOURCE_SHA256)) and
-             all(.assets[]; .name | test("\\.AppImage($|\\.)"; "i") | not)' <<<"$META" >/dev/null ||
+             all(.assets[]; .name | test($ENV.EXCLUDED_ASSET_PATTERN; "i") | not) and
+             (([.assets[].name | select(test("\\.(exe|msi)($|\\.)"; "i"))] - $windows) | length == 0)' <<<"$META" >/dev/null ||
             { echo "::error::Draft revision, publication state or existing assets failed verification"; exit 1; }
           ARCHIVE=graphviz-14.1.1.tar.gz
           if ! jq -e --arg name "$ARCHIVE" 'any(.assets[]; .name == $name)' <<<"$META" >/dev/null; then
@@ -197,7 +215,7 @@ jobs:
           node tools/check-licenses.mjs
           printf '{"version":"%s"}\n' "${RELEASE_TAG#v}" > src-tauri/tauri.ci.conf.json
 
-      - name: Build Windows installers with and without WebView2
+      - name: Build Windows installers for the system WebView2 runtime
         if: runner.os == 'Windows'
         env:
           KMARK_MCP_TARGET: ${{ matrix.target }}
@@ -258,13 +276,17 @@ jobs:
           }
           $source = @($draft.assets | Where-Object name -CEQ "graphviz-14.1.1.tar.gz")
           if ($source.Count -ne 1 -or $source[0].digest -cne $env:DIGEST) { throw "Graphviz source missing or changed" }
-          if ($draft.assets.name -match '\.AppImage($|\.)') { throw "AppImage publication is on hold" }
+          $prefix = "kmark_$($env:TAG.Substring(1))_x64-no-webview2"
+          $windows = @("$prefix-setup.exe", "$prefix.msi")
+          if ($draft.assets.name -match $env:EXCLUDED_ASSET_PATTERN -or
+              ($draft.assets.name -match '\.(exe|msi)($|\.)' | Where-Object { $_ -cnotin $windows })) {
+            throw "Draft contains a prohibited release asset"
+          }
 
           if ($env:TARGET -eq "x86_64-pc-windows-msvc") {
-            $prefix = "artifacts/windows/kmark_$($env:TAG.Substring(1))_x64"
-            $paths = foreach ($mode in "no-webview2", "with-webview2") {
-              "$prefix-$mode-setup.exe"
-              "$prefix-$mode.msi"
+            $paths = foreach ($name in $windows) { Join-Path "artifacts/windows" $name }
+            if ((Get-ChildItem -LiteralPath "artifacts/windows" -File).Name -match $env:EXCLUDED_ASSET_PATTERN) {
+              throw "Unexpected runtime bundle in the Windows output directory"
             }
           } else {
             # tauri-action reports the app directory before it creates its tarball.
@@ -277,12 +299,13 @@ jobs:
           }
           $files = @(foreach ($path in ($paths | Sort-Object -Unique)) {
             if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing bundle $path" }
+            if ((Split-Path -Leaf $path) -match $env:EXCLUDED_ASSET_PATTERN) { throw "Prohibited release asset $path" }
             if ($path -cmatch '\.app\.tar\.gz(?:\.sig)?$') {
               $arch = if ($env:TARGET.StartsWith("aarch64")) { "aarch64" } else { "x64" }
               $archive = $path -creplace '\.app\.tar\.gz', "_$arch.app.tar.gz"
               Move-Item -LiteralPath $path -Destination $archive
               $archive
-            } elseif ($path -cmatch '\.(exe|msi|dmg|rpm|deb)(?:\.sig)?$') {
+            } elseif ($env:TARGET -eq "x86_64-pc-windows-msvc" -or $path -cmatch '\.(dmg|rpm|deb)(?:\.sig)?$') {
               $path
             } else {
               throw "Unexpected release asset $path"
@@ -324,12 +347,12 @@ jobs:
           test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$OBJECT"
           gh release view "$TAG" --json databaseId,isDraft,body,assets |
             jq -e --arg marker "<!-- kmark-source $OBJECT $COMMIT -->" --arg digest "$DIGEST" \
-              --argjson id "$RELEASE_ID" --arg win "kmark_${TAG#v}_x64" '
-              [($win + "-" + ("no-webview2", "with-webview2") + ("-setup.exe", ".msi"))] as $windows |
+              --argjson id "$RELEASE_ID" --arg win "kmark_${TAG#v}_x64-no-webview2" '
+              [$win + "-setup.exe", $win + ".msi"] as $windows |
               .databaseId == $id and .isDraft and (.body | endswith($marker)) and
-              (($windows - [.assets[].name]) | length == 0) and
+              (([.assets[].name | select(test("\\.(exe|msi)($|\\.)"; "i"))] | sort) == ($windows | sort)) and
               any(.assets[]; .name | endswith(".deb")) and any(.assets[]; .name | endswith(".rpm")) and
-              all(.assets[]; .name | test("\\.AppImage($|\\.)"; "i") | not) and
+              all(.assets[]; .name | test($ENV.EXCLUDED_ASSET_PATTERN; "i") | not) and
               ([.assets[] | select(.name == $ENV.WIX_SOURCE_FILE) | .digest] == [("sha256:" + $ENV.WIX_SOURCE_SHA256)]) and
               any(.assets[]; .name == "graphviz-14.1.1.tar.gz" and .digest == $digest)
             ' >/dev/null

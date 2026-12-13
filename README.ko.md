@@ -21,7 +21,7 @@
 ## 첫 문서 만들기
 
 - **[데스크톱 앱 다운로드](https://github.com/Ki2Neon/kMark/releases)** Windows x64(`.exe` 또는 `.msi`, WebView2 필요), macOS(Apple Silicon 또는 Intel용 `.dmg`), Linux x64(`.deb`, `.rpm`). 로컬 파일의 상대 경로와 REST / MCP 연동은 데스크톱 앱에서 지원합니다.
-  - Windows x64 — WebView2가 없거나 설치 여부를 모르면 `with-webview2`를 선택하세요. 이미 설치했다면 용량이 작은 `no-webview2`를 사용할 수 있습니다. 둘 다 오프라인으로 설치할 수 있습니다.
+  - Windows x64 설치 파일(`no-webview2`)에는 WebView2 Runtime이 포함되지 않습니다. 설치되어 있지 않다면 kMark를 실행하기 전에 Microsoft에서 별도로 받아 설치하세요. 오프라인 설치 파일도 제공됩니다.
 - **[브라우저에서 사용](https://ki2neon.github.io/kMark/)** 설치 없이 바로 사용할 수 있습니다. 원본에 덮어쓸 수 없는 브라우저에서는 저장할 때 사본을 다운로드합니다.
 
 이 설명은 현재 소스 코드를 기준으로 하며 배포된 버전과 차이가 있을 수 있습니다. 화면은 일본어 인터페이스입니다. 사이드바의 **언어**에서 한국어, 일본어, 영어, 중국어 간체 중 하나를 선택하세요.
@@ -142,6 +142,10 @@ flowchart LR
 [작업 안내](docs/usage.md) · [사용 설명서](Manual/kmark-user-manual.md) · [매개변수 목록](Manual/kmark-parameter-reference.md) · [이전 문법 변환](Manual/kmark-parameter-reference.md#旧記法からの移行)
 
 [외부 API 및 MCP](docs/external-api-mcp.md) · [개발](docs/development.md) · [테스트](docs/testing.md) · [MIT 라이선스](LICENSE) · [타사 라이선스](THIRD-PARTY-NOTICES.md)
+
+[이용약관 및 보증 안내](public/licenses/terms-ko.txt) · [개인정보 처리방침](public/licenses/privacy-ko.txt)
+
+문서는 기기에서 편집합니다. 온라인 웹 앱을 사용하거나 문서의 외부 자료를 불러오면 네트워크 요청이 발생합니다.
 
 ## 아직 완성은 아닙니다.
 

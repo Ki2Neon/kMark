@@ -71,12 +71,36 @@ function checkLocalLink(file, href) {
 
 const actual = readdirSync(root).filter(name => /^README(?:\.[\w-]+)?\.md$/u.test(name));
 check(actual.length === readmes.length, "README", `Expected ${readmes.length} languages, found ${actual.length}`);
+const policyRoot = resolve(root, "public/licenses");
+const notices = JSON.parse(readFileSync(resolve(policyRoot, "index.json"), "utf8")).files;
+const policies = notices.filter(entry => entry.kind || entry.lang);
+check(policies.length === 2 * readmes.length, "licenses", "Expected one terms and privacy notice per README");
+const policyTypes = [
+  { kind: "terms", hub: "TERMS_OF_USE.md", sections: 4, tokens: ["MIT", "kmark.txt", "rust.txt"] },
+  { kind: "privacy", hub: "PRIVACY.md", sections: 5, tokens: ["GitHub Pages", "SmartScreen", "127.0.0.1", "MCP"] },
+];
+const urls = text => text.match(/^https:\/\/\S+/gmu) ?? [];
 for (const [lang, name] of Object.entries(languages)) {
   const file = fileName(lang);
   check(actual.includes(file), file, "Missing translation");
   if (!actual.includes(file)) continue;
   const { source, links } = parseDocument(file);
-  for (const token of ["with-webview2", "no-webview2", ".deb", ".rpm"]) {
+  for (const { kind, hub, sections, tokens } of policyTypes) {
+    const leaf = `${kind}-${lang}.txt`;
+    const dst = "public/licenses/" + leaf;
+    const entry = policies.find(item => item.file === leaf);
+    check(entry?.kind === kind && entry.lang === lang && entry.title.startsWith(name + " · "), dst, "Wrong policy metadata");
+    check(parseDocument(hub).links.some(link => link.href === dst), hub, "Missing " + leaf);
+    const content = readFileSync(resolve(policyRoot, leaf), "utf8");
+    const reference = readFileSync(resolve(policyRoot, kind + "-en.txt"), "utf8");
+    const headings = [...content.matchAll(/^(\d+)\. /gmu)].map(m => Number(m[1]));
+    check(headings.length === sections && headings.every((n, i) => n === i + 1), dst, "Wrong section order");
+    check(JSON.stringify(urls(content)) === JSON.stringify(urls(reference)), dst, "Review external references");
+    for (const token of ["Ki2Neon", "WebView2", ...tokens]) check(content.includes(token), dst, "Missing " + token);
+    if (kind === "terms") check(content.includes(`privacy-${lang}.txt`), dst, "Wrong privacy document");
+  }
+  check(!source.includes("with-webview2"), file, "Obsolete WebView2 offering");
+  for (const token of ["no-webview2", ".deb", ".rpm"]) {
     check(source.includes("`" + token + "`"), file, "Missing installer choice " + token);
   }
   const bar = source.split(/\r?\n/u).find(line => line.includes("](README.md)")) ?? "";
@@ -88,6 +112,7 @@ for (const [lang, name] of Object.entries(languages)) {
     "Missing chapter links");
   const help = lang.startsWith("zh") ? "zh" : ["ja", "ko"].includes(lang) ? lang : "en";
   for (const href of [
+    `public/licenses/terms-${lang}.txt`, `public/licenses/privacy-${lang}.txt`,
     "https://ki2neon.github.io/kMark/", "https://github.com/Ki2Neon/kMark/releases",
     `https://ki2neon.github.io/kMark/help.html?lang=${help}`, "docs/usage.md", "docs/development.md", "docs/ratio-example.md",
     "Manual/kmark-user-manual.md", "Manual/kmark-parameter-reference.md", "Manual/kmark-parameter-reference.md#旧記法からの移行",
@@ -112,6 +137,7 @@ for (const path of screenshots) {
     && png.readUInt32BE(16) > 0 && png.readUInt32BE(20) > 0, path, "Invalid PNG screenshot");
 }
 
+for (const file of ["TERMS_OF_USE.md", "PRIVACY.md", "THIRD-PARTY-NOTICES.md"]) parseDocument(file);
 for (const directory of ["docs", "Manual"]) {
   for (const file of readdirSync(resolve(root, directory))) {
     if (file.endsWith(".md")) parseDocument(`${directory}/${file}`);

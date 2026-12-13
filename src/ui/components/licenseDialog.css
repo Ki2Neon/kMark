@@ -19,7 +19,8 @@
   overflow-wrap: anywhere;
 }
 .license-dialog::backdrop { background: var(--overlay); }
-.license-dialog header, .license-dialog__find {
+.license-dialog header, .license-dialog__find,
+.license-dialog__policies, .license-dialog__policies label {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -43,6 +44,18 @@
 .license-dialog button:disabled { opacity: .45; }
 .license-dialog header button { font-size: 20px; line-height: 1; border: 0; }
 .license-dialog :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.license-dialog__policies { flex-wrap: wrap; }
+.license-dialog__policies button[aria-pressed="true"] {
+  border-color: var(--focus);
+  background: var(--selection);
+}
+.license-dialog__policies label {
+  margin-inline-start: auto;
+  min-width: 0;
+  color: var(--text-soft);
+}
+.license-dialog__policies label span { flex-shrink: 0; }
+.license-dialog__language { max-width: 15em; }
 .license-dialog__tools {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -79,6 +92,12 @@
 }
 @media (max-width: 730px) {
   .license-dialog[open] { padding: 10px; gap: 7px; }
+  .license-dialog__policies {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .license-dialog__policies label { grid-column: 1 / -1; margin-inline-start: 0; }
+  .license-dialog__language { flex: 1; max-width: none; }
   .license-dialog__tools { grid-template-columns: minmax(0, 1fr); gap: 7px; }
   .license-dialog__text { padding: 10px; }
 }

@@ -339,7 +339,10 @@ function MenuSectionComponent({
     // Keep the empty state aware of the external API group.
   const languageVisible = matchesMenuSearch("言語", "language", ...Object.values(LANGUAGES));
   const helpVisible = matchesMenuSearch("説明書", "ヘルプ", "help", "ショートカット", "キーボードショートカット", "shortcuts");
-  const licensesVisible = matchesMenuSearch("著作権とライセンス", "第三者ライセンス", "license", "copyright", "MIT", "OSS");
+  const licensesVisible = matchesMenuSearch(
+    "著作権とライセンス", "第三者ライセンス", "license", "copyright", "MIT", "OSS",
+    "利用規約と免責事項", "プライバシーポリシー", "個人情報", "terms of use", "disclaimer", "privacy policy",
+  );
   const hasAnyVisibleMenuItems = hasVisibleMenuItems || externalApiGroupVisible || languageVisible || helpVisible || licensesVisible;
 
   useEffect(() => {

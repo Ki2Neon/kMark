@@ -1,12 +1,11 @@
-// One release binary, two installers per format. Separate Cargo output
-// directories prevent Tauri from overwriting the first pair with the second.
+// Build the Windows EXE and MSI for systems with WebView2 already installed.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { verifyInstallers } from "./verify-windows-installers.mjs";
+import { verifyInstallers, verifyInstallerScripts, verifyWindowsOutput } from "./verify-windows-installers.mjs";
 
 const { values } = parseArgs({ options: {
   target: { type: "string" }, config: { type: "string" }, "bundle-only": { type: "boolean" },
@@ -21,10 +20,17 @@ assert.ok(process.platform === "win32" && (target || host) === "x86_64-pc-window
   "This command builds the Windows x64 MSVC release.");
 const base = json(join(root, "src-tauri", "tauri.conf.json"));
 const config = values.config ? resolve(values.config) : null;
-const version = (config && json(config).version) || base.version;
+const override = config ? json(config) : {};
+const version = override.version || base.version;
+const windows = json(join(root, "src-tauri", "tauri.windows.conf.json")).bundle.windows;
+assert.equal(windows.webviewInstallMode.type, "skip");
+assert.equal(override.bundle?.windows?.webviewInstallMode?.type ?? "skip", "skip", "WebView2 must be preinstalled");
+assert.ok(!windows.minimumWebview2Version && !override.bundle?.windows?.minimumWebview2Version,
+  "The installer may not update WebView2");
 assert.match(version, /^\d+\.\d+\.\d+$/);
 const flags = ["--ci", ...(target ? ["--target", target] : []), ...(config ? ["--config", config] : [])];
 const output = join(root, "artifacts", "windows");
+if (existsSync(output)) verifyWindowsOutput(readdirSync(output));
 const cargo = resolve(root, process.env.CARGO_TARGET_DIR || "target");
 const exe = join(cargo, target, "release", "kmark.exe");
 const env = { ...process.env, KMARK_MCP_TARGET: target || host };
@@ -72,65 +78,50 @@ function wixText(text) {
     return "\\u" + (code > 32767 ? code - 65536 : code) + "?";
   });
 }
-for (const bundled of [false, true]) {
-  const label = bundled ? "with-webview2" : "no-webview2";
-  const dir = join(cargo, "windows-installers", label);
-  const release = join(dir, target, "release");
-  mkdirSync(release, { recursive: true });
-  const license = read(join(root, "public/licenses", bundled ? "webview2-terms.txt" : "windows.txt"));
-  const terms = [license, read(join(root, "LICENSE")), notices].join("\n\n").replaceAll("\r\n", "\n");
-  for (const format of ["nsis", "msi"]) {
-    copyFileSync(exe, join(release, "kmark.exe"));
-    const licenseFile = join(dir, format + "-license.txt");
-    writeFileSync(licenseFile, format === "msi" ? wixText(terms) : terms);
-    const bundle = { licenseFile };
-    if (format === "nsis") {
-      bundle.fileAssociations = [];
-      bundle.windows = { nsis: { installerHooks: "windows/markdown.nsh" } };
-    }
-    run(["bundle", "--bundles", format, ...flags,
-      ...(bundled ? ["--config", join(root, "src-tauri", "tauri.webview2.conf.json")] : []),
-      "--config", JSON.stringify({ bundle })], { CARGO_TARGET_DIR: dir });
+const dir = join(cargo, "windows-installers", "no-webview2");
+const release = join(dir, target, "release");
+mkdirSync(release, { recursive: true });
+const license = read(join(root, "public/licenses/windows.txt"));
+const terms = [license, read(join(root, "LICENSE")), notices].join("\n\n").replaceAll("\r\n", "\n");
+for (const format of ["nsis", "msi"]) {
+  copyFileSync(exe, join(release, "kmark.exe"));
+  const licenseFile = join(dir, format + "-license.txt");
+  writeFileSync(licenseFile, format === "msi" ? wixText(terms) : terms);
+  // Apply the same no-download policy last, even with a release version override.
+  const bundle = { licenseFile, windows: { webviewInstallMode: { type: "skip" } } };
+  if (format === "nsis") {
+    bundle.fileAssociations = [];
+    bundle.windows.nsis = { installerHooks: "windows/markdown.nsh" };
   }
-
-  const nsis = read(join(release, "nsis/x64/installer.nsi"));
-  const wix = read(join(release, "wix/x64/main.wxs"));
-  assert.match(nsis, /SetCompressor \/SOLID "zlib"/u);
-  assert.doesNotMatch(nsis, /!insertmacro APP_(?:UN)?ASSOCIATE/u);
-  assert.match(nsis, /markdown\.nsh/u);
-  assert.match(nsis, /!insertmacro MUI_PAGE_LICENSE/u);
-  assert.equal(read(join(release, "nsis/x64/license_file")).replace(/^\uFEFF/u, ""), terms);
-  assert.match(wix, /WixUILicenseRtf/u);
-  assert.ok(read(join(release, "wix/LICENSE.rtf")).includes(wixText(terms).replaceAll("\n", "\\par ")));
-  const mode = nsis.match(/^!define INSTALLWEBVIEW2MODE "([^"]*)"/m)?.[1];
-  assert.equal(mode, bundled ? "offlineInstaller" : "", "Wrong NSIS WebView2 mode");
-  assert.doesNotMatch(wix, /DownloadAndInvokeBootstrapper|Invoke-WebRequest/i);
-  assert.equal(wix.includes("InvokeStandalone"), bundled, "Wrong MSI WebView2 mode");
-  const runtime = nsis.match(/^!define WEBVIEW2INSTALLERPATH "([^"]*)"/m)?.[1];
-  if (bundled) {
-    assert.ok(runtime && wix.includes("MicrosoftEdgeWebView2RuntimeInstaller.exe"));
-    // PowerShell 7 can pass incompatible modules to Windows PowerShell 5.1.
-    const powershell = join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
-    execFileSync(powershell, ["-NoProfile", "-NonInteractive", "-Command",
-      "$ErrorActionPreference = 'Stop'; $env:PSModulePath = $PSHOME + '\\Modules'; " +
-      "$s = Get-AuthenticodeSignature -LiteralPath $env:KMARK_SIGNED_RUNTIME; " +
-      "if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike 'CN=Microsoft Corporation,*') { throw 'Unverified WebView2 installer' }"],
-    { env: { ...env, KMARK_SIGNED_RUNTIME: runtime }, windowsHide: true, stdio: "inherit" });
-  } else assert.ok(!runtime);
-  const prefix = "kmark_" + version + "_x64";
-  const packages = {};
-  for (const [folder, file, suffix] of [["nsis", "-setup.exe", "-setup.exe"], ["msi", "_en-US.msi", ".msi"]]) {
-    const path = join(release, "bundle", folder, prefix + file);
-    packages[folder] = path;
-    const size = statSync(path).size;
-    assert.ok(size > 0 && (!bundled || size > statSync(runtime).size * 0.8), "Installer payload size mismatch");
-    results.push({ path, name: prefix + "-" + label + suffix });
-  }
-  await verifyInstallers({ ...packages, runtime, release, exe, sidecar });
+  run(["bundle", "--bundles", format, ...flags, "--config", JSON.stringify({ bundle })],
+    { CARGO_TARGET_DIR: dir });
 }
 
-// Publish the four local files only after validating both variants.
+const nsis = read(join(release, "nsis/x64/installer.nsi"));
+const wix = read(join(release, "wix/x64/main.wxs"));
+verifyInstallerScripts(nsis, wix);
+assert.match(nsis, /SetCompressor \/SOLID "zlib"/u);
+assert.doesNotMatch(nsis, /!insertmacro APP_(?:UN)?ASSOCIATE/u);
+assert.match(nsis, /markdown\.nsh/u);
+assert.match(nsis, /!insertmacro MUI_PAGE_LICENSE/u);
+assert.equal(read(join(release, "nsis/x64/license_file")).replace(/^\uFEFF/u, ""), terms);
+assert.match(wix, /WixUILicenseRtf/u);
+assert.ok(read(join(release, "wix/LICENSE.rtf")).includes(wixText(terms).replaceAll("\n", "\\par ")));
+
+const prefix = "kmark_" + version + "_x64";
+const packages = {
+  nsis: join(release, "bundle/nsis", prefix + "-setup.exe"),
+  msi: join(release, "bundle/msi", prefix + "_en-US.msi"),
+};
+verifyInstallers({ ...packages, release, exe, sidecar });
+results.push(
+  { path: packages.nsis, name: prefix + "-no-webview2-setup.exe" },
+  { path: packages.msi, name: prefix + "-no-webview2.msi" },
+);
+
+// Recheck after packaging in case an older build used this directory concurrently.
 mkdirSync(output, { recursive: true });
+verifyWindowsOutput(readdirSync(output));
 const checksums = [];
 for (const { path, name } of results) {
   const destination = join(output, name);

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { replacements } from "./code-grammar-policy.mjs";
@@ -26,9 +26,11 @@ const tauriConfig = platform => json(join(root, "src-tauri", "tauri." + platform
 assert.deepEqual(tauriConfig("linux").targets, ["deb", "rpm"], "Review Linux bundled libraries before adding formats");
 assert.equal(tauriConfig("windows").windows.webviewInstallMode.type, "skip");
 assert.equal(tauriConfig("windows").windows.nsis.compression, "zlib");
-assert.equal(tauriConfig("webview2").windows.webviewInstallMode.type, "offlineInstaller");
+assert.ok(!existsSync(join(root, "src-tauri", "tauri.webview2.conf.json")), "Remove obsolete WebView2 packaging");
+assert.ok(!existsSync(join(notices, "webview2-terms.txt")), "Runtime terms belong with the separately installed Runtime");
+if (dist) assert.ok(!existsSync(join(dist, "licenses", "webview2-terms.txt")), "Stale WebView2 distribution");
 assert.equal(createHash("sha256").update(text(join(root, "tools/licenses/windows-installer-notices.txt"))).digest("hex"),
-  "f487486d4cb97a6ef92c99e33965c0d9d4488f4ff06ab68620aa8acd7d5eb7db", "Review the installer notices");
+  "16fca36d5b3b2fcdff48b03a5f6e018a8c76b8a115e0623370044c28f4de1a6a", "Review the installer notices");
 const { files } = json(join(notices, "index.json"));
 const indexed = files.map(entry => entry.file);
 assert.equal(indexed[0], "kmark.txt");

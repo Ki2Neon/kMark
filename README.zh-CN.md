@@ -21,7 +21,7 @@
 ## 第一份文档
 
 - **[下载桌面版](https://github.com/Ki2Neon/kMark/releases)** Windows x64（`.exe` 或 `.msi`，需要 WebView2）、macOS（Apple 芯片或 Intel 版 `.dmg`）、Linux x64（`.deb` 或 `.rpm`）。本地文件的相对路径和 REST / MCP 集成请使用桌面版。
-  - Windows x64 — 如果未安装 WebView2 或不确定，请选 `with-webview2`。已安装时可选较小的 `no-webview2`。两种版本均可离线安装。
+  - Windows x64 安装包（`no-webview2`）不含 WebView2 Runtime。如未安装，请在启动 kMark 前从 Microsoft 单独获取并安装。Microsoft 也提供离线安装包。
 - **[在浏览器中试用](https://ki2neon.github.io/kMark/)** 无需安装。如果浏览器无法直接写回原文件，保存时会下载副本。
 
 本文介绍当前源码中的功能。已发布版本可能有所不同。截图为日文界面。 在侧边栏的**语言**中选择简体中文、日语、英语或韩语。
@@ -142,6 +142,10 @@ flowchart LR
 [操作指南](docs/usage.md) · [用户手册](Manual/kmark-user-manual.md) · [参数列表](Manual/kmark-parameter-reference.md) · [旧语法迁移](Manual/kmark-parameter-reference.md#旧記法からの移行)
 
 [外部 API 与 MCP](docs/external-api-mcp.md) · [开发](docs/development.md) · [测试](docs/testing.md) · [MIT 许可证](LICENSE) · [第三方许可声明](THIRD-PARTY-NOTICES.md)
+
+[使用条款与免责声明](public/licenses/terms-zh-CN.txt) · [隐私政策](public/licenses/privacy-zh-CN.txt)
+
+文档编辑在本机进行。使用在线网页版或加载文档中的远程资源时会发起网络请求。
 
 ## 还在打磨。
 

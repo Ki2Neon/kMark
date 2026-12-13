@@ -1,0 +1,23 @@
+kMark | Terms of use and warranty notice
+English · 2026-12-13 · Ki2Neon
+
+1. Your rights
+
+The original kMark software and documentation use the MIT License. You may use them commercially, copy, modify and redistribute them. Keep the copyright and permission notices with copies or substantial portions. See kmark.txt for the full license. These terms add no restrictions to that grant. You keep your rights in your own documents.
+
+2. Important — warranty and liability
+
+kMark is under development. To the extent allowed by law, the MIT License supplies kMark as is, without warranty. Bugs can cause data loss or change how a document prints. Save a separate backup and review the result before sharing it.
+
+Nothing here limits mandatory consumer rights, statutory remedies or liability that cannot lawfully be excluded. This notice does not exclude liability for intentional misconduct, gross negligence, death or personal injury. It imposes no duty on you to compensate the developer or Microsoft, and no exclusive court or compulsory arbitration.
+
+3. Other software and content
+
+Libraries, icons and other third-party material keep their own terms. Check the bundled notices and your rights to any material you include in an export. The Windows app uses a separately installed Microsoft Edge WebView2 Runtime under Microsoft's terms. kMark does not supply that runtime. The SDK loader has its own notice in rust.txt.
+
+4. Before opening or sharing
+
+Remote resources can contact their hosts. Portable HTML can include linked local files, even outside the document folder. Inspect the list before exporting. Enable external tools only for files you intend to share. See privacy-en.txt for storage, network access and your choices.
+
+These documents describe this version. Translations do not choose your governing law or waive local protections. General questions only, without personal data or files
+https://github.com/Ki2Neon/kMark/issues

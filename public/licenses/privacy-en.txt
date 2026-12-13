@@ -1,0 +1,38 @@
+kMark | Privacy notice
+English · 2026-12-13 · Ki2Neon
+
+1. Editing on your device
+
+kMark needs no account. The editor processes your documents locally. It has no developer-operated analytics or advertising service and does not automatically upload your documents to the developer. You can edit and print local content offline in the desktop app.
+
+2. What remains on the device
+
+To reopen work, restore settings and coordinate windows, kMark may keep draft text, recent paths, previews, settings and imported grammars in app data or browser storage. Memos are saved automatically and their names may reveal headings. Pasted media, converted models and older copies of drafts can remain after you close a window. There is no single automatic deletion deadline.
+
+Back up what you need first. Quit all kMark processes, including the tray app. Delete unwanted files and memos separately. To reset local state, clear the site's storage in your browser or remove kMark's own configuration and webview data on your device. This may erase unsaved work. Shared browser origins may also contain other sites' data. Check backups and synced folders separately.
+
+3. When connections occur
+
+The hosted web app and downloads use GitHub. GitHub Pages records visitors' IP addresses for security. GitHub handles its own logs and may process data abroad. Loading remote media, previewing or exporting a document or opening a link can send your IP address and requested URL, including query parameters, to another host. Remote content can load without a click. Use local resources or disconnect for sensitive work.
+
+On Windows the separately installed WebView2 Runtime may send diagnostics to Microsoft and update automatically. WebView2 includes Microsoft Defender SmartScreen. When enabled, it collects and sends information to Microsoft. See the notices below. Browser, operating system, printer and cloud services have their own settings and policies.
+
+4. External tools and exports
+
+The desktop REST API is off by default. When enabled it listens on 127.0.0.1 and may restart with kMark. A local client with the token, including an MCP host, can read shared documents, paths and text files in shared folders. The client may forward data to its own provider. Protect the local token file. To stop access, disable the API and quit all instances. Removing a folder alone may leave existing sessions accessible.
+
+Preparing portable HTML can fetch remote resources and temporarily copy files before you confirm saving. The export may embed media and linked files outside the document folder. Review it before sharing. Deleting the original will not recall copies.
+
+5. Questions and choices
+
+GitHub Issues is optional and public. Ki2Neon can see your public profile and post to answer questions and investigate problems. Posts may remain visible until removed. Do not post personal data, documents, logs, tokens or private requests. No submission is needed to use kMark. For account data and posts, use GitHub's editing, deletion and privacy tools. The developer cannot retrieve or delete files stored only on your device.
+
+Depending on local law, you may have rights to access, correct, delete, restrict or object to processing, obtain a copy, withdraw consent or complain to a regulator. Contact the party handling the relevant data. This notice does not constitute consent.
+
+Public questions
+https://github.com/Ki2Neon/kMark/issues
+GitHub
+https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
+Microsoft
+https://aka.ms/privacy
+https://learn.microsoft.com/en-us/microsoft-edge/privacy-whitepaper#smartscreen

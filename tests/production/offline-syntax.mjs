@@ -57,7 +57,7 @@ try {
   await editor.locator(".kmark-tools__menu").click();
   await editor.locator(".menu-licenses").click();
   const dialog = editor.locator("dialog.license-dialog[open]");
-  const select = dialog.locator("select");
+  const select = dialog.locator(".license-dialog__documents");
   const index = JSON.parse(readFileSync(join(outDir, "licenses", "index.json"), "utf8"));
   await dialog.locator("pre").waitFor();
   assert.deepEqual(await select.locator("option").evaluateAll(items => items.map(el => el.value)),

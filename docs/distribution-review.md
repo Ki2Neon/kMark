@@ -6,19 +6,19 @@
 
 [MIT](../LICENSE) の対象は kMark 独自のコードと文書。配布パッケージに含まれるライブラリ、文法、アイコン、独立したソース、インストーラーにはそれぞれの利用条件がある。[第三者告知と原典](../THIRD-PARTY-NOTICES.md)を保持する。以下は実装と検査の記録で、権利関係すべてについての法的な保証は含まない。
 
-- Web とデスクトップに著作権表示・許諾文・原典など14件を収録。Graphviz 14.1.1 のソースを Web 配布物の `licenses/` またはデスクトップと同じ配布先に置く。AdaML の独立した GPL ソース2件は原文を同梱する。
+- Web とデスクトップにライセンス・原典など13件と、[利用規約](../TERMS_OF_USE.md)・[プライバシー説明](../PRIVACY.md)各10言語の計33件を収録。Graphviz 14.1.1 のソースは Web 配布物の `licenses/` またはデスクトップ版と同じ配布先に置く。AdaML の独立した GPL ソース2件を同梱する。
 - 308言語・600の識別名を維持。旧 C++ 文法とマクロの混入を防ぐため、生成された JavaScript から実際の文法データを再読込し、許可した249件と照合する。
 - PlantUML は21ライブラリ。12ライブラリを配布対象から外し、6ライブラリでは図柄を選別した。除外した素材を参照する文書では参照先の変更が必要。図を別途公開する場合は使用した素材の表示条件も確認する。
 
 ## Windows x64
 
-[ビルド手順](development.md#デスクトップ配布物)から同じ本体で4種類を生成する。配布前に EXE と MSI を起動せず展開し、Tauri が付ける形式識別子を除いて本体が一致すること、MCP が同一であることを確認する。
+[ビルド手順](development.md#デスクトップ配布物)に従い、同じ本体から非同梱の EXE と MSI を生成する。配布前に両形式を実行せず展開し、Tauri の形式識別子を除く本体の一致、MCP の一致、Runtime と自動取得処理の不在を確認する。
 
 - `no-webview2` は導入済みの WebView2 を使う。インターネットから取得する処理を組み込まない。
-- `with-webview2` は Microsoft の [Evergreen オフラインインストーラー](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#offline-deployment) を含む。Microsoft 署名と両形式の収録データを照合する。今回のランタイムの SHA-256 は `00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb`。Evergreen の取得内容は将来変わるため、再配布時に規約の更新も確認する。
-- [Microsoft の規約](../public/licenses/webview2-terms.txt)の配布者向け第2、3、9節に留意。配布者自身の同意、利用者への条件提示、SmartScreen と更新の通知、補償条項がある。オフラインで編集できることと、接続時の WebView2 自身の通信は区別する。
+- WebView2 Runtime 未導入の PC では、利用者が [Microsoft の案内](https://learn.microsoft.com/ja-jp/microsoft-edge/webview2/concepts/distribution)に従って別途導入する。オフライン端末では事前に公式スタンドアロンインストーラーを用意する。
+- SDK ローダーには [別の許諾と表示条件](../public/licenses/rust.txt)がある。Runtime は配布しない。SmartScreen、診断情報の送信や更新については[Windows の案内](../public/licenses/windows.txt)を維持する。
 - [インストーラーの告知](../tools/licenses/windows-installer-notices.txt)を同意画面に収録。MSI の WiX UI に対応するソースは `wix3-3.14.1-source.zip` として同じ配布先に置く。EXE では NSIS の zlib 圧縮を使用し、既定アプリを変えずに「プログラムから開く」に kMark を登録する。
-- 利用者の PC に対する実インストール、更新、アンインストールは今回の確認範囲外。公開前の実機試験では WebView2 導入済み・未導入の別環境で、ネットワークを切断したまま導入と起動を確認する。
+- 実インストール、更新、アンインストールは今回の確認範囲外。導入済み環境ではネットワークを切断したまま起動、未導入環境では Microsoft 製 Runtime の別途導入後の起動を実機試験で確認する。
 
 ## Linux で AppImage の公開を保留した理由
 

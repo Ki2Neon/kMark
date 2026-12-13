@@ -15,8 +15,8 @@ Open **Copyright and licenses** in the sidebar to search the complete local text
 | [syntax-highlighting.txt](public/licenses/syntax-highlighting.txt) | CodeMirror, Shiki, Lezer, VS Code TextMate and Oniguruma notices |
 | [grammar-sources.txt](public/licenses/grammar-sources.txt) | Source revisions and additional notices for the included grammars |
 | [grammar-supplement.txt](public/licenses/grammar-supplement.txt) | Additional upstream authors, permissions and file-specific notices |
-| [windows.txt](public/licenses/windows.txt) | WebView2 privacy and updates, installer variants and Visual C++ requirements |
-| [webview2-terms.txt](public/licenses/webview2-terms.txt) | Microsoft runtime end-user and redistribution terms for the Windows installer with WebView2 |
+| [windows.txt](public/licenses/windows.txt) | WebView2 prerequisite, privacy, updates and Visual C++ requirements |
+| [Terms of use](TERMS_OF_USE.md) and [Privacy notice](PRIVACY.md) | Ten languages available offline, independent of the four interface languages |
 | [linux.txt](public/licenses/linux.txt) | GTK and WebKitGTK notices, terms and shared library replacement instructions |
 | [tm-grammars-NOTICE.txt](public/licenses/tm-grammars-NOTICE.txt) | Applicable entries from the [tm-grammars 1.32.22 notice](https://github.com/shikijs/textmate-grammars-themes/blob/37edd1b26f18838050661d912334aba0ca7f4931/packages/tm-grammars/NOTICE) |
 | [plantuml.txt](public/licenses/plantuml.txt) | PlantUML library and artwork attribution, licenses and source information |
@@ -43,7 +43,7 @@ The [review records](tools/licenses/plantuml.json) explain why twelve additional
 
 ## Desktop packages
 
-The Windows x64 `no-webview2` installers require an existing WebView2 Runtime. The `with-webview2` installers include Microsoft's signed Evergreen [offline installer](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#offline-deployment). Read the [Microsoft terms](public/licenses/webview2-terms.txt) before redistribution, especially part 2, sections 2, 3 and 9. They include conditions on downstream acceptance, indemnification and notices for SmartScreen and updates. The runtime may send data to Microsoft and update independently of kMark. Keep the notices available even for managed installations.
+The Windows x64 EXE and MSI require a separately installed Microsoft Edge WebView2 Runtime. They do not include the Runtime or its bootstrapper and do not fetch it. The [Microsoft distribution guide](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) describes installation options. The installed Runtime can update independently and send information to Microsoft. The WebView2 SDK loader in kMark has separate redistribution terms in [rust.txt](public/licenses/rust.txt).
 
 The [Windows installer notices](tools/licenses/windows-installer-notices.txt) cover the Tauri templates and helpers, NSIS with zlib compression and WiX UI components. The build embeds these notices in the installer dialogs. Supply `wix3-3.14.1-source.zip` alongside the MSI packages. The [Windows build](tools/build-windows.mjs) checks the archive for [WiX 3.14.1](https://github.com/wixtoolset/wix3/tree/b40e9a32c24033e11b77baf2c91a704382f898ed) before staging it.
 

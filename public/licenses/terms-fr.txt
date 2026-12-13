@@ -1,0 +1,23 @@
+kMark | Conditions d’utilisation et informations sur la garantie
+Français · 2026-12-13 · Ki2Neon
+
+1. Vos droits
+
+Le code et la documentation d’origine de kMark sont sous licence MIT. Vous pouvez les utiliser à des fins commerciales, les copier, les modifier et les redistribuer. Conservez la mention de droit d’auteur et l’autorisation dans toute copie ou partie substantielle. La licence complète figure dans kmark.txt. Ces conditions n’ajoutent aucune restriction aux droits accordés par la licence. Vous conservez vos droits sur vos propres documents.
+
+2. Important — garantie et responsabilité
+
+kMark est en cours de développement. Dans les limites permises par la loi, kMark est fourni en l’état, sans garantie, conformément à la licence MIT. Des erreurs peuvent entraîner une perte de données ou modifier le rendu à l’impression. Conservez une copie de sauvegarde distincte et vérifiez le résultat avant de le partager.
+
+Aucune disposition du présent texte ne limite les droits impératifs des consommateurs, les recours prévus par la loi ou les responsabilités que la loi interdit d’exclure. Il n’exclut pas la responsabilité en cas de faute intentionnelle, de faute lourde, de décès ou de dommage corporel. Il ne vous oblige pas à indemniser le développeur ou Microsoft. Il ne confère de compétence exclusive à aucun tribunal et n’impose aucun arbitrage.
+
+3. Autres logiciels et contenus
+
+Les bibliothèques, icônes et autres éléments fournis par des tiers restent soumis à leurs propres conditions. Consultez les mentions fournies avec kMark et vérifiez vos droits sur les éléments inclus dans un fichier exporté. Sous Windows, l’application utilise le composant Microsoft Edge WebView2 Runtime, installé séparément et régi par les conditions de Microsoft. kMark ne fournit pas ce composant. Les mentions relatives au chargeur du SDK figurent dans rust.txt.
+
+4. Avant d’ouvrir ou de partager un document
+
+Le chargement de ressources distantes peut entraîner des connexions aux serveurs qui les hébergent. Un fichier HTML portable peut inclure des fichiers locaux accessibles par des liens, même en dehors du dossier du document. Vérifiez la liste avant l’exportation. N’activez les outils externes que pour les fichiers que vous souhaitez partager. Consultez privacy-fr.txt pour en savoir plus sur le stockage, les accès au réseau et les choix qui s’offrent à vous.
+
+Ces documents décrivent la présente version. Les traductions ne déterminent pas le droit applicable et n’entraînent aucune renonciation aux protections locales. L’espace suivant est réservé aux questions générales, sans données personnelles ni fichiers.
+https://github.com/Ki2Neon/kMark/issues

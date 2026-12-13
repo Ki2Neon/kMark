@@ -1,0 +1,38 @@
+kMark | Aviso de privacidade
+Português (Brasil) · 2026-12-13 · Ki2Neon
+
+1. Edição no seu dispositivo
+
+Você não precisa de uma conta para usar o kMark. O editor processa seus documentos no próprio dispositivo. Não usa serviços de análise ou publicidade administrados pelo desenvolvedor nem envia seus documentos a ele automaticamente. No aplicativo para computador, você pode editar e imprimir conteúdo local sem conexão com a internet.
+
+2. O que fica no dispositivo
+
+Para que você possa retomar o trabalho e para restaurar configurações e coordenar as janelas, o kMark pode guardar o texto de rascunhos, caminhos recentes, prévias, configurações e gramáticas importadas nos dados do aplicativo ou no armazenamento do navegador. As notas são salvas automaticamente e seus nomes podem revelar títulos do texto. Arquivos de mídia colados, modelos convertidos e cópias anteriores de rascunhos podem permanecer no dispositivo depois que você fecha uma janela. Não há um prazo único de exclusão automática.
+
+Primeiro, faça uma cópia de segurança do que precisa manter. Encerre todos os processos do kMark, inclusive o aplicativo na bandeja do sistema. Exclua separadamente os arquivos e as notas que não quiser manter. Para redefinir o estado local, limpe os dados do site no navegador ou remova do dispositivo as configurações do kMark e os dados do visualizador web do aplicativo. Isso pode apagar o trabalho que você ainda não salvou. Se vários sites compartilharem a mesma origem no navegador, esse armazenamento também poderá conter dados de outros sites. Confira separadamente as cópias de segurança e as pastas sincronizadas.
+
+3. Quando ocorrem conexões
+
+O aplicativo web publicado e os downloads usam o GitHub. Por motivos de segurança, o GitHub Pages registra os endereços IP dos visitantes. O GitHub gerencia seus próprios registros e pode tratar dados no exterior. Ao carregar mídia remota, visualizar ou exportar um documento ou abrir um link, seu endereço IP e a URL solicitada, inclusive os parâmetros de consulta, podem ser enviados a outro servidor. O conteúdo remoto pode ser carregado sem que você clique em nada. Para trabalhar com informações confidenciais, use recursos locais ou desconecte-se da rede.
+
+No Windows, o WebView2 Runtime é instalado separadamente e pode enviar dados de diagnóstico à Microsoft e se atualizar automaticamente. O WebView2 inclui o Microsoft Defender SmartScreen. Quando ativado, o SmartScreen coleta informações e as envia à Microsoft. Consulte os avisos no fim deste documento. O navegador, o sistema operacional, a impressora e os serviços de nuvem têm configurações e políticas próprias.
+
+4. Ferramentas externas e exportações
+
+A API REST do aplicativo para computador vem desativada por padrão. Quando ativada, ela aguarda conexões em 127.0.0.1 e pode reiniciar junto com o kMark. Um cliente local com o token, inclusive um aplicativo hospedeiro de MCP, pode ler documentos compartilhados, caminhos e arquivos de texto nas pastas compartilhadas. O cliente pode encaminhar dados ao próprio provedor. Proteja o arquivo local que contém o token. Para interromper o acesso, desative a API e encerre todas as instâncias do kMark. Se você apenas remover uma pasta, as sessões existentes poderão continuar acessíveis.
+
+Ao preparar um arquivo HTML portátil, o kMark pode baixar recursos remotos e copiar arquivos temporariamente antes que você confirme o salvamento. A exportação pode incorporar mídias e arquivos vinculados que estejam fora da pasta do documento. Confira o resultado antes de compartilhá-lo. Excluir o original não remove as cópias já distribuídas.
+
+5. Dúvidas e opções
+
+O GitHub Issues é um espaço público e seu uso é opcional. Ki2Neon pode ver seu perfil público e sua publicação para responder a perguntas e investigar problemas. As publicações podem ficar visíveis até serem removidas. Não publique dados pessoais, documentos, registros, tokens ou solicitações privadas. Você não precisa enviar nada para usar o kMark. Para gerenciar os dados da sua conta e suas publicações, use as ferramentas de edição, exclusão e privacidade do GitHub. O desenvolvedor não pode recuperar nem excluir arquivos armazenados apenas no seu dispositivo.
+
+Conforme a legislação local, você pode ter direito a acessar seus dados, corrigi-los, excluí-los, limitar o tratamento ou se opor a ele, obter uma cópia, revogar o consentimento ou apresentar uma reclamação à autoridade competente. Entre em contato com quem realiza o tratamento dos dados em questão. Este aviso não constitui seu consentimento.
+
+Perguntas públicas
+https://github.com/Ki2Neon/kMark/issues
+GitHub
+https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
+Microsoft
+https://aka.ms/privacy
+https://learn.microsoft.com/en-us/microsoft-edge/privacy-whitepaper#smartscreen

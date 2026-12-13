@@ -21,7 +21,7 @@
 ## Primeiro documento
 
 - **[Baixar o aplicativo](https://github.com/Ki2Neon/kMark/releases)** Windows x64 (`.exe` ou `.msi`, exige WebView2), macOS (`.dmg` para Apple Silicon ou Intel) e Linux x64 (`.deb` ou `.rpm`). Use o aplicativo para computador se precisar de caminhos relativos para arquivos locais ou de integração com REST ou MCP.
-  - Windows x64 — Se o WebView2 não estiver instalado ou se tiver dúvidas, escolha `with-webview2`. Se já estiver instalado, use a versão menor `no-webview2`. As duas permitem a instalação offline.
+  - Os instaladores para Windows x64 (`no-webview2`) não incluem o WebView2 Runtime. Se ele estiver ausente, obtenha-o diretamente da Microsoft e instale-o antes de abrir o kMark. A Microsoft também oferece um instalador offline.
 - **[Testar no navegador](https://ki2neon.github.io/kMark/)** Dispensa instalação. Se o navegador não puder gravar no arquivo original, ele baixará uma cópia ao salvar.
 
 Este guia descreve o código atual. As versões publicadas podem ter menos recursos. As capturas mostram a interface em japonês. Na barra lateral, abra **Language** (言語) e escolha inglês, japonês, chinês simplificado ou coreano.
@@ -142,6 +142,10 @@ Os guias detalhados estão em japonês. A ajuda do aplicativo também está disp
 [Guia de uso](docs/usage.md) · [Manual](Manual/kmark-user-manual.md) · [Parâmetros](Manual/kmark-parameter-reference.md) · [Migração](Manual/kmark-parameter-reference.md#旧記法からの移行)
 
 [API externa e MCP](docs/external-api-mcp.md) · [Desenvolvimento](docs/development.md) · [Testes](docs/testing.md) · [Licença MIT](LICENSE) · [Avisos de terceiros](THIRD-PARTY-NOTICES.md)
+
+[Termos de uso e garantias](public/licenses/terms-pt-BR.txt) · [Aviso de privacidade](public/licenses/privacy-pt-BR.txt)
+
+A edição ocorre no seu dispositivo. A versão web hospedada e o carregamento de conteúdo remoto usam a rede.
 
 ## Ainda não está pronto.
 

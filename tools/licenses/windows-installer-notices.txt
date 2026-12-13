@@ -3,7 +3,9 @@ kMark Windows installer notices
 
 These notices cover third-party components of the Windows installers.
 The original kMark code remains under the MIT license. Microsoft Edge
-WebView2 Runtime terms are separate and apply to the Runtime where supplied.
+WebView2 Runtime must already be installed. The kMark installers neither
+supply the Runtime nor ask you to accept its license terms. The WebView2
+SDK loader embedded in kMark has a separate notice in licenses/rust.txt.
 
 Tauri installer templates and helpers
 --------------------------------------

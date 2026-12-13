@@ -1,0 +1,23 @@
+kMark | Nutzungsbedingungen und Hinweise zur Gewährleistung
+Deutsch · 2026-12-13 · Ki2Neon
+
+1. Deine Rechte
+
+Die ursprüngliche Software und Dokumentation von kMark stehen unter der MIT-Lizenz. Du darfst sie kommerziell nutzen, kopieren, ändern und weitergeben. Bewahre in allen Kopien oder wesentlichen Teilen den Urheberrechtsvermerk und den Erlaubnisvermerk auf. Den vollständigen Lizenztext findest du in kmark.txt. Diese Bedingungen schränken die eingeräumten Rechte nicht weiter ein. Deine Rechte an eigenen Dokumenten bleiben bei dir.
+
+2. Wichtig — Gewährleistung und Haftung
+
+kMark befindet sich in der Entwicklung. Soweit gesetzlich zulässig, wird kMark gemäß der MIT-Lizenz im vorliegenden Zustand und ohne Gewährleistung bereitgestellt. Fehler können zu Datenverlust führen oder das Druckbild verändern. Lege eine separate Sicherungskopie an und prüfe das Ergebnis vor der Weitergabe.
+
+Zwingende Verbraucherrechte, gesetzliche Rechtsbehelfe und jede gesetzlich unabdingbare Haftung bleiben unberührt. Dieser Hinweis schließt die Haftung für Vorsatz, grobe Fahrlässigkeit oder Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit nicht aus. Er verpflichtet dich nicht, den Entwickler oder Microsoft zu entschädigen. Er legt weder einen ausschließlichen Gerichtsstand noch ein verpflichtendes Schiedsverfahren fest.
+
+3. Andere Software und Inhalte
+
+Für Bibliotheken, Symbole und andere Inhalte Dritter gelten deren eigene Bedingungen. Lies die mitgelieferten Hinweise und prüfe deine Rechte an allen Inhalten, die du exportierst. Die Windows-App verwendet die separat installierte Microsoft Edge WebView2 Runtime. Für sie gelten die Bedingungen von Microsoft. kMark liefert diese Laufzeitumgebung nicht mit. Die Hinweise zum SDK-Loader stehen in rust.txt.
+
+4. Vor dem Öffnen oder Teilen
+
+Beim Laden externer Ressourcen kann eine Verbindung zu den jeweiligen Servern entstehen. Eine portable HTML-Datei kann verlinkte lokale Dateien enthalten, auch solche außerhalb des Dokumentordners. Prüfe die Liste vor dem Export. Aktiviere externe Werkzeuge nur für Dateien, die du freigeben möchtest. In privacy-de.txt findest du Informationen zu Speicherung, Netzwerkzugriff und deinen Wahlmöglichkeiten.
+
+Diese Dokumente beschreiben die vorliegende Version. Die Übersetzungen legen weder das anwendbare Recht fest noch bewirken sie einen Verzicht auf den Schutz nach örtlichem Recht. Stelle hier bitte nur allgemeine Fragen ohne personenbezogene Daten oder Dateien.
+https://github.com/Ki2Neon/kMark/issues
