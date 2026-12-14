@@ -41,8 +41,8 @@ test("sidebar help and About stay offline until the user requests a release chec
     const check = group.querySelector<HTMLButtonElement>(".menu-check-updates")!;
     await userEvent.click(about);
     await vi.waitFor(() => expect(group.textContent).toContain("Web版 · "));
-    expect(group.textContent).toContain("Ki2Neon");
-    expect(group.textContent).toContain("Ki2Neon");
+    expect(group.textContent).toContain("作者 · Ki2Neon");
+    expect(group.textContent).toContain("著作権者 · © 2026 Ki2Neon");
     expect(group.textContent).not.toContain("1.0.0");
     expect(requests).toHaveLength(0);
     await userEvent.click(check);

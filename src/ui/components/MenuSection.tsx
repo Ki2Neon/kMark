@@ -352,7 +352,7 @@ function MenuSectionComponent({
   const manualVisible = helpGroup || matchesMenuSearch("説明書", "manual");
   const shortcutsVisible = helpGroup || matchesMenuSearch("ショートカット", "キーボードショートカット", "shortcuts");
   const updatesVisible = helpGroup || matchesMenuSearch("更新の確認", "バージョン", "GitHub", "updates", "release");
-  const aboutVisible = helpGroup || matchesMenuSearch("kMarkについて", "バージョン", "作者", "著作権者", "GitHub", "Ki2Neon", "Ki2Neon", "about", "version");
+  const aboutVisible = helpGroup || matchesMenuSearch("kMarkについて", "バージョン", "作者", "著作権者", "GitHub", "Ki2Neon", "about", "version");
   const licensesVisible = helpGroup || matchesMenuSearch(
     "著作権とライセンス", "第三者ライセンス", "license", "copyright", "MIT", "OSS",
     "利用規約と免責事項", "プライバシーポリシー", "個人情報", "terms of use", "disclaimer", "privacy policy",

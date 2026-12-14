@@ -1,2 +1,3 @@
 vendor/plantuml-stdlib/*.min.js -text
 public/licenses/plantuml-sources/*.puml.txt -text
+src/features/templates/samples/**/*.md text eol=lf

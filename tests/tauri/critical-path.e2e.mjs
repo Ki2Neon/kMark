@@ -516,7 +516,7 @@ async function verifyHandbook(before) {
     const about = document.querySelector('.menu-about + .menu-release-details');
     const text = about?.textContent ?? '';
     return /開発版 · (?:[0-9a-f]{12,}|local)/u.test(text)
-      && text.includes('Ki2Neon') && text.includes('Ki2Neon')
+      && text.includes('作者 · Ki2Neon') && text.includes('著作権者 · © 2026 Ki2Neon')
       && about.querySelector('a')?.href === 'https://github.com/Ki2Neon/kMark'
       && document.querySelector('.menu-check-updates + [role="status"]')?.textContent === '';
   });
