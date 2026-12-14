@@ -92,6 +92,38 @@ async function focusEditor() {
     document.hasFocus() && Boolean(document.activeElement?.matches('.cm-focused .cm-content')), 5_000);
 }
 
+async function verifyFixedPreviewWidth() {
+  await waitForDom('Desktop split did not initialize', () =>
+    Boolean(document.querySelector('.workspace-grid__divider'))
+    && /^\d+px$/u.test(document.querySelector('.editor-shell')?.style.getPropertyValue('--desktop-preview-width')));
+  const measure = () => browser.execute(() => ({
+    grid: document.querySelector('.workspace-grid').getBoundingClientRect().width,
+    edit: document.querySelector('.workspace-grid__panel--edit').getBoundingClientRect().width,
+    preview: document.querySelector('.workspace-grid__panel--preview').getBoundingClientRect().width,
+  }));
+  const size = await browser.getWindowSize();
+  const wide = await measure();
+  // Stay above the edit panel's 180 CSS pixel minimum. Native window
+  // dimensions and WebView CSS pixels can differ on scaled displays.
+  const shrink = Math.min(200, Math.floor((wide.edit - 180) / 2));
+  assert.ok(shrink > 20 && wide.preview >= 180, 'The desktop fixture has no room to exercise a resize');
+  try {
+    await browser.setWindowSize(size.width - shrink, size.height);
+    await browser.waitUntil(async () => (await measure()).grid < wide.grid - 5,
+      { timeoutMsg: 'Resizing the native window did not narrow the WebView' });
+    const narrow = await measure();
+    assert.ok(Math.abs(narrow.preview - wide.preview) <= 1, 'Preview width changed when the window narrowed');
+    assert.ok(Math.abs((wide.edit - narrow.edit) - (wide.grid - narrow.grid)) <= 1,
+      'The edit panel did not absorb the window width change');
+  } finally {
+    await browser.setWindowSize(size.width, size.height);
+  }
+  await browser.waitUntil(async () => {
+    const restored = await measure();
+    return Math.abs(restored.grid - wide.grid) <= 1 && Math.abs(restored.preview - wide.preview) <= 1;
+  }, { timeoutMsg: 'Restoring the native window changed the desktop split' });
+}
+
 async function insertAtEndOfLine(lineIndex, text) {
   const inserted = await browser.execute((selector, index, value) => {
     const editor = document.querySelector(selector);
@@ -135,26 +167,79 @@ async function saveRevision(revision, expected) {
   return saved;
 }
 
+async function selectFixtureWord(word) {
+  await focusEditor();
+  await browser.execute((selector, target) => {
+    const editor = document.querySelector(selector);
+    const line = [...editor.querySelectorAll('.cm-line')].find((node) => node.textContent.startsWith('Ordinary paragraph'));
+    if (!line) throw new Error('Missing ordinary paragraph in E2E document');
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    while (text && !text.data.includes(target)) text = walker.nextNode();
+    if (!text) throw new Error('Missing fixture word ' + target);
+    const start = text.data.indexOf(target);
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, start + target.length);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }, editorSelector, word);
+  await browser.waitUntil(async () => browser.execute(target =>
+    window.getSelection()?.toString() === target && Boolean(document.querySelector('.cm-selectionBackground')), word),
+    { timeoutMsg: 'CodeMirror did not select the fixture word ' + word });
+}
+
+async function openBoldHistory() {
+  const history = await $('.kmark-tools button[aria-label="履歴"]');
+  await history.waitForDisplayed();
+  await history.waitForEnabled();
+  await history.click({ button: 0 });
+  await waitForDom('Committed bold format was missing from history', () => {
+    const row = document.querySelector('.kmark-history__apply[title*="font_weight"]:enabled');
+    return row?.querySelector('b')?.textContent === 'bold';
+  });
+  return $('.kmark-history__apply[title*="font_weight"]:enabled');
+}
+
+async function verifyFormatHistory(before, original) {
+  // Move to another word so replaying an old source patch cannot pass.
+  await selectFixtureWord('paragraph');
+  const entry = await openBoldHistory();
+  await entry.click({ button: 0 });
+  const applied = await afterEdit('History did not apply the chosen format to the new selection', before, true);
+  await waitForDom('History formatted the wrong word in the preview', () =>
+    !document.querySelector('.kmark-history')
+    && [...document.querySelectorAll('.section--preview p :is(.kmark-inline, strong)')].some(node =>
+      node.textContent === 'paragraph' && getComputedStyle(node).fontWeight === '700'));
+  assert.match(await editorText(),
+    /Ordinary (?:<!-- kmark \{ font_weight:bold -->paragraph<!-- kmark \} -->|\*\*paragraph\*\*) between/u);
+  const undo = await $('.kmark-tools button[aria-label="元に戻す"]');
+  await undo.waitForEnabled();
+  await undo.click({ button: 0 });
+  const restored = await afterEdit('One undo did not restore the source after history replay', applied, false);
+  assert.ok((await editorText()).includes('Ordinary paragraph between the diagrams.'));
+  assert.equal(readFileSync(documentPath, 'utf8'), original);
+  await openBoldHistory();
+  const entries = await browser.executeAsync(done => {
+    window.__TAURI__.core.invoke('format_history', { action: { kind: 'load' } })
+      .then(done, reason => done({ diagnosticError: String(reason) }));
+  });
+  assert.ok(Array.isArray(entries), JSON.stringify(entries));
+  assert.deepEqual(entries.filter(entry => entry.item.values?.font_weight === 'bold'), [
+    { item: { kind: 'format', values: { font_weight: 'bold' }, scope: 'inline' }, origin: null },
+  ], 'Undo must retain one committed style, without source text or selection offsets');
+  await $('.kmark-history header button[aria-label="書式設定を閉じる"]').click({ button: 0 });
+  await waitForDom('History panel did not close', () => !document.querySelector('.kmark-history'));
+  return restored;
+}
+
 // Exercise the real CodeMirror selection, toolbar, Rust mutation queue, preview
 // and filesystem on the isolated fixture. Restore it before testing reopen.
 async function verifyToolbarRoundTrip(before, original) {
   const bold = await $('[role="toolbar"][aria-label="書式設定"] button[aria-label="太字"]');
   await bold.waitForDisplayed();
-  await focusEditor();
-  await browser.execute((selector) => {
-    const editor = document.querySelector(selector);
-    const line = [...editor.querySelectorAll('.cm-line')].find((node) => node.textContent.startsWith('Ordinary paragraph'));
-    if (!line) throw new Error('Missing ordinary paragraph in E2E document');
-    const text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode();
-    const range = document.createRange();
-    range.setStart(text, 0);
-    range.setEnd(text, 'Ordinary'.length);
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }, editorSelector);
-  await waitForDom('CodeMirror did not select the fixture word', () =>
-    window.getSelection()?.toString() === 'Ordinary' && Boolean(document.querySelector('.cm-selectionBackground')));
+  await selectFixtureWord('Ordinary');
   await bold.waitForEnabled();
   // Use W3C pointer actions. The embedded driver's bare click() forces button
   // focus *after* the click handler, bypassing the editor's mousedown policy.
@@ -188,7 +273,8 @@ async function verifyToolbarRoundTrip(before, original) {
     !document.querySelector('.section--preview p strong')
     && Boolean(document.querySelector('[aria-label="太字"][aria-pressed="false"]')));
   assert.doesNotMatch(await editorText(), /\*\*Ordinary\*\*|font_weight:bold/u);
-  return saveRevision(undone, original);
+  const saved = await saveRevision(undone, original);
+  return verifyFormatHistory(saved, original);
 }
 
 async function replaceParagraph(paragraph, block) {
@@ -233,10 +319,10 @@ async function verifyPaperRatio(before) {
     '<!-- --- -->',
     '# Ratio heading',
     '',
-    '<!-- k { layout:col ratio:1,2 gap:4mm -->',
+    '<!-- k { layout:col ratio:1:2 gap:4mm -->',
     'First track',
     '',
-    '<!-- k ratio:1,2 -->',
+    '<!-- k ratio:1:2 -->',
     '| Name | Value |',
     '| --- | --- |',
     ...Array.from({ length: 55 }, (_, i) => '| Row | ' + i + ' |'),
@@ -284,7 +370,7 @@ async function verifyHierarchicalCompletion(before, original) {
   await saveRevision(formatted, original.replace(paragraph, savedBlock));
 
   // Click between "tr" and "ue" even if CodeMirror tokenized the line across
-  // several text nodes. No explicit completion or editor API is invoked.
+  // several text nodes. Request completion through the user's shortcut.
   await focusEditor();
   await browser.execute((selector) => {
     const line = [...document.querySelector(selector).querySelectorAll('.cm-line')]
@@ -317,14 +403,27 @@ async function verifyHierarchicalCompletion(before, original) {
     }
     throw new Error('Could not locate the middle of true');
   }, editorSelector);
-  await waitForDom('A caret click did not reopen both boolean choices', () => {
+  await waitForDom('Click did not place the caret inside the existing value', () => {
     const selection = window.getSelection();
     if (!selection?.isCollapsed || selection.rangeCount !== 1) return false;
     const line = selection.anchorNode.parentElement?.closest('.cm-line');
     if (!line) return false;
     const prefix = selection.getRangeAt(0).cloneRange();
     prefix.setStart(line, 0);
-    if (!prefix.toString().endsWith('underline:tr')) return false;
+    return prefix.toString().endsWith('underline:tr') && !document.querySelector('.cm-tooltip-autocomplete');
+  });
+  // The embedded driver emits both Key.Space and ' ' with ctrlKey=false.
+  // Send the chord to the focused DOM element through the real shortcut map.
+  const handled = await browser.execute(() => {
+    const editor = document.activeElement;
+    if (!editor?.matches('.cm-content')) return false;
+    const event = { key: ' ', code: 'Space', ctrlKey: true, bubbles: true, cancelable: true };
+    const consumed = !editor.dispatchEvent(new KeyboardEvent('keydown', event));
+    editor.dispatchEvent(new KeyboardEvent('keyup', event));
+    return consumed;
+  });
+  assert.equal(handled, true, 'The editor did not handle Ctrl+Space');
+  await waitForDom('Ctrl+Space did not reopen both boolean choices', () => {
     const labels = [...document.querySelectorAll('.cm-tooltip-autocomplete [role="option"] .cm-completionLabel')]
       .map((label) => label.textContent);
     return labels.includes('true') && labels.includes('false');
@@ -354,12 +453,74 @@ async function verifyHierarchicalCompletion(before, original) {
   await saveRevision(undone, original);
 }
 
+async function verifyTemplateCapture(before) {
+  let checkedSamples = false;
+  const button = '.kmark-tools [aria-label="テンプレート"]';
+  const open = async () => {
+    await browser.execute(selector => document.querySelector(selector).click(), button);
+    await $('.template-dialog[open]').waitForDisplayed();
+    if (!checkedSamples) {
+      await $('.template-list [data-template="proposal"]').click();
+      await waitForDom('The sales pitch did not render as five landscape slides', () => {
+        const sheets = document.querySelectorAll('.template-paper [data-kmark-a4-pagination-ready="true"] .preview-section__page-frame');
+        return sheets.length === 5 && [...sheets].every(sheet =>
+          sheet.style.getPropertyValue('--kmark-page-width') === '333mm'
+          && sheet.style.getPropertyValue('--kmark-page-height') === '187mm');
+      });
+      await $('.template-page-controls [aria-label="次の用紙"]').click();
+      await waitForDom('The second slide did not fit in the sample preview', () => {
+        const viewport = document.querySelector('.template-paper')?.getBoundingClientRect();
+        const frame = document.querySelectorAll('.template-paper .preview-section__page-frame')[1]?.getBoundingClientRect();
+        return document.querySelector('.template-page-controls span')?.textContent === '2 / 5'
+          && !!frame && !!viewport && frame.top >= viewport.top - 1 && frame.bottom <= viewport.bottom + 1;
+      });
+      checkedSamples = true;
+    }
+    await $('.template-dialog nav button:last-child').click();
+    await $('.template-actions button').waitForEnabled();
+  };
+  const close = async () => {
+    await $('.template-dialog header button').click();
+    await $('.template-dialog').waitForExist({ reverse: true });
+  };
+  await open();
+  await $('.template-actions button').click();
+  await $('.template-dialog form input').waitForDisplayed();
+  await $('.template-dialog form button.primary').click();
+  await waitForDom('Template was not added to the library', () =>
+    !!document.querySelector('.template-list input[type="checkbox"]'));
+  await close();
+  const bytes = readFileSync(join(before.appConfigDir, 'templates', 'library.zip'));
+  assert.equal(bytes.readUInt32LE(0), 0x04034b50);
+  await open();
+  await $('.template-preview-title button').click();
+  await waitForDom('Reopened template did not capture the unsaved Rust revision', () =>
+    document.querySelector('.template-sheet pre')?.textContent?.startsWith('# Diagram fixture!'));
+  await close();
+  const after = await diagnostic();
+  assert.equal(after.sessionId, before.sessionId);
+  assert.equal(after.documentRevision, before.documentRevision);
+  assert.equal(after.dirty, true);
+  assert.doesNotMatch(readFileSync(documentPath, 'utf8'), /Diagram fixture!/u);
+  await focusEditor();
+}
+
 async function verifyHandbook(before) {
   await waitForDom('Sidebar did not close', () => !document.querySelector('.editor-shell__sidebar'));
   const original = await editorText();
   const main = await browser.getWindowHandle();
   await $('.kmark-tools button:first-child.kmark-tools__menu').click({ button: 0 });
   await $('.menu-language select').waitForDisplayed();
+  await $('.menu-about').click({ button: 0 });
+  await waitForDom('The development build did not show its local identity', () => {
+    const about = document.querySelector('.menu-about + .menu-release-details');
+    const text = about?.textContent ?? '';
+    return /開発版 · (?:[0-9a-f]{12,}|local)/u.test(text)
+      && text.includes('Ki2Neon') && text.includes('Ki2Neon')
+      && about.querySelector('a')?.href === 'https://github.com/Ki2Neon/kMark'
+      && document.querySelector('.menu-check-updates + [role="status"]')?.textContent === '';
+  });
+  await $('.menu-about').click({ button: 0 });
   await $('.menu-licenses').click({ button: 0 });
   await waitForDom('License text missing in the packaged WebView', () =>
     document.querySelector('dialog.license-dialog[open] pre')?.textContent?.includes('MIT License'));
@@ -419,6 +580,7 @@ describe('real Tauri critical path', () => {
     // Use the wide layout for the full editor workflow.
     await browser.setWindowSize(1520, 900);
     await $(editorSelector).waitForDisplayed();
+    await verifyFixedPreviewWidth();
     await verifyWebviewMenuPolicy();
     await verifyMarkdownSyntax();
     await browser.execute((selector) => document.querySelector(selector)?.focus(), editorSelector);
@@ -434,6 +596,16 @@ describe('real Tauri critical path', () => {
     await browser.keys([Key.Ctrl, Key.Shift, 'b']);
     const shortcutMenu = await $('[role="dialog"][aria-label="メニュー"]');
     await shortcutMenu.waitForDisplayed();
+    for (const key of ['enter', 'tab']) {
+      await browser.execute(value => {
+        const select = document.querySelector('select[aria-label="サジェストの確定キー"]');
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }, key);
+      await browser.waitUntil(async () => (await browser.executeAsync(done => {
+        window.__TAURI__.core.invoke('get_editor_preferences').then(p => done(p.completionAcceptKey));
+      })) === key, { timeoutMsg: 'Completion preference did not reach Rust' });
+    }
     await browser.execute(() => {
       const toggle = document.querySelector('input[aria-label="行番号の表示を切り替え"]');
       if (toggle instanceof HTMLInputElement && !toggle.checked) toggle.click();
@@ -460,6 +632,7 @@ describe('real Tauri critical path', () => {
 
     await editAtDocumentStart('!');
     const edited = await waitForState('UI edit did not reach Rust EditorSession', (state) => state.documentRevision > opened.documentRevision && state.dirty === true);
+    await verifyTemplateCapture(edited);
     assert.ok(edited.lastOperationId, 'Rust did not expose the applied batch operation ID');
     assert.equal(edited.lastOperationRevision, edited.documentRevision, 'Rust operation revision does not match edited document');
     assert.match(await editorText(), /Diagram fixture!/u);

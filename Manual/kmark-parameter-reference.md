@@ -39,9 +39,9 @@
 | `page(header_font_size:10pt)` | `page_header_font_size:10pt` |
 | `page(margin:15mm(top:10mm bottom:20mm))` | `page_margin:15mm page_margin_top:10mm page_margin_bottom:20mm` |
 | `layout:row(align:center valign:top)` | `layout:row layout_align:center layout_valign:top` |
-| `layout:row(ratio:1,2)` | `layout:row ratio:1,2` |
-| `layout:col(ratio:1,2)` | `layout:column ratio:1,2` |
-| `table(ratio:80px,1,1)` | `ratio:80px,1,1` |
+| `layout:row(ratio:1:2)` | `layout:row ratio:1:2` |
+| `layout:col(ratio:1:2)` | `layout:column ratio:1:2` |
+| `table(ratio:80px:1:1)` | `ratio:80px:1:1` |
 | `table(cell(padding:1mm(x:2mm)))` | `table_cell_padding:1mm table_cell_padding_x:2mm` |
 | `3d(camera(position:1,2,3 target:0,0,0))` | `3d_camera_position:1,2,3 3d_camera_target:0,0,0` |
 
@@ -59,7 +59,7 @@
 
 | 種類 | 形式と例 |
 | --- | --- |
-| 比率 | 単位なしは正の整数。固定長は正の数に `px` `pt` `pc` `mm` `cm` `in` を付ける。`ratio:1,1,1` は3等分、`ratio:10.5mm,1,2` は固定長と間隔を引いた残りを1対2で配分 |
+| 比率 | 単位なしは正の整数。固定長は正の数に `px` `pt` `pc` `mm` `cm` `in` を付ける。`ratio:1:1:1` は3等分、`ratio:10.5mm:1:2` は固定長と間隔を引いた残りを1対2で配分 |
 | 長さ | `px` `%` `em` `rem` `vw` `vh` `vmin` `vmax` `mm` `cm` `in` `pt` `pc` の付いた非負値。単位のない整数は px |
 | 物理長 | `px` `mm` `cm` `in` `pt` `pc` の付いた非負値。`page_margin:12mm` |
 | 寸法 | 長さ、`auto`、内容に合わせる `fit`、用紙の残り領域を使う `page_fit`、縦横比を保って収める `page_fit_contain` |
@@ -99,7 +99,7 @@
 
 <!-- generated-parameters -->
 
-定義バージョン 24　公開パラメータ 148 件　グループ 56 件
+定義バージョン 26　公開パラメータ 153 件　グループ 58 件
 
 ### 文字
 
@@ -145,7 +145,7 @@
 | `layout_align`<br>`layout(align:値)` | 横方向の配置 | `left` `center` `right` | — | 範囲・定義 | 表示・印刷 | — |
 | `layout_valign`<br>`layout(valign:値)` | 縦方向の配置 | `top` `center` `bottom` `stretch` | — | 範囲・定義 | 表示・印刷 | — |
 | `layout` | 並べ方 | `row` `column` `col` | — | 範囲・定義 | 表示・印刷 | スコープ全体に適用 |
-| `ratio`<br>`layout:row(ratio:値)`<br>`table(ratio:値)` | 分割比率 | 正の整数または固定長をカンマ区切り | — | 単発・範囲・定義 → 表の列・配置範囲直下のブロック | 表示・印刷 | 正整数または固定寸法をカンマ区切りで指定 |
+| `ratio`<br>`layout:row(ratio:値)`<br>`table(ratio:値)` | 分割比率 | 正の整数または固定長をコロン区切り | — | 単発・範囲・定義 → 表の列・配置範囲直下のブロック | 表示・印刷 | 正整数または固定寸法をコロン区切りで指定 |
 | `gap` | 要素間の余白 | 長さ | — | 範囲・定義 | 表示・印刷 | スコープ内の要素間隔 |
 | `wrap` | 折り返し | `true` / `false` | `false` | 範囲・定義 | 表示・印刷 | レイアウトの折り返し |
 
@@ -308,6 +308,16 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `define` | スタイルの定義 | 識別子 | — | 単発 | 定義・表示・印刷・変換 | 単独のコメントで定義。再定義は以後に適用 |
 | `use` | スタイルの適用 | 識別子 | — | 単発・範囲・文字・定義 | 定義・表示・印刷・変換 | 前方参照不可。直接指定が優先 |
+
+### ダミー
+
+| 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `dummy_text`<br>`dummy(text:値)` | ダミーテキスト | 整数 1〜100000 | — | 単発・文字 → 本文 | 表示・印刷 | 1～100000文字。言語省略時は表示言語に従う |
+| `dummy_text_lang`<br>`dummy(text(lang:値))` | ダミーテキストの言語 | `ja` `en` `zh-Hans` `zh-Hant` `ko` | — | 単発・文字 → 本文 | 表示・印刷 | dummy_text と組み合わせて指定 |
+| `dummy_image`<br>`dummy(image:値)` | ダミー画像 | `true` / `false` | — | 単発・文字 → 画像 | 表示・印刷 | — |
+| `dummy_movie`<br>`dummy(movie:値)` | ダミー動画 | `true` / `false` | — | 単発・文字 → 動画 | 表示・印刷 | — |
+| `dummy_3d`<br>`dummy(3d:値)` | ダミー3Dモデル | `true` / `false` | — | 単発・文字 → 3D | 表示・印刷 | — |
 
 <!-- /generated-parameters -->
 

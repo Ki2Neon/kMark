@@ -253,11 +253,19 @@ export class EditorSessionController {
     await this.#documentGateway.openDocumentFolder(filePath);
   }
 
+  async importSelectedAsset(filePath: string | null, selectedFile: string): Promise<string> {
+    if (!filePath) throw new Error("アセットを取り込むには、先にMarkdownファイルを保存してください。");
+    const [asset] = await this.#assetImporter.importAssetFiles({
+      markdownFilePath: filePath, droppedFilePaths: [selectedFile],
+    });
+    if (!asset) throw new Error("アセットの取り込みに失敗しました。");
+    return asset.relativePath;
+  }
+
   async importDroppedAssets(
-    store: EditorSessionStore,
+    filePath: string | null,
     droppedFilePaths: readonly string[],
   ): Promise<string> {
-    const filePath = store.getState().filePath;
     if (filePath === null) {
       throw new Error("アセットを取り込むには、先にMarkdownファイルを保存してください。");
     }
@@ -273,10 +281,9 @@ export class EditorSessionController {
   }
 
   async importPastedAssets(
-    store: EditorSessionStore,
+    filePath: string | null,
     files: readonly MarkdownAssetDataFile[],
   ): Promise<string> {
-    const filePath = store.getState().filePath;
     if (filePath === null) {
       throw new Error("アセットを取り込むには、先にMarkdownファイルを保存してください。");
     }
@@ -427,6 +434,10 @@ export class EditorSessionController {
       html: renderedPreview.html,
       textStyle: renderedPreview.defaultTextStyle,
     });
+  }
+
+  bindCreatedFile(file: FileSystemFileHandle): void {
+    this.#documentGateway.bindCreatedFile?.(file);
   }
 
   resetDocument(store: EditorSessionStore): void {

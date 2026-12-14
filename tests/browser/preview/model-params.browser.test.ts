@@ -65,11 +65,40 @@ test("a saved viewpoint stays on one model while adjacent viewers retain inherit
   }
 });
 
+test("saving a built-in model view edits the selected directive only", () => {
+  const source = "<!-- k dummy_3d:true -->\n<!-- k dummy_3d:true 3d_view:iso -->";
+  const updated = saved(source, 1);
+  expect(updated.startsWith("<!-- k dummy_3d:true -->\n<!-- k dummy_3d:true")).toBe(true);
+  expect(updated).toContain("3d_camera_position:1,2,3");
+  expect(updated).not.toContain("3d_view:iso");
+  expect(planModelViewpointSave("<!-- k 3d_view:iso -->\n![](a.glb)", 0, viewpoint)).toBeNull();
+});
+
 test("rejects ambiguous and stale model lines, examples in code and non-model images", () => {
+  expect(planModelViewpointSave("- <!-- k dummy_3d:true --> <!-- k dummy_3d:true -->", 0, viewpoint)).toBeNull();
+  expect(planModelViewpointSave("- ![](a.glb) <!-- k dummy_3d:true -->", 0, viewpoint)).toBeNull();
+  expect(planModelViewpointSave("~~~md\n- <!-- k dummy_3d:true -->\n~~~", 1, viewpoint)).toBeNull();
   expect(planModelViewpointSave("![](a.obj) ![](b.obj)", 0, viewpoint)).toBeNull();
   expect(planModelViewpointSave("![](a.png)", 0, viewpoint)).toBeNull();
   expect(planModelViewpointSave("a\n![](a.stl)", 0, viewpoint)).toBeNull();
   expect(planModelViewpointSave("~~~md\n![](a.obj)\n~~~", 1, viewpoint)).toBeNull();
+});
+
+test("a built-in model in a table saves its camera to its own comment", async () => {
+  const before = "| A | B |\r\n|---|---|\r\n| 😀<!-- k dummy_image:true width:20mm --> | ";
+  const after = " |";
+  const source = before + "<!-- k dummy_3d:true 3d_view:iso -->" + after;
+  const updated = saved(source, 2);
+  expect(updated.startsWith(before + "<!-- k dummy_3d:true ")).toBe(true);
+  expect(updated.endsWith(after)).toBe(true);
+  expect(updated).not.toContain("3d_view:iso");
+  expect(saved(updated, 2)).toBe(updated);
+  const result = await renderMarkdownPreviewWithWasm(updated);
+  if (result.mode !== "standard") throw new Error("Expected standard preview");
+  const viewer = new DOMParser().parseFromString(result.html, "text/html")
+    .querySelector<HTMLElement>("td .kmark-model-viewer")!;
+  expect(viewer.dataset.kmarkModelCameraPosition).toBe("1,2,3");
+  expect(viewer.dataset.sourceLineStart).toBe("2");
 });
 
 // A single triangle, loaded through the real Three.js loader without network I/O.

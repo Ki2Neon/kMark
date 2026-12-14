@@ -183,13 +183,35 @@ fn persist_json_state_to_paths<T>(
 where
     T: Clone + DeserializeOwned + Serialize,
 {
+    modify_state_at_paths(scope, paths, false, |_| value.clone()).map(|_| ())
+}
+
+/// Read and reduce one feature's latest state under the same cross-process
+/// lock. History deletion replaces both generations so recovery cannot revive it.
+pub(crate) fn update_json_state<R: Runtime, T: Clone + DeserializeOwned + Serialize>(
+    app: &AppHandle<R>,
+    scope: &'static str,
+    file_name: &str,
+    replace_backup: bool,
+    update: impl FnOnce(Option<T>) -> T,
+) -> Result<T, JsonStateStoreError> {
+    let paths = state_paths(app, scope, file_name)?;
+    modify_state_at_paths(scope, &paths, replace_backup, update)
+}
+
+fn modify_state_at_paths<T: Clone + DeserializeOwned + Serialize>(
+    scope: &'static str,
+    paths: &StatePaths,
+    replace_backup: bool,
+    update: impl FnOnce(Option<T>) -> T,
+) -> Result<T, JsonStateStoreError> {
     with_state_lock(scope, &paths.lock, || {
         let mut valid_slots = Vec::new();
         let mut missing_or_corrupt = Vec::new();
 
         for (index, path) in paths.slots.iter().enumerate() {
             match read_slot::<T>(scope, path)? {
-                SlotState::Valid(envelope) => valid_slots.push((index, envelope.revision)),
+                SlotState::Valid(envelope) => valid_slots.push((index, envelope)),
                 SlotState::Corrupt => {
                     quarantine_corrupt_file(scope, path)?;
                     missing_or_corrupt.push(index);
@@ -200,7 +222,7 @@ where
 
         let current_revision = valid_slots
             .iter()
-            .map(|(_, revision)| *revision)
+            .map(|(_, envelope)| envelope.revision)
             .max()
             .unwrap_or(0);
         let next_revision = current_revision
@@ -210,16 +232,26 @@ where
         let target_index = missing_or_corrupt.first().copied().unwrap_or_else(|| {
             valid_slots
                 .iter()
-                .min_by_key(|(index, revision)| (*revision, *index))
+                .min_by_key(|(index, envelope)| (envelope.revision, *index))
                 .map(|(index, _)| *index)
                 .unwrap_or(0)
         });
 
-        write_envelope(
-            scope,
-            &paths.slots[target_index],
-            &StateEnvelope::new(next_revision, value.clone()),
-        )
+        let latest = valid_slots
+            .into_iter()
+            .max_by_key(|(index, slot)| (slot.revision, *index))
+            .map(|(_, slot)| slot.payload);
+        let value = update(latest);
+        let envelope = StateEnvelope::new(next_revision, value.clone());
+        write_envelope(scope, &paths.slots[target_index], &envelope)?;
+        if replace_backup {
+            for (i, path) in paths.slots.iter().enumerate() {
+                if i != target_index {
+                    write_envelope(scope, path, &envelope)?;
+                }
+            }
+        }
+        Ok(value)
     })
 }
 
@@ -578,6 +610,37 @@ mod tests {
             })
             .collect::<Vec<_>>();
         assert_eq!(revisions, vec![1, 2]);
+    }
+
+    #[test]
+    fn concurrent_updates_keep_both_changes_and_erase_both_generations() {
+        let directory = TestDirectory::new("shared");
+        let paths = directory.paths();
+        std::thread::scope(|scope| {
+            for id in 1..=2 {
+                let paths = &paths;
+                scope.spawn(move || {
+                    modify_state_at_paths(TEST_SCOPE, paths, false, |state: Option<Vec<u32>>| {
+                        let mut items = state.unwrap_or_default();
+                        items.push(id);
+                        items
+                    })
+                    .unwrap();
+                });
+            }
+        });
+        let mut items = load_json_state_from_paths::<Vec<u32>>(TEST_SCOPE, &paths)
+            .unwrap()
+            .unwrap();
+        items.sort();
+        assert_eq!(items, [1, 2]);
+        modify_state_at_paths(TEST_SCOPE, &paths, true, |_| Vec::<u32>::new()).unwrap();
+        for slot in &paths.slots {
+            let state: StateEnvelope<Vec<u32>> =
+                serde_json::from_slice(&fs::read(slot).unwrap()).unwrap();
+            assert_eq!(state.revision, 3);
+            assert!(state.payload.is_empty());
+        }
     }
 
     #[test]

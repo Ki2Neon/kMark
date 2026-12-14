@@ -8,6 +8,7 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+kmark-templates = { path = "../kmark-templates" }
 kmark-core = { path = "../kmark-core" }
 kmark-contract = { path = "../kmark-contract" }
 serde = { version = "1", features = ["derive"] }

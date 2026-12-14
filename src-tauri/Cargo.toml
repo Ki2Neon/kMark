@@ -22,6 +22,7 @@ e2e = ["dep:tauri-plugin-wdio", "dep:tauri-plugin-wdio-webdriver"]
 tauri-build = { version = "=2.7.6", features = [] }
 
 [dependencies]
+kmark-templates = { path = "../crates/kmark-templates" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 fs2.workspace = true
 cssparser = "=0.37.0"

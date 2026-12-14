@@ -9,10 +9,11 @@ const languages = {
 };
 const fileName = lang => lang === "ja" ? "README.md" : `README.${lang}.md`;
 const readmes = Object.keys(languages).map(fileName);
-const overview = "docs/screenshots/overview.gif";
-const screenshots = ["editor", "toolbar", "completion", "code", "table", "diagrams", "model", "paper", "ratio", "shortcuts", "help"]
+const demos = ["overview", "paper", "slides", "formatting", "completion", "layout", "diagrams", "media"]
+  .map(name => `docs/screenshots/${name}.gif`);
+const stills = ["editor", "code", "ratio", "paper", "shortcuts", "help"]
   .map(name => `docs/screenshots/${name}.png`);
-screenshots.unshift(overview);
+const screenshots = [...demos, ...stills];
 const errors = new Set();
 const documents = new Map();
 const check = (condition, file, message) => {
@@ -27,7 +28,8 @@ function parseDocument(file) {
   const headings = new Set();
   const links = [];
   let fence;
-  for (const line of source.split(/\r?\n/u)) {
+  const lines = source.split(/\r?\n/u);
+  for (const [index, line] of lines.entries()) {
     if (fence) {
       if (line.trim().startsWith(fence) && !line.trim().slice(fence.length).replaceAll(fence[0], "")) fence = undefined;
       continue;
@@ -43,12 +45,12 @@ function parseDocument(file) {
     }
     const text = line.replace(/`+[^\x60]*`+/gu, "");
     for (const [, image, label, href] of text.matchAll(/(!?)\[([^\]]*)\]\(([^)]+)\)/gu)) {
-      links.push({ image: Boolean(image), label, href });
+      links.push({ image: Boolean(image), label, href, index });
     }
   }
   check(!fence, file, "Unclosed fenced example");
   check(!/^(?:<<<<<<<|=======|>>>>>>>)/mu.test(source), file, "Unresolved merge conflict");
-  const doc = { source, headings, links };
+  const doc = { source, lines, headings, links };
   documents.set(file, doc);
   return doc;
 }
@@ -73,24 +75,33 @@ function checkLocalLink(file, href) {
 
 // Walk GIF blocks so bytes in the compressed image data cannot masquerade
 // as a second frame, a loop instruction or a trailer.
-function isLoopingOverview(gif) {
+function isLoopingDemo(gif) {
   if (gif.length < 14 || gif.toString("ascii", 0, 6) !== "GIF89a") return false;
   const width = gif.readUInt16LE(6), height = gif.readUInt16LE(8);
   if (width < 1000 || !height || width <= height) return false;
   const paletteSize = flags => (flags & 0x80) ? 6 << (flags & 7) : 0;
   let pos = 13 + paletteSize(gif[10]);
-  let frames = 0, loops = false;
+  // GIF delays are in hundredths of a second. A hold spans whole 25 fps ticks.
+  let delay = 0, duration = 0, running = 0, longestRun = 0, lastDelay = 0, loops = false;
   while (pos < gif.length) {
     const block = gif[pos++];
-    if (block === 0x3b) return pos === gif.length && frames >= 2 && loops;
+    if (block === 0x3b) {
+      // A single short frame between stills is not a continuous movement.
+      return pos === gif.length && !delay && loops && longestRun >= 2
+        && duration >= 500 && duration <= 900 && lastDelay >= 100 && lastDelay <= 150;
+    }
     if (block === 0x21) {
       const label = gif[pos++];
-      if (label === 0xf9 && (gif[pos] !== 4 || gif[pos + 5] !== 0)) return false;
+      if (label === 0xf9) {
+        if (delay || gif[pos] !== 4 || gif[pos + 5] !== 0) return false;
+        delay = gif.readUInt16LE(pos + 2);
+        if (!delay || delay % 4) return false;
+      }
       if (label === 0xff && gif[pos] === 11 &&
           ["NETSCAPE2.0", "ANIMEXTS1.0"].includes(gif.toString("ascii", pos + 1, pos + 12))) {
         loops = gif.subarray(pos + 12, pos + 17).toString("hex") === "0301000000";
       }
-    } else if (block === 0x2c && pos + 9 < gif.length) {
+    } else if (block === 0x2c && delay && pos + 9 < gif.length) {
       const w = gif.readUInt16LE(pos + 4), h = gif.readUInt16LE(pos + 6);
       if (!w || !h || gif.readUInt16LE(pos) + w > width || gif.readUInt16LE(pos + 2) + h > height) return false;
       const local = paletteSize(gif[pos + 8]);
@@ -102,7 +113,11 @@ function isLoopingOverview(gif) {
       const clear = 1 << codeSize;
       const second = gif[pos + (gif[pos] === 1 ? 3 : 2)];
       if (((gif[pos + 1] | (second << 8)) & (2 * clear - 1)) !== clear) return false;
-      frames++;
+      duration += delay;
+      running = delay === 4 ? running + 1 : 0;
+      longestRun = Math.max(longestRun, running);
+      lastDelay = delay;
+      delay = 0;
     } else return false;
     // Both extension data and image data end in a zero-length sub-block.
     while (gif[pos]) pos += 1 + gif[pos];
@@ -129,10 +144,22 @@ for (const [lang, name] of Object.entries(languages)) {
   const file = fileName(lang);
   check(actual.includes(file), file, "Missing translation");
   if (!actual.includes(file)) continue;
-  const { source, links } = parseDocument(file);
-  const intro = source.split(/^\[[^\]]+\]\(#|^`{3,}|^~{3,}/mu, 1)[0];
-  check(links.find(link => link.image)?.href === overview && intro.includes(`](${overview})`),
-    file, "The first image must be the overview GIF in the introduction");
+  const { source, lines, links } = parseDocument(file);
+  const toc = lines.findIndex(line => /^\[[^\]]+\]\(#/u.test(line));
+  const intro = lines.slice(0, toc).join("\n");
+  const pictures = links.filter(link => link.image && link.href.startsWith("docs/screenshots/"));
+  const clips = pictures.filter(link => link.href.endsWith(".gif"));
+  check(pictures.length === screenshots.length, file, "Expected eight demos and six stills");
+  check(clips.length === demos.length && clips.every(({ href }, i) => href === demos[i]),
+    file, `Expected demos in this order: ${demos.join(", ")}`);
+  check(toc >= 0 && pictures.filter(({ index }) => index < toc).length === 3
+    && pictures.slice(0, 3).every(({ href }, i) => href === demos[i]), file, "Place overview, paper and slides before the contents");
+  for (const { href, index } of clips) {
+    check(/^###\s+\S/u.test(lines[index - 2] ?? "") && lines[index - 1]?.trim() === ""
+      && lines[index].startsWith("![") && lines[index].trimEnd().endsWith(`](${href})`)
+      && lines[index + 1]?.trim() === "" && /^(?!#|!\[|\||`{3,}|~{3,})\S/u.test(lines[index + 2] ?? "")
+      && index + 2 !== toc, file, `Expected a level-three heading, demo and description separated by blank lines: ${href}`);
+  }
   check(/\bA4\b/u.test(intro) && /\bB5\b/u.test(intro), file, "Mention both A4 and B5 in the introduction");
   for (const { kind, hub, tokens } of policyTypes) {
     const leaf = `${kind}-${lang}.txt`;
@@ -174,8 +201,8 @@ for (const [lang, name] of Object.entries(languages)) {
     "docs/external-api-mcp.md", "docs/testing.md", "LICENSE", "THIRD-PARTY-NOTICES.md",
   ]) check(links.some(link => link.href === href), file, `Missing link: ${href}`);
   for (const path of screenshots) {
-    const pictures = links.filter(link => link.image && link.href === path);
-    check(pictures.length === 1 && pictures[0].label.trim().length > 0, file, `Expected one screenshot with alt text: ${path}`);
+    const matches = pictures.filter(link => link.href === path);
+    check(matches.length === 1 && matches[0].label.trim().length > 0, file, `Expected one screenshot with alt text: ${path}`);
   }
   check(source.startsWith("# kMark"), file, `Missing kMark title for ${name}`);
 }
@@ -187,8 +214,8 @@ for (const path of screenshots) {
     errors.add(`Missing screenshot: ${path}`);
     continue;
   }
-  if (path === overview) {
-    check(isLoopingOverview(readFileSync(file)), path, "Expected a looping landscape GIF at least 1000 pixels wide");
+  if (demos.includes(path)) {
+    check(isLoopingDemo(readFileSync(file)), path, "Expected an infinitely looping landscape GIF at least 1000px wide, 5–9s with 40ms motion frames and a final 1–1.5s hold");
     continue;
   }
   const png = readFileSync(file);
@@ -212,5 +239,5 @@ if (errors.size) {
   console.error([...errors].join("\n"));
   process.exitCode = 1;
 } else {
-  console.info(`Checked ${readmes.length} languages, ${screenshots.length} screenshots and links in ${documents.size} documents.`);
+  console.info(`Checked ${readmes.length} languages, ${demos.length} demos, ${stills.length} stills and links in ${documents.size} documents.`);
 }

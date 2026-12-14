@@ -8,6 +8,7 @@ type Text = Readonly<Record<HelpLanguage, string>>;
 const text = (ja: string, en: string, zh: string, ko: string): Text => ({ ja, en, zh, ko });
 
 export const completionSections: Readonly<Record<KmarkCompletionSection, Text>> = {
+  dummy: text("ダミー", "Samples", "示例素材", "예시 자료"),
   image: text("画像", "Image", "图片", "이미지"),
   video: text("動画", "Video", "视频", "동영상"),
   model: text("3D モデル", "3D model", "3D 模型", "3D 모델"),
@@ -56,8 +57,8 @@ const snippets: Readonly<Record<string, Translation>> = {
     "Use portrait A4 paper for this scope.", "设置纵向 A4 纸。", "범위에 세로 A4 용지를 적용한다."),
   "page A4 horizontal": snippet(text("A4 横", "A4 landscape", "A4 横向", "A4 가로"),
     "Use landscape A4 paper for this scope.", "设置横向 A4 纸。", "범위에 가로 A4 용지를 적용한다."),
-  "page header": snippet(text("ヘッダーと書体", "Page header", "页眉与字体", "머리글과 글꼴"),
-    "Set left header text and type settings.", "设置左侧页眉及字体。", "왼쪽 머리글과 글꼴을 지정한다."),
+  "page header": snippet(text("ヘッダー", "Page header", "页眉", "머리글"),
+    "Set left header text.", "设置左侧页眉。", "왼쪽 머리글을 지정한다."),
   toc: snippet(text("目次の挿入", "Table of contents", "插入目录", "목차 삽입"),
     "Build a table of contents from the following headings.", "根据后续标题生成目录。", "이후의 제목으로 목차를 만든다."),
   "heading number": snippet(text("見出しの階層番号", "Heading numbers", "标题分级编号", "제목 단계별 번호"),

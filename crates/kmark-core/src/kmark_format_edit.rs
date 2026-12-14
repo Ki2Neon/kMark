@@ -57,6 +57,9 @@ fn encode(key: &str, value: &str) -> Result<String, &'static str> {
     if !is_valid_kmark_value(key, value) || value.contains("<!--") {
         return Err("指定値または単位が不正");
     }
+    if key == "ratio" {
+        return Ok(value.replace(',', ":"));
+    }
     let quote = value.is_empty()
         || value.contains(['{', '}', '"', '\''])
         || (value.contains(char::is_whitespace)
@@ -78,7 +81,7 @@ fn encode(key: &str, value: &str) -> Result<String, &'static str> {
     }
 }
 
-fn encode_values(values: &Values) -> Result<String, &'static str> {
+pub(super) fn encode_values(values: &Values) -> Result<String, &'static str> {
     let mut args = String::new();
     for (key, value) in values {
         if !args.is_empty() {
@@ -148,6 +151,20 @@ impl FormatDocument {
         if inspection.protected {
             return Err(PROTECTED);
         }
+        // An explicit inline request must never fall back to a paragraph
+        // command when the new selection is a code fence, link URL or marker.
+        // Ordinary empty carets receive their format via Insert after typing.
+        if scope == FormatScope::Inline
+            && matches!(action, FormatAction::Set | FormatAction::Toggle)
+            && selected.iter().any(|r| {
+                let line = &self.lines[self.target_line(self.line(r.start))];
+                !(line.standalone && line.target == "text")
+                    && self.inline_sample(r).is_none()
+                    && (r.is_empty() || self.visible(r).is_empty())
+            })
+        {
+            return Err(PROTECTED);
+        }
         let mut remove: BTreeSet<_> = keys.iter().cloned().collect();
         if matches!(action, FormatAction::Toggle) {
             for key in &remove {
@@ -174,7 +191,16 @@ impl FormatDocument {
             return Err("未登録の項目");
         }
         if let Some(name) = values.get("use") {
-            if !inspection.presets.contains(name) {
+            let earliest = selected
+                .iter()
+                .map(|r| r.start)
+                .min()
+                .ok_or("選択範囲なし")?;
+            if !self
+                .definitions
+                .iter()
+                .any(|(end, key)| *end <= earliest && key == name)
+            {
                 return Err("スタイルが未定義");
             }
         }
@@ -209,6 +235,32 @@ impl FormatDocument {
             && matches!(scope, FormatScope::Auto | FormatScope::Block)
             && inspection.targets.len() == 1
             && inspection.targets.contains("table");
+        // The ratio panel distinguishes a table from a grid even when one
+        // is nested inside the other. Recheck that distinction on replay:
+        // applying a table ratio to a paragraph must never create a grid.
+        if let Some(value) = values
+            .get("ratio")
+            .filter(|_| matches!(action, FormatAction::Set))
+        {
+            if scope == FormatScope::Block && !table_ratio {
+                return Err("選択した対象に適用できない項目");
+            }
+            let count = crate::kmark_ratio::Ratio::parse(value)
+                .ok_or("指定値または単位が不正")?
+                .len();
+            for range in &selected {
+                let target = if table_ratio {
+                    self.table_ratio(range.start)
+                        .ok_or("選択した対象に適用できない項目")?
+                } else {
+                    self.layout_ratio(range)
+                };
+                let wrap = !table_ratio && values.get("wrap").map_or(target.wrap, |v| v == "true");
+                if !wrap && count != target.count {
+                    return Err("比率の個数が枠数と一致しない");
+                }
+            }
+        }
         if !table_ratio
             && values.contains_key("ratio")
             && !values.contains_key("layout")
@@ -229,7 +281,7 @@ impl FormatDocument {
                 return Err("入力書式が不正");
             }
             if let Some(result) = self.markdown_insert(ranges, &selected, &text, &values, &keys) {
-                return Ok(result);
+                return Ok(result.with_applied(FormatScope::Inline, &values));
             }
             for r in selected {
                 let open = format!("{}{text}", delimited(&args));
@@ -240,19 +292,37 @@ impl FormatDocument {
                     left,
                 });
             }
-            return self.finish(ranges, patches);
+            return Ok(self
+                .finish(ranges, patches)?
+                .with_applied(FormatScope::Inline, &values));
         }
         let wrap = matches!(action, FormatAction::Wrap);
         let mut handled = BTreeSet::new();
         let mut inline = Vec::new();
         for r in &selected {
+            if !wrap
+                && !page
+                && !layout
+                && matches!(
+                    scope,
+                    FormatScope::Auto | FormatScope::Block | FormatScope::Inline
+                )
+            {
+                if let Some((index, _)) = self.inline_sample(r) {
+                    if handled.insert((index, 0)) {
+                        self.update_marker(index, &remove, &args, &mut patches);
+                    }
+                    continue;
+                }
+            }
             let first = self.target_line(self.line(r.start));
             let last = self.line(r.end.saturating_sub(1).max(r.start)).max(first);
-            let block_only = matches!(
-                self.lines[first].target,
-                "code" | "model" | "video" | "image" | "mermaid" | "plantuml" | "toc"
-            );
-            let is_inline = scope == FormatScope::Inline
+            let block_only = self.lines[first].standalone
+                || matches!(
+                    self.lines[first].target,
+                    "code" | "model" | "video" | "image" | "mermaid" | "plantuml" | "toc"
+                );
+            let is_inline = (scope == FormatScope::Inline && !self.lines[first].standalone)
                 || (scope == FormatScope::Auto
                     && all_text
                     && !remove.contains("use")
@@ -260,7 +330,22 @@ impl FormatDocument {
                     && (!wrap || first == last)
                     && !block_only);
             if is_inline && !r.is_empty() {
-                inline.extend(self.visible(r));
+                for part in self.visible(r) {
+                    if let Some((index, _)) = self.inline_sample(&part) {
+                        let marker = &self.markers[index];
+                        if part != marker.span {
+                            // Partial source selections cannot split a comment.
+                            continue;
+                        }
+                        if !wrap {
+                            if handled.insert((index, 0)) {
+                                self.update_marker(index, &remove, &args, &mut patches);
+                            }
+                            continue;
+                        }
+                    }
+                    inline.push(part);
+                }
                 continue;
             }
             if wrap {
@@ -319,7 +404,7 @@ impl FormatDocument {
             for n in first..=last {
                 let line = &self.lines[n];
                 if line.page_break
-                    || (line.marker.is_some() && line.target != "toc")
+                    || (line.marker.is_some() && !line.standalone)
                     || (line.start == line.end && first != last)
                     || !handled.insert((line.first, 2))
                 {
@@ -340,9 +425,9 @@ impl FormatDocument {
                     }
                     break;
                 }
-                if line.target == "toc" {
+                if line.standalone {
                     for l in &self.lines[line.first..=line.last] {
-                        let id = l.marker.ok_or("目次の位置が不正")?;
+                        let id = l.marker.ok_or("単独ブロックの位置が不正")?;
                         if self.lines[self.markers[id].last_line].start != l.start {
                             continue;
                         }
@@ -363,7 +448,7 @@ impl FormatDocument {
                     .and_then(|p| self.lines[p].marker)
                     .filter(|&i| {
                         let m = &self.markers[i];
-                        m.kind == Kind::Single && !m.has("toc")
+                        m.kind == Kind::Single && !self.lines[m.line].standalone && !m.has("toc")
                     })
                 {
                     self.update_group(index, &remove, &args, &mut patches);
@@ -385,7 +470,7 @@ impl FormatDocument {
                 if let Some(result) =
                     self.markdown_edit(ranges, &inline, values.first_key_value(), &patches)
                 {
-                    return Ok(result);
+                    return Ok(result.with_applied(FormatScope::Inline, &values));
                 }
             }
             self.inline_edit(&inline, &remove, &args, wrap, &mut patches)?;
@@ -446,6 +531,23 @@ impl FormatDocument {
                 }
             }
         }
+        if matches!(action, FormatAction::Set | FormatAction::Toggle) && !values.is_empty() {
+            let applied_scope = if table_ratio {
+                FormatScope::Block
+            } else if values.contains_key("ratio") {
+                // A ratio-only edit of an existing layout inherits its axis.
+                // Preserve that axis when replaying in a different layout.
+                if let Some(axis) = inspection.ratio_layout.direction {
+                    values.entry("layout".into()).or_insert(axis);
+                }
+                FormatScope::Scope
+            } else if scope == FormatScope::Auto && !inline.is_empty() {
+                FormatScope::Inline
+            } else {
+                scope
+            };
+            result = result.with_applied(applied_scope, &values);
+        }
         Ok(result)
     }
 
@@ -469,7 +571,7 @@ impl FormatDocument {
             let Some(i) = first.checked_sub(1).and_then(|n| self.lines[n].marker) else {
                 continue;
             };
-            if self.markers[i].kind != Kind::Single || self.lines[first - 1].target == "toc" {
+            if self.markers[i].kind != Kind::Single || self.lines[first - 1].standalone {
                 continue;
             }
             let span = self.lines[first].start..self.lines[self.lines[first].last].end;
@@ -869,7 +971,11 @@ impl FormatDocument {
         for part in parts {
             let stack: Vec<_> = self
                 .layers_at(part.start)
-                .filter(|l| self.markers[l.marker].inline && l.range.end >= part.end)
+                .filter(|l| {
+                    self.markers[l.marker].inline
+                        && self.markers[l.marker].kind == Kind::Open
+                        && l.range.end >= part.end
+                })
                 .skip_while(|l| !partial.contains(&l.marker))
                 .map(|l| &self.markers[l.marker])
                 .collect();
@@ -1032,6 +1138,10 @@ impl FormatDocument {
                 head: map(r.head),
             })
             .collect();
-        Ok(FormatEdit { changes, ranges })
+        Ok(FormatEdit {
+            changes,
+            ranges,
+            applied: None,
+        })
     }
 }

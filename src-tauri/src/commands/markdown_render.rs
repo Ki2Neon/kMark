@@ -8,13 +8,27 @@ use tauri::State;
 
 /// UI render jobs pin the syntax at request time. Headless capture windows
 /// have no settings UI and take the app's current preference snapshot.
-fn resolve_syntax(state: &AppState, syntax: Option<MarkdownSyntaxPayload>) -> MarkdownSyntax {
-    syntax.map(Into::into).unwrap_or_else(|| {
+fn resolve_syntax(
+    state: &AppState,
+    syntax: Option<MarkdownSyntaxPayload>,
+    manager: &impl tauri::Manager<tauri::Wry>,
+) -> MarkdownSyntax {
+    if let Some(input) = syntax.as_ref().filter(|s| s.dummy_language.is_some()) {
+        return input.clone().into();
+    }
+    let syntax = syntax.map(Into::into).unwrap_or_else(|| {
         state
             .editor_preferences
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .markdown_syntax()
+    });
+    use super::ui_language::UiLanguage;
+    syntax.with_dummy_language(match super::ui_language::current(manager) {
+        UiLanguage::Ja => "ja",
+        UiLanguage::En => "en",
+        UiLanguage::Zh => "zh",
+        UiLanguage::Ko => "ko",
     })
 }
 
@@ -41,6 +55,7 @@ fn render_markdown_preview_payload(
 
 #[tauri::command]
 pub async fn render_markdown_preview(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     content: String,
     file_path: Option<String>,
@@ -49,7 +64,7 @@ pub async fn render_markdown_preview(
 ) -> Result<RenderedPreviewPayload, String> {
     let display_mode = PreviewDisplayMode::from_str(&display_mode)
         .ok_or_else(|| format!("unsupported preview display mode: {display_mode}"))?;
-    let syntax = resolve_syntax(&state, syntax);
+    let syntax = resolve_syntax(&state, syntax, &app);
     tauri::async_runtime::spawn_blocking(move || {
         render_markdown_preview_payload(content, file_path, display_mode, syntax)
     })
@@ -68,7 +83,7 @@ pub async fn render_portable_markdown(
 ) -> Result<RenderedPreviewPayload, CommandErrorPayload> {
     let application = state.application.clone();
     let label = window.label().to_owned();
-    let syntax = resolve_syntax(&state, syntax);
+    let syntax = resolve_syntax(&state, syntax, &window);
     tauri::async_runtime::spawn_blocking(move || {
         let content = match (session_id, revision, content) {
             (Some(id), Some(revision), None) => {
@@ -101,6 +116,7 @@ pub async fn render_portable_markdown(
 
 #[tauri::command]
 pub async fn render_editor_session_preview(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     session_id: String,
     revision: u64,
@@ -122,7 +138,7 @@ pub async fn render_editor_session_preview(
             )
         })?;
         let application = state.application.clone();
-        let syntax = resolve_syntax(&state, syntax);
+        let syntax = resolve_syntax(&state, syntax, &app);
         let change = tauri::async_runtime::spawn_blocking(move || {
             application.render_session_preview_with_syntax(
                 &session_id,

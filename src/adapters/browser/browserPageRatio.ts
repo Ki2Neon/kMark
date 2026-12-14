@@ -21,7 +21,7 @@ function sizeColumn(grid: HTMLElement, bounds: A4PageFitRect, scale: number): bo
   const explicit = grid.dataset.kmarkRatioHeight;
   const limit = explicit?.endsWith("%") ? available * parseFloat(explicit) / 100 : rect.height / scale;
   let height = Math.max(0, (explicit ? Math.min(available, limit) : available) - insets);
-  const tracks = grid.dataset.kmarkTracks?.split(",").length ?? grid.childElementCount;
+  const tracks = grid.dataset.kmarkTracks?.split(/[:,]/u).length ?? grid.childElementCount;
   const gap = (parseFloat(style.rowGap) || 0) * (style.rowGap.endsWith("%") ? height / 100 : 1);
   const reserved = Number(grid.dataset.kmarkStaticHeight ?? 0) + gap * Math.max(0, tracks - 1);
   const fixed = grid.dataset.kmarkRatioFixed === "true";

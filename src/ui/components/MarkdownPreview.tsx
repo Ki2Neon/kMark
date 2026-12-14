@@ -7,7 +7,8 @@ import {
 } from "../../adapters/browser/browserModelRenderer";
 import { syncA4PageLayout } from "../../adapters/browser/browserPageLayout";
 import { prepareKmarkVideoPosterFrame } from "../../adapters/browser/browserVideoPosterFrame";
-import { paginateA4RenderedPage } from "../../adapters/browser/browserA4Pagination";
+import { PreviewVideoSession, prepareVideoMeasurements } from "../../adapters/browser/browserPreviewVideo";
+import { measureA4RenderedPage } from "../../adapters/browser/browserA4Pagination";
 import { prepareA4TocRows } from "../../adapters/browser/browserA4Toc";
 import { fitPreviewTables } from "../../adapters/browser/browserTableLayout";
 import {
@@ -77,6 +78,9 @@ type MarkdownPreviewProps = {
   readonly html: string;
   readonly maximumZoomScale?: number;
   readonly minimumZoomScale?: number;
+  /** Allow a small catalogue viewport to fit even large poster sheets. */
+  readonly minimumPaperScale?: number;
+  readonly onPagePositionChange?: (position: { index: number; count: number }) => void;
   readonly onOpenExternalLink?: (url: string) => void;
   readonly onPreviewContextMenu?: (
     clientX: number,
@@ -958,107 +962,10 @@ type PreviewHtmlSurfaceElement = "article" | "main";
 type PreviewHtmlSurfaceProps = {
   readonly className: string;
   readonly element: PreviewHtmlSurfaceElement;
+  readonly videoSession: PreviewVideoSession;
   readonly html: string;
   readonly style?: CSSProperties;
 };
-
-type PreviewVideoSnapshot = {
-  readonly currentTime: number;
-  readonly muted: boolean;
-  readonly paused: boolean;
-  readonly playbackRate: number;
-  readonly posterFrameReady: boolean;
-  readonly posterImageHidden: boolean;
-  readonly posterPlaybackStarted: boolean;
-  readonly volume: number;
-};
-
-function resolvePreviewVideoSnapshotKey(
-  video: HTMLVideoElement,
-  occurrenceCounts: Map<string, number>,
-): string {
-  const source = video.dataset.kmarkVideoSource ?? video.currentSrc ?? video.getAttribute("src") ?? "";
-  const sourceLineStart = video.dataset.sourceLineStart ?? video.getAttribute("data-source-line-start") ?? "";
-  const sourceLineEnd = video.dataset.sourceLineEnd ?? video.getAttribute("data-source-line-end") ?? "";
-  const baseKey = [source, sourceLineStart, sourceLineEnd].join("\u0000");
-  const occurrence = occurrenceCounts.get(baseKey) ?? 0;
-
-  occurrenceCounts.set(baseKey, occurrence + 1);
-
-  return `${baseKey}\u0000${occurrence}`;
-}
-
-function collectPreviewVideoSnapshots(surface: HTMLElement): ReadonlyMap<string, PreviewVideoSnapshot> {
-  const snapshots = new Map<string, PreviewVideoSnapshot>();
-  const occurrenceCounts = new Map<string, number>();
-
-  for (const video of surface.querySelectorAll<HTMLVideoElement>("video")) {
-    snapshots.set(resolvePreviewVideoSnapshotKey(video, occurrenceCounts), {
-      currentTime: video.currentTime,
-      muted: video.muted,
-      paused: video.paused,
-      playbackRate: video.playbackRate,
-      posterFrameReady: video.dataset.kmarkVideoPosterFrameReady === "true",
-      posterImageHidden: video.dataset.kmarkVideoPosterImageState === KMARK_VIDEO_POSTER_IMAGE_HIDDEN_STATE,
-      posterPlaybackStarted: video.dataset.kmarkVideoPosterPlaybackStarted === "true",
-      volume: video.volume,
-    });
-  }
-
-  return snapshots;
-}
-
-function restorePreviewVideoSnapshot(video: HTMLVideoElement, snapshot: PreviewVideoSnapshot): void {
-  video.muted = snapshot.muted;
-  video.playbackRate = snapshot.playbackRate;
-  video.volume = snapshot.volume;
-
-  if (snapshot.posterFrameReady) {
-    video.dataset.kmarkVideoPosterFrameReady = "true";
-  }
-  if (snapshot.posterImageHidden) {
-    video.dataset.kmarkVideoPosterImageState = KMARK_VIDEO_POSTER_IMAGE_HIDDEN_STATE;
-  }
-  if (snapshot.posterPlaybackStarted) {
-    video.dataset.kmarkVideoPosterPlaybackStarted = "true";
-  }
-
-  const restoreTimeAndPlayback = () => {
-    if (Number.isFinite(snapshot.currentTime) && snapshot.currentTime >= 0) {
-      try {
-        video.currentTime = snapshot.currentTime;
-      } catch {
-        // Some engines reject seeking until metadata is fully available.
-      }
-    }
-
-    if (!snapshot.paused) {
-      void video.play().catch(() => {});
-    }
-  };
-
-  if (video.readyState >= VIDEO_HAVE_METADATA_READY_STATE) {
-    restoreTimeAndPlayback();
-    return;
-  }
-
-  video.addEventListener("loadedmetadata", restoreTimeAndPlayback, { once: true });
-}
-
-function restorePreviewVideoSnapshots(
-  surface: HTMLElement,
-  snapshots: ReadonlyMap<string, PreviewVideoSnapshot>,
-): void {
-  const occurrenceCounts = new Map<string, number>();
-
-  for (const video of surface.querySelectorAll<HTMLVideoElement>("video")) {
-    const snapshot = snapshots.get(resolvePreviewVideoSnapshotKey(video, occurrenceCounts));
-
-    if (snapshot !== undefined) {
-      restorePreviewVideoSnapshot(video, snapshot);
-    }
-  }
-}
 
 function syncReusablePlantUmlDiagramAttributes(target: HTMLElement, source: HTMLElement): void {
   for (const attribute of Array.from(target.attributes)) {
@@ -1100,17 +1007,16 @@ function preserveReusableGeneratedSvgDiagrams(currentRoot: ParentNode, nextRoot:
   }
 }
 
-function applyPreviewSurfaceHtml(surface: HTMLElement, html: string): void {
-  const videoSnapshots = collectPreviewVideoSnapshots(surface);
+function applyPreviewSurfaceHtml(surface: HTMLElement, html: string, videoSession: PreviewVideoSession): void {
   const template = document.createElement("template");
 
   template.innerHTML = html;
+  videoSession.prepare(template.content);
   persistKmarkModelViewerSnapshots(surface);
   preserveReusableGeneratedSvgDiagrams(surface, template.content);
   preserveReusableKmarkModelViewers(surface, template.content);
   surface.replaceChildren(...Array.from(template.content.childNodes));
   hardenPreviewSurfaceNavigation(surface);
-  restorePreviewVideoSnapshots(surface, videoSnapshots);
 }
 
 function syncPreviewSurfaceModelViewers(
@@ -1136,6 +1042,7 @@ const PreviewHtmlSurface = memo(function PreviewHtmlSurface({
   element,
   html,
   style,
+  videoSession,
 }: PreviewHtmlSurfaceProps) {
   const surfaceRef = useRef<HTMLElement | null>(null);
   const appliedHtmlRef = useRef<string | null>(null);
@@ -1165,11 +1072,11 @@ const PreviewHtmlSurface = memo(function PreviewHtmlSurface({
       return;
     }
 
-    applyPreviewSurfaceHtml(surface, html);
+    applyPreviewSurfaceHtml(surface, html, videoSession);
     syncPreviewSurfaceModelViewers(surface, modelViewerScopeRef);
     appliedHtmlRef.current = html;
     pendingHtmlRef.current = null;
-  }, [html]);
+  }, [html, videoSession]);
 
   useLayoutEffect(() => {
     const handleFullscreenChange = () => {
@@ -1180,7 +1087,7 @@ const PreviewHtmlSurface = memo(function PreviewHtmlSurface({
         return;
       }
 
-      applyPreviewSurfaceHtml(surface, pendingHtml);
+      applyPreviewSurfaceHtml(surface, pendingHtml, videoSession);
       syncPreviewSurfaceModelViewers(surface, modelViewerScopeRef);
       appliedHtmlRef.current = pendingHtml;
       pendingHtmlRef.current = null;
@@ -1191,7 +1098,7 @@ const PreviewHtmlSurface = memo(function PreviewHtmlSurface({
     return () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
     };
-  }, []);
+  }, [videoSession]);
 
   useLayoutEffect(() => () => {
     modelViewerScopeRef.current?.dispose();
@@ -1297,6 +1204,8 @@ function MarkdownPreviewComponent({
   html,
   maximumZoomScale = DEFAULT_MAX_PREVIEW_ZOOM_SCALE,
   minimumZoomScale = MIN_A4_SCALE,
+  minimumPaperScale = MIN_A4_SCALE,
+  onPagePositionChange,
   onOpenExternalLink,
   onPreviewContextMenu,
   onSourceLineDoubleClick,
@@ -1334,6 +1243,16 @@ function MarkdownPreviewComponent({
     readonly startScrollLeft: number;
     readonly startScrollTop: number;
   } | null>(null);
+  const [videoSession] = useState(() => new PreviewVideoSession());
+  const [fullscreenEpoch, setFullscreenEpoch] = useState(0);
+  useLayoutEffect(() => {
+    const refreshDeferredMedia = () => setFullscreenEpoch(epoch => epoch + 1);
+    document.addEventListener("fullscreenchange", refreshDeferredMedia);
+    return () => {
+      document.removeEventListener("fullscreenchange", refreshDeferredMedia);
+      videoSession.dispose();
+    };
+  }, [videoSession]);
   const [a4FitScale, setA4FitScale] = useState(1);
   const [activeA4PageIndex, setActiveA4PageIndex] = useState(0);
   const [isViewportPanning, setIsViewportPanning] = useState(false);
@@ -1391,11 +1310,28 @@ function MarkdownPreviewComponent({
     ),
     [a4DisplayPages],
   );
+  useEffect(() => {
+    if (displayMode === "a4" && onPagePositionChange) {
+      onPagePositionChange({ index: activeA4PageIndex, count: numberedA4DisplayPages.length });
+    }
+  }, [activeA4PageIndex, displayMode, numberedA4DisplayPages.length, onPagePositionChange]);
+
   const currentPreviewPages = displayMode === "a4" ? numberedA4DisplayPages : normalizedPages;
   const currentPreviewPageHtmls = useMemo(
     () => currentPreviewPages.map((page) => page.html),
     [currentPreviewPages],
   );
+
+  // Media and font events invalidate readiness immediately. Publish it again
+  // after committing the measured DOM, even if page HTML stayed identical.
+  useLayoutEffect(() => {
+    const viewport = previewViewportRef.current;
+    if (displayMode === "a4" && viewport) {
+      viewport.dataset.kmarkA4PaginationReady = String(
+        normalizedPages.every(page => a4PaginationCacheRef.current.has(page)),
+      );
+    }
+  }, [a4PaginationEpoch, displayMode, normalizedPages]);
 
   useLayoutEffect(() => {
     if (displayMode !== "a4") {
@@ -1415,23 +1351,45 @@ function MarkdownPreviewComponent({
     let timerId: number | null = null;
     let frameId: number | null = null;
     let disposed = false;
-    const paginateChangedPages = () => {
-      frameId = null;
-      if (disposed) return;
+    let pending: Generator<void, void> | null = null;
+    function* paginateChangedPages(): Generator<void, void> {
       let changed = false;
       for (const page of normalizedPages) {
         if (cache.has(page)) continue;
-        cache.set(page, paginateA4RenderedPage(page));
+        const result = yield* measureA4RenderedPage(page, viewport);
+        cache.set(page, result);
         changed = true;
       }
-      if (changed) setA4PaginationEpoch((epoch) => epoch + 1);
+      if (changed) setA4PaginationEpoch(epoch => epoch + 1);
+    }
+    const runSlice = () => {
+      frameId = null;
+      if (disposed || !pending) return;
+      const deadline = performance.now() + 8;
+      do {
+        if (pending.next().done) {
+          pending = null;
+          return;
+        }
+      } while (performance.now() < deadline);
+      frameId = window.requestAnimationFrame(runSlice);
     };
-    const schedulePagination = () => {
+    const cancelPagination = () => {
       if (timerId !== null) window.clearTimeout(timerId);
       if (frameId !== null) window.cancelAnimationFrame(frameId);
+      // Generator.return closes the measurement root in finally, including
+      // updates superseded by new editor revisions or late font/media sizes.
+      pending?.return();
+      pending = null;
+      frameId = null;
+      timerId = null;
+    };
+    const schedulePagination = () => {
+      cancelPagination();
       timerId = window.setTimeout(() => {
         timerId = null;
-        frameId = window.requestAnimationFrame(paginateChangedPages);
+        pending = paginateChangedPages();
+        frameId = window.requestAnimationFrame(runSlice);
       }, 40);
     };
     const invalidateMediaPage = (event: Event) => {
@@ -1469,8 +1427,7 @@ function MarkdownPreviewComponent({
 
     return () => {
       disposed = true;
-      if (timerId !== null) window.clearTimeout(timerId);
-      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      cancelPagination();
       viewport?.removeEventListener("load", invalidateMediaPage, true);
       viewport?.removeEventListener("error", invalidateMediaPage, true);
       viewport?.removeEventListener("loadedmetadata", invalidateMediaPage, true);
@@ -1537,7 +1494,11 @@ function MarkdownPreviewComponent({
     pageTransitionAnimationRef.current?.cancel();
     pageTransitionOverlayRef.current?.remove();
 
-    const overlay = previewViewport.cloneNode(true) as HTMLElement;
+    // A transient fade overlay must never restart playback or fetch media.
+    const template = document.createElement("template");
+    template.innerHTML = previewViewport.outerHTML;
+    prepareVideoMeasurements(template, previewViewport);
+    const overlay = template.content.firstElementChild as HTMLElement;
     overlay.setAttribute("aria-hidden", "true");
     overlay.classList.add("preview-section__transition-overlay");
     overlay.style.left = `${viewportRect.left}px`;
@@ -1704,8 +1665,8 @@ function MarkdownPreviewComponent({
   );
 
   const effectiveA4Scale = useMemo(
-    () => Math.max(MIN_A4_SCALE, a4FitScale * normalizedZoomScale),
-    [a4FitScale, normalizedZoomScale],
+    () => Math.max(minimumPaperScale, a4FitScale * normalizedZoomScale),
+    [a4FitScale, minimumPaperScale, normalizedZoomScale],
   );
 
   const currentDisplayScale = useMemo(
@@ -1789,11 +1750,11 @@ function MarkdownPreviewComponent({
         && activePageWidthPx > 0
         && activePageHeightPx > 0
         ? Math.max(
-            MIN_A4_SCALE,
+            minimumPaperScale,
             Math.min(availableWidth / activePageWidthPx, availableHeight / activePageHeightPx),
           )
         : Math.max(
-            MIN_A4_SCALE,
+            minimumPaperScale,
             availableWidth / maxA4PageWidthPx,
           );
 
@@ -1822,7 +1783,7 @@ function MarkdownPreviewComponent({
 
       resizeObserver.disconnect();
     };
-  }, [activeA4Page, displayMode, maxA4PageWidthPx, previewFitMode]);
+  }, [activeA4Page, displayMode, maxA4PageWidthPx, minimumPaperScale, previewFitMode]);
 
   useLayoutEffect(() => {
     const previewViewport = previewViewportRef.current;
@@ -1831,6 +1792,7 @@ function MarkdownPreviewComponent({
       return;
     }
 
+    videoSession.sync(previewViewport);
     const previewVideos = Array.from(
       previewViewport.querySelectorAll<HTMLVideoElement>("video[data-kmark-video-source]"),
     );
@@ -1878,7 +1840,7 @@ function MarkdownPreviewComponent({
         previewVideo.removeEventListener("error", handleVideoError);
       }
     };
-  }, [currentPreviewPageHtmls, html]);
+  }, [currentPreviewPageHtmls, displayMode, fullscreenEpoch, html, sectionHtmls, videoSession]);
 
   useLayoutEffect(() => {
     if (displayMode !== "a4") {
@@ -2099,7 +2061,7 @@ function MarkdownPreviewComponent({
       : null;
     const anchorElementRect = anchorElement?.getBoundingClientRect() ?? null;
     const nextDisplayScale = displayMode === "a4"
-      ? Math.max(MIN_A4_SCALE, a4FitScale * nextZoomScale)
+      ? Math.max(minimumPaperScale, a4FitScale * nextZoomScale)
       : nextZoomScale;
 
     pendingViewportZoomAnchorRef.current = {
@@ -2115,7 +2077,7 @@ function MarkdownPreviewComponent({
     };
 
     onZoomScaleChange(nextZoomScale);
-  }, [a4FitScale, currentDisplayScale, displayMode, interactiveViewportNavigationEnabled, maximumZoomScale, minimumZoomScale, normalizedZoomScale, onZoomScaleChange]);
+  }, [a4FitScale, currentDisplayScale, displayMode, interactiveViewportNavigationEnabled, maximumZoomScale, minimumPaperScale, minimumZoomScale, normalizedZoomScale, onZoomScaleChange]);
 
   const handlePreviewPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     if (!enableInteractiveViewportNavigation || event.button !== 0 || !event.isPrimary || event.ctrlKey) {
@@ -2357,7 +2319,6 @@ function MarkdownPreviewComponent({
         <div
           ref={handlePreviewViewportRef}
           className="preview-section__body preview-section__body--a4"
-          data-kmark-a4-pagination-ready={normalizedPages.every((page) => a4PaginationCacheRef.current.has(page)) ? "true" : "false"}
           data-interactive-pan={enableInteractiveViewportNavigation ? "true" : "false"}
           data-panning={isViewportPanning ? "true" : "false"}
           onAuxClick={handlePreviewClick}
@@ -2385,6 +2346,7 @@ function MarkdownPreviewComponent({
                 <div className="preview-section__page-frame" style={getPreviewPageStyle(getPreviewPageConfig(page))}>
                   {renderPageChromeRegion("header", page.pageChromeConfig.header)}
                   <PreviewHtmlSurface
+                    videoSession={videoSession}
                     className="preview-section__page kmark-page-body markdown-body markdown-body--a4"
                     element="main"
                     html={page.html}
@@ -2429,6 +2391,7 @@ function MarkdownPreviewComponent({
       >
         {sectionHtmls === undefined ? (
           <PreviewHtmlSurface
+            videoSession={videoSession}
             className="preview-section__standard-content markdown-body"
             element="article"
             html={html}
@@ -2438,6 +2401,7 @@ function MarkdownPreviewComponent({
           <div className="preview-section__standard-content markdown-body" style={standardPreviewContentStyle}>
             {sectionHtmls.map((sectionHtml, index) => (
               <PreviewHtmlSurface
+                videoSession={videoSession}
                 key={index}
                 className="preview-section__standard-segment"
                 element="article"

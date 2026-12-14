@@ -1,5 +1,5 @@
 kMark | Privacy notice
-English · 2026-12-13 · r2 · Ki2Neon
+English · 2026-12-14 · r3 · Ki2Neon
 
 1. What the developer receives
 
@@ -18,6 +18,8 @@ Check saved documents, memos, media, conversions, exports, backups and synced fo
 3. When connections occur
 
 GitHub hosts the web app and downloads. GitHub Pages logs visitors’ IP addresses for security, even when signed out. GitHub handles its own logs. Service providers may process information outside your country.
+
+Only when you select Check for updates does kMark contact api.github.com to find the latest stable release. GitHub receives your IP address and HTTP headers. This check sends no document content, file names, paths or installed version. Updates are not installed automatically.
 
 Previewing, printing, exporting or opening a link can send your IP address and the requested URL, including paths and query parameters, to the host. Resources can load without a click. Even a relative path in the web app may trigger a request to the host. For sensitive work, use trusted local resources in the desktop app and disconnect from the network.
 

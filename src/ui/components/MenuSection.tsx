@@ -37,6 +37,7 @@ import { MenuIcon } from "./MenuIcon";
 import { SavedMemosPanel } from "./SavedMemosPanel";
 import { CodeSettingsPanel } from "./CodeSettingsPanel";
 import { LicenseDialog } from "./LicenseDialog";
+import { ReleaseActions } from "./ReleaseActions";
 import { type MemoSettings } from "../hooks/useEditorPreferences";
 import {
   type ExternalApiPreferences,
@@ -69,6 +70,7 @@ type MenuSectionProps = {
   readonly underscoreUnderline: boolean;
   readonly doubleUnderscoreUnderline: boolean;
   readonly memoSettings?: MemoSettings | null;
+  readonly completionAcceptKey: "tab" | "enter";
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
   readonly startupEditMode: StartupEditMode;
@@ -86,7 +88,9 @@ type MenuSectionProps = {
   readonly onLayoutModeChange: (layoutMode: LayoutMode) => void;
   readonly onLineWrappingEnabledChange: (lineWrappingEnabled: boolean) => void;
   readonly onMarkdownSyntaxChange: (key: MarkdownSyntaxSetting, enabled: boolean) => void;
+  readonly onCompletionAcceptKeyChange: (key: "tab" | "enter") => void;
   readonly onMultiCursorModifierChange: (multiCursorModifier: MultiCursorModifier) => void;
+  readonly onTemplates: () => void;
   readonly onNewDocument: () => void;
   readonly onOpenCurrentDocumentFolder: () => void;
   readonly onOpenDocument: () => void;
@@ -162,6 +166,7 @@ function MenuSectionComponent({
   underscoreUnderline,
   doubleUnderscoreUnderline,
   memoSettings = null,
+  completionAcceptKey,
   multiCursorModifier,
   showLineNumbers,
   startupEditMode,
@@ -179,7 +184,9 @@ function MenuSectionComponent({
   onLayoutModeChange,
   onLineWrappingEnabledChange,
   onMarkdownSyntaxChange,
+  onCompletionAcceptKeyChange,
   onMultiCursorModifierChange,
+  onTemplates,
   onNewDocument,
   onOpenCurrentDocumentFolder,
   onOpenDocument,
@@ -244,6 +251,7 @@ function MenuSectionComponent({
     "上書き保存",
     "名前を付けて保存",
     "新規作成",
+    "テンプレート", "template", "zip",
   );
   const previewGroupMatched = matchesMenuSearch(
     "プレビュー",
@@ -295,7 +303,9 @@ function MenuSectionComponent({
   const windowsStartupTrayResidentVisible =
     canControlWindowsStartupTrayResident &&
     (editGroupMatched || matchesMenuSearch("Windows 起動時の常駐", "タスクトレイ", "autostart"));
+  const completionKeyVisible = editGroupMatched || matchesMenuSearch("サジェストの確定キー", "補完", "Tab", "Enter");
   const editGroupVisible =
+    completionKeyVisible ||
     showLineNumbersVisible
     || lineWrappingVisible
     || editFontSizeVisible
@@ -338,12 +348,17 @@ function MenuSectionComponent({
     multiCursorGroupVisible;
     // Keep the empty state aware of the external API group.
   const languageVisible = matchesMenuSearch("言語", "language", ...Object.values(LANGUAGES));
-  const helpVisible = matchesMenuSearch("説明書", "ヘルプ", "help", "ショートカット", "キーボードショートカット", "shortcuts");
-  const licensesVisible = matchesMenuSearch(
+  const helpGroup = matchesMenuSearch("ヘルプ", "help");
+  const manualVisible = helpGroup || matchesMenuSearch("説明書", "manual");
+  const shortcutsVisible = helpGroup || matchesMenuSearch("ショートカット", "キーボードショートカット", "shortcuts");
+  const updatesVisible = helpGroup || matchesMenuSearch("更新の確認", "バージョン", "GitHub", "updates", "release");
+  const aboutVisible = helpGroup || matchesMenuSearch("kMarkについて", "バージョン", "作者", "著作権者", "GitHub", "Ki2Neon", "Ki2Neon", "about", "version");
+  const licensesVisible = helpGroup || matchesMenuSearch(
     "著作権とライセンス", "第三者ライセンス", "license", "copyright", "MIT", "OSS",
     "利用規約と免責事項", "プライバシーポリシー", "個人情報", "terms of use", "disclaimer", "privacy policy",
   );
-  const hasAnyVisibleMenuItems = hasVisibleMenuItems || externalApiGroupVisible || languageVisible || helpVisible || licensesVisible;
+  const helpVisible = manualVisible || shortcutsVisible || updatesVisible || aboutVisible || licensesVisible;
+  const hasAnyVisibleMenuItems = hasVisibleMenuItems || externalApiGroupVisible || languageVisible || helpVisible;
 
   useEffect(() => {
     if (focusedFontField !== "app") {
@@ -824,13 +839,13 @@ function MenuSectionComponent({
           {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key} lang={key}>{name}</option>)}
         </select>
       </label>}
-      {(helpVisible || licensesVisible) && <div className="menu-section__actions menu-quick">
-        {helpVisible && <>
-          <button type="button" onClick={onHelp}><MenuIcon name="document" />
-            <span>{t("説明書")}</span>{hint("help.manual")}</button>
-          <button type="button" onClick={onShortcuts}><MenuIcon name="source" />
-            <span>{t("キーボードショートカット")}</span>{hint("help.shortcuts")}</button>
-        </>}
+      {helpVisible && <div className="menu-section__actions menu-quick" role="group" aria-label={t("ヘルプ")}>
+        <h2 className="menu-section__group-title">{t("ヘルプ")}</h2>
+        {manualVisible && <button type="button" onClick={onHelp}><MenuIcon name="document" />
+          <span>{t("説明書")}</span>{hint("help.manual")}</button>}
+        {shortcutsVisible && <button type="button" onClick={onShortcuts}><MenuIcon name="source" />
+          <span>{t("キーボードショートカット")}</span>{hint("help.shortcuts")}</button>}
+        <ReleaseActions updates={updatesVisible} about={aboutVisible} />
         {licensesVisible && <button type="button" className="menu-licenses" aria-haspopup="dialog"
           onClick={() => setLicensesOpen(true)}>
           <MenuIcon name="copyright" /><span>{t("著作権とライセンス")}</span>
@@ -860,6 +875,10 @@ function MenuSectionComponent({
             <button type="button" onClick={onNewDocument}>
               <MenuIcon name="new-file" />
               <span>{t("新規作成")}</span>{hint("file.new")}
+            </button>
+            <button type="button" onClick={onTemplates}>
+              <MenuIcon name="document" />
+              <span>{t("テンプレート")}</span>
             </button>
             <button type="button" onClick={onPrintDocument}>
               <MenuIcon name="print" />
@@ -1134,6 +1153,16 @@ function MenuSectionComponent({
               />
             </label>
           ) : null}
+
+          {completionKeyVisible && (
+            <label className="menu-section__label">
+              <span className="menu-section__field-label">{t("サジェストの確定キー")}</span>
+              <select className="menu-section__select" aria-label={t("サジェストの確定キー")} value={completionAcceptKey}
+                onChange={event => onCompletionAcceptKeyChange(event.target.value === "enter" ? "enter" : "tab")}>
+                <option value="tab">Tab</option><option value="enter">Enter</option>
+              </select>
+            </label>
+          )}
 
           {startupEditModeVisible ? (
             <label className="menu-section__label">

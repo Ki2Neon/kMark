@@ -258,6 +258,24 @@ impl ApplicationService {
         Ok(session.document.canonical_text())
     }
 
+    /// Resolve the exact document bound to this caller even if another window
+    /// or an older session is active. Read its source and base path together.
+    pub fn template_document_snapshot(
+        &self,
+        window_label: &str,
+        session_id: &str,
+        expected_revision: u64,
+    ) -> Result<DocumentSnapshot, ApplicationError> {
+        let state = self.lock_state();
+        let session = state
+            .sessions
+            .get(session_id)
+            .filter(|s| s.attached_window_label.as_deref() == Some(window_label))
+            .ok_or_else(session_not_found)?;
+        ensure_revision(session.document.revision(), expected_revision)?;
+        Ok(session.snapshot(&self.instance_id))
+    }
+
     pub fn editor_document_persistence_snapshot(
         &self,
         session_id: &str,
@@ -1967,6 +1985,22 @@ mod tests {
         assert!(export("other", draft.revision).is_err());
         assert!(export("main", draft.revision - 1).is_err());
         assert!(service.session_for_window("main").unwrap().is_dirty);
+    }
+
+    #[test]
+    fn template_capture_is_bound_to_window_session_and_revision() {
+        let service = service();
+        let opened = service
+            .register_frontend_session("main".into(), "first.md".into(), None, "A".into(), true)
+            .unwrap();
+        service
+            .register_frontend_session("main".into(), "second.md".into(), None, "B".into(), true)
+            .unwrap();
+        let snapshot =
+            |label, rev| service.template_document_snapshot(label, &opened.session_id, rev);
+        assert_eq!(snapshot("main", opened.revision).unwrap().content, "A");
+        assert!(snapshot("main", opened.revision + 1).is_err());
+        assert!(snapshot("other", opened.revision).is_err());
     }
 
     #[test]

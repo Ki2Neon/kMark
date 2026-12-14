@@ -1,15 +1,16 @@
 import { closeCompletion, hasNextSnippetField, hasPrevSnippetField } from "@codemirror/autocomplete";
 import { isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
-import { EditorSelection, EditorState, StateEffect, StateField, Transaction, type Text, type TransactionSpec } from "@codemirror/state";
+import { Annotation, EditorSelection, EditorState, StateEffect, StateField, Transaction, type Text, type TransactionSpec } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { editKmarkFormat, emphasisSpans, inspectKmarkFormat, legacyItalicCount } from "../browser/browserRustCore";
 import type { MarkdownSyntax } from "../../domain/markdownSyntax";
+import type { FormatHistoryEntry, FormatHistoryItem } from "../../domain/formatHistory";
 import type {
-  KmarkFormatEdit, KmarkFormatInspection, KmarkFormatParam, KmarkFormatResult,
+  BlockInsert, KmarkFormatEdit, KmarkFormatInspection, KmarkFormatParam, KmarkFormatResult,
 } from "../../domain/kmarkFormat";
-import { findKmarkParamSpec } from "../../features/kmark-completion/schema/kmarkParamSpecs";
+import { findKmarkParamSpec, isValidKmarkValue } from "../../features/kmark-completion/schema/kmarkParamSpecs";
 import {
-  inspectTableColumnAlignment, setTableColumnAlignment, TABLE_ALIGNMENT_EVENT,
+  inspectTableColumnAlignment, setTableColumnAlignment, TABLE_ALIGNMENT_EVENT, tableFormatApplied,
 } from "../../features/table-assist/adapter/codeMirrorMarkdownTableEditExtension";
 
 export type FormatCommand = Omit<KmarkFormatEdit, "markdown" | "ranges" | "mainIndex" | "syntax">;
@@ -60,16 +61,29 @@ export function currentParam(state: ToolbarState, name: string): KmarkFormatPara
   return pending === undefined ? param : { value: pending, mixed: false, source: "direct", applicable: true };
 }
 
-function asTransaction(result: KmarkFormatResult, userEvent = "input.format"): TransactionSpec {
+const formatApplied = Annotation.define<FormatHistoryItem>();
+// Copying media for another document changes its relative path. Replaying
+// that operation promotes the original source only if this edit commits.
+const replaySource = Annotation.define<FormatHistoryEntry>();
+type HistoryListener = (item: FormatHistoryItem, source?: FormatHistoryEntry) => void;
+
+function asTransaction(result: KmarkFormatResult, userEvent = "input.format", block?: BlockInsert): TransactionSpec {
+  // Isolate the first formatted keystroke, then join subsequent typing.
+  // An IME commit already inserted the text and finishes the same undo group.
+  const annotations: Annotation<unknown>[] = [
+    isolateHistory.of(userEvent === "input.type" ? "before" : userEvent === "input.type.compose" ? "after" : "full"),
+  ];
+  if (result.applied) {
+    const { scope, values } = result.applied;
+    annotations.push(formatApplied.of(block ? { kind: "insert", block, values } : { kind: "format", scope, values }));
+  }
   return {
     changes: result.changes,
     selection: EditorSelection.create(
       result.ranges.map(({ anchor, head }) => EditorSelection.range(anchor, head)),
       result.mainIndex,
     ),
-    // The first typed character includes the delimiters. Keep subsequent
-    // keystrokes in CodeMirror's ordinary word-sized undo group.
-    annotations: isolateHistory.of(userEvent === "input.type" ? "before" : "full"),
+    annotations,
     scrollIntoView: true,
     userEvent,
   };
@@ -96,6 +110,7 @@ export class KmarkFormatting {
   private snapshot: ToolbarState | null = null;
   private revision = 0;
   private listeners = new Set<() => void>();
+  private historyListeners = new Set<HistoryListener>();
   private pending: Pending = {};
   // A value chosen in the parameter panel must keep its explicit kMark syntax.
   private explicitKeys: readonly string[] = [];
@@ -109,6 +124,11 @@ export class KmarkFormatting {
   readonly subscribe = (notify: () => void) => {
     this.listeners.add(notify);
     return () => { this.listeners.delete(notify); };
+  };
+
+  readonly subscribeHistory = (listener: HistoryListener): (() => void) => {
+    this.historyListeners.add(listener);
+    return () => { this.historyListeners.delete(listener); };
   };
 
   readonly getSnapshot = () => this.snapshot;
@@ -222,6 +242,16 @@ export class KmarkFormatting {
     if (!update.docChanged && update.startState.selection.eq(update.state.selection)) return;
     this.revision++;
     this.message = "";
+    // A transaction filter can replace or cancel a proposed edit. Notify
+    // only after the view has committed a real change, once per operation.
+    for (const transaction of update.transactions) {
+      const item = transaction.annotation(formatApplied) ?? transaction.annotation(tableFormatApplied);
+      if (item && transaction.docChanged && !transaction.annotation(Transaction.remote)
+          && !transaction.startState.doc.eq(transaction.newDoc)) {
+        const source = transaction.annotation(replaySource);
+        this.historyListeners.forEach(notify => notify(item, source));
+      }
+    }
     const composing = this.composition;
     if (composing && update.transactions.every(tr =>
       !tr.annotation(Transaction.remote) && (!tr.docChanged || tr.isUserEvent("input.type")),
@@ -270,7 +300,13 @@ export class KmarkFormatting {
   }
 
   /** Panel actions must refer to the exact document + selection used to open the panel. */
-  run(command: FormatCommand, expectedRevision?: number): boolean {
+  validateInsert(command: FormatCommand, revision: number): string | null {
+    const view = this.view;
+    if (!view || !this.canEdit(view) || revision !== this.revision) return "現在の対象には適用できない";
+    return editKmarkFormat({ ...this.input(view.state), ...command }).error;
+  }
+
+  run(command: FormatCommand, expectedRevision?: number, source?: FormatHistoryEntry): boolean {
     const view = this.view;
     if (!view || !this.canEdit(view)) return false;
     if (expectedRevision !== undefined && expectedRevision !== this.revision) return false;
@@ -280,26 +316,46 @@ export class KmarkFormatting {
     const { action, values, keys, scope = "auto" } = command;
     const name = keys?.[0] ?? Object.keys(values ?? {})[0];
     const spec = name && findKmarkParamSpec(name);
-    const param = name ? currentParam(snapshot, name) : undefined;
-    if ((action === "toggle" || action === "set") && param && !param.applicable) return false;
+    const fields = action === "set" ? Object.keys(values ?? {}) : action === "toggle" ? keys ?? [] : [];
+    if (action === "set" && !snapshot.hasSelection && (scope === "selection" || (scope === "inline" && values?.use))) {
+      this.message = "対象範囲を選択してください";
+      this.refresh();
+      return false;
+    }
+    if (fields.some(key => !snapshot.inspection.params[key]?.applicable)) {
+      this.message = "選択した対象に適用できない項目";
+      this.refresh();
+      return false;
+    }
     closeCompletion(view);
     this.message = "";
-    if (!snapshot.hasSelection && snapshot.inspection.canType && spec && spec.group === "text" && spec.contexts.includes("inline")
-      && (scope === "inline" || scope === "auto") && (action === "toggle" || action === "set")) {
-      const on = isFormatOn(name, param);
-      const value = action === "set" ? values?.[name]
-        : name === "font_weight" ? (on ? "normal" : "bold")
-        : name === "font_style" ? (on ? "normal" : "italic")
-        : on ? "false" : "true";
-      if (value === undefined) return false;
-      const pending = { ...this.pending, [name]: value };
-      if (action === "toggle" && this.pending[name] !== undefined
-        && isFormatOn(name, snapshot.inspection.params[name]) === !on) {
-        delete pending[name];
+    if (!snapshot.hasSelection && snapshot.inspection.canType && fields.length
+      && (scope === "inline" || scope === "auto") && fields.every(key => {
+        const field = findKmarkParamSpec(key);
+        return field?.group === "text" && field.contexts.includes("inline");
+      })) {
+      const pending = { ...this.pending };
+      const explicit = new Set(this.explicitKeys);
+      for (const key of fields) {
+        const on = isFormatOn(key, currentParam(snapshot, key));
+        const value = action === "set" ? values?.[key]
+          : key === "font_weight" ? (on ? "normal" : "bold")
+          : key === "font_style" ? (on ? "normal" : "italic")
+          : on ? "false" : "true";
+        if (value === undefined || !isValidKmarkValue(findKmarkParamSpec(key)!, value)) {
+          this.message = "指定値または単位が不正";
+          this.refresh();
+          return false;
+        }
+        if (action === "toggle" && this.pending[key] !== undefined
+          && isFormatOn(key, snapshot.inspection.params[key]) === !on) {
+          delete pending[key];
+        } else pending[key] = value;
+        if (action === "set") explicit.add(key);
+        else explicit.delete(key);
       }
       this.pending = pending;
-      const remaining = this.explicitKeys.filter(key => key !== name);
-      this.explicitKeys = action === "set" ? [...remaining, name] : remaining;
+      this.explicitKeys = [...explicit];
     } else if (action === "clear" && !snapshot.hasSelection && Object.keys(this.pending).length
         && (!keys || keys.every(key => key in this.pending))) {
       const pending = { ...this.pending };
@@ -316,7 +372,9 @@ export class KmarkFormatting {
       if (result.changes.length) {
         const pending = this.pending;
         const explicitKeys = this.explicitKeys;
-        view.dispatch(asTransaction(result));
+        const edit = asTransaction(result, "input.format", action === "insertBlock" ? command.block : undefined);
+        if (source) view.dispatch(edit, { annotations: replaySource.of(source) });
+        else view.dispatch(edit);
         // Moving the caret along with a paragraph directive should not
         // discard character formatting awaiting the next input.
         if (!snapshot.hasSelection && spec && spec.group === "paragraph"
@@ -336,7 +394,7 @@ export class KmarkFormatting {
 
   private formatTyped = (transaction: Transaction): Transaction | TransactionSpec => {
     if (this.composing || this.composition || !transaction.docChanged || !Object.keys(this.pending).length
-        || !transaction.isUserEvent("input.type") || transaction.annotation(Transaction.remote)
+        || !transaction.isUserEvent("input.type") || transaction.annotation(Transaction.remote) || transaction.annotation(formatApplied)
         || transaction.startState !== this.view?.state) return transaction;
     const { startState } = transaction;
     const { ranges } = startState.selection;
@@ -385,8 +443,7 @@ export class KmarkFormatting {
             // re-submitting the IME's original source as a second edit.
             const changes = expected.invert(start.doc).compose(formatted);
             view.dispatch({
-              ...asTransaction(result), changes, userEvent: "input.type.compose",
-              annotations: isolateHistory.of("after"),
+              ...asTransaction(result, "input.type.compose"), changes,
             });
           }
         }

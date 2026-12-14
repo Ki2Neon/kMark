@@ -35,7 +35,7 @@ Begin with \`- \` for a bullet or \`1. \` for a numbered list. Mark a task with 
 줄 앞에 \`- \`를 쓰면 글머리 기호 목록, \`1. \`을 쓰면 번호 매기기 목록이 된다. 할 일은 \`- [ ] \`로 표시하고 완료하면 \`- [x] \`로 바꾼다. 항목 끝에서 \`Enter\`를 누르면 다음 항목이 생긴다. 빈 항목에서 한 번 더 누르면 목록을 끝낸다. \`Tab\`과 \`Shift+Tab\`으로 들여쓰기를 조절한다.`,
     },
     keywords: ["Markdown", "見出し", "リスト", "task", "checklist", "snippet", "箇条書き", "チェックボックス"],
-    related: ["writing.links", "writing.math", "writing.tables", "writing.code", "formatting.underline", "paper.toc"],
+    related: ["writing.insert", "writing.links", "writing.math", "writing.tables", "writing.code", "formatting.underline", "paper.toc"],
     examples: [
       {
         code: `# Open studio
@@ -54,6 +54,59 @@ Begin with \`- \` for a bullet or \`1. \` for a numbered list. Mark a task with 
         },
       },
     ],
+  },
+  {
+    id: "writing.insert",
+    parent: "writing",
+    title: { ja: "ツールバーから表・素材・複数段を挿入する", en: "Insert tables, media and grids", zh: "用工具栏插入表格、素材和多行布局", ko: "도구 모음에서 표, 미디어, 여러 단 삽입하기" },
+    body: {
+      ja: `ツールバーで用紙に＋が付いた **挿入** アイコンを押す。画面の幅にかかわらずアイコンだけが表示される。**表** はマスで行数と列数を選ぶとすぐに入る。列幅も決めるには先に **挿入設定** を開き、行数・列数と比率を入力する。例えば3列に \`1:2:1\` と指定すると中央の列が両端の2倍になる。
+
+**画像**・**動画**・**3D モデル** は **参照先** と寸法などを指定する。デスクトップ版では文書を保存してから **ファイルを選択** を使うと、挿入時に素材を文書と同じフォルダーにコピーする。よく使う項目は最初の画面にある。その他は **詳細設定** を開いて名前やキーで検索する。未指定の項目は書き込まれない。
+
+## 2行×3列に並べる
+空行で分けた6段落を選び、**横並び** または **縦並び** で2行×3列を選ぶ。A～F を横から詰めると上段は A・B・C、縦から詰めると A・C・E になる。空き枠の仮文は後から書き換えられる。枠が足りなければマスを増やす。素材がないときは [ダミー](#media.samples) を使う。`,
+      en: `Click **Insert** on the toolbar. Look for the page with a plus sign, shown as an icon at every window width. Choose **Table** and select the rows and columns on the grid to insert it immediately. To set column widths first, open **Insert options** and enter the dimensions and ratio. For three columns, \`1:2:1\` makes the middle column twice as wide as either side.
+
+For **Image**, **Video** or **3D model**, enter the **Path or URL** and dimensions. On desktop, save the document and use **Choose file** to copy the asset beside the document on insertion. Common settings appear first. Open **Advanced formatting** to search for other settings by name or key. Empty fields are omitted.
+
+## Arrange two rows and three columns
+Select six paragraphs separated by blank lines. In **Row layout** or **Column layout**, select two rows and three columns. With paragraphs A through F, the first row reads A, B, C when filling across and A, C, E when filling down. Replace any placeholder text later. If the selection has too many blocks, choose a larger grid. Try [samples](#media.samples) without source files.`,
+      zh: `点击工具栏中带加号的纸张图标打开 **插入**。无论窗口宽度如何，这个按钮都只显示图标。选择 **表格**，在网格中选定行列数即可插入。要先设置列宽，请打开 **插入设置**，输入行数、列数和比例。例如三列的比例为 \`1:2:1\` 时，中间列的宽度是两侧的两倍。
+
+插入 **图像**、**视频** 或 **3D 模型** 时，填写 **路径或网址** 和尺寸。桌面版先保存文档，使用 **选择文件**，插入时会将素材复制到文档所在的文件夹。常用项直接显示，其他选项可在 **高级设置** 中按名称或键搜索。留空的字段不会写入文档。
+
+## 排成两行三列
+选中用空行分隔的六个段落，在 **横向排列** 或 **纵向排列** 中选择两行三列。将 A 到 F 依次排入时，横向优先的首行是 A、B、C，纵向优先的首行是 A、C、E。空格中的占位文字可以替换。格数不足时请选择更大的网格。暂无素材时可用[示例素材](#media.samples)。`,
+      ko: `도구 모음에서 종이에 더하기 기호가 있는 **삽입** 아이콘을 누른다. 창 너비에 관계없이 아이콘만 표시된다. **표** 에서 격자의 행과 열을 선택하면 바로 삽입된다. 열 너비를 미리 정하려면 **삽입 설정** 을 열어 행 수, 열 수, 비율을 입력한다. 3열에 \`1:2:1\`을 지정하면 가운데 열이 양쪽 열보다 두 배 넓어진다.
+
+**이미지**, **동영상**, **3D 모델** 에서는 **경로 또는 URL** 과 크기를 입력한다. 데스크톱에서 문서를 저장한 뒤 **파일 선택** 을 사용하면 삽입할 때 문서 폴더로 자료를 복사한다. 자주 쓰는 항목이 먼저 보인다. **고급 설정** 에서 다른 설정을 이름이나 키로 검색할 수 있다. 비워 둔 항목은 문서에 기록되지 않는다.
+
+## 2행 3열로 배치하기
+빈 줄로 나눈 여섯 단락을 선택하고 **가로 배치** 또는 **세로 배치** 에서 2행 3열을 선택한다. A부터 F까지 가로로 채우면 첫 행이 A, B, C이고 세로로 채우면 A, C, E가 된다. 빈칸의 임시 문구는 나중에 바꿀 수 있다. 칸이 부족하면 격자를 늘린다. 파일이 없을 때는 [예시 자료](#media.samples)를 사용한다.`,
+    },
+    keywords: ["挿入", "複数段", "マス", "横並び", "縦並び", "grid", "insert", "网格", "삽입"],
+    related: ["writing.tables", "media", "media.samples", "formatting.ratio", "formatting.history"],
+    examples: [{
+      code: `<!-- kmark { layout:col ratio:1:1 -->
+<!-- kmark { layout:row ratio:1:1:1 -->
+A
+
+B
+
+C
+<!-- kmark } -->
+
+<!-- kmark { layout:row ratio:1:1:1 -->
+D
+
+E
+
+F
+<!-- kmark } -->
+<!-- kmark } -->`,
+      result: { ja: "上段に A・B・C、下段に D・E・F を配置。", en: "A, B and C appear above D, E and F.", zh: "上排为 A、B、C，下排为 D、E、F。", ko: "첫 행은 A, B, C이고 둘째 행은 D, E, F다." },
+    }],
   },
   {
     id: "writing.links",

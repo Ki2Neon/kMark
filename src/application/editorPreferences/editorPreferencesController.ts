@@ -71,6 +71,10 @@ export class EditorPreferencesController {
     return this.#preferencesGateway.normalize({ ...currentPreferences, shortcutOverrides });
   }
 
+  changeCompletionAcceptKey(current: EditorPreferences, completionAcceptKey: EditorPreferences["completionAcceptKey"]): EditorPreferences {
+    return current.completionAcceptKey === completionAcceptKey ? current : this.#preferencesGateway.normalize({ ...current, completionAcceptKey });
+  }
+
   changeMultiCursorModifier(
     currentPreferences: EditorPreferences,
     multiCursorModifier: MultiCursorModifier,

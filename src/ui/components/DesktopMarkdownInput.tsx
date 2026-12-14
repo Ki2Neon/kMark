@@ -27,6 +27,7 @@ import { EditorShortcutBoundary, useShortcutCommands, useShortcuts } from "../sh
 import { listMarkdownPathSuggestions } from "../../infra/markdownPathSuggestions";
 import { isTauri, listenRuntimeDragDropEvent, type RuntimeDragDropEvent } from "../../runtime/runtime";
 import { MobileInputHelperBar, type MobileEditorInsertAdapter } from "./MobileInputHelperBar";
+import { recordHistory } from "../../adapters/browser/browserFormatHistory";
 import { KmarkFormatToolbar } from "./KmarkFormatToolbar";
 
 const setPreviewRequestedLineHighlightEffect = StateEffect.define<number>();
@@ -543,8 +544,11 @@ type DesktopMarkdownInputProps = {
   readonly editFontId: EditFontId;
   readonly syntax?: MarkdownSyntax;
   readonly lineWrappingEnabled: boolean;
+  readonly completionAcceptKey?: "tab" | "enter";
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
+  readonly onTemplates?: () => void;
+  readonly onAssetInsert?: (file: string, valid: () => boolean) => Promise<string | null>;
   readonly onAssetDrop?: (droppedFilePaths: readonly string[]) => Promise<string | null>;
   readonly onAssetPaste?: (files: readonly PastedMarkdownAssetFile[]) => Promise<string | null>;
   readonly onEditorHandleChange?: (handle: MarkdownEditorHandle | null) => void;
@@ -562,7 +566,7 @@ export type MarkdownEditorHandle = {
   applyFormatChanges(changes: readonly { from: number; to: number; insert: string }[]): void;
   applyRemoteContent(content: string): void;
   getSnapshot(): string;
-  insertHelpExample(text: string): boolean;
+  insertHelpExample(text: string, standalone?: boolean): boolean;
   openSearch(): void;
   openReplace(): void;
   replaceContent(content: string): void;
@@ -578,8 +582,11 @@ function DesktopMarkdownInputComponent({
   editFontId,
   syntax,
   lineWrappingEnabled,
+  completionAcceptKey,
   multiCursorModifier,
   showLineNumbers,
+  onTemplates,
+  onAssetInsert,
   onAssetDrop,
   onAssetPaste,
   onEditorHandleChange,
@@ -597,6 +604,9 @@ function DesktopMarkdownInputComponent({
   const editorRef = useRef<EditorView | null>(null);
   const externalReloadLockedRef = useRef(false);
   const formatting = useMemo(() => new KmarkFormatting(), []);
+  useEffect(() => formatting.subscribeHistory((item, source) =>
+    recordHistory(source ?? { item, origin: currentDocumentFilePath })),
+    [formatting, currentDocumentFilePath]);
   useEffect(() => { formatting.configureSyntax(syntax); }, [formatting, syntax]);
   const appliedDocumentKeyRef = useRef<string | null>(null);
   const onEditorHandleChangeRef = useRef(onEditorHandleChange);
@@ -721,6 +731,9 @@ function DesktopMarkdownInputComponent({
   const editorCompletion = useMemo(
     () => createCodeMirrorKmarkCompletionExtension({
       managedShortcuts: true,
+      completionAcceptKey,
+      onOtherKey: (view, key) => !isCompletionOrSnippetActive(view) && isMarkdownTableActive(view)
+        && markdownTableCommands[key === "Tab" ? "table.next" : "table.down"](view),
       markdownFilePath: currentDocumentFilePath,
       pathCompletionProvider: listMarkdownPathSuggestions,
       markdownFallback: completeFromList([
@@ -733,7 +746,7 @@ function DesktopMarkdownInputComponent({
         }),
       ]),
     }),
-    [currentDocumentFilePath, language, syntax?.underscoreUnderline],
+    [completionAcceptKey, currentDocumentFilePath, language, syntax?.underscoreUnderline],
   );
 
   const applyRequestedLineSelection = useCallback((view: EditorView, request: NonNullable<DesktopMarkdownInputProps["requestedLineSelection"]>) => {
@@ -1050,9 +1063,16 @@ function DesktopMarkdownInputComponent({
         });
       },
       getSnapshot: () => view.state.doc.toString(),
-      insertHelpExample(text) {
+      insertHelpExample(text, standalone = false) {
         if (!text || externalReloadLockedRef.current || view.state.readOnly || view.compositionStarted) return false;
         const from = view.state.selection.main.to;
+        if (standalone) {
+          // A paper scope is a block. Keep its delimiters separate from the
+          // surrounding paragraph without creating extra blank pages.
+          const line = view.state.doc.lineAt(from);
+          if (from > line.from && !text.startsWith("\n")) text = "\n" + text;
+          if (from < line.to && !text.endsWith("\n")) text += "\n";
+        }
         const insert = view.state.toText(text);
         view.dispatch({
           changes: { from, insert },
@@ -1124,11 +1144,11 @@ function DesktopMarkdownInputComponent({
 
   return (
     <div className="kmark-editor-column">
-      {!mobile && !showMobileInputHelperBar ? <KmarkFormatToolbar formatting={formatting} /> : null}
+      {!mobile && !showMobileInputHelperBar ? <KmarkFormatToolbar currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onTemplates={onTemplates} onAssetInsert={onAssetInsert} /> : null}
       <div ref={editorHostRef} className="kmark-editor-host" />
       {showMobileInputHelperBar ? (
         <MobileInputHelperBar insertAdapter={mobileInsertAdapter}>
-          <KmarkFormatToolbar formatting={formatting} mobile />
+          <KmarkFormatToolbar currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onTemplates={onTemplates} onAssetInsert={onAssetInsert} mobile />
         </MobileInputHelperBar>
       ) : null}
     </div>

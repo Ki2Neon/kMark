@@ -30,8 +30,8 @@ test("vertical grids fit the current page even with a long table in every sectio
   const pageCount = 20;
   const rows = Array.from({ length: 55 }, (_, i) => "| Row | " + i + " |").join("\n");
   const source = Array.from({ length: pageCount }, (_, i) => [
-    "# Page " + i, "", "<!-- k { layout:col ratio:1,2 gap:4mm -->", "First track", "",
-    "<!-- k ratio:1,2 -->", "| Name | Value |", "| --- | --- |", rows, "<!-- } -->",
+    "# Page " + i, "", "<!-- k { layout:col ratio:1:2 gap:4mm -->", "First track", "",
+    "<!-- k ratio:1:2 -->", "| Name | Value |", "| --- | --- |", rows, "<!-- } -->",
   ].join("\n")).join("\n<!-- --- -->\n");
   const start = performance.now();
   const preview = await renderMarkdownPreview(source, null, "a4");

@@ -1,0 +1,149 @@
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { currentParam, type KmarkFormatting, type ToolbarState } from "../../adapters/editor/codeMirrorKmarkFormatting";
+import type { KmarkFormatScope } from "../../domain/kmarkFormat";
+import { parameterLocale } from "../../features/help/parameterLocale";
+import type { KmarkParamGroup, KmarkParamSpec } from "../../features/kmark-completion/core/types";
+import { t, useUiLanguage } from "../../i18n";
+import { FormatIcon } from "./KmarkFormatIcon";
+
+const groups: Record<KmarkParamGroup, string> = {
+  text: "文字", paragraph: "段落・枠・寸法", layout: "レイアウト", heading: "見出し番号",
+  toc: "目次", table: "表", image: "画像", video: "動画", model: "3D モデル",
+  mermaid: "Mermaid", page: "用紙・印刷", style: "スタイル", dummy: "ダミー",
+};
+
+export type DetailsSelection = { group: KmarkParamGroup; name: string; search: string };
+export type FieldDraft = { value: string; scope: KmarkFormatScope };
+export type RatioDraft = { axis: string; table?: string; layout?: string };
+export type DetailsSession = {
+  selection?: DetailsSelection;
+  fields: Map<string, FieldDraft>;
+  ratio?: RatioDraft;
+  panelScroll: number;
+  listScroll: number;
+};
+
+// The window's app root outlives the document and both toolbar mounts. The
+// mobile helper itself is a portal in document.body, outside that root.
+// Never retain editor handles, document contents or DOM references in drafts.
+const sessions = new WeakMap<HTMLElement | KmarkFormatting, DetailsSession>();
+export function detailsSession(anchor: HTMLElement, formatting: KmarkFormatting): DetailsSession {
+  const owner = anchor.ownerDocument.getElementById("root") ?? formatting;
+  let session = sessions.get(owner);
+  if (!session) {
+    session = { fields: new Map(), listScroll: 0, panelScroll: 0 };
+    sessions.set(owner, session);
+  }
+  return session;
+}
+
+/** Only explicit edits and submitted values are remembered. An untouched
+ * control reflects the current selection on every visit. */
+export function useDetailDraft<T>(saved: T | undefined, current: T, store: (next?: T) => void) {
+  const [draft, setDraft] = useState(saved);
+  const update = (next?: T) => {
+    store(next);
+    setDraft(next);
+  };
+  return { draft: draft ?? current, update, reset: () => update() };
+}
+
+function moveButton(event: KeyboardEvent<HTMLElement>, vertical: boolean) {
+  if (event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+  const index = buttons.indexOf(event.target as HTMLButtonElement);
+  if (index < 0) return;
+  const rowWidth = vertical ? 1 : buttons.filter(button => button.offsetTop === buttons[0].offsetTop).length;
+  const columns = rowWidth === buttons.length ? 1 : rowWidth;
+  const next = event.key === "ArrowDown" ? index + columns : event.key === "ArrowUp" ? index - columns
+    : event.key === "ArrowLeft" && !vertical ? index - 1 : event.key === "ArrowRight" && !vertical ? index + 1
+    : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : null;
+  if (next === null) return;
+  event.preventDefault();
+  const button = buttons[Math.max(0, Math.min(next, buttons.length - 1))];
+  button.click();
+  button.focus();
+}
+
+export function DetailsCategories({ group, choose }: {
+  group: KmarkParamGroup; choose: (group: KmarkParamGroup) => void;
+}) {
+  return <div className="kmark-details__groups" role="toolbar" aria-label={t("書式の分類")}
+    onKeyDown={event => moveButton(event, false)}>
+    {(Object.keys(groups) as KmarkParamGroup[]).map(key => <button key={key} type="button"
+      title={t(groups[key])} aria-label={t(groups[key])} data-group={key} aria-pressed={key === group}
+      tabIndex={key === group ? 0 : -1} onClick={() => choose(key)}>
+      <FormatIcon name={key} />
+    </button>)}
+  </div>;
+}
+
+export function DetailsList({ session, state, group, search, selected, options, choose, filter }: {
+  session: DetailsSession;
+  state: ToolbarState;
+  group: KmarkParamGroup;
+  search: string;
+  selected?: KmarkParamSpec;
+  options: readonly KmarkParamSpec[];
+  choose: (name: string) => void;
+  filter: (query: string) => void;
+}) {
+  const language = useUiLanguage();
+  const listRef = useRef<HTMLDivElement>(null);
+  const previous = useRef(session.selection);
+  useLayoutEffect(() => {
+    const list = listRef.current!;
+    list.scrollTop = session.listScroll;
+    return () => {
+      session.listScroll = list.scrollTop;
+    };
+  }, [session]);
+
+  useLayoutEffect(() => {
+    const list = listRef.current!;
+    const name = selected?.name ?? "";
+    const prior = previous.current;
+    const next = { group, search, name };
+    previous.current = session.selection = next;
+    if (prior?.group === group && prior.search === search && prior.name === name) return;
+    if (prior?.group !== group || prior.search !== search) list.scrollTop = 0;
+    const active = list.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!active) return;
+    const top = active.offsetTop;
+    const bottom = top + active.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+  }, [group, search, selected, session]);
+
+  return <div className="kmark-details__picker">
+    <div className="kmark-details__category">
+      <strong>{search.trim() ? t("検索結果") : t(groups[group])}</strong>
+      <span>{options.length}</span>
+    </div>
+    <div className="kmark-details__search">
+      <FormatIcon name="search" size={16} />
+      <input type="search" aria-label={t("パラメータを検索")} placeholder={t("名前・キーで検索")} value={search}
+        onChange={event => filter(event.target.value)} onKeyDown={event => {
+          if (event.nativeEvent.isComposing || !["ArrowDown", "Enter"].includes(event.key)) return;
+          event.preventDefault();
+          listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+        }} />
+    </div>
+    <div className="kmark-details__list" ref={listRef} role="listbox" aria-label={t("パラメータ")}
+      onKeyDown={event => moveButton(event, true)}>
+      {options.map(spec => {
+        const active = spec.name === selected?.name;
+        const label = parameterLocale(spec.name, language)?.label ?? spec.label;
+        const unavailable = !currentParam(state, spec.name)?.applicable;
+        return <button type="button" key={spec.name} role="option" aria-selected={active}
+          data-parameter={spec.name} data-unavailable={unavailable || undefined}
+          aria-description={unavailable ? t("対象外") : undefined}
+          title={unavailable ? label + " · " + t("対象外") : label}
+          tabIndex={active ? 0 : -1} onClick={() => choose(spec.name)}>
+          <span>{label}</span><code>{spec.name}</code>
+        </button>;
+      })}
+    </div>
+    {!options.length && <span className="kmark-details__empty" role="status">{t("一致する項目なし")}</span>}
+  </div>;
+}

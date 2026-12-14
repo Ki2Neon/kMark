@@ -24,7 +24,7 @@ impl RatioTarget {
     fn new(layer: Option<&Layer>, count: usize, layout: bool) -> Self {
         let style = |key: &str| layer.and_then(|l| l.styles.get(key));
         Self {
-            value: style("ratio").map(|s| s.0.clone()),
+            value: style("ratio").map(|s| s.0.replace(',', ":")),
             source: style("ratio").map_or("default", |s| s.1),
             count,
             direction: style("layout").filter(|_| layout).map(|s| s.0.clone()),
@@ -75,6 +75,30 @@ impl FormatDocument {
         Some(RatioTarget::new(layer, count, false))
     }
 
+    /// Only bare images (or their links) separated by whitespace can be split.
+    /// Captions, lists and other markup must stay with the entire paragraph.
+    pub(super) fn image_slots(&self, first: usize, last: usize) -> &[Range<usize>] {
+        let mut cursor = self.lines[first].start;
+        let end = self.lines[last].end;
+        let start = self.images.partition_point(|image| image.start < cursor);
+        let images = &self.images[start..];
+        let images = &images[..images.partition_point(|image| image.start < end)];
+        if images.len() < 2 {
+            return &[];
+        }
+        for image in images {
+            if image.end > end || !self.text[cursor..image.start].trim().is_empty() {
+                return &[];
+            }
+            cursor = image.end;
+        }
+        if self.text[cursor..end].trim().is_empty() {
+            images
+        } else {
+            &[]
+        }
+    }
+
     fn slot_count(&self, mut line: usize, end: usize) -> usize {
         let mut count = 0;
         while line < end {
@@ -85,7 +109,7 @@ impl FormatDocument {
                     count += 1;
                     line = m.pair.map_or(end, |j| self.markers[j].last_line + 1);
                 } else {
-                    count += usize::from(l.target == "toc");
+                    count += usize::from(l.standalone && line == l.first);
                     line = m.last_line + 1;
                 }
                 continue;
@@ -93,25 +117,13 @@ impl FormatDocument {
             let text = self.text[l.start..l.end].trim();
             if l.page_break
                 || text.is_empty()
-                || (text.starts_with("<!--") && text.ends_with("-->"))
+                || super::super::standalone_html_comment_line(text).is_some()
             {
                 line += 1;
                 continue;
             }
             let last = l.block_last.min(end - 1);
-            count += 1;
-            if self.image_counts.contains_key(&line) {
-                let images: usize = self.image_counts.range(line..=last).map(|(_, n)| n).sum();
-                let text_run = self.runs.partition_point(|run| run.end <= l.start);
-                if images > 1
-                    && !self.runs[text_run..]
-                        .iter()
-                        .take_while(|r| r.start < self.lines[last].end)
-                        .any(|r| !self.text[r.clone()].trim().is_empty())
-                {
-                    count += images - 1;
-                }
-            }
+            count += self.image_slots(line, last).len().max(1);
             line = last + 1;
         }
         count
@@ -200,6 +212,7 @@ impl FormatDocument {
             Ok(FormatEdit {
                 changes: vec![],
                 ranges: ranges.to_vec(),
+                applied: None,
             })
         };
         let Some(target) = self.table_ratio(pos) else {
@@ -211,7 +224,7 @@ impl FormatDocument {
         let Some(raw) = target.value else {
             return unchanged();
         };
-        let tracks: Vec<_> = raw.split(',').map(str::trim).collect();
+        let tracks: Vec<_> = raw.split(':').map(str::trim).collect();
         if tracks.len() != target.count || columns.iter().flatten().any(|&i| i >= tracks.len()) {
             return unchanged();
         }
@@ -219,14 +232,14 @@ impl FormatDocument {
             .iter()
             .map(|c| c.map_or("1", |i| tracks[i]))
             .collect::<Vec<_>>()
-            .join(",");
+            .join(":");
         if next == raw {
             return unchanged();
         }
         self.edit(
             ranges,
             main,
-            FormatAction::Set,
+            FormatAction::TableColumns,
             FormatScope::Block,
             Values::from([("ratio".into(), next)]),
             vec![],
@@ -303,7 +316,7 @@ mod tests {
             head: at,
         }];
         let state = doc.inspect(&ranges, 0).unwrap();
-        assert_eq!(state.ratio_layout.value.as_deref(), Some("3,1"));
+        assert_eq!(state.ratio_layout.value.as_deref(), Some("3:1"));
         assert!(state.ratio_table.unwrap().value.is_none());
         assert!(doc
             .edit_table_columns(&ranges, 0, &[Some(1), Some(0)])

@@ -6,16 +6,24 @@ export const stylesTopics: readonly HelpTopic[] = [
     parent: "formatting",
     title: { ja: "書式に名前を付けて使い回す", en: "Reuse a named style", zh: "复用命名样式", ko: "이름을 붙여 서식 재사용" },
     body: {
-      ja: `\`define\` を単独のコメントに書き、後の \`use\` から参照する。名前は半角英数字・\`_\`・\`-\`。定義を変えると参照先の見た目が揃う。同名を再定義すると以後の参照に効く。明示改ページを越えても使える。
+      ja: `ツールバーの **詳細 → スタイル** を開く。一覧にある \`define\` と \`use\` でスタイルを管理する。
+
+\`define\` を単独のコメントに書き、後の \`use\` から参照する。名前は半角英数字・\`_\`・\`-\`。定義を変えると参照先の見た目が揃う。同名を再定義すると以後の参照に効く。明示改ページを越えても使える。
 
 一部だけ変えるなら \`use\` と同じ階層に直接値を書く。定義した値より直接指定が優先される。定義できる項目は [一覧](#reference) で確認する。`,
-      en: `Put \`define\` in its own directive before any \`use\`. Names accept ASCII letters, digits, \`_\` and \`-\`. Editing the definition updates its uses. Redefining a name affects subsequent uses, even across explicit page breaks.
+      en: `Choose **More → Styles** on the toolbar to find \`define\` and \`use\`.
+
+Put \`define\` in its own directive before any \`use\`. Names accept ASCII letters, digits, \`_\` and \`-\`. Editing the definition updates its uses. Redefining a name affects subsequent uses, even across explicit page breaks.
 
 Set a value directly beside \`use\` for a local override. See the [reference](#reference) for settings allowed in definitions.`,
-      zh: `用单独一条 \`define\` 指令定义样式，后文用 \`use\` 引用。名称可含英文字母、数字、\`_\` 和 \`-\`。修改定义会影响引用处。重新定义同名样式只影响后续引用，显式分页后仍有效。
+      zh: `在工具栏中选择 **详细 → 样式**，可在列表中找到 \`define\` 和 \`use\`。
+
+用单独一条 \`define\` 指令定义样式，后文用 \`use\` 引用。名称可含英文字母、数字、\`_\` 和 \`-\`。修改定义会影响引用处。重新定义同名样式只影响后续引用，显式分页后仍有效。
 
 若只改一处，在 \`use\` 同级直接指定值即可覆盖样式。可定义的项目参见 [参数表](#reference)。`,
-      ko: `별도 지시문에 \`define\`을 쓰고 뒤에서 \`use\`로 참조한다. 이름에는 영문자, 숫자, \`_\`, \`-\`를 쓴다. 정의를 수정하면 참조한 곳이 함께 바뀐다. 같은 이름을 다시 정의하면 이후부터 적용되며 명시적 페이지 나누기 뒤에도 사용할 수 있다.
+      ko: `도구 모음에서 **상세 → 스타일**을 열면 목록에 \`define\`과 \`use\`가 표시된다.
+
+별도 지시문에 \`define\`을 쓰고 뒤에서 \`use\`로 참조한다. 이름에는 영문자, 숫자, \`_\`, \`-\`를 쓴다. 정의를 수정하면 참조한 곳이 함께 바뀐다. 같은 이름을 다시 정의하면 이후부터 적용되며 명시적 페이지 나누기 뒤에도 사용할 수 있다.
 
 한 곳만 바꾸려면 \`use\` 옆에 값을 직접 지정한다. 정의할 수 있는 항목은 [참조 목록](#reference)에서 확인한다.`,
     },
@@ -88,8 +96,8 @@ Pending   8
 2. **適用範囲** を **表の列幅**、**横に分割**、**縦に分割** から選ぶ。**均等分割** を押すか、対象数に合わせて値を入力し、**適用**。比率だけを外すには **指定を削除**。
 
 ## 横幅と列幅
-1. [表](#writing.tables) の直前の行に \`<!-- kmark ratio:1,1,1 -->\` と書くと3列が等幅になる。結合したセルは結合前の列数で数える。表の直前の比率が列数と一致していれば、列を移動・削除すると比率も追従する。列の追加時は \`1\` を挿入する。
-2. 画像や段落を左右に並べるには、範囲に \`layout:row ratio:1,2\` を指定する。範囲の開始行を \`<!-- k { ratio:1,2 -->\` とだけ書いても横並びになる。各枠には直下のブロックが1つずつ入る。入れ子の表や配置の比率は別に指定する。
+1. [表](#writing.tables) の直前の行に \`<!-- kmark ratio:1:1:1 -->\` と書くと3列が等幅になる。結合したセルは結合前の列数で数える。表の直前の比率が列数と一致していれば、列を移動・削除すると比率も追従する。列の追加時は \`1\` を挿入する。
+2. 画像や段落を左右に並べるには、範囲に \`layout:row ratio:1:2\` を指定する。範囲の開始行を \`<!-- k { ratio:1:2 -->\` とだけ書いても横並びになる。各枠には直下のブロックが1つずつ入る。入れ子の表や配置の比率は別に指定する。
 3. 単位なしの正の整数は比率。固定長なら正の数に \`px\`、\`pt\`、\`pc\`、\`mm\`、\`cm\`、\`in\` を付ける。\`10.5mm\` のように小数も使える。\`gap\` と固定長を除いた残りを比率で分ける。
 
 ## 用紙の残りを上下に分ける
@@ -102,8 +110,8 @@ Pending   8
 2. Under **Apply to**, choose **Table columns**, **Split horizontally** or **Split vertically**. Choose **Equal sizes** or enter one value per track, then **Apply**. To clear just the ratio, use **Remove setting**.
 
 ## Divide a row or table
-1. Place \`<!-- kmark ratio:1,1,1 -->\` just above a [table](#writing.tables) for three equal columns. Count columns before merging cells. If a ratio directly above a table matches the column count, moving or deleting columns updates their entries. New columns get a weight of \`1\`.
-2. Put \`layout:row ratio:1,2\` on a scope to arrange images or paragraphs side by side. A scope opened with \`<!-- k { ratio:1,2 -->\` defaults to a horizontal row. Each direct child gets one slot. Set ratios separately for tables and layouts inside a slot.
+1. Place \`<!-- kmark ratio:1:1:1 -->\` just above a [table](#writing.tables) for three equal columns. Count columns before merging cells. If a ratio directly above a table matches the column count, moving or deleting columns updates their entries. New columns get a weight of \`1\`.
+2. Put \`layout:row ratio:1:2\` on a scope to arrange images or paragraphs side by side. A scope opened with \`<!-- k { ratio:1:2 -->\` defaults to a horizontal row. Each direct child gets one slot. Set ratios separately for tables and layouts inside a slot.
 3. Positive integers are weights. For fixed lengths, add \`px\`, \`pt\`, \`pc\`, \`mm\`, \`cm\` or \`in\` to a positive number, such as \`10.5mm\`. The weights divide the space left after \`gap\` and fixed lengths.
 
 ## Divide the remaining page height
@@ -116,8 +124,8 @@ Check that the number of entries matches the columns or blocks. Avoid zero, nega
 2. 在 **应用范围** 中选择 **表格列宽**、**横向分割** 或 **纵向分割**。点击 **均分** 或按目标数输入各项尺寸，再点击 **应用**。只需清除比例时，点击 **移除设置**。
 
 ## 分配横向空间和列宽
-1. 在[表格](#writing.tables)正上方一行写 \`<!-- kmark ratio:1,1,1 -->\`，三列就会等宽。合并单元格时按合并前的列数计算。表格上方直接指定的比例项数与列数一致时，移动或删除列会同步调整对应项目。新增列的比例为 \`1\`。
-2. 在范围内指定 \`layout:row ratio:1,2\`，即可左右并排放置图片或段落。范围起始行只写 \`<!-- k { ratio:1,2 -->\` 时默认为横排。每个直接子块占一个位置。嵌套的表格和布局需要单独设置比例。
+1. 在[表格](#writing.tables)正上方一行写 \`<!-- kmark ratio:1:1:1 -->\`，三列就会等宽。合并单元格时按合并前的列数计算。表格上方直接指定的比例项数与列数一致时，移动或删除列会同步调整对应项目。新增列的比例为 \`1\`。
+2. 在范围内指定 \`layout:row ratio:1:2\`，即可左右并排放置图片或段落。范围起始行只写 \`<!-- k { ratio:1:2 -->\` 时默认为横排。每个直接子块占一个位置。嵌套的表格和布局需要单独设置比例。
 3. 无单位的正整数表示比例。固定长度为正数加 \`px\`、\`pt\`、\`pc\`、\`mm\`、\`cm\` 或 \`in\`，可以带小数，如 \`10.5mm\`。扣除 \`gap\` 和固定长度后，按比例分配剩余空间。
 
 ## 上下分配当前页的剩余高度
@@ -130,8 +138,8 @@ Check that the number of entries matches the columns or blocks. Avoid zero, nega
 2. **적용 범위**에서 **표 열 너비**, **가로로 나누기**, **세로로 나누기** 중 하나를 고른다. **균등 분할**을 누르거나 대상 수에 맞게 값을 입력한 뒤 **적용**을 누른다. 비율만 지우려면 **설정 제거**를 누른다.
 
 ## 가로 공간과 열 너비 나누기
-1. [표](#writing.tables) 바로 위에 \`<!-- kmark ratio:1,1,1 -->\`을 입력하면 세 열의 너비가 같아진다. 셀을 병합하기 전의 열 수를 기준으로 한다. 표 바로 위에 지정한 비율 개수와 열 수가 같다면 열을 이동하거나 삭제할 때 비율도 함께 바뀐다. 새 열의 비율은 \`1\`이다.
-2. 범위에 \`layout:row ratio:1,2\`를 지정하면 이미지나 단락을 좌우로 놓을 수 있다. 범위 시작 줄에 \`<!-- k { ratio:1,2 -->\`만 써도 가로로 배치된다. 바로 아래 블록 하나당 한 칸을 쓴다. 중첩된 표와 레이아웃은 비율을 따로 지정한다.
+1. [표](#writing.tables) 바로 위에 \`<!-- kmark ratio:1:1:1 -->\`을 입력하면 세 열의 너비가 같아진다. 셀을 병합하기 전의 열 수를 기준으로 한다. 표 바로 위에 지정한 비율 개수와 열 수가 같다면 열을 이동하거나 삭제할 때 비율도 함께 바뀐다. 새 열의 비율은 \`1\`이다.
+2. 범위에 \`layout:row ratio:1:2\`를 지정하면 이미지나 단락을 좌우로 놓을 수 있다. 범위 시작 줄에 \`<!-- k { ratio:1:2 -->\`만 써도 가로로 배치된다. 바로 아래 블록 하나당 한 칸을 쓴다. 중첩된 표와 레이아웃은 비율을 따로 지정한다.
 3. 단위 없는 양의 정수는 비율이다. 고정 길이는 양수 뒤에 \`px\`, \`pt\`, \`pc\`, \`mm\`, \`cm\`, \`in\`을 붙인다. \`10.5mm\`처럼 소수도 쓸 수 있다. \`gap\`과 고정 길이를 제외한 나머지를 비율대로 나눈다.
 
 ## 페이지에 남은 높이 나누기
@@ -144,7 +152,7 @@ Check that the number of entries matches the columns or blocks. Avoid zero, nega
     related: ["formatting.layout", "param.ratio", "writing.tables", "paper.scope", "param.wrap"],
     examples: [
       {
-        code: `<!-- kmark ratio:80px,1,3 -->
+        code: `<!-- kmark ratio:80px:1:3 -->
 | ID | Item | Notes |
 | ---: | :--- | :--- |
 | 1 | A | Checked |`,
@@ -156,7 +164,7 @@ Check that the number of entries matches the columns or blocks. Avoid zero, nega
         },
       },
       {
-        code: `<!-- kmark { layout:row ratio:1,2 gap:4mm -->
+        code: `<!-- kmark { layout:row ratio:1:2 gap:4mm -->
 <!-- kmark border_size:1px padding:4px -->
 A
 
@@ -173,7 +181,7 @@ B
       {
         code: `# Report
 
-<!-- kmark { layout:col ratio:1,2 gap:7mm -->
+<!-- kmark { layout:col ratio:1:2 gap:7mm -->
 | ID | Item |
 | ---: | :--- |
 | 1 | A |

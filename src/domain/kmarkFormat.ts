@@ -9,8 +9,15 @@ export type KmarkFormatInput = {
   readonly mainIndex: number;
 };
 export type KmarkFormatScope = "auto" | "inline" | "block" | "scope" | "page" | "section" | "document" | "selection";
+type GridDimensions = { readonly rows: number; readonly columns: number; readonly label: string };
+export type BlockInsert =
+  | (GridDimensions & { readonly kind: "table" })
+  | (GridDimensions & { readonly kind: "layout"; readonly vertical: boolean })
+  | { readonly kind: "media"; readonly media: "image" | "video" | "model"; readonly path: string; readonly alt: string }
+  | { readonly kind: "sample"; readonly key: "dummy_text" | "dummy_image" | "dummy_movie" | "dummy_3d"; readonly value: string; readonly language?: string };
 export type KmarkFormatEdit = KmarkFormatInput & {
-  readonly action: "set" | "toggle" | "clear" | "migrate" | "migrateItalic" | "wrap" | "insert" | "tableColumns";
+  readonly action: "set" | "toggle" | "clear" | "migrate" | "migrateItalic" | "wrap" | "insert" | "tableColumns" | "insertBlock";
+  readonly block?: BlockInsert;
   /** Previous column indices in new order, null for an inserted column. */
   readonly columns?: readonly (number | null)[];
   readonly scope?: KmarkFormatScope;
@@ -43,6 +50,9 @@ export type KmarkFormatInspection = {
   readonly protected: boolean;
 };
 export type KmarkFormatResult = {
+  /** Resolved by Rust, including toggle values and the actual ratio target.
+   * The editor publishes these only when the transaction is committed. */
+  readonly applied: { readonly scope: KmarkFormatScope; readonly values: Readonly<Record<string, string>> } | null;
   readonly changes: readonly { readonly from: number; readonly to: number; readonly insert: string }[];
   readonly ranges: readonly KmarkFormatRange[];
   readonly mainIndex: number;

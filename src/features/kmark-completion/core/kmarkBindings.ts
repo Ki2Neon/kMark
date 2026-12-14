@@ -14,6 +14,9 @@ const MEDIA = /^!\[[^\]]*\]\((?:<([^>]+)>|([^)\s]+))/u;
 const TARGETS: readonly KmarkParamContext[] = [
   "video", "model", "image", "mermaid", "plantuml", "heading", "table", "toc", "text",
 ];
+const sampleTargets = new Map<string, KmarkParamContext>([
+  ["dummy_text", "text"], ["dummy_image", "image"], ["dummy_movie", "video"], ["dummy_3d", "model"],
+]);
 
 export function isTableDelimiter(line: string): boolean {
   return line.includes("|")
@@ -73,8 +76,19 @@ export function bindKmarkDirectives(
     contexts.length = 0;
     previous = undefined;
     if (text === "}") continue;
+    let sample: KmarkParamContext | undefined;
+    for (const token of tokens) {
+      if (token.value !== "false") sample = sampleTargets.get(token.name) ?? sample;
+    }
     if (occurrence.inline) {
-      contexts.push("inline", "text");
+      if (hasScopeOpen) {
+        contexts.push("inline", "text");
+      } else {
+        // A sample is a single object, never a property of a text scope.
+        // Its fields are independent of the surrounding sentence or cell.
+        contexts.push("inline", "single");
+        if (sample) contexts.push(sample);
+      }
     } else if (hasScopeOpen) {
       contexts.push("scope", "page");
     } else if (usedParamNames.has("define")) {
@@ -82,9 +96,10 @@ export function bindKmarkDirectives(
     } else {
       previous = occurrence;
       hasToc ||= hasTocParam;
-      const target = hasToc ? "toc" : nextBlock(markdown, occurrence.commentEnd);
+      const target = sample ?? (hasToc ? "toc" : nextBlock(markdown, occurrence.commentEnd));
       contexts.push("single", "page");
       if (target !== null) contexts.push(target);
+      if (sample) previous = undefined;
     }
   }
   return bindings;
@@ -95,12 +110,16 @@ export function applicableParam(
   active: readonly KmarkParamContext[],
 ): boolean {
   const allowed = spec.contexts;
-  if (active.includes("inline")) return allowed.includes("inline");
+  if (active.includes("inline")) {
+    if (!active.includes("single")) return spec.group !== "dummy" && allowed.includes("inline");
+    const target = active.find(context => TARGETS.includes(context));
+    return target === undefined ? allowed.includes("inline") : spec.name === "use" || allowed.includes(target);
+  }
   if (active.includes("definition")) return allowed.includes("definition") || spec.name === "define";
   if (active.includes("scope")) return allowed.includes("scope");
   if (allowed.includes("page")) return active.includes("page");
   if (!active.includes("single") || !allowed.includes("single")) return false;
-  if (spec.name === "define" || spec.name === "use") return true;
+  if (spec.name === "define" || spec.name === "use" || spec.group === "dummy") return true;
   const target = active.find(context => TARGETS.includes(context));
   return target === undefined || allowed.includes(target);
 }
@@ -119,7 +138,8 @@ export function resolveKmarkSpec(name: string, contexts: readonly KmarkParamCont
       return findKmarkParamSpec("block_align");
     }
   }
-  if (contexts.includes("inline") && (name === "bg" || name === "background")) {
+  if (contexts.includes("inline") && !contexts.some(c => c === "image" || c === "video" || c === "model")
+    && (name === "bg" || name === "background")) {
     return findKmarkParamSpec("text_background");
   }
   return findKmarkParamSpec(name);

@@ -4,21 +4,33 @@
 
 ## Write what you mean. See the page beside it.
 
-**Write in Markdown. Print directly on A4 or B5.**
+**kMark is a Markdown editor for print-ready documents and slide decks.**
 
 [Try it in your browser](https://ki2neon.github.io/kMark/) · [Download the desktop app](https://github.com/Ki2Neon/kMark/releases) · [English help](https://ki2neon.github.io/kMark/help.html?lang=en)
 
-![kMark demo showing A4 page setup, text formatting, tables, diagrams, code, a rotating 3D model and print preview](docs/screenshots/overview.gif)
+### Preview Markdown as you type
 
-**A chapter starts with `#`.** Mark a heading or a table and watch the page take shape beside your words. That’s WYSIWYM (What You See Is What You Mean).
+![Typing headings, list items and bold text in Markdown updates the adjacent preview](docs/screenshots/overview.gif)
 
-**The page setup lives in your `.md` file.** Choose A4, A5, B5, Letter or another paper size. Set the orientation and margins. kMark keeps the settings in HTML comments like `<!-- kmark … -->`. They stay with the text and off the printed page.
+Start a line with `#` and a space for a heading, or `-` and a space for a list. You describe the structure in Markdown and see the result beside it as you type. That’s WYSIWYM (What You See Is What You Mean) in practice.
 
-**Fully offline.** With local files and media, the desktop app takes you from first draft to print. Bring photos, video, diagrams and 3D models you can rotate into the same document.
+### Switch from A4 to B5 and print
+
+![Changing the paper size from A4 to B5, switching to landscape and adjusting the margins before printing](docs/screenshots/paper.gif)
+
+Press `F2` then `P` to open page setup. Switch from A4 to B5, turn the page sideways and adjust the margins in the preview. A5, Letter and custom sizes are also available. Settings stay in your `.md` file as HTML comments like `<!-- kmark … -->` and stay off the page when you print with `Ctrl+P`.
+
+### Start with a sample and present full screen
+
+![Creating slides from a template and advancing through them in a full-screen preview](docs/screenshots/slides.gif)
+
+Open **Templates** and choose one of the eight slide decks among the 36 samples. Replace the text and figures, switch to paper view and press `F2` then `W`. In the new preview window, press `F` to go full screen.
 
 [First document](#first-document) · [Text and paragraphs](#text-and-paragraphs) · [Code highlighting](#code-highlighting) · [Tables and diagrams](#tables-and-diagrams) · [3D and printing](#3d-and-printing) · [Shortcuts and help](#shortcuts-and-help) · [Desktop files](#desktop-files)
 
 ## First document
+
+**Fully offline.** With local files and media, the desktop app takes you from first draft to print. Bring photos, video, diagrams and 3D models you can rotate into the same document.
 
 - **[Download the desktop app](https://github.com/Ki2Neon/kMark/releases)** Windows x64 (`.exe` or `.msi`, requires WebView2), macOS (Apple silicon or Intel `.dmg`), Linux x64 (`.deb` or `.rpm`). Use the desktop app for relative paths to local files and REST or MCP integration.
   - The Windows x64 installers (`no-webview2`) require an existing WebView2 Runtime. If missing, install it separately from Microsoft before starting kMark. Microsoft offers an offline installer.
@@ -34,7 +46,7 @@ Paste this into the editor. Look for a bold blue line and a table in the preview
 <!-- kmark font(size:14pt) color:#1769aa -->
 **Check the contents before sealing the box.**
 
-<!-- kmark ratio:1,2 -->
+<!-- kmark ratio:1:2 -->
 | Step | Next step |
 | --- | --- |
 | Inspect | Pack |
@@ -48,10 +60,19 @@ Find text with `Ctrl+F` and replace it with `Ctrl+Shift+F`. Link to `## Inspecti
 
 ## Text and paragraphs
 
-| **Format a selection** | **Edit the source** |
-| --- | --- |
-| ![Text selection with the toolbar color palette open](docs/screenshots/toolbar.png) | ![Completion choices for font weight in the source](docs/screenshots/completion.png) |
-| Apply `**bold**`, `*italics*`, `_underline_` or `~~strikethrough~~` to a selection or your next input. Clear direct formatting restores inherited styles. Undo with `Ctrl+Z`. | `font(size:14pt)` and `font_size:14pt` mean the same thing. Click inside a value to see alternatives, then press `Tab` to accept one. |
+### Reuse text colors, sizes and spacing
+
+![Changing text color and size, adjusting detailed settings and applying a recent format to another selection](docs/screenshots/formatting.gif)
+
+Select text to change its color or size on the toolbar. Open **More** to adjust details such as line spacing. To repeat a change, select another passage and choose the setting from **History**.
+
+Apply `**bold**`, `*italics*`, `_underline_` or `~~strikethrough~~` to a selection or your next input. Clear direct formatting restores inherited styles. Undo with `Ctrl+Z`.
+
+### Choose a value from the suggestions
+
+![Opening suggestions for an existing parameter, choosing a value and accepting it](docs/screenshots/completion.gif)
+
+Place the cursor inside a value and press `Ctrl+Space`. Use the arrow keys to choose an entry and `Tab` to accept it. To use `Enter` instead, change **Edit → Accept suggestion with**. The forms `font(size:14pt)` and `font_size:14pt` are equivalent.
 
 **Underline with `Ctrl+U`.** By default `_word_` underlines and `__word__` makes text bold. Inside a word, use `pre<u>view</u>`. For standard Markdown italics, turn off **Use underscores for underline** in **Markdown syntax** settings.
 
@@ -80,10 +101,19 @@ Code highlighting carries through the editor, preview, print and portable HTML. 
 
 ## Tables and diagrams
 
-| **Adjust a table** | **Keep diagrams in the file** |
-| --- | --- |
-| ![Markdown for merged cells beside a pottery class timetable](docs/screenshots/table.png) | ![Mermaid diagram of coffee roasting and shipping with a checklist](docs/screenshots/diagrams.png) |
-| Move between cells with `Tab`. Right-click to add rows or columns. Try `table_fit:shrink` for a table that runs past the page edge. | Render Mermaid, PlantUML or Graphviz (`dot`) from fenced code. Paste this example and change a step to update the diagram. |
+### Insert a table and arrange paragraphs side by side
+
+![Selecting rows and columns on a grid, placing paragraphs side by side and adjusting their widths](docs/screenshots/layout.gif)
+
+Open **Insert** and choose the table dimensions on the grid. For side-by-side paragraphs, select the text, choose **Row layout** and set the widths with a ratio such as `ratio:1:2`.
+
+Move between cells with `Tab`. Right-click to add rows or columns. Try `table_fit:shrink` for a table that runs past the page edge.
+
+### Update a diagram by editing its code
+
+![Syntax highlighting and a flowchart updating as the Mermaid source changes](docs/screenshots/diagrams.gif)
+
+The editor highlights code such as TypeScript. Paste the Mermaid example below and rename a step. The flowchart updates in the preview. Fenced code blocks also support PlantUML and Graphviz (`dot`).
 
 ````markdown
 ```mermaid
@@ -92,10 +122,10 @@ flowchart LR
 ```
 ````
 
-In the first table, `ratio:1,2` makes the second column twice as wide as the first. For three equal columns use `ratio:1,1,1`. To fix the first width, use `ratio:80px,1,1`. The example below places two blocks side by side. Switch `layout:row` to `layout:col` in paper view to split the space left on this page vertically. Oversized content shrinks to fit.
+In the first table, `ratio:1:2` makes the second column twice as wide as the first. For three equal columns use `ratio:1:1:1`. To fix the first width, use `ratio:80px:1:1`. The example below places two blocks side by side. Switch `layout:row` to `layout:col` in paper view to split the space left on this page vertically. Oversized content shrinks to fit.
 
 ```markdown
-<!-- kmark { layout:row ratio:1,2 gap:4mm -->
+<!-- kmark { layout:row ratio:1:2 -->
 Inspect
 
 Pack
@@ -108,10 +138,17 @@ Pack
 
 ## 3D and printing
 
-| **Inspect a 3D part** | **Print to size** |
-| --- | --- |
-| ![3D assembly of two gears with 16 and 24 teeth](docs/screenshots/model.png) | ![Landscape page with a header and page number](docs/screenshots/paper.png) |
-| On desktop, put `part.glb` beside the `.md` file and type `![Part](part.glb)`. Rotate the model in the preview to inspect it. | Switch the preview to paper mode to try the example below. Put `<!-- --- -->` on its own line for a page break. Press `Ctrl+P` to print or save as PDF where supported. |
+### Rotate a 3D model and play a video
+
+![Rotating a pair of gears in the preview and playing a video of a sailboat](docs/screenshots/media.gif)
+
+Use Markdown image syntax to include models and videos. Inspect the model from different angles and play the video in the preview. Printouts show a view of the model and a still frame from the video.
+
+On desktop, put the files beside the `.md` file and type `![Part](part.glb)` or `![Sailboat](sea.webm)`.
+
+![Landscape page with a header and page number](docs/screenshots/paper.png)
+
+Switch the preview to paper mode to try the example below. Put `<!-- --- -->` on its own line for a page break. Press `Ctrl+P` to print or save as PDF where supported.
 
 ```markdown
 <!-- kmark {
@@ -132,9 +169,11 @@ Check the contents before sealing the box.
 | ![Key bindings for saving, printing and exporting HTML](docs/screenshots/shortcuts.png) | ![Getting started in Help with search and four language choices](docs/screenshots/help.png) |
 | Press `Ctrl+Shift+B` for the menu and `Ctrl+B` for bold. Press `F2` then `K` to change shortcuts. On macOS use `⌘` in place of `Ctrl`. | `F1` opens help in a separate window or tab. The same four languages are available. Search with `Ctrl+K` and copy an example. |
 
+**Help → About kMark** shows the version and author. **Check for updates** asks GitHub for the latest stable desktop release. Install updates manually.
+
 ## Desktop files
 
-- **Start with a memo.** In the menu set the startup document to Memo and choose a folder. The next regular launch creates a timestamped `.md`. Search saved memos by name or text.
+- **Start with a memo.** In the menu set the startup document to Memo and choose a folder. The next regular launch creates a timestamped folder for the new `.md` and its imported media. Search saved memos by name or text.
 - **Resolve outside edits.** Unedited files reload automatically. If you have unsaved changes, choose to load the external file, overwrite it with your edits or cancel.
 
 ## Resources

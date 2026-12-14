@@ -57,7 +57,9 @@ pub fn create_memo(directory: &Path, timestamp: &str) -> io::Result<PathBuf> {
     let mut next_sequence = 1;
     for entry in fs::read_dir(directory)? {
         let name = entry?.file_name();
-        if let Some(memo) = name.to_str().and_then(MemoFileName::parse) {
+        if let Some(memo) = name.to_str().and_then(|name| {
+            MemoFileName::parse_directory(name).or_else(|| MemoFileName::parse(name))
+        }) {
             if memo.timestamp() == timestamp {
                 let after_memo = memo.sequence().checked_add(1).ok_or_else(|| {
                     io::Error::new(
@@ -71,10 +73,18 @@ pub fn create_memo(directory: &Path, timestamp: &str) -> io::Result<PathBuf> {
     }
 
     loop {
-        let path =
-            directory.join(MemoFileName::from_timestamp(timestamp, next_sequence).filename(""));
-        match File::create_new(&path) {
-            Ok(_) => return Ok(path),
+        let memo = MemoFileName::from_timestamp(timestamp, next_sequence);
+        let folder = directory.join(memo.directory_name());
+        match fs::create_dir(&folder) {
+            Ok(()) => {
+                let path = folder.join(memo.filename(""));
+                if let Err(error) = File::create_new(&path) {
+                    // Remove only our empty reservation. Never remove somebody else's files.
+                    let _ = fs::remove_dir(&folder);
+                    return Err(error);
+                }
+                return Ok(path);
+            }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 next_sequence = next_sequence.checked_add(1).ok_or(error)?;
             }
@@ -84,21 +94,44 @@ pub fn create_memo(directory: &Path, timestamp: &str) -> io::Result<PathBuf> {
 }
 
 pub fn is_managed_memo(directory: &Path, path: &Path) -> io::Result<bool> {
-    let Some(filename) = path.file_name().and_then(|name| name.to_str()) else {
+    let Some(memo) = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(MemoFileName::parse)
+    else {
         return Ok(false);
     };
-    if MemoFileName::parse(filename).is_none() || !is_regular_file(path)? {
+    if !is_regular_file(path)? {
         return Ok(false);
     }
 
     let Some(parent) = path.parent() else {
         return Ok(false);
     };
-    match directory.canonicalize() {
-        Ok(directory) => Ok(parent.canonicalize()? == directory),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error),
+    let root = match directory.canonicalize() {
+        Ok(directory) => directory,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    let actual = parent.canonicalize()?;
+    // Legacy memos remain in place. Only the matching first-level directory is managed.
+    Ok(actual == root
+        || (actual == root.join(memo.directory_name())
+            && parent.file_name() == actual.file_name()
+            && is_plain_directory(parent)?))
+}
+
+fn is_plain_directory(path: &Path) -> io::Result<bool> {
+    let metadata = fs::symlink_metadata(path)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Ok(false);
+        }
     }
+    Ok(metadata.is_dir())
 }
 
 pub fn memo_name_at_path(path: &Path) -> io::Result<MemoFileName> {
@@ -133,21 +166,37 @@ pub fn search_memos(directory: &Path, query: &str) -> io::Result<Vec<PathBuf>> {
     };
     let query = lowercase(query.trim());
     let mut matches = Vec::new();
-    for entry in entries {
-        let entry = entry?;
+    let mut visit = |entry: fs::DirEntry, folder: Option<&MemoFileName>| -> io::Result<()> {
         let filename = entry.file_name();
-        let Some((name, memo)) = filename
-            .to_str()
-            .and_then(|name| Some((name, MemoFileName::parse(name)?)))
-        else {
-            continue;
+        let Some(name) = filename.to_str() else {
+            return Ok(());
         };
-        if !entry.file_type()?.is_file() {
-            continue;
+        let Some(memo) = MemoFileName::parse(name) else {
+            return Ok(());
+        };
+        if folder.is_some_and(|id| *id != memo) || !entry.file_type()?.is_file() {
+            return Ok(());
         }
         let path = entry.path();
         if query.is_empty() || lowercase(name).contains(&query) || memo_contains(&path, &query) {
             matches.push((memo, path));
+        }
+        Ok(())
+    };
+    for entry in entries {
+        let entry = entry?;
+        if let Some(id) = entry
+            .file_name()
+            .to_str()
+            .and_then(MemoFileName::parse_directory)
+        {
+            if is_plain_directory(&entry.path())? {
+                for child in fs::read_dir(entry.path())? {
+                    visit(child?, Some(&id))?;
+                }
+            }
+        } else {
+            visit(entry, None)?;
         }
     }
 
@@ -264,6 +313,7 @@ mod tests {
     fn finds_the_next_sequence_even_after_renaming_a_memo() {
         let directory = tempfile::tempdir().expect("memo directory");
         let path = create_memo(directory.path(), TIMESTAMP).expect("first memo");
+        assert_eq!(path.parent().unwrap(), directory.path().join(TIMESTAMP));
         assert_eq!(
             path.file_name().unwrap(),
             format!("{TIMESTAMP}.md").as_str()
@@ -271,9 +321,52 @@ mod tests {
         fs::rename(&path, path.with_file_name(format!("{TIMESTAMP}_Plan.md"))).unwrap();
         let path = create_memo(directory.path(), TIMESTAMP).expect("second memo");
         assert_eq!(
+            path.parent().unwrap(),
+            directory.path().join(format!("{TIMESTAMP}-2"))
+        );
+        assert_eq!(
             path.file_name().unwrap(),
             format!("{TIMESTAMP}-2.md").as_str()
         );
+    }
+
+    #[test]
+    fn mixes_legacy_and_isolated_memos_but_ignores_unrelated_files() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join(format!("{TIMESTAMP}-3_Old.md"));
+        fs::write(&legacy, "shared").unwrap();
+        let created = create_memo(root.path(), TIMESTAMP).unwrap();
+        let folder = root.path().join(format!("{TIMESTAMP}-4"));
+        assert_eq!(created, folder.join(format!("{TIMESTAMP}-4.md")));
+        let renamed = folder.join(format!("{TIMESTAMP}-4_Shared.md"));
+        save_memo_contents::<io::Error>(&created, &renamed, "# Shared", || Ok(())).unwrap();
+        let wrong_id = folder.join(format!("{TIMESTAMP}.md"));
+        let nested = folder.join(TIMESTAMP).join(format!("{TIMESTAMP}.md"));
+        fs::create_dir(nested.parent().unwrap()).unwrap();
+        for path in [&wrong_id, &nested, &folder.join("image.png")] {
+            fs::write(path, "shared").unwrap();
+            assert!(!is_managed_memo(root.path(), path).unwrap());
+        }
+        assert!(is_managed_memo(root.path(), &legacy).unwrap());
+        assert!(is_managed_memo(root.path(), &renamed).unwrap());
+        assert_eq!(
+            search_memos(root.path(), "shared").unwrap(),
+            [renamed, legacy]
+        );
+        assert_eq!(search_memos(root.path(), "").unwrap().len(), 2);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn skips_linked_memo_directories() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let link = root.path().join(TIMESTAMP);
+        std::os::unix::fs::symlink(outside.path(), &link).unwrap();
+        let path = link.join(format!("{TIMESTAMP}.md"));
+        fs::write(&path, "outside").unwrap();
+        assert!(!is_managed_memo(root.path(), &path).unwrap());
+        assert!(search_memos(root.path(), "").unwrap().is_empty());
     }
 
     #[test]

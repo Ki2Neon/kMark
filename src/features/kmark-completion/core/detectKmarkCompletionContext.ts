@@ -38,8 +38,8 @@ function editingRange(body: string, cursor: number, nodes: readonly KmarkParsedN
     const { valueStart: from, valueEnd: to } = node;
     if (from === undefined || to === undefined || cursor < from) continue;
     if (cursor > to) {
-      // A new track after a trailing comma and spaces has no value span yet.
-      if (body[to - 1] === "," && resolveKmarkSpec(node.key, [])?.rule === "ratio"
+      // A new track after a separator and spaces has no value span yet.
+      if (from < to && /[:,]/u.test(body[to - 1]) && resolveKmarkSpec(node.key, [])?.rule === "ratio"
         && /^[ \t]+$/u.test(body.slice(to, cursor))) {
         return { from: cursor, to: cursor, value: node, component: true };
       }
@@ -62,7 +62,7 @@ function editingRange(body: string, cursor: number, nodes: readonly KmarkParsedN
     }
     // In an incomplete "color:red fo|" the final word begins a new key.
     // A quoted string or a function call may itself contain whitespace.
-    const partial = /\s+([\p{L}_][\p{L}\w-]*)$/u.exec(raw)?.[1];
+    const partial = /\s+((?:3d|[\p{L}_])[\p{L}\w-]*)$/u.exec(raw)?.[1];
     if (partial && cursor >= to - partial.length) {
       const before = raw.slice(0, -partial.length).trimEnd();
       const finished = /^['"]/u.test(raw)
@@ -71,12 +71,12 @@ function editingRange(body: string, cursor: number, nodes: readonly KmarkParsedN
       if (finished) return { from: to - partial.length, to };
     }
     const outerQuote = /^["']/u.test(raw) && (cursor === from || (cursor === to && raw.endsWith(raw[0])));
-    if (rule === "ratio" && raw.includes(",") && !outerQuote) {
+    if (rule === "ratio" && /[:,]/u.test(raw) && !outerQuote) {
       // Preserve sibling tracks, quotes, comments and the user's separator spacing.
       const left = body.slice(from, cursor);
       const right = body.slice(cursor, to);
-      const before = left.slice(left.lastIndexOf(",") + 1).replace(/^["']?\s*/u, "");
-      const after = right.split(",", 1)[0].replace(/\s*["']?$/u, "");
+      const before = left.slice(Math.max(left.lastIndexOf(":"), left.lastIndexOf(",")) + 1).replace(/^["']?\s*/u, "");
+      const after = right.split(/[:,]/u, 1)[0].replace(/\s*["']?$/u, "");
       return { from: cursor - before.length, to: cursor + after.length, value: node, component: true };
     }
     return { from, to, value: node };
@@ -127,7 +127,7 @@ export function detectKmarkCompletionContext(input: {
   }
 
   // A new directive may not have a following target yet.
-  if (contexts.length === 2 && contexts.includes("single")) {
+  if (contexts.length === 2 && contexts.includes("single") && !contexts.includes("inline")) {
     const full = value?.key ?? name?.key ?? group ?? prefix;
     const target = full.toLowerCase().split("_")[0];
     const targets: Record<string, KmarkParamContext> = {

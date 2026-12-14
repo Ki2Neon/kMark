@@ -797,6 +797,7 @@ export function SubWindowScreen({ stateKey: _stateKey }: SubWindowScreenProps) {
       data-fullscreen={isFullscreen ? "true" : "false"}
     >
       <MarkdownPreview
+        key={displayedSourceId}
         activeSourceLine={state.activeSourceLine}
         activeSourceLineScrollMode="page"
         displayMode={state.preview.mode}

@@ -19,7 +19,10 @@
   - `src/application/appTheme/*`
   - `src/application/appShell/*`
   - `src/application/desktopWorkspaceSplit/*`
-  - `DesktopWorkspaceSplitController` : split clamp keyboard pointer ratio rule
+  - `DesktopWorkspaceSplitController` はプレビューの希望幅と実際の表示幅を区別し、セパレータの移動範囲を計算する
+  - Rust `DesktopLayoutPreferences` が `desktopPreviewWidthPx` を CSS ピクセル単位で検証する。幅が未保存なら最初のデスクトップ分割表示で旧 `desktopSplitRatio`（編集欄 20～80%、既定 50%）から一度だけ換算する
+  - セパレータ操作時だけ幅を保存し、新しいウィンドウの初期値にする。開いている各ウィンドウは独立し、プレビュー非表示やモバイルへの切替でも希望幅を維持する
+  - 通常のリサイズでは編集欄のみ伸縮。編集欄の下限 180 px に達したらプレビューを一時縮小し、両欄とセパレータの合計 368 px 未満では横スクロールする
   - `AppShellController` : document theme同期
   - `src-tauri/src/usecase/app_exit_coordinator.rs`
   - `AppExitCoordinator` : editor Window保存確認を決定順で逐次処理 `begin -> complete | cancel -> exit`

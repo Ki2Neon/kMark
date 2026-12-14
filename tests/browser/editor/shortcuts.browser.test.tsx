@@ -134,7 +134,7 @@ test("toolbar commands survive shortcut removal, rebound actions preserve select
 test("page and font keys open the matching panel and parameter help sends its canonical ID", async () => {
   await mount();
   await userEvent.keyboard("{F2}p");
-  const selected = () => document.querySelector<HTMLSelectElement>('select[aria-label="パラメータ"]')?.value;
+  const selected = () => document.querySelector<HTMLElement>('[data-parameter][aria-selected=true]')?.dataset.parameter;
   await vi.waitFor(() => expect(selected()).toBe("page_size"));
   const details: string[] = [];
   window.addEventListener("kmark-context-help", event => details.push((event as CustomEvent<string>).detail), { once: true });

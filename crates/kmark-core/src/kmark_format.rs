@@ -5,6 +5,7 @@ use super::{
     is_video_destination_url, markdown_comment_index, markdown_options, parse_kmark_comment_body,
     trim_kmark_quotes,
 };
+use crate::dummy::{Dummy, INLINE_OBJECT};
 use crate::kmark_param_schema::{canonical_name, canonical_value, param_spec, KMARK_PARAM_SPECS};
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,6 +13,9 @@ use std::ops::Range;
 
 #[path = "kmark_format_edit.rs"]
 mod edit;
+#[path = "kmark_format_insert.rs"]
+mod insert;
+pub use insert::BlockInsert;
 #[path = "kmark_format_ratio.rs"]
 mod ratio;
 pub use ratio::{RatioTarget, RatioWarning};
@@ -39,11 +43,38 @@ pub struct FormatChange {
 pub struct FormatEdit {
     pub changes: Vec<FormatChange>,
     pub ranges: Vec<FormatRange>,
+    /// Replayable fields only. Neither source ranges nor text typed by the
+    /// author are part of the operation's format.
+    pub applied: Option<(FormatScope, Values)>,
+}
+
+impl FormatEdit {
+    fn with_applied(mut self, scope: FormatScope, values: &Values) -> Self {
+        if !self.changes.is_empty() {
+            let fields = values
+                .iter()
+                .map(|(key, raw)| {
+                    let canonical = if key == "ratio" {
+                        crate::kmark_ratio::Ratio::parse(raw)
+                            .map_or_else(|| raw.to_owned(), |ratio| ratio.canonical())
+                    } else {
+                        canonical_value(key, raw).to_owned()
+                    };
+                    (canonical_name(key).to_owned(), canonical)
+                })
+                .collect();
+            self.applied = Some((scope, fields));
+        }
+        self
+    }
 }
 
 #[derive(Debug)]
 pub enum FormatAction {
     Set,
+    /// Internal rewrite while a table's columns are changing. At this point
+    /// the old column count still describes the indexed source.
+    TableColumns,
     Clear,
     Toggle,
     Wrap,
@@ -95,6 +126,8 @@ struct Line {
     // Unlike the editor target, a rendered paragraph may span several images.
     block_last: usize,
     target: &'static str,
+    // A standalone directive is a block itself, never a prelude to the next line.
+    standalone: bool,
     marker: Option<usize>,
     page_break: bool,
 }
@@ -129,6 +162,16 @@ struct Marker {
 }
 
 impl Marker {
+    fn sample(&self) -> Option<Dummy> {
+        if self.kind != Kind::Single {
+            return None;
+        }
+        self.tokens
+            .iter()
+            .rev()
+            .find_map(|t| Dummy::from_field(&t.key, &t.value))
+    }
+
     fn has(&self, name: &str) -> bool {
         self.tokens.iter().any(|t| t.key == name)
     }
@@ -144,7 +187,7 @@ fn page_key(key: &str) -> bool {
 
 fn text_key(key: &str) -> bool {
     !matches!(key, "use" | "define")
-        && param_spec(key).is_some_and(|s| s.contexts.contains(&"inline"))
+        && param_spec(key).is_some_and(|s| s.group != "dummy" && s.contexts.contains(&"inline"))
 }
 
 fn scan_tokens(body: &str, offset: usize, inline: bool) -> Vec<Token> {
@@ -189,7 +232,8 @@ pub struct FormatDocument {
     text: String,
     syntax: crate::MarkdownSyntax,
     table_columns: BTreeMap<usize, usize>,
-    image_counts: BTreeMap<usize, usize>,
+    // Non-overlapping source spans, including any surrounding image link.
+    images: Vec<Range<usize>>,
     block_wrappers: BTreeSet<usize>,
     layout_counts: BTreeMap<usize, usize>,
     lines: Vec<Line>,
@@ -223,6 +267,7 @@ impl FormatDocument {
                 last: n,
                 block_last: n,
                 target: "text",
+                standalone: false,
                 marker: None,
                 page_break: false,
             })
@@ -237,6 +282,7 @@ impl FormatDocument {
                 last: n,
                 block_last: n,
                 target: "text",
+                standalone: false,
                 marker: None,
                 page_break: false,
             });
@@ -255,7 +301,7 @@ impl FormatDocument {
             text,
             syntax,
             table_columns: BTreeMap::new(),
-            image_counts: BTreeMap::new(),
+            images: Vec::new(),
             block_wrappers: BTreeSet::new(),
             layout_counts: BTreeMap::new(),
             lines,
@@ -391,6 +437,17 @@ impl FormatDocument {
         self.protected.get(i).is_some_and(|r| r.contains(&pos))
     }
 
+    /// A sample has its own editable target, even inside a list or table.
+    /// Its closing boundary belongs to the following text.
+    fn inline_sample(&self, range: &Range<usize>) -> Option<(usize, Dummy)> {
+        let i = self.markers.partition_point(|m| m.span.end <= range.start);
+        let m = self.markers.get(i)?;
+        if !m.inline || range.start < m.span.start || range.end > m.span.end {
+            return None;
+        }
+        m.sample().map(|sample| (i, sample))
+    }
+
     fn index_markers(&mut self, blocks: &[Range<usize>]) {
         let mut stacks: [Vec<usize>; 2] = Default::default();
         let mut blocks = blocks.iter().peekable();
@@ -490,7 +547,14 @@ impl FormatDocument {
         for m in &self.markers {
             plain.push_str(&self.text[prev..m.span.start]);
             prev = m.span.end;
-            gaps.push((plain.len(), prev - plain.len()));
+            if m.inline && m.sample().is_some() {
+                plain.push_str(INLINE_OBJECT);
+                // Both ends of this single Unicode character map to the
+                // original marker, even when it touches other directives.
+                gaps.push((plain.len() - 1, prev - plain.len()));
+            } else {
+                gaps.push((plain.len(), prev - plain.len()));
+            }
         }
         plain.push_str(&self.text[prev..]);
         let original = |offset: usize, after: bool| {
@@ -498,6 +562,7 @@ impl FormatDocument {
             offset + if i == 0 { 0 } else { gaps[i - 1].1 }
         };
         let mut bound = None;
+        let mut link: Option<Range<usize>> = None;
         let mut underlines = super::UnderlinePairs::default();
         for (event, range) in Parser::new_ext(&plain, markdown_options()).into_offset_iter() {
             if let Some([open, close]) = underlines.observe(&event, &range) {
@@ -586,7 +651,17 @@ impl FormatDocument {
                     if self.lines[first].target == "table" {
                         continue;
                     }
-                    *self.image_counts.entry(first).or_default() += 1;
+                    if self.images.last().is_some_and(|image| start < image.end) {
+                        continue;
+                    }
+                    let image = link
+                        .as_ref()
+                        .filter(|r| {
+                            r.start + 1 == start && end < r.end && self.text.as_bytes()[end] == b']'
+                        })
+                        .cloned()
+                        .unwrap_or(start..end);
+                    self.images.push(image);
                     let kind = if is_video_destination_url(dest_url) {
                         "video"
                     } else if is_model_destination_url(dest_url) {
@@ -600,7 +675,12 @@ impl FormatDocument {
                     l.last = last;
                     None
                 }
-                Event::Start(Tag::Link { .. }) | Event::InlineHtml(_) | Event::Html(_) => {
+                Event::Start(Tag::Link { .. }) => {
+                    link = Some(start..end);
+                    self.non_text.push(start..end);
+                    None
+                }
+                Event::InlineHtml(_) | Event::Html(_) => {
                     self.non_text.push(start..end);
                     None
                 }
@@ -617,6 +697,21 @@ impl FormatDocument {
                         }
                         if from < m.span.start {
                             self.runs.push(from..m.span.start);
+                        }
+                        if m.inline {
+                            match m.sample() {
+                                Some(Dummy::Text(_)) => self.runs.push(m.span.clone()),
+                                Some(_)
+                                    if self.lines[m.line].target != "table"
+                                        && self
+                                            .images
+                                            .last()
+                                            .is_none_or(|image| image.end <= m.span.start) =>
+                                {
+                                    self.images.push(m.span.clone());
+                                }
+                                _ => {}
+                            }
                         }
                         from = m.span.end;
                     }
@@ -657,6 +752,16 @@ impl FormatDocument {
             if i > 0 && m.line != self.markers[i - 1].last_line + 1 {
                 chain_start = i;
             }
+            if let Some(sample) = m.sample() {
+                for l in &mut self.lines[self.markers[chain_start].line..=m.last_line] {
+                    l.target = sample.target();
+                    l.standalone = true;
+                    l.first = self.markers[chain_start].line;
+                    l.last = m.last_line;
+                }
+                chain_start = i + 1;
+                continue;
+            }
             if self.markers.get(i + 1).is_some_and(|next| {
                 !next.inline && next.kind == Kind::Single && next.line == m.last_line + 1
             }) {
@@ -671,6 +776,7 @@ impl FormatDocument {
             {
                 for l in &mut self.lines[self.markers[chain_start].line..=m.last_line] {
                     l.target = "toc";
+                    l.standalone = true;
                     l.first = self.markers[chain_start].line;
                     l.last = m.last_line;
                 }
@@ -697,7 +803,7 @@ impl FormatDocument {
             let Some(m) = self.lines[line - 1].marker.map(|i| &self.markers[i]) else {
                 break;
             };
-            if m.kind != Kind::Single || self.lines[line - 1].target == "toc" {
+            if m.kind != Kind::Single || self.lines[line - 1].standalone {
                 break;
             }
             line = m.line;
@@ -708,7 +814,7 @@ impl FormatDocument {
     fn target_line(&self, n: usize) -> usize {
         let mut at = n;
         while let Some(index) = self.lines[at].marker {
-            if self.lines[at].target == "toc"
+            if self.lines[at].standalone
                 || self.markers[index].last_line + 1 == self.lines.len()
                 || matches!(self.markers[index].kind, Kind::Define | Kind::Close)
             {
@@ -722,6 +828,9 @@ impl FormatDocument {
     fn group_end<'a>(&'a self, m: &'a Marker) -> &'a Marker {
         let mut group = m;
         while !group.inline && group.kind == Kind::Single {
+            if self.lines[group.line].standalone && self.lines[group.line].last == group.last_line {
+                break;
+            }
             let Some(next) = self.lines.get(group.last_line + 1).and_then(|l| l.marker) else {
                 break;
             };
@@ -745,7 +854,10 @@ impl FormatDocument {
         if m.has("layout") || group.kind == Kind::Open {
             return "layout_align";
         }
-        match self.lines[self.target_line(m.line)].target {
+        match m
+            .sample()
+            .map_or(self.lines[self.target_line(m.line)].target, Dummy::target)
+        {
             "image" | "video" | "model" | "table" | "mermaid" | "plantuml" => "block_align",
             _ => "text_align",
         }
@@ -774,7 +886,7 @@ impl FormatDocument {
                 group_start = m.span.start;
             }
             for t in &m.tokens {
-                if m.inline && t.key == "align" {
+                if m.inline && t.key == "align" && m.sample().is_none() {
                     continue;
                 }
                 let key = self.key_for(&t.key, m);
@@ -788,7 +900,7 @@ impl FormatDocument {
             }
             if !m.inline
                 && m.kind == Kind::Single
-                && (self.lines[m.line].target != "toc" || self.lines[m.line].last > m.last_line)
+                && (!self.lines[m.line].standalone || self.lines[m.line].last > m.last_line)
                 && self
                     .lines
                     .get(m.last_line + 1)
@@ -818,10 +930,18 @@ impl FormatDocument {
                 styles.insert("table_cell_padding_y".into(), (y, "parent"));
                 styles.insert("table_cell_padding_x".into(), (x, "parent"));
             }
-            // Inline comments cannot declare a block target or define a preset.
-            // In partially typed paragraphs, a preceding image may have a shorter
-            // block span than the line containing this comment.
+            // An inline sample owns just its source comment, never the
+            // enclosing paragraph or siblings in the same table row.
             if m.inline && m.kind != Kind::Open {
+                if m.sample().is_some() {
+                    styles.extend(direct.into_iter().map(|(k, v)| (k, (v, "direct"))));
+                    self.layers.push(Layer {
+                        range: m.span.clone(),
+                        marker: i,
+                        styles,
+                        page: false,
+                    });
+                }
                 continue;
             }
             if let Some(name) = definition.filter(|_| m.kind == Kind::Define) {
@@ -917,7 +1037,9 @@ impl FormatDocument {
             .partition_point(|layer| layer.range.start <= pos);
         self.layers[first..last].iter().filter(move |layer| {
             layer.range.contains(&pos)
-                || (layer.range.end == pos && self.markers[layer.marker].inline)
+                || (layer.range.end == pos
+                    && self.markers[layer.marker].inline
+                    && self.markers[layer.marker].kind == Kind::Open)
         })
     }
 
@@ -990,19 +1112,27 @@ impl FormatDocument {
         main: usize,
     ) -> Result<FormatInspection, &'static str> {
         let selected = self.selections(ranges)?;
-        let primary = selected.get(main).ok_or("主選択が不正")?.start;
-        let target = self.lines[self.target_line(self.line(primary))].target;
+        let primary_range = selected.get(main).ok_or("主選択が不正")?;
+        let primary = primary_range.start;
+        let sample = self.inline_sample(primary_range);
+        let target = sample.map_or(
+            self.lines[self.target_line(self.line(primary))].target,
+            |(_, sample)| sample.target(),
+        );
         let mut targets = BTreeSet::new();
         let mut points = BTreeSet::new();
         for range in &selected {
+            if let Some((_, sample)) = self.inline_sample(range) {
+                targets.insert(sample.target());
+                points.insert(range.start);
+                continue;
+            }
             let first = self.line(range.start);
             let last = self.line(range.end.saturating_sub(1).max(range.start));
             for n in first..=last {
                 let l = &self.lines[n];
                 if !range.is_empty()
-                    && (l.page_break
-                        || (l.marker.is_some() && l.target != "toc")
-                        || l.start == l.end)
+                    && (l.page_break || (l.marker.is_some() && !l.standalone) || l.start == l.end)
                 {
                     continue;
                 }
@@ -1048,7 +1178,7 @@ impl FormatDocument {
         });
         let can_type = selected
             .iter()
-            .all(|r| r.is_empty() && self.can_type(r.start));
+            .all(|r| r.is_empty() && self.inline_sample(r).is_none() && self.can_type(r.start));
         let mut snapshots = points.into_iter().map(|p| self.styles_at(p));
         let mut common = snapshots.next().unwrap_or_default();
         let mut mixed = BTreeSet::new();
@@ -1073,6 +1203,9 @@ impl FormatDocument {
                 let is_mixed = mixed.contains(spec.name);
                 let entry = common.get(spec.name);
                 let applicable = !protected
+                    && (spec.group != "dummy"
+                        || sample.is_some()
+                        || self.lines[self.target_line(self.line(primary))].standalone)
                     && (spec.contexts.contains(&"page")
                         || matches!(spec.group, "style" | "layout" | "toc")
                         || targets.iter().all(|target| {

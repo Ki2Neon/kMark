@@ -20,6 +20,7 @@ type WebJsonStateStoreOptions<T> = {
 type WebJsonStateStore<T> = {
   load(): Promise<T>;
   persist(value: T): Promise<T>;
+  update(reduce: (current: T) => Promise<T>, replaceBackup?: boolean): Promise<T>;
   listen(callback: (value: T) => void): Promise<() => void>;
 };
 
@@ -416,8 +417,23 @@ export function createWebJsonStateStore<T>({
 
   async function persistState(value: T): Promise<T> {
     const normalized = await normalize(JSON.stringify(value));
+    return publishState(async () => normalized.value, false);
+  }
+
+  // Both the read and reduction must be covered by the storage lock. In
+  // particular, separate tabs can record history entries at the same time.
+  async function updateState(reduce: (current: T) => Promise<T>, replaceBackup = false): Promise<T> {
+    return publishState(async candidates => {
+      const newest = candidates.slice().sort((a,b) => b.envelope.revision - a.envelope.revision || b.index - a.index)[0];
+      const value = await reduce(newest ? newest.envelope.payload : (await normalize(null)).value);
+      return (await normalize(JSON.stringify(value))).value;
+    }, replaceBackup);
+  }
+
+  async function publishState(next: (slots: SlotCandidate<T>[]) => Promise<T>, replaceBackup: boolean): Promise<T> {
     const persisted = await withStateLock(channelName, async () => {
       const candidates = await readSlots();
+      const value = await next(candidates);
       const currentRevision = candidates.reduce(
         (revision, candidate) => Math.max(revision, candidate.envelope.revision),
         0,
@@ -433,12 +449,14 @@ export function createWebJsonStateStore<T>({
           left.envelope.revision - right.envelope.revision || left.index - right.index
         ))[0]?.index
         ?? 0;
-      await writeEnvelope(fileName, storageKey, targetIndex, {
-        schemaVersion: STATE_SCHEMA_VERSION,
-        revision: currentRevision + 1,
-        payload: normalized.value,
-      });
-      return normalized.value;
+      const envelope = { schemaVersion: STATE_SCHEMA_VERSION, revision: currentRevision + 1, payload: value };
+      await writeEnvelope(fileName, storageKey, targetIndex, envelope);
+      if (replaceBackup) {
+        for (let index = 0; index < STATE_SLOT_COUNT; index += 1) {
+          if (index !== targetIndex) await writeEnvelope(fileName, storageKey, index, envelope);
+        }
+      }
+      return value;
     });
     notifyStateUpdated(channelName);
     return persisted;
@@ -480,6 +498,7 @@ export function createWebJsonStateStore<T>({
   return {
     load: loadState,
     persist: persistState,
+    update: updateState,
     listen: listenState,
   };
 }

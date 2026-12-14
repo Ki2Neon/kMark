@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -10,191 +11,137 @@ import {
 } from "react";
 import { createBrowserEditorLayoutGateway } from "../../adapters/browser/browserEditorLayoutGateway";
 import { DesktopWorkspaceSplitController } from "../../application/desktopWorkspaceSplit/desktopWorkspaceSplitController";
+import type { DesktopWorkspacePreferences } from "../../application/desktopWorkspaceSplit/desktopWorkspaceSplitPorts";
 
 type UseDesktopWorkspaceSplitOptions = {
   readonly layoutMode: "desktop" | "mobile";
+  readonly isPreviewVisible: boolean;
 };
 
-export function useDesktopWorkspaceSplit({ layoutMode }: UseDesktopWorkspaceSplitOptions) {
-  const controllerRef = useRef<DesktopWorkspaceSplitController | null>(null);
+type DividerDrag = {
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startWidth: number;
+  width: number;
+};
 
-  if (controllerRef.current === null) {
-    controllerRef.current = new DesktopWorkspaceSplitController({
-      gateway: createBrowserEditorLayoutGateway(),
-    });
-  }
-
-  const controller = controllerRef.current;
+export function useDesktopWorkspaceSplit({ layoutMode, isPreviewVisible }: UseDesktopWorkspaceSplitOptions) {
+  const [controller] = useState(() => new DesktopWorkspaceSplitController({
+    gateway: createBrowserEditorLayoutGateway(),
+  }));
   const desktopWorkspaceRef = useRef<HTMLElement | null>(null);
-  const activeDividerPointerIdRef = useRef<number | null>(null);
-  const [desktopSplitRatio, setDesktopSplitRatio] = useState<number>(
-    () => controller.createState(),
-  );
-  const [isDesktopResizing, setIsDesktopResizing] = useState(false);
-  const desktopSplitRatioRef = useRef(desktopSplitRatio);
+  const dragRef = useRef<DividerDrag | null>(null);
+  const [preferences, setPreferences] = useState<DesktopWorkspacePreferences | null>(null);
+  const [workspaceWidth, setWorkspaceWidth] = useState(0);
+  const [preferredWidth, setPreferredWidth] = useState<number | null>(null);
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const activeWidth = dragWidth ?? preferredWidth;
+  const splitVisible = layoutMode === "desktop" && isPreviewVisible;
 
+  // New windows inherit the last saved width. Open windows remain independent.
   useEffect(() => {
-    desktopSplitRatioRef.current = desktopSplitRatio;
-  }, [desktopSplitRatio]);
+    let active = true;
+    void controller.load().then((value) => {
+      if (active) setPreferences(value);
+    });
+    return () => { active = false; };
+  }, [controller]);
 
-  const setDesktopSplitRatioValue = useCallback((nextRatio: number) => {
-    desktopSplitRatioRef.current = nextRatio;
-    setDesktopSplitRatio(nextRatio);
-  }, []);
-
-  useEffect(() => {
-    let isActive = true;
-    let unsubscribe = () => {};
-
-    void controller.loadRatio().then((loadedRatio) => {
-      if (!isActive) {
-        return;
-      }
-
-      setDesktopSplitRatioValue(loadedRatio);
-    }).catch(() => {});
-
-    void controller.subscribeToRatio((nextRatio) => {
-      if (!isActive) {
-        return;
-      }
-
-      setDesktopSplitRatioValue(nextRatio);
-    }).then((nextUnsubscribe) => {
-      if (!isActive) {
-        nextUnsubscribe();
-        return;
-      }
-
-      unsubscribe = nextUnsubscribe;
-    }).catch(() => {});
-
-    return () => {
-      isActive = false;
-      unsubscribe();
-    };
-  }, [controller, setDesktopSplitRatioValue]);
-
-  const desktopLayoutStyle = useMemo(
-    () => ({ "--desktop-split-ratio": `${desktopSplitRatio}` } as CSSProperties),
-    [desktopSplitRatio],
-  );
-
-  const updateDesktopSplitRatioFromClientX = useCallback((clientX: number) => {
+  useLayoutEffect(() => {
     const workspace = desktopWorkspaceRef.current;
-
-    if (workspace === null) {
+    if (!splitVisible || !workspace) {
+      dragRef.current = null;
+      setDragWidth(null);
       return;
     }
 
-    const workspaceBounds = workspace.getBoundingClientRect();
-    const nextRatio = controller.resolvePointerRatio(clientX, workspaceBounds.left, workspaceBounds.width);
+    const measure = () => {
+      const width = workspace.getBoundingClientRect().width;
+      if (width <= 0) return;
+      setWorkspaceWidth(width);
+      if (preferences) {
+        setPreferredWidth((current) => current ?? controller.initialWidth(preferences, width));
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(workspace);
+    return () => observer.disconnect();
+  }, [controller, preferences, splitVisible]);
 
-    if (nextRatio !== null) {
-      setDesktopSplitRatioValue(nextRatio);
+  const desktopLayoutStyle = useMemo(() => activeWidth === null ? undefined : ({
+    "--desktop-preview-width": `${activeWidth}px`,
+  } as CSSProperties), [activeWidth]);
+
+  const commitWidth = useCallback((width: number, containerWidth: number) => {
+    setPreferredWidth(width);
+    controller.persistWidth(width, containerWidth);
+  }, [controller]);
+
+  const handleDividerPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const workspace = desktopWorkspaceRef.current;
+    if (!workspace || !splitVisible || dragRef.current || event.button !== 0) return;
+    const { previewWidth } = controller.layout(workspace.getBoundingClientRect().width, preferredWidth);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: previewWidth,
+      width: previewWidth,
+    };
+    setDragWidth(previewWidth);
+  }, [controller, preferredWidth, splitVisible]);
+
+  const handleDividerPointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    const workspace = desktopWorkspaceRef.current;
+    if (!drag || drag.pointerId !== event.pointerId || !workspace) return;
+    const requested = drag.startWidth + drag.startX - event.clientX;
+    drag.width = controller.layout(workspace.getBoundingClientRect().width, requested).previewWidth;
+    setDragWidth(drag.width);
+  }, [controller]);
+
+  const handleDividerPointerEnd = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDragWidth(null);
+    const workspace = desktopWorkspaceRef.current;
+    if (event.type === "pointerup" && workspace && drag.width !== drag.startWidth) {
+      commitWidth(drag.width, workspace.getBoundingClientRect().width);
     }
-  }, [controller, setDesktopSplitRatioValue]);
+  }, [commitWidth]);
 
-  const commitDesktopSplitRatio = useCallback((splitRatio: number) => {
-    void controller.persistRatio(splitRatio).then((nextRatio) => {
-      setDesktopSplitRatioValue(nextRatio);
-    }).catch(() => {
-      void controller.loadRatio().then((nextRatio) => {
-        setDesktopSplitRatioValue(nextRatio);
-      }).catch(() => {});
-    });
-  }, [controller, setDesktopSplitRatioValue]);
-
-  const handleDividerPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (layoutMode !== "desktop") {
-        return;
-      }
-
-      activeDividerPointerIdRef.current = event.pointerId;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setIsDesktopResizing(true);
-      updateDesktopSplitRatioFromClientX(event.clientX);
-    },
-    [layoutMode, updateDesktopSplitRatioFromClientX],
-  );
-
-  const handleDividerPointerMove = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (activeDividerPointerIdRef.current !== event.pointerId) {
-        return;
-      }
-
-      updateDesktopSplitRatioFromClientX(event.clientX);
-    },
-    [updateDesktopSplitRatioFromClientX],
-  );
-
-  const handleDividerPointerEnd = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (activeDividerPointerIdRef.current !== event.pointerId) {
-        return;
-      }
-
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
-
-      activeDividerPointerIdRef.current = null;
-      setIsDesktopResizing(false);
-      commitDesktopSplitRatio(desktopSplitRatioRef.current);
-    },
-    [commitDesktopSplitRatio],
-  );
-
-  const handleDividerKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      const workspace = desktopWorkspaceRef.current;
-
-      if (workspace === null) {
-        return;
-      }
-
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-        if (event.key !== "Home" && event.key !== "End") {
-          return;
-        }
-      }
-
-      const nextRatio = controller.resolveKeyboardRatio(
-        event.key,
-        desktopSplitRatioRef.current,
-        workspace.getBoundingClientRect().width,
-      );
-
-      if (nextRatio === null) {
-        return;
-      }
-
-      event.preventDefault();
-      setDesktopSplitRatioValue(nextRatio);
-      commitDesktopSplitRatio(nextRatio);
-    },
-    [commitDesktopSplitRatio, controller, setDesktopSplitRatioValue],
-  );
+  const handleDividerKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const workspace = desktopWorkspaceRef.current;
+    if (!workspace || dragRef.current) return;
+    const width = workspace.getBoundingClientRect().width;
+    const current = controller.layout(width, preferredWidth).previewWidth;
+    const next = controller.resolveKeyboardWidth(event.key, current, width);
+    if (next === null) return;
+    event.preventDefault();
+    if (next !== current) commitWidth(next, width);
+  }, [commitWidth, controller, preferredWidth]);
 
   const handleDividerDoubleClick = useCallback(() => {
-    const nextRatio = controller.resetRatio();
-    setDesktopSplitRatioValue(nextRatio);
-    commitDesktopSplitRatio(nextRatio);
-  }, [commitDesktopSplitRatio, controller, setDesktopSplitRatioValue]);
+    const workspace = desktopWorkspaceRef.current;
+    if (!workspace) return;
+    const width = workspace.getBoundingClientRect().width;
+    commitWidth(controller.layout(width, null).previewWidth, width);
+  }, [commitWidth, controller]);
 
+  const layout = controller.layout(workspaceWidth, activeWidth);
   return {
     desktopLayoutStyle,
-    desktopSplitRatio,
+    desktopSplitRatio: layout.desktopSplitRatio,
     desktopWorkspaceRef,
     handleDividerDoubleClick,
     handleDividerKeyDown,
     handleDividerPointerDown,
     handleDividerPointerEnd,
     handleDividerPointerMove,
-    isDesktopResizing,
-    maximumDesktopSplitRatio: controller.getMaximumRatio(),
-    minimumDesktopSplitRatio: controller.getMinimumRatio(),
+    isDesktopResizing: dragWidth !== null,
+    maximumDesktopSplitRatio: layout.maximumDesktopSplitRatio,
+    minimumDesktopSplitRatio: layout.minimumDesktopSplitRatio,
   };
 }

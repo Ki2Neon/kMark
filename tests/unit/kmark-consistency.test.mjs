@@ -41,6 +41,27 @@ test("snippets and parameters require both a compatible placement and target", (
   assert.ok(labels("<!-- k width:¦ -->\n![](a.png)").includes("page_fit"));
 });
 
+test("inline sample completion and validation use each object's own target", () => {
+  const scope = labels("<!-- k { ¦ -->abc<!-- } -->");
+  for (const name of ["dummy_text", "dummy_image", "dummy_movie", "dummy_3d"]) {
+    assert.ok(labels("- <!-- k dummy_¦ -->").includes(name), name);
+    assert.ok(!scope.includes(name), name);
+  }
+  assert.ok(labels("# <!-- k dummy_text:5(lang:¦) -->").includes("en"));
+  assert.ok(labels("a <!-- k dummy_image:true w¦ --> b").includes("width"));
+  assert.ok(labels("| <!-- k dummy_3d:true 3d_¦ --> |").includes("3d_view"));
+  const movie = labels("> <!-- k dummy_movie:true ¦ -->");
+  assert.ok(movie.includes("video_loop"));
+  assert.ok(!movie.includes("3d_view") && !movie.includes("page_size") && !movie.includes("toc"));
+  assert.deepEqual(validateKmarkDocument([
+    "# <!-- k dummy_text:5(lang:ja) font_size:22px -->",
+    "- <!-- k dummy_movie:true video_loop:true -->",
+    "> <!-- k dummy_3d:true 3d_view:iso -->",
+    "abc <!-- k dummy_image:true width:34px --> xyz",
+  ].join("\n")), []);
+  assert.equal(validateKmarkDocument("- <!-- k dummy_movie:true 3d_view:iso -->").length, 1);
+});
+
 test("only preceding standalone definitions participate in use completion and diagnostics", () => {
   const source = [
     "<!-- k define:real -->",
@@ -164,7 +185,7 @@ test("all schema examples are complete, valid documents", () => {
 
 test("every public parameter is reachable via canonical completion in its supported placements", () => {
   const targets = {
-    inline: "<!--k{ ¦ -->abc<!-- } -->",
+    inline: "abc<!--k ¦ -->",
     scope: "<!--k{ ¦ -->\nText\n<!-- } -->",
     definition: "<!--k define:demo ¦ -->",
     page: "<!--k ¦ -->\nText",

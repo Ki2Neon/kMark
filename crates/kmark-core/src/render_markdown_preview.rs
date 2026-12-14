@@ -32,6 +32,7 @@ use model_asset::{CachedModels, ModelAssets, ModelResolver};
 pub use model_asset::{KmarkModelConvertOptions, KmarkModelReference, KmarkModelUpAxis};
 
 use crate::{
+    dummy::{Dummy, Language as DummyLanguage, INLINE_OBJECT},
     editor_document::{EditorDocument, EditorMutationImpact},
     kmark_ratio::Ratio,
     math_render::{render_math_html, MarkdownMathDisplay},
@@ -201,7 +202,7 @@ impl PreviewDocumentContext {
         Self {
             target,
             syntax,
-            headings: collect_kmark_heading_document(&preprocessed, &events),
+            headings: collect_kmark_heading_document(&preprocessed, &events, syntax.dummy_language),
             heading_numbers: collect_kmark_heading_number_document(&preprocessed, events),
             page_config: DocumentPageConfig::default_config(),
         }
@@ -758,6 +759,7 @@ struct PreprocessedKmarkDirective {
     source_line_start: usize,
     source_line_end: usize,
     is_inline: bool,
+    inline_object: bool,
 }
 
 struct HtmlRenderOutput {
@@ -932,6 +934,8 @@ struct KmarkParams {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct KmarkParamBundle {
     preset_use: Option<String>,
+    dummy: Option<Dummy>,
+    dummy_language: Option<DummyLanguage>,
     params: KmarkParams,
     toc: KmarkTocParams,
     heading_number: KmarkHeadingNumberParams,
@@ -1586,7 +1590,7 @@ fn collect_preprocessed_markdown_events(markdown: &PreprocessedMarkdown) -> Vec<
             if directive.offset > event.range.start
                 || (directive.is_inline
                     && directive.offset == event.range.start
-                    && is_block_start_event(&event.event))
+                    && (directive.inline_object || is_block_start_event(&event.event)))
             {
                 break;
             }
@@ -1625,7 +1629,10 @@ fn push_preprocessed_event_with_inline_directives(
     let source = source_slice(markdown.content.as_str(), event.range.clone());
 
     while let Some(directive) = markdown.kmark_directives.get(*directive_index) {
-        if !directive.is_inline || directive.offset > event.range.end {
+        if !directive.is_inline
+            || directive.offset > event.range.end
+            || (directive.inline_object && directive.offset == event.range.end)
+        {
             break;
         }
 
@@ -1647,6 +1654,10 @@ fn push_preprocessed_event_with_inline_directives(
         *directive_index += 1;
         text_cursor = split_offset.min(text.len());
         text_start = directive.offset;
+        if directive.inline_object && text[text_cursor..].starts_with(INLINE_OBJECT) {
+            text_cursor += INLINE_OBJECT.len();
+            text_start += INLINE_OBJECT.len();
+        }
     }
 
     if text_cursor < text.len() {
@@ -2104,7 +2115,21 @@ fn starts_media_list_item(line: &str) -> bool {
             None
         }
     });
-    rest.is_some_and(|rest| rest.starts_with([' ', '\t']) && rest.trim_start().starts_with("!["))
+    rest.is_some_and(|rest| {
+        if !rest.starts_with([' ', '\t']) {
+            return false;
+        }
+        let body = rest.trim_start();
+        body.starts_with("![")
+            || body
+                .strip_prefix(PAGE_BREAK_TOKEN_OPEN)
+                .and_then(|_| body.find(PAGE_BREAK_TOKEN_CLOSE))
+                .and_then(|end| parse_kmark_comment(&body[..end + PAGE_BREAK_TOKEN_CLOSE.len()]))
+                .is_some_and(|comment| {
+                    matches!(comment, KmarkComment::Params(b)
+                if matches!(b.dummy, Some(Dummy::Image | Dummy::Movie | Dummy::Model)))
+                })
+    })
 }
 
 fn preprocess_markdown_comments(content: &str, line_offset: usize) -> PreprocessedMarkdown {
@@ -2181,7 +2206,7 @@ fn preprocess_markdown_comments(content: &str, line_offset: usize) -> Preprocess
                         .next_back()
                         .is_some_and(|s| s.trim_start().starts_with("!["))
                         && next.trim_start().starts_with("![")))
-                    && matches!(parse_kmark_comment(comment), Some(KmarkComment::Params(_)));
+                    && matches!(parse_kmark_comment(comment), Some(KmarkComment::Params(b)) if b.dummy.is_none());
                 // Removing a directive must not concatenate two paragraphs and
                 // allow a block style to leak through its closing marker.
                 if !continues_images
@@ -2207,6 +2232,7 @@ fn preprocess_markdown_comments(content: &str, line_offset: usize) -> Preprocess
                     source_line_start: source_line,
                     source_line_end: line_offset + source_end,
                     is_inline: false,
+                    inline_object: false,
                 });
             }
             continue;
@@ -2293,13 +2319,24 @@ fn push_preprocessed_markdown_line_with_kmark_comments(
                     source_line,
                 );
             }
+            let inline_object = comment.contains("dummy_")
+                && matches!(parse_kmark_comment(comment), Some(KmarkComment::Params(b)) if b.dummy.is_some());
             kmark_directives.push(PreprocessedKmarkDirective {
                 html: comment.to_owned(),
                 offset: clean_content.len(),
                 source_line_start: source_line,
                 source_line_end: source_line,
                 is_inline: true,
+                inline_object,
             });
+            if inline_object {
+                push_preprocessed_markdown_line(
+                    clean_content,
+                    source_line_by_clean_line,
+                    INLINE_OBJECT,
+                    source_line,
+                );
+            }
             cursor = token_end;
             found_kmark_comment = true;
         }
@@ -2346,7 +2383,7 @@ fn starts_standalone_html_comment_block(line: &str) -> bool {
 pub(crate) fn first_markdown_heading_text(content: &str) -> Option<String> {
     let preprocessed = preprocess_markdown_comments(content, 0);
     let events = collect_preprocessed_markdown_events(&preprocessed);
-    collect_kmark_heading_document(&preprocessed, &events)
+    collect_kmark_heading_document(&preprocessed, &events, DummyLanguage::default())
         .headings
         .into_iter()
         .next()
@@ -2356,6 +2393,7 @@ pub(crate) fn first_markdown_heading_text(content: &str) -> Option<String> {
 fn collect_kmark_heading_document(
     preprocessed: &PreprocessedMarkdown,
     events: &[OwnedEvent],
+    language: DummyLanguage,
 ) -> KmarkHeadingDocument {
     let line_starts = collect_line_starts(&preprocessed.content);
     let mut headings = Vec::new();
@@ -2408,9 +2446,17 @@ fn collect_kmark_heading_document(
                 }
             }
             Event::Html(html) | Event::InlineHtml(html) => {
-                if is_html_line_break(html.as_ref()) {
-                    if let Some(pending) = pending_heading.as_mut() {
+                if let Some(pending) = pending_heading.as_mut() {
+                    if is_html_line_break(html.as_ref()) {
                         pending.text.push(' ');
+                    } else if owned_event.source_line_range.is_some() {
+                        if let Some(KmarkComment::Params(bundle)) = parse_kmark_comment(html) {
+                            if let Some(Dummy::Text(count)) = bundle.dummy {
+                                pending.text.push_str(
+                                    &bundle.dummy_language.unwrap_or(language).excerpt(count),
+                                );
+                            }
+                        }
                     }
                 }
             }
@@ -2792,7 +2838,7 @@ impl PageSplitState {
                 .push(pending.bundle.layer(&self.styles.presets));
         }
         self.page.overlay(directive);
-        if !open && pending.bundle.toc.enabled == Some(true) {
+        if !open && (pending.bundle.toc.enabled == Some(true) || pending.bundle.dummy.is_some()) {
             self.has_content = true;
         }
     }
@@ -2865,10 +2911,15 @@ fn split_markdown_pages(content: &str) -> MarkdownPageSegments {
                     state.close_scope(content, end_line, span);
                 }
                 KmarkComment::Params(bundle) => {
-                    pending
-                        .get_or_insert_with(|| PendingKmarkScopePrelude::at(span.start, line_index))
-                        .bundle
-                        .merge(&bundle);
+                    let single = pending.get_or_insert_with(|| {
+                        PendingKmarkScopePrelude::at(span.start, line_index)
+                    });
+                    single.bundle.merge(&bundle);
+                    // A sample terminates its own prelude. Consecutive samples are distinct blocks.
+                    if single.bundle.dummy.is_some() {
+                        state.apply(content, single, false);
+                        pending = None;
+                    }
                 }
                 KmarkComment::Define { name, bundle } => {
                     let mut combined = pending.take().map(|p| p.bundle).unwrap_or_default();
@@ -4058,7 +4109,9 @@ impl<'a> HtmlEmitter<'a> {
             return;
         }
 
-        let display_url = if self.target == RenderTarget::Portable {
+        let display_url = if self.target == RenderTarget::Portable
+            || source_url == "kmark-dummy:gears.glb"
+        {
             Some(source_url.to_owned())
         } else {
             resolution
@@ -4573,7 +4626,8 @@ impl<'a> HtmlEmitter<'a> {
             .as_ref()
             .zip(source_line_range)
             .is_some_and(|(pending, (start, _))| start > pending.end_line + 1);
-        if separated || !matches!(comment, KmarkComment::Params(_)) {
+        if separated || !matches!(&comment, KmarkComment::Params(bundle) if bundle.dummy.is_none())
+        {
             self.flush_pending_kmark_toc();
         }
 
@@ -4586,6 +4640,18 @@ impl<'a> HtmlEmitter<'a> {
                     )
                 });
                 let clean_end_line = self.resolve_range_end_clean_line(range.clone());
+                if let Some(dummy) = bundle.dummy {
+                    let mut params = self.take_pending_kmark_bundle().unwrap_or_default();
+                    params.merge(&bundle);
+                    self.push_dummy(
+                        dummy,
+                        params,
+                        start_line,
+                        end_line,
+                        is_inline_context.then_some(range.start),
+                    );
+                    return;
+                }
                 if let Some(pending) = self.pending_kmark_params.as_mut() {
                     pending.bundle.merge(&bundle);
                     pending.end_offset = range.end;
@@ -4718,6 +4784,97 @@ impl<'a> HtmlEmitter<'a> {
 
         self.push_kmark_toc(&pending);
         true
+    }
+
+    /// A standalone sample owns its paragraph. Inline samples participate in
+    /// the enclosing Markdown structure without opening a nested paragraph.
+    fn push_dummy(
+        &mut self,
+        dummy: Dummy,
+        bundle: KmarkParamBundle,
+        start: usize,
+        end: usize,
+        inline_offset: Option<usize>,
+    ) {
+        let params = if let Some(offset) = inline_offset {
+            self.ensure_callout_marker_paragraph_open();
+            if let Dummy::Text(count) = dummy {
+                let language = bundle.dummy_language.unwrap_or(self.syntax.dummy_language);
+                let params = self.resolve_kmark_bundle_params(&bundle);
+                // Text normally flows with its neighbors. Only explicit box
+                // settings from the insert dialog need a local container.
+                let box_style = params.image.to_box_style();
+                let alignment = params.layout.to_single_block_style();
+                let boxed = box_style.is_some() || alignment.is_some();
+                if boxed {
+                    let style = format!(
+                        "display:inline-block;{}{}",
+                        box_style.unwrap_or_default(),
+                        alignment.unwrap_or_default()
+                    );
+                    self.push_raw(&format!("<span style=\"{}\">", escape_html(&style)));
+                }
+                self.start_kmark_inline_text(params.text);
+                self.push_text(&language.excerpt(count));
+                self.close_kmark_inline_scope();
+                if boxed {
+                    self.push_raw("</span>");
+                }
+                return;
+            }
+            self.mark_paragraph_image();
+            let mut params = self.take_visual_params(None, offset);
+            params.merge(&self.resolve_kmark_bundle_params(&bundle));
+            params
+        } else {
+            self.resolve_scoped_single_block_params(&self.resolve_kmark_bundle_layer(&bundle))
+        };
+        let source = self.source_line_attributes_from_lines(start, end);
+        if inline_offset.is_none() {
+            let decoration = KmarkRootDecoration {
+                style: if matches!(dummy, Dummy::Text(_)) {
+                    params.to_single_block_root_style()
+                } else {
+                    params.to_image_paragraph_root_style()
+                },
+                page_valign: params.page.valign,
+            };
+            self.push_raw(&format!(
+                "<p{}{}>",
+                decoration.attributes_with_optional_class(),
+                source
+            ));
+        }
+        let dest = match dummy {
+            Dummy::Text(count) => {
+                let language = bundle.dummy_language.unwrap_or(self.syntax.dummy_language);
+                let text = escape_html(&language.excerpt(count));
+                self.push_raw(&params.text.decorated_html(&text));
+                self.push_raw("</p>");
+                return;
+            }
+            Dummy::Image => "kmark-dummy:coast.svg",
+            Dummy::Movie => "kmark-dummy:sea.webm",
+            Dummy::Model => "kmark-dummy:gears.glb",
+        };
+        self.image_stack.push(ImageContext {
+            raw_destination_url: dest.to_owned(),
+            destination_url: Some(dest.to_owned()),
+            title: String::new(),
+            alt_text: format!("kMark {}", dummy.target()),
+            style: if dummy == Dummy::Model {
+                params.to_model_style()
+            } else {
+                params.to_image_style()
+            },
+            video: params.video,
+            model: params.model,
+            source_line_attributes: source,
+        });
+        self.finish_image();
+        if inline_offset.is_none() {
+            self.push_raw("</p>");
+        }
     }
 
     fn push_kmark_toc(&mut self, pending: &PendingKmarkParams) {
@@ -5128,16 +5285,20 @@ impl<'a> HtmlEmitter<'a> {
         if params.text.background_color.is_none() {
             params.text.background_color = params.image.background;
         }
-        if params.text.ruby.is_some() {
+        self.start_kmark_inline_text(params.text);
+    }
+
+    fn start_kmark_inline_text(&mut self, text: KmarkTextParams) {
+        if text.ruby.is_some() {
             self.push_raw("<ruby class=\"kmark-ruby\"");
-            if let Some(style) = params.text.to_style() {
+            if let Some(style) = text.to_style() {
                 self.push_raw(" style=\"");
                 self.push_raw(&escape_html(&style));
                 self.push_raw("\"");
             }
             self.push_raw(">");
         }
-        self.kmark_inline_scope_stack.push(params.text);
+        self.kmark_inline_scope_stack.push(text);
     }
 
     fn close_kmark_inline_scope(&mut self) {
@@ -5644,6 +5805,8 @@ impl KmarkParamBundle {
             self.preset_use = Some(preset_use.clone());
         }
         self.params.merge(&other.params);
+        self.dummy = other.dummy.or(self.dummy);
+        self.dummy_language = other.dummy_language.or(self.dummy_language);
         self.toc.merge(&other.toc);
         self.heading_number.merge(&other.heading_number);
         self.page_directive.merge(&other.page_directive);
@@ -8388,6 +8551,16 @@ fn kmark_bundle_from_pairs(pairs: Vec<(String, String)>) -> (Option<String>, Kma
             "use" => {
                 if let Some(preset_name) = normalize_kmark_preset_name(value) {
                     bundle.preset_use = Some(preset_name);
+                }
+            }
+            "dummy_text_lang" => {
+                if let Some(lang) = DummyLanguage::parse(value) {
+                    bundle.dummy_language = Some(lang);
+                }
+            }
+            "dummy_text" | "dummy_image" | "dummy_movie" | "dummy_3d" => {
+                if let Some(dummy) = Dummy::from_field(&key, value) {
+                    bundle.dummy = Some(dummy);
                 }
             }
             "toc" => {
@@ -11286,7 +11459,11 @@ mod tests {
     fn ratio_column_distinguishes_fixed_and_mixed_tracks() {
         let source = "<!-- k { layout:column ratio:72pt,4px -->\nA & B\n\n日本語\n<!-- } -->";
         let fixed = render_markdown_preview(source).html;
-        assert!(fixed.contains("data-kmark-tracks=\"72pt,4px\""), "{fixed}");
+        assert!(fixed.contains("data-kmark-tracks=\"72pt:4px\""), "{fixed}");
+        assert_eq!(
+            fixed,
+            render_markdown_preview(&source.replace(',', ":")).html
+        );
         assert!(fixed.contains("data-kmark-ratio-fixed=\"true\""));
         assert!(fixed.contains("data-kmark-static-height=\"100\""));
         assert!(fixed.contains("grid-auto-flow:column"));
@@ -11303,14 +11480,14 @@ mod tests {
 
     #[test]
     fn ratio_table_preserves_merged_cells_and_markdown_alignment_overrides_default() {
-        let source = "<!-- k ratio:80px,1,3 text_align:left table_layout:auto -->\n\
+        let source = "<!-- k ratio:80px:1:3 text_align:left table_layout:auto -->\n\
                       | A | B | C |\n| --- | :---: | ---: |\n| a | b | < |";
         let html = render_markdown_preview(source).html;
         assert!(html.contains("table-layout:fixed"), "{html}");
         assert!(html.contains("<colgroup><col style=\"width:80px\" /><col style=\"width:25%\" /><col style=\"width:75%\" /></colgroup>"));
         assert!(html.contains("<th>A</th><th style=\"text-align: center\">B</th><th style=\"text-align: right\">C</th>"));
         assert!(html.contains("colspan=\"2\""), "{html}");
-        let invalid = render_markdown_preview(&source.replace("80px,1,3", "1,2")).html;
+        let invalid = render_markdown_preview(&source.replace("80px:1:3", "1:2")).html;
         assert!(!invalid.contains("colgroup"));
         assert!(invalid.contains("table-layout:auto"));
     }

@@ -2,6 +2,59 @@ import type { HelpTopic } from "../types.ts";
 
 export const documentsTopics: readonly HelpTopic[] = [
   {
+    id: "start.templates",
+    parent: "start",
+    title: { ja: "テンプレートで文書を作る", en: "Create documents from templates", zh: "使用模板创建文档", ko: "템플릿으로 문서 만들기" },
+    body: {
+      ja: `1. **ファイル** メニューまたはツールバーから **テンプレート** を開く。
+2. **見本** のスライド8種・印刷物28種を「A3 横」「16:9 営業」「ポスター」などで検索する。一覧に用紙のサイズ・向き・枚数が表示される。プレビュー下の矢印でページを移動し、**幅に合わせる** で細部を確認する。自分で登録した文書は **ユーザーテンプレート** から選ぶ。
+3. 別の文書として開くには **新規作成**、編集中の文書に追加するには **挿入** を選ぶ。
+
+## 自分のテンプレートを作る
+再利用したい文書を開き、**現在の文書から追加** を選ぶ。元の書式を残すには **複製** を使う。登録した項目には **名称変更**、**現在の文書で上書き**、**削除** が使える。上書き前に置き換える項目の名前を確認する。
+
+## ZIPで移す
+移したい項目にチェックを付け、**選択をZIPに書き出す** を選ぶ。チェックがなければ **すべてをZIPに書き出す** が表示される。移行先で **ZIPを読み込む** を選ぶ。同名の項目は \`議事録 (2)\` のように連番で追加される。
+
+文書のフォルダー以下にある素材は \`images/logo.png\` のような相対パスで参照すると一緒に保存される。素材の保存先を求められたら文書と同じフォルダーを選ぶ。素材を用意せずに配置を確認するには [ダミー](#media.samples) を使う。`,
+      en: `1. Open **Templates** from the **File** menu or the toolbar.
+2. Search **Samples** for “A3 landscape”, “16:9 Sales” or “poster”. The list shows size, orientation and page count for eight slide decks and 28 print designs. Use the arrows below the preview to turn pages and **Fit width** to see details. Look under **My templates** for templates you saved.
+3. Choose **New document** to start a separate file or **Insert** to add the content to your current document.
+
+## Create a template
+Open a reusable document and choose **Add current document**. Use **Duplicate** to keep the original. For saved templates, use **Rename**, **Overwrite with current document** or **Delete**. Check the name before replacing a template.
+
+## Transfer templates in a ZIP file
+Check the entries you want and choose **Export selected to ZIP**. Leave all boxes unchecked to see **Export all to ZIP**. Choose **Import ZIP** on the other device. If a name is taken, kMark adds a number, as in \`Meeting minutes (2)\`.
+
+Use a relative path such as \`images/logo.png\` to include media stored under the document folder. When asked where to put the media, choose the document folder. Use [built-in samples](#media.samples) to try a layout without external files.`,
+      zh: `1. 从 **文件** 菜单或工具栏打开 **模板**。
+2. 在 **示例** 中搜索“A3 横向”“16:9 销售”或“海报”。列表显示 8 套幻灯片和 28 种印刷品的尺寸、方向和页数。用预览下方的箭头翻页，选择 **适合宽度** 查看细节。自己保存的模板在 **我的模板** 中。
+3. 选择 **新建文档** 打开独立文档，或选择 **插入** 将内容添加到当前文档。
+
+## 创建自己的模板
+打开要重复使用的文档，选择 **从当前文档添加**。要保留原版，请使用 **复制副本**。已保存的模板支持 **重命名**、**用当前文档覆盖** 和 **删除**。覆盖前请确认模板名称。
+
+## 用 ZIP 迁移
+勾选所需的模板后，选择 **导出选中项为 ZIP**。未勾选时显示 **全部导出为 ZIP**。在另一台设备上选择 **导入 ZIP**。同名模板会自动添加序号，例如 \`会议纪要 (2)\`。
+
+用 \`images/logo.png\` 等相对路径引用文档目录下的素材时，素材也会一起保存。提示选择素材保存位置时，请选择文档所在的文件夹。还可以用[示例素材](#media.samples)在没有外部文件的情况下检查布局。`,
+      ko: `1. **파일** 메뉴 또는 도구 모음에서 **템플릿**을 연다.
+2. **예시**에서 ‘A3 가로’, ‘16:9 영업’, ‘포스터’ 등으로 검색한다. 목록에 슬라이드 8종과 인쇄물 28종의 크기, 방향, 쪽수가 표시된다. 미리보기 아래의 화살표로 페이지를 넘기고 **너비에 맞춤**으로 자세히 살펴본다. 직접 저장한 템플릿은 **내 템플릿**에서 찾는다.
+3. 별도 문서로 열려면 **새 문서**를, 현재 문서에 추가하려면 **삽입**을 선택한다.
+
+## 내 템플릿 만들기
+재사용할 문서를 열고 **현재 문서 추가**를 선택한다. 원본을 유지하려면 **복제**를 사용한다. 저장한 항목은 **이름 변경**, **현재 문서로 덮어쓰기**, **삭제**가 가능하다. 덮어쓰기 전에 템플릿 이름을 확인한다.
+
+## ZIP으로 옮기기
+필요한 항목에 체크한 뒤 **선택한 항목 ZIP 내보내기**를 선택한다. 아무 항목도 체크하지 않으면 **전체 ZIP 내보내기**가 표시된다. 다른 기기에서 **ZIP 가져오기**를 선택한다. 이름이 같으면 \`회의록 (2)\`처럼 번호가 붙는다.
+
+문서 폴더 아래의 미디어를 \`images/logo.png\` 같은 상대 경로로 참조하면 함께 저장된다. 미디어 저장 위치를 물으면 문서가 있는 폴더를 선택한다. 외부 파일 없이 배치를 확인하려면 [예시 자료](#media.samples)를 사용한다.`,
+    },
+    keywords: ["テンプレート", "見本", "スライド", "ポスター", "冊子", "Slides", "Poster", "幻灯片", "슬라이드", "雛形", "複製", "上書き", "相対パス", "ZIP", "templates", "samples", "import", "export", "模板", "导入", "导出", "템플릿", "가져오기", "내보내기"],
+    related: ["start.files", "media.samples", "writing.insert", "recipes"],
+  },
+  {
     id: "start.changes",
     parent: "start",
     title: { ja: "別のアプリで更新された文書を扱う", en: "Resolve changes made outside kMark", zh: "处理其他应用保存的更改", ko: "다른 앱에서 변경한 문서 처리" },
@@ -37,22 +90,22 @@ export const documentsTopics: readonly HelpTopic[] = [
     body: {
       ja: `1. デスクトップ版のメニューで **編集 → 起動時の文書 → メモ** を選ぶ。**起動時の表示** ではスタートページか無地を選べる。
 2. **メモ保存先** に書き込み可能なフォルダーを指定する。既定は実行ファイルと同じ階層の \`memo\`。
-3. 次の通常起動で日時付きのMarkdownファイルができ、編集を止めると自動保存される。先頭の見出しを付けて保存すると、日時に見出しが加わる。改題後も日時は変わらない。
+3. 次の通常起動で日時ごとのフォルダーに Markdown ファイルが作られる。入力を止めると自動保存され、ファイル名に最初の見出しが加わる。見出しを変えてもフォルダー名と取り込んだ素材の場所は変わらない。以前のメモは元の場所で編集できる。
 
 **ファイル → 保存したメモ** でファイル名と本文を検索して開く。空の新規文書から始めるには **untitled** に戻す。`,
       en: `1. In the desktop menu choose **Edit → Startup document → Memo**. **Startup content** is a separate setting.
 2. Choose a writable memo folder. The default is \`memo\` beside the executable.
-3. The next normal launch creates a timestamped Markdown file. Changes save automatically when you pause typing. Save it with a heading to add the first heading to its name. Renaming that heading keeps the original timestamp.
+3. The next normal launch creates a Markdown file in its own timestamped folder. When you pause typing, kMark saves the memo and adds the first heading to the filename. Changing that heading leaves the folder and imported media in place. You can edit older memos where they are.
 
 Search names and contents under **File → Saved memos**. Select **untitled** as the startup document to start with an unnamed draft.`,
       zh: `1. 在桌面版菜单中选择 **编辑 → 启动文档 → 备忘录**。启动内容可以单独设置。
 2. 选择有写入权限的备忘录文件夹。默认为可执行文件旁的 \`memo\`。
-3. 下次正常启动时会创建一个以日期和时间命名的 Markdown 文件。暂停输入后会自动保存。写好第一个标题并保存，文件名会追加标题。修改标题后，时间戳不变。
+3. 下次正常启动时会在单独的日期时间文件夹中创建 Markdown 文件。暂停输入后会自动保存，文件名会追加第一个标题。修改标题不会改变文件夹名称和导入素材的位置。旧备忘录仍可在原位置编辑。
 
 在 **文件 → 已保存的备忘录** 中搜索文件名或正文。若要从未命名的草稿开始，将启动文档改回 **untitled**。`,
       ko: `1. 데스크톱 메뉴에서 **편집 → 시작 문서 → 메모**를 선택한다. 시작 화면은 별도로 설정할 수 있다.
 2. 쓰기 가능한 메모 폴더를 지정한다. 기본 위치는 실행 파일 옆의 \`memo\` 폴더다.
-3. 다음에 앱을 일반 실행하면 날짜와 시간이 붙은 Markdown 파일이 만들어진다. 입력을 잠시 멈추면 자동 저장된다. 제목을 작성하고 저장하면 첫 제목이 파일 이름에 추가된다. 제목을 바꿔도 처음 날짜와 시간은 유지된다.
+3. 다음에 앱을 일반 실행하면 날짜와 시간으로 이름을 지은 개별 폴더에 Markdown 파일이 만들어진다. 입력을 멈추면 자동 저장되고 첫 제목이 파일 이름에 추가된다. 제목을 바꿔도 폴더 이름과 가져온 미디어의 위치는 그대로다. 이전 메모도 원래 위치에서 편집할 수 있다.
 
 **파일 → 저장한 메모**에서 파일 이름이나 본문을 검색해 연다. 이름 없는 초안으로 시작하려면 시작 문서를 **untitled**로 되돌린다.`,
     },

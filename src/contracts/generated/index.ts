@@ -21,8 +21,12 @@ export type { ExternalProposalReviewPayload } from "./ExternalProposalReviewPayl
 export type { FinalizeGeneratedSvgRequestPayload } from "./FinalizeGeneratedSvgRequestPayload";
 export type { FinalizeGeneratedSvgResultPayload } from "./FinalizeGeneratedSvgResultPayload";
 export type { FlushEditorDraftRequestPayload } from "./FlushEditorDraftRequestPayload";
+export type { FormatHistoryActionPayload } from "./FormatHistoryActionPayload";
+export type { FormatHistoryEntryPayload } from "./FormatHistoryEntryPayload";
+export type { FormatHistoryItemPayload } from "./FormatHistoryItemPayload";
 export type { FormatMarkdownTablesPayload } from "./FormatMarkdownTablesPayload";
 export type { GeneratedSvgPresentationPayload } from "./GeneratedSvgPresentationPayload";
+export type { HistoryBlockPayload } from "./HistoryBlockPayload";
 export type { ImportedAssetKindPayload } from "./ImportedAssetKindPayload";
 export type { ImportedMarkdownAssetPayload } from "./ImportedMarkdownAssetPayload";
 export type { LineEndingPayload } from "./LineEndingPayload";
@@ -67,4 +71,8 @@ export type { SubWindowSourcesSnapshotPayload } from "./SubWindowSourcesSnapshot
 export type { SubWindowStatePayload } from "./SubWindowStatePayload";
 export type { TableDiagnosticKindPayload } from "./TableDiagnosticKindPayload";
 export type { TableDiagnosticPayload } from "./TableDiagnosticPayload";
+export type { TemplateActionPayload } from "./TemplateActionPayload";
+export type { TemplateEntryPayload } from "./TemplateEntryPayload";
+export type { TemplateResultPayload } from "./TemplateResultPayload";
 export type { ThemePreferencesPayload } from "./ThemePreferencesPayload";
+export type { UpdateCheckPayload } from "./UpdateCheckPayload";

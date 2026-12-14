@@ -1,5 +1,5 @@
 kMark | Aviso de privacidad
-Español · 2026-12-13 · r2 · Ki2Neon
+Español · 2026-12-14 · r3 · Ki2Neon
 
 1. Qué recibe el desarrollador
 
@@ -18,6 +18,8 @@ Revisa por separado los documentos guardados, las notas, los archivos multimedia
 3. Cuándo se establecen conexiones
 
 GitHub aloja la aplicación web y las descargas. GitHub Pages registra las direcciones IP de los visitantes por motivos de seguridad, incluso cuando no han iniciado sesión. GitHub gestiona sus propios registros. Los proveedores de servicios pueden tratar información fuera de tu país.
+
+kMark solo se conecta a api.github.com para consultar la última versión estable cuando eliges buscar actualizaciones. GitHub recibe tu dirección IP y las cabeceras HTTP. La consulta no envía el contenido de los documentos, los nombres de archivo, las rutas ni la versión instalada. Las actualizaciones no se instalan automáticamente.
 
 Al previsualizar, imprimir o exportar un documento o al abrir un enlace, se pueden enviar al servidor tu dirección IP y la URL solicitada, incluidas las rutas y los parámetros de consulta. Los recursos pueden cargarse sin que hagas clic. En la aplicación web, incluso una ruta relativa puede generar una solicitud al servidor. Si trabajas con información confidencial, usa recursos locales de confianza en la aplicación de escritorio y desconéctate de la red.
 

@@ -8,6 +8,7 @@ export function planModelViewpointSave(markdown: string, sourceLine: number, vie
   if (request === null) return null;
   const state = inspectKmarkFormat({ markdown, ranges: request.ranges, mainIndex: request.mainIndex });
   if (state.protected || state.target !== "model") return null;
+  if (markdown.startsWith("<!--", request.ranges[0].anchor) && state.params.dummy_3d?.value !== "true") return null;
   const result = editKmarkFormat(request);
   return result.error === null ? result.changes : null;
 }

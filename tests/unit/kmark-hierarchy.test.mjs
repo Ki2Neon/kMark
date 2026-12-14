@@ -93,15 +93,15 @@ test("ratio completion preserves sibling tracks when re-editing a flat or groupe
   assert.ok(!completion("<!--k { layout:col(ratio:1,1) ra¦ -->").labels.includes("ratio"));
   assert.ok(!completion("<!--k ra¦ -->\nParagraph").labels.includes("ratio"));
   assert.ok(completion("<!--k { layout:co¦ -->").labels.includes("col"));
-  assert.equal(completion("<!--k ratio:¦ -->" + table).apply("1,1,1"), "<!--k ratio:1,1,1 -->" + table);
+  assert.equal(completion("<!--k ratio:¦ -->" + table).apply("1:1:1"), "<!--k ratio:1:1:1 -->" + table);
   assert.equal(completion("<!--k table(ratio:1, /* keep */ 12p¦x, 2) -->" + table).apply("12pt"),
     "<!--k table(ratio:1, /* keep */ 12pt, 2) -->" + table);
-  assert.equal(completion('<!--k { layout:col(ratio:"1,2¦,3") -->').apply("3"),
-    '<!--k { layout:col(ratio:"1,3,3") -->');
-  assert.equal(completion("<!--k { layout:row ratio:1, ¦ -->").apply("2"),
-    "<!--k { layout:row ratio:1, 2 -->");
-  assert.equal(completion("<!--k { layout:row ratio:1,¦,3 -->").apply("2"),
-    "<!--k { layout:row ratio:1,2,3 -->");
+  assert.equal(completion('<!--k { layout:col(ratio:"1:2¦:3") -->').apply("3"),
+    '<!--k { layout:col(ratio:"1:3:3") -->');
+  assert.equal(completion("<!--k { layout:row ratio:1: ¦ -->").apply("2"),
+    "<!--k { layout:row ratio:1: 2 -->");
+  assert.equal(completion("<!--k { layout:row ratio:1:¦:3 -->").apply("2"),
+    "<!--k { layout:row ratio:1:2:3 -->");
 });
 
 test("editing populated keys, values and components preserves adjacent syntax", () => {

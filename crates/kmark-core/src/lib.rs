@@ -1,10 +1,12 @@
 pub mod code_blocks;
 mod desktop_layout;
 mod diagram;
+mod dummy;
 mod editor_document;
 mod editor_draft;
 mod editor_preferences;
 mod editor_state;
+pub mod format_history;
 mod generated_svg;
 pub mod help;
 mod kmark_param_schema;
@@ -18,6 +20,7 @@ mod memo;
 mod plantuml;
 mod preview_preferences;
 mod recent_files;
+pub mod release;
 mod render_markdown_preview;
 pub mod shortcuts;
 pub mod table_format;
@@ -68,8 +71,8 @@ pub use preview_preferences::{
 };
 pub use recent_files::{RecentFile, RecentFiles, MAX_RECENT_FILES};
 pub use render_markdown_preview::kmark_format::{
-    FormatAction, FormatChange, FormatDocument, FormatEdit, FormatInspection, FormatParam,
-    FormatRange, FormatScope, RatioTarget, RatioWarning,
+    BlockInsert, FormatAction, FormatChange, FormatDocument, FormatEdit, FormatInspection,
+    FormatParam, FormatRange, FormatScope, RatioTarget, RatioWarning,
 };
 pub use render_markdown_preview::{
     index_explicit_source_sections, render_markdown_preview,

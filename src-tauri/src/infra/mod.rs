@@ -9,19 +9,21 @@ mod external_api_runtime;
 mod file_system_asset_repository;
 mod file_system_markdown_document_repository;
 mod in_memory_open_request_queue;
-mod json_state_store;
+pub(crate) mod json_state_store;
 pub(crate) mod memo_files;
 mod preview_job_service;
 mod preview_preferences_store;
 mod recent_files_store;
+pub(crate) mod release_check;
 mod sub_window_registry;
 mod theme_preferences_store;
 mod tray_coordinator;
 #[cfg(desktop)]
 pub(crate) mod webview_context_menu;
 mod window_state;
+#[cfg(windows)]
+pub(crate) mod windows_icon;
 
-#[cfg(feature = "e2e")]
 pub(crate) use app_config_dir::app_config_dir;
 pub(crate) use application_event_sink::DeferredApplicationEventSink;
 pub(crate) use desktop_layout_preferences_store::{

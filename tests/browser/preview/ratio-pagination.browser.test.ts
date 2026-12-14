@@ -60,7 +60,7 @@ function heights(root: ParentNode, zoom = 1): number[] {
 
 test("rendered 1:2 grid after 40mm on A4 allocates 72mm and 144mm with one 7mm gap", async () => {
   const rendered = await renderMarkdownPreview(
-    "<!-- k { layout:col ratio:1,2 gap:7mm -->\nOne\n\nTwo\n<!-- } -->", null, "a4",
+    "<!-- k { layout:col ratio:1:2 gap:7mm -->\nOne\n\nTwo\n<!-- } -->", null, "a4",
   );
   if (rendered.mode !== "a4") throw new Error("Expected paper mode");
   const mm = 96 / 25.4;
@@ -87,7 +87,7 @@ test("rendered 1:2 grid after 40mm on A4 allocates 72mm and 144mm with one 7mm g
 test("the first and continuation sheets of a long table retain its fixed and weighted columns", async () => {
   const rows = Array.from({ length: 55 }, (_, i) => "| " + i + " | name | notes |");
   const rendered = await renderMarkdownPreview([
-    "<!-- k ratio:80px,1,3 -->", "| # | Item | Notes |", "| --- | :---: | ---: |", ...rows,
+    "<!-- k ratio:80px:1:3 -->", "| # | Item | Notes |", "| --- | :---: | ---: |", ...rows,
   ].join("\n"), null, "a4");
   if (rendered.mode !== "a4") throw new Error("Expected paper mode");
   const parts = paginateA4RenderedPage({ ...rendered.pages[0], pageStyle });
@@ -139,7 +139,7 @@ test("paper reserves the current page remainder and shrinks prose and tables wit
 test("wrapping repeats vertical tracks across columns and preserves alignment after shrinking", async () => {
   for (const align of ["center", "right"]) {
     const rendered = await renderMarkdownPreview(
-      `<!-- k { layout:col ratio:1,2 gap:10px wrap:true align:${align} -->\n`
+      `<!-- k { layout:col ratio:1:2 gap:10px wrap:true align:${align} -->\n`
       + "content ".repeat(250) + "\n\nSecond\n\nThird\n<!-- } -->", null, "a4",
     );
     if (rendered.mode !== "a4") throw new Error("Expected paper mode");
@@ -228,7 +228,7 @@ test("fixed overflow with a fitted diagram has stable positive fractional space 
 
 test("fixed tracks account for borders and padding, and wide code fits without horizontal clipping", async () => {
   const rendered = await renderMarkdownPreview(
-    "<!-- k { layout:col ratio:180px,90px gap:10px padding:8px border_size:2px -->\n"
+    "<!-- k { layout:col ratio:180px:90px gap:10px padding:8px border_size:2px -->\n"
     + "\n```text\n" + "wide".repeat(140) + "\n```\n\nTwo\n<!-- } -->", null, "a4",
   );
   if (rendered.mode !== "a4") throw new Error("Expected paper mode");

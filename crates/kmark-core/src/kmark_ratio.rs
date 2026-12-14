@@ -53,8 +53,10 @@ impl Track {
 
 impl Ratio {
     pub(crate) fn parse(raw: &str) -> Option<Self> {
+        // Legacy documents use commas. One list must use a single separator.
+        let separator = if raw.contains(':') { ':' } else { ',' };
         let tracks = raw
-            .split(',')
+            .split(separator)
             .map(Track::parse)
             .collect::<Option<Vec<_>>>()?;
         let ratio = Self(tracks);
@@ -70,7 +72,7 @@ impl Ratio {
             .iter()
             .map(Track::canonical)
             .collect::<Vec<_>>()
-            .join(",")
+            .join(":")
     }
 
     pub(crate) fn grid_template(&self) -> String {
@@ -126,9 +128,10 @@ mod tests {
 
     #[test]
     fn fixed_and_weighted_tracks() {
-        let ratio = Ratio::parse(" 080px, 01,3 ").unwrap();
+        let ratio = Ratio::parse(" 080px: 01:3 ").unwrap();
         assert_eq!(ratio.len(), 3);
-        assert_eq!(ratio.canonical(), "80px,1,3");
+        assert_eq!(ratio.canonical(), "80px:1:3");
+        assert_eq!(Ratio::parse("080px, 01,3"), Some(ratio.clone()));
         assert_eq!(ratio.static_px(), 80.);
         assert_eq!(ratio.fixed_sum(), None);
         assert_eq!(ratio.column_widths(), ["80px", "25%", "75%"]);
@@ -153,6 +156,11 @@ mod tests {
             "2 px",
             "1.pt",
             "1,,3",
+            "1::3",
+            "1:2,3",
+            "1,2:3",
+            ":2",
+            "2:",
             ",1",
             "1,",
             "2mm 2mm",

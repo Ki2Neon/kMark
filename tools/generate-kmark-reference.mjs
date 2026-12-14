@@ -9,7 +9,7 @@ const end = "<!-- /generated-parameters -->";
 const groups = {
   text: "文字", paragraph: "段落・枠・寸法", layout: "レイアウト", heading: "見出し番号",
   toc: "目次", table: "表", image: "画像", video: "動画", model: "3D モデル",
-  mermaid: "Mermaid", page: "用紙・印刷", style: "スタイル",
+  mermaid: "Mermaid", page: "用紙・印刷", style: "スタイル", dummy: "ダミー",
 };
 const modes = { single: "単発", scope: "範囲", inline: "文字", definition: "定義", page: "用紙" };
 const targets = {
@@ -20,7 +20,7 @@ const effects = { preview: "表示", print: "印刷", paper: "用紙表示", con
 const code = value => "`" + value + "`";
 const names = (keys, table) => keys.map(key => table[key]).filter(Boolean).join("・");
 const rules = {
-  ratio: "正の整数または固定長をカンマ区切り",
+  ratio: "正の整数または固定長をコロン区切り",
   physicalLength: "物理長", size: "寸法", length: "長さ", angle: "角度", shadow: "影",
   margin: "長さまたは `auto` を1〜4個", padding: "長さを1〜4個", tablePadding: "長さを1〜2個",
   time: "秒数または時刻", color: "色", vector3: "`x,y,z`", font: "フォント名",

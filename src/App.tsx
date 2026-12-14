@@ -57,6 +57,7 @@ function App() {
     underscoreUnderline,
     doubleUnderscoreUnderline,
     memoSettings,
+    completionAcceptKey,
     multiCursorModifier,
     showLineNumbers,
     startupEditMode,
@@ -70,6 +71,7 @@ function App() {
     onEditFontSizeChange,
     onLineWrappingEnabledChange,
     onMarkdownSyntaxChange,
+    onCompletionAcceptKeyChange,
     onMultiCursorModifierChange,
     onShowLineNumbersChange,
     onStartupEditModeChange,
@@ -121,6 +123,7 @@ function App() {
         underscoreUnderline={underscoreUnderline}
         doubleUnderscoreUnderline={doubleUnderscoreUnderline}
         memoSettings={memoSettings}
+        completionAcceptKey={completionAcceptKey}
         multiCursorModifier={multiCursorModifier}
         showLineNumbers={showLineNumbers}
         startupEditMode={startupEditMode}
@@ -132,6 +135,7 @@ function App() {
         onEditFontSizeChange={onEditFontSizeChange}
         onLineWrappingEnabledChange={onLineWrappingEnabledChange}
         onMarkdownSyntaxChange={onMarkdownSyntaxChange}
+        onCompletionAcceptKeyChange={onCompletionAcceptKeyChange}
         onMultiCursorModifierChange={onMultiCursorModifierChange}
         onPreviewUsesAppThemeColorsChange={onPreviewUsesAppThemeColorsChange}
         onShowLineNumbersChange={onShowLineNumbersChange}

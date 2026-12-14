@@ -9,11 +9,12 @@ export function groupedPath(spec: KmarkParamSpec, value: string): string {
 }
 
 const prerequisites: Readonly<Record<string, string>> = {
+  dummy_text_lang: "dummy_text:400",
   block_align: "width:60% border_size:1px",
   valign: "height:64px border_size:1px",
   layout_align: "layout:row gap:8px",
   layout_valign: "layout:row gap:8px",
-  ratio: "layout:row gap:8px",
+  ratio: "layout:row",
   object_position: "width:160px height:120px",
   width: "border_size:1px",
   height: "border_size:1px",
@@ -70,6 +71,7 @@ function source(spec: KmarkParamSpec, field: string): string {
   const args = [setup(name), field].filter(Boolean).join(" ");
   const prefix = directive(args) + "\n";
   switch (spec.group) {
+    case "dummy": return directive(args);
     case "toc": return prefix + headings;
     case "heading": return scope(args, headings);
     case "layout": {
@@ -115,6 +117,7 @@ export function parameterExample(spec: KmarkParamSpec, grouped: boolean): HelpEx
   const { value, result } = referenceCopy[spec.name];
   const field = grouped ? groupedPath(spec, value) : spec.name + ":" + value;
   const render = !["image", "video", "model", "mermaid", "page"].includes(spec.group)
+    && (spec.group !== "dummy" || spec.name.startsWith("dummy_text"))
     && spec.name !== "page_valign";
   const { zh, ko } = translations[spec.name];
   return { code: source(spec, field), result: { ...result, zh: zh.result, ko: ko.result }, render };

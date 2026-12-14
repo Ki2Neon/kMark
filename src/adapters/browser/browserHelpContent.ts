@@ -59,7 +59,9 @@ const attributes = new Set(["title", "colspan", "rowspan", "start", "align", "sc
 const styleProperty = /^(?:color|font(?:-.+)?|text-.+|line-height|letter-spacing|white-space|background(?:-color)?|border(?:-.+)?|(?:max-|min-)?(?:width|height)|padding(?:-.+)?|margin(?:-.+)?|display|flex(?:-.+)?|grid-(?:template-(?:rows|columns)|auto-flow)|align-.+|justify-.+|gap|opacity|vertical-align|table-layout|box-shadow)$/u;
 
 export async function renderHelpContent(source: string): Promise<string> {
-  const rendered = await renderMarkdownPreviewWithWasm(source);
+  const rendered = await renderMarkdownPreviewWithWasm(source, null, "standard", {
+    underscoreUnderline: true, doubleUnderscoreUnderline: false, dummyLanguage: readHelpLanguage(),
+  });
   if (rendered.mode !== "standard") throw new Error("Expected standard help content");
   const template = document.createElement("template");
   template.innerHTML = await highlightCodeHtml(rendered.html);

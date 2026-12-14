@@ -1,9 +1,10 @@
-/// Effective delimiter interpretation for one parse. Keep the stored double
+/// Effective rendering preferences for one parse. Keep the stored double
 /// preference outside this value so switching to CommonMark is reversible.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MarkdownSyntax {
     pub underscore_underline: bool,
     pub double_underscore_underline: bool,
+    pub(crate) dummy_language: crate::dummy::Language,
 }
 
 impl Default for MarkdownSyntax {
@@ -17,7 +18,16 @@ impl MarkdownSyntax {
         Self {
             underscore_underline: underline,
             double_underscore_underline: underline && double,
+            dummy_language: Default::default(),
         }
+    }
+
+    /// Snapshot the host language for this render, including preview cache comparisons.
+    pub fn with_dummy_language(mut self, code: &str) -> Self {
+        self.dummy_language =
+            crate::dummy::Language::parse(if code == "zh" { "zh-Hans" } else { code })
+                .unwrap_or_default();
+        self
     }
 
     /// Called only on delimiters already recognized by the Markdown parser.

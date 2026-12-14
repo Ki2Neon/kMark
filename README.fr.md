@@ -4,17 +4,27 @@
 
 ## Écrivez ce que vous voulez dire. La page prend forme juste à côté.
 
-**Écrivez en Markdown. Imprimez directement en A4 ou en B5.**
+**kMark est un éditeur Markdown pour créer des documents prêts à imprimer et des diaporamas.**
 
 [Essayer dans le navigateur](https://ki2neon.github.io/kMark/) · [Télécharger l’application](https://github.com/Ki2Neon/kMark/releases) · [Aide en anglais](https://ki2neon.github.io/kMark/help.html?lang=en)
 
-![Démonstration de kMark du réglage du format A4 à l’aperçu avant impression, avec mise en forme du texte, tableaux, schémas, code et modèles 3D](docs/screenshots/overview.gif)
+### Voir le résultat au fil de la saisie
 
-**Un chapitre commence par `#`.** Indiquez les titres et les tableaux en Markdown. La mise en page suit, sous vos yeux. C’est le principe du WYSIWYM (What You See Is What You Mean).
+![L’aperçu s’actualise à côté de l’éditeur au fil de la saisie en Markdown](docs/screenshots/overview.gif)
 
-**Même les marges tiennent dans votre fichier `.md`.** Choisissez un format (A4, A5, B5 ou Letter), puis réglez l’orientation et les marges. kMark conserve ces réglages et les couleurs du texte dans des commentaires HTML comme `<!-- kmark … -->`. Ces commentaires restent dans le document sans apparaître à l’impression.
+En début de ligne, tapez `#` suivi d’une espace pour un titre ou `-` suivi d’une espace pour une liste. L’aperçu se met à jour à chaque frappe. C’est le principe du WYSIWYM (What You See Is What You Mean).
 
-**Entièrement hors ligne.** Avec vos fichiers et ressources locales, l’application de bureau vous accompagne du premier jet à l’aperçu et à l’impression. Réunissez photos, vidéos, schémas et modèles 3D à faire pivoter dans un même document.
+### Ajuster la page avant l’impression
+
+![Passage du format A4 au B5, choix du mode paysage et réglage des marges avant impression](docs/screenshots/paper.gif)
+
+Appuyez sur `F2` puis sur `P` pour passer de l’A4 au B5, choisir le mode paysage et ajuster les marges. Vous pouvez aussi choisir A5, Letter ou un format personnalisé. Les réglages figurent dans le fichier `.md` sous forme de commentaires HTML comme `<!-- kmark … -->`, invisibles à l’impression avec `Ctrl+P`.
+
+### Préparer un diaporama et le présenter en plein écran
+
+![Sélection d’un modèle de diaporama et défilement des diapositives en plein écran](docs/screenshots/slides.gif)
+
+Parmi les 36 modèles, choisissez l’un des 8 diaporamas et adaptez son contenu. En mode papier, appuyez sur `F2` puis sur `W`. Dans la nouvelle fenêtre, appuyez sur `F` pour passer en plein écran et utilisez les flèches pour changer de diapositive.
 
 [Premier document](#premier-document) · [Texte et paragraphes](#texte-et-paragraphes) · [Coloration syntaxique](#coloration-syntaxique) · [Tableaux et schémas](#tableaux-et-schémas) · [3D et impression](#3d-et-impression) · [Raccourcis et aide](#raccourcis-et-aide) · [Fichiers sur ordinateur](#fichiers-sur-ordinateur)
 
@@ -34,7 +44,7 @@ Collez cet exemple dans l’éditeur. L’aperçu affiche une ligne bleue en gra
 <!-- kmark font(size:14pt) color:#1769aa -->
 **Vérifier le contenu avant de fermer le colis.**
 
-<!-- kmark ratio:1,2 -->
+<!-- kmark ratio:1:2 -->
 | Étape | Étape suivante |
 | --- | --- |
 | Vérifier | Emballer |
@@ -48,20 +58,29 @@ Utilisez `Ctrl+F` pour rechercher et `Ctrl+Shift+F` pour remplacer. Le lien `[Al
 
 ## Texte et paragraphes
 
-| **Appliquer un style** | **Modifier le texte source** |
-| --- | --- |
-| ![Palette de couleur du texte avec une phrase sélectionnée](docs/screenshots/toolbar.png) | ![Suggestions pour la graisse des caractères dans le texte source](docs/screenshots/completion.png) |
-| Appliquez `**gras**`, `*italique*`, `_souligné_` ou `~~barré~~` à la sélection ou aux prochains caractères saisis. Effacer la mise en forme directe rétablit le style hérité. Annulez avec `Ctrl+Z`. | `font(size:14pt)` équivaut à `font_size:14pt`. Cliquez dans une valeur pour afficher les choix, puis validez avec `Tab`. |
+### Réutiliser une mise en forme
+
+![Réglage de la couleur et de la taille du texte, options avancées et historique de mise en forme](docs/screenshots/formatting.gif)
+
+Sélectionnez du texte, puis choisissez sa couleur et sa taille. Ouvrez **More** pour affiner les réglages. Dans **History**, retrouvez une mise en forme pour l’appliquer à un autre passage.
+
+Appliquez `**gras**`, `*italique*`, `_souligné_` ou `~~barré~~` à la sélection ou aux prochains caractères saisis. Effacer la mise en forme directe rétablit le style hérité. Annulez avec `Ctrl+Z`.
 
 **Soulignez avec `Ctrl+U`.** Par défaut, `_mot_` souligne et `__mot__` met en gras. Pour une partie du mot, écrivez `pré<u>visualisation</u>`. Pour retrouver l’italique Markdown classique, désactivez **Use underscores for underline** dans **Markdown syntax**.
 
 Si vos anciens documents utilisaient `_mot_` pour l’italique, **More → Convert legacy italics** remplace cette notation par `*mot*` dans tout le document.
 
+### Insérer une valeur proposée
+
+![Ouverture de la liste de suggestions, sélection d’une valeur et insertion dans le texte source](docs/screenshots/completion.gif)
+
+Placez le curseur dans une valeur et appuyez sur `Ctrl+Space`. Choisissez une suggestion avec les flèches et validez avec `Tab`. Vous pouvez remplacer cette touche par `Enter` dans les réglages. `font(size:14pt)` équivaut à `font_size:14pt`.
+
 ## Coloration syntaxique
 
 ![Code TypeScript coloré et aperçu de la couleur à côté de sa valeur dans kMark](docs/screenshots/code.png)
 
-La première ligne indique le langage, ici `typescript`. Affichez les suggestions de langage ou de code avec `Ctrl+Space` et validez avec `Tab`. Dans kMark, les couleurs distinguent les clés, les valeurs et les niveaux de parenthèses. Une pastille accompagne chaque couleur.
+La première ligne indique le langage, ici `typescript`. Affichez les suggestions de langage ou de code avec `Ctrl+Space`. Par défaut, `Tab` valide votre choix. Dans kMark, les couleurs distinguent les clés, les valeurs et les niveaux de parenthèses. Une pastille accompagne chaque couleur.
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->
@@ -80,22 +99,18 @@ La coloration est visible dans l’éditeur, l’aperçu, la version imprimée e
 
 ## Tableaux et schémas
 
-| **Ajuster un tableau** | **Décrire un schéma** |
-| --- | --- |
-| ![Horaires d’un atelier de poterie et syntaxe des cellules fusionnées](docs/screenshots/table.png) | ![Schéma Mermaid de la torréfaction à l’expédition du café et liste de contrôle](docs/screenshots/diagrams.png) |
-| Passez à la cellule suivante avec `Tab`. Un clic droit permet d’ajouter des lignes ou des colonnes. Essayez `table_fit:shrink` si le tableau dépasse de la page. | Saisissez du Mermaid, du PlantUML ou du Graphviz (`dot`) dans un bloc de code. Collez cet exemple et changez le nom d’une étape pour mettre à jour le schéma. |
+### Insérer un tableau et juxtaposer deux blocs
 
-````markdown
-```mermaid
-flowchart LR
-  A[Vérifier] --> B[Emballer]
-```
-````
+![Choix des dimensions d’un tableau dans la grille et réglage de la largeur de deux blocs côte à côte](docs/screenshots/layout.gif)
 
-Dans le premier tableau, `ratio:1,2` donne à la deuxième colonne le double de la largeur de la première. Pour trois colonnes égales, utilisez `ratio:1,1,1`. Pour fixer la première, utilisez `ratio:80px,1,1`. Cet exemple juxtapose deux blocs. En mode papier, remplacez `layout:row` par `layout:col` pour répartir la hauteur restante de la page. Le contenu trop grand est réduit automatiquement.
+Sélectionnez le nombre de lignes et de colonnes dans la grille. Pour deux blocs côte à côte, `ratio:1:2` donne au bloc de droite deux fois la largeur de celui de gauche.
+
+Passez à la cellule suivante avec `Tab`. Un clic droit permet d’ajouter des lignes ou des colonnes. Essayez `table_fit:shrink` si le tableau dépasse de la page.
+
+Dans le premier tableau, `ratio:1:2` donne à la deuxième colonne le double de la largeur de la première. Pour trois colonnes égales, utilisez `ratio:1:1:1`. Pour fixer la première, utilisez `ratio:80px:1:1`. Cet exemple juxtapose deux blocs. En mode papier, remplacez `layout:row` par `layout:col` pour répartir la hauteur restante de la page. Le contenu trop grand est réduit automatiquement.
 
 ```markdown
-<!-- kmark { layout:row ratio:1,2 gap:4mm -->
+<!-- kmark { layout:row ratio:1:2 -->
 Vérifier
 
 Emballer
@@ -106,12 +121,32 @@ Emballer
 
 ![Hauteur restante répartie en un tiers et deux tiers avec une colonne horaire de 82 px](docs/screenshots/ratio.png)
 
+### Modifier un schéma à partir du code
+
+![Code coloré et mise à jour du schéma Mermaid dans l’aperçu pendant la saisie](docs/screenshots/diagrams.gif)
+
+La coloration syntaxique aide à repérer les étapes dans le code Mermaid. Renommez une étape de l’exemple ci-dessous pour voir le schéma se redessiner. Les blocs de code acceptent aussi PlantUML et Graphviz (`dot`).
+
+````markdown
+```mermaid
+flowchart LR
+  A[Vérifier] --> B[Emballer]
+```
+````
+
 ## 3D et impression
 
-| **Examiner une pièce en 3D** | **Préparer l’impression** |
-| --- | --- |
-| ![Modèle 3D de deux roues dentées de 16 et 24 dents](docs/screenshots/model.png) | ![Page en paysage avec en-tête et numéro de page](docs/screenshots/paper.png) |
-| Sur ordinateur, placez `part.glb` à côté du fichier `.md` et saisissez `![Pièce](part.glb)`. Faites pivoter le modèle dans l’aperçu. | Passez en mode papier pour essayer l’exemple. Ajoutez `<!-- --- -->` sur une ligne distincte pour insérer un saut de page. Appuyez sur `Ctrl+P` pour imprimer ou enregistrer en PDF si cette option existe. |
+### Faire tourner des engrenages et lire une vidéo
+
+![Rotation de deux roues dentées en 3D et lecture d’une vidéo de voilier dans l’aperçu](docs/screenshots/media.gif)
+
+Faites pivoter les engrenages à la souris et lancez la vidéo du voilier dans l’aperçu. Avec des photos, vidéos, schémas et modèles 3D locaux, l’application de bureau permet de rédiger, de prévisualiser et d’imprimer le document hors ligne.
+
+Sur ordinateur, placez `part.glb` à côté du fichier `.md` et saisissez `![Pièce](part.glb)`.
+
+![Page en paysage avec en-tête et numéro de page](docs/screenshots/paper.png)
+
+Passez en mode papier pour essayer l’exemple. Ajoutez `<!-- --- -->` sur une ligne distincte pour insérer un saut de page. Appuyez sur `Ctrl+P` pour imprimer ou enregistrer en PDF si cette option existe.
 
 ```markdown
 <!-- kmark {
@@ -132,9 +167,11 @@ Vérifier le contenu avant de fermer le colis.
 | ![Raccourcis pour enregistrer, imprimer et exporter en HTML](docs/screenshots/shortcuts.png) | ![Premiers pas dans l’aide avec recherche et sélection de quatre langues](docs/screenshots/help.png) |
 | `Ctrl+Shift+B` ouvre le menu et `Ctrl+B` active le gras. Appuyez sur `F2` puis `K` pour modifier les raccourcis. Sous macOS, remplacez `Ctrl` par `⌘`. | `F1` ouvre l’aide dans une autre fenêtre ou un nouvel onglet. Les quatre mêmes langues sont disponibles. Recherchez avec `Ctrl+K` et copiez un exemple. |
 
+**Help → About kMark** affiche la version et l’auteur. **Check for updates** interroge GitHub pour connaître la dernière version stable de l’application de bureau. Les mises à jour sont manuelles.
+
 ## Fichiers sur ordinateur
 
-- **Démarrer avec une note.** Dans le menu, choisissez une note comme document de démarrage et indiquez son dossier. Au prochain lancement normal, un `.md` horodaté sera créé. Retrouvez vos notes par nom ou contenu.
+- **Démarrer avec une note.** Dans le menu, choisissez une note comme document de démarrage et indiquez son dossier. Au prochain lancement normal, un dossier horodaté sera créé pour le nouveau `.md` et les médias importés. Retrouvez vos notes par nom ou contenu.
 - **Traiter les changements externes.** Un fichier sans modification en attente est rechargé automatiquement. Sinon, vous pouvez charger la version externe, l’écraser avec vos modifications ou annuler.
 
 ## Ressources

@@ -35,7 +35,7 @@ export const recipesTopics: readonly HelpTopic[] = [
 - [발표 자료](#recipes.slides) — 가로형 슬라이드 세 장`,
     },
     keywords: ["サンプル", "文例", "テンプレート", "document", "samples", "templates", "示例", "예제"],
-    related: ["recipes.report", "recipes.spec", "recipes.minutes", "recipes.procedure", "recipes.slides"],
+    related: ["start.templates", "recipes.report", "recipes.spec", "recipes.minutes", "recipes.procedure", "recipes.slides"],
   },
   {
     id: "recipes.report",

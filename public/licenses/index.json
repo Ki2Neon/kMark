@@ -1,6 +1,7 @@
 {
   "files": [
     { "file": "kmark.txt", "title": "kMark · MIT" },
+    { "file": "dummy-sources.txt", "title": "kMark · 見本素材 / Sample texts and media" },
     { "file": "terms-ja.txt", "title": "日本語 · 利用規約と免責事項", "lang": "ja", "kind": "terms" },
     { "file": "privacy-ja.txt", "title": "日本語 · プライバシーポリシー", "lang": "ja", "kind": "privacy" },
     { "file": "terms-en.txt", "title": "English · Terms of use and warranty notice", "lang": "en", "kind": "terms" },

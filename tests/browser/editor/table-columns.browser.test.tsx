@@ -85,15 +85,10 @@ test("the details panel changes the table default while preserving Markdown over
   const { button, select, text } = await mount(table);
   select([table.indexOf("Z"), table.indexOf("Z")]);
   button("詳細設定").click();
-  const choose = (selector: string, value: string) => {
-    const field = document.querySelector<HTMLSelectElement>(selector)!;
-    field.value = value;
-    flushSync(() => field.dispatchEvent(new Event("change", { bubbles: true })));
-  };
   await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).not.toBeNull());
-  choose('select[aria-label="書式の分類"]', "paragraph");
-  choose('select[aria-label="パラメータ"]', "text_align");
-  choose(".kmark-field__value select", "center");
+  for (const selector of ['[data-group="paragraph"]', '[data-parameter="text_align"]', '[data-value="center"]']) {
+    flushSync(() => document.querySelector<HTMLButtonElement>(".kmark-format-panel " + selector)!.click());
+  }
   document.querySelector<HTMLButtonElement>(".kmark-field__apply")!.click();
   expect(text()).toContain("text_align:center");
   expect(text()).toContain(table);
@@ -123,9 +118,9 @@ test("changing column alignment preserves the next typed character's formatting"
 });
 
 test.each([
-  ["table.addColumnRight", "1,2,1,40pt", ["X", "Y", "", "Z"], ""],
-  ["table.deleteColumn", "1,40pt", ["X", "Z"], "Z"],
-  ["table.moveColumnLeft", "2,1,40pt", ["Y", "X", "Z"], "Y"],
+  ["table.addColumnRight", "1:2:1:40pt", ["X", "Y", "", "Z"], ""],
+  ["table.deleteColumn", "1:40pt", ["X", "Z"], "Z"],
+  ["table.moveColumnLeft", "2:1:40pt", ["Y", "X", "Z"], "Y"],
 ] as const)("%s edits the table ratio in one undo step", async (command, ratio, cells, selected) => {
   const input = "<!-- kmark table(ratio:1,2,40pt) -->\n" + table;
   const { view, select, text } = await mount(input);
@@ -140,7 +135,7 @@ test.each([
 });
 
 test("pasting extra columns grows only the local table ratio inside a layout", async () => {
-  const input = "<!-- kmark { layout:row ratio:3,2 -->\n<!-- kmark ratio:12px,2,3 -->\n" + table +
+  const input = "<!-- kmark { layout:row ratio:3,2 -->\n<!-- kmark ratio:12px:2:3 -->\n" + table +
     "\n\nBody\n<!-- kmark } -->";
   const { view, select, text } = await mount(input);
   select([input.indexOf("Z"), input.indexOf("Z")]);
@@ -148,7 +143,7 @@ test("pasting extra columns grows only the local table ratio inside a layout", a
   clipboardData.setData("text/plain", "東京\t大阪\t札幌");
   view.contentDOM.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
   expect(text()).toContain("layout:row ratio:3,2");
-  expect(text()).toContain("ratio:12px,2,3,1,1");
+  expect(text()).toContain("ratio:12px:2:3:1:1");
   expect(text()).toMatch(/東京\s*\|\s*大阪\s*\|\s*札幌/u);
   expect(undo(view)).toBe(true);
   expect(text()).toBe(input);

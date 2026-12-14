@@ -1,3 +1,6 @@
+mod format_history;
+pub use format_history::*;
+
 use kmark_core::{
     DesktopLayoutPreferences, EditorMutationAck, EditorMutationBatch, EditorPreferences,
     EditorState, EditorStateAction, EditorStats, EditorTextChange, EditorTransaction, LineEnding,
@@ -209,6 +212,48 @@ pub struct MarkdownDocumentPayload {
 pub struct MemoFilePayload {
     pub file_name: String,
     pub file_path: String,
+}
+
+/// Only the validated tag is returned to the UI. GitHub-provided URLs, names
+/// and release notes are never rendered or opened by the update checker.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "status", rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
+pub enum UpdateCheckPayload {
+    Available { tag: String },
+    Current { tag: String },
+    Ahead { tag: String },
+    Latest { tag: String },
+    NoRelease,
+    RateLimited,
+    Timeout,
+    NetworkError,
+    ServiceError,
+    InvalidResponse,
+}
+
+/// Wire representation of the public latest-release endpoint, shared by
+/// the desktop HTTP adapter and the browser's WebAssembly adapter.
+#[derive(Debug, Deserialize)]
+pub struct GitHubRelease {
+    pub tag_name: String,
+    pub draft: bool,
+    pub prerelease: bool,
+}
+
+impl GitHubRelease {
+    pub fn compare(self, installed_tag: Option<&str>) -> UpdateCheckPayload {
+        use kmark_core::release::{compare_release, ReleaseStatus};
+        let tag = self.tag_name;
+        match compare_release(installed_tag, &tag, self.draft, self.prerelease) {
+            Some(ReleaseStatus::Available) => UpdateCheckPayload::Available { tag },
+            Some(ReleaseStatus::Current) => UpdateCheckPayload::Current { tag },
+            Some(ReleaseStatus::Ahead) => UpdateCheckPayload::Ahead { tag },
+            Some(ReleaseStatus::Latest) => UpdateCheckPayload::Latest { tag },
+            None => UpdateCheckPayload::InvalidResponse,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -652,17 +697,20 @@ pub struct ThemePreferencesPayload {
 #[cfg_attr(feature = "bindings", ts(export))]
 pub struct DesktopLayoutPreferencesPayload {
     pub desktop_split_ratio: u32,
+    #[serde(default)]
+    pub desktop_preview_width_px: Option<u32>,
 }
 
-/// Rendering needs only the two delimiter settings, never the rest of a
-/// user's editor preferences. Resolve their interaction at the core boundary.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+/// Render inputs are pinned to each job. Older clients can omit the sample language.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
 pub struct MarkdownSyntaxPayload {
     pub underscore_underline: bool,
     pub double_underscore_underline: bool,
+    #[cfg_attr(feature = "bindings", ts(optional))]
+    pub dummy_language: Option<String>,
 }
 
 impl From<MarkdownSyntaxPayload> for kmark_core::MarkdownSyntax {
@@ -671,6 +719,7 @@ impl From<MarkdownSyntaxPayload> for kmark_core::MarkdownSyntax {
             value.underscore_underline,
             value.double_underscore_underline,
         )
+        .with_dummy_language(value.dummy_language.as_deref().unwrap_or("ja"))
     }
 }
 
@@ -686,6 +735,8 @@ pub struct EditorPreferencesPayload {
     pub system_font_size_px: u32,
     pub edit_font_size_px: u32,
     pub multi_cursor_modifier: String,
+    #[serde(default)]
+    pub completion_accept_key: String,
     #[serde(default = "default_line_wrapping_enabled")]
     pub line_wrapping_enabled: bool,
     #[serde(default = "default_underscore_underline")]
@@ -1152,7 +1203,10 @@ impl From<&ThemePreferences> for ThemePreferencesPayload {
 
 impl From<DesktopLayoutPreferencesPayload> for DesktopLayoutPreferences {
     fn from(value: DesktopLayoutPreferencesPayload) -> Self {
-        Self::new(Some(value.desktop_split_ratio))
+        Self::new(
+            Some(value.desktop_split_ratio),
+            value.desktop_preview_width_px,
+        )
     }
 }
 
@@ -1160,6 +1214,7 @@ impl From<&DesktopLayoutPreferences> for DesktopLayoutPreferencesPayload {
     fn from(value: &DesktopLayoutPreferences) -> Self {
         Self {
             desktop_split_ratio: value.desktop_split_ratio(),
+            desktop_preview_width_px: value.desktop_preview_width_px(),
         }
     }
 }
@@ -1177,6 +1232,7 @@ impl From<EditorPreferencesPayload> for EditorPreferences {
             Some(&value.startup_edit_mode),
             Some(value.windows_startup_tray_resident_enabled),
         )
+        .with_completion_accept_key(Some(&value.completion_accept_key))
         .with_underscore_preferences(
             Some(value.underscore_underline),
             Some(value.double_underscore_underline),
@@ -1199,6 +1255,7 @@ impl From<&EditorPreferences> for EditorPreferencesPayload {
             edit_font_id: value.edit_font_id().to_owned(),
             system_font_size_px: value.system_font_size_px(),
             edit_font_size_px: value.edit_font_size_px(),
+            completion_accept_key: value.completion_accept_key().to_owned(),
             multi_cursor_modifier: value.multi_cursor_modifier().as_str().to_owned(),
             line_wrapping_enabled: value.line_wrapping_enabled(),
             underscore_underline: value.underscore_underline(),
@@ -1452,4 +1509,40 @@ fn default_edit_font_id() -> String {
 
 fn default_underscore_underline() -> bool {
     kmark_core::MarkdownSyntax::default().underscore_underline
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub enum TemplateActionPayload {
+    List,
+    Add { name: String, content: String },
+    Rename { id: String, name: String },
+    Duplicate { id: String, name: String },
+    Overwrite { id: String, content: String },
+    Delete { id: String },
+    Import,
+    Export { ids: Vec<String> },
+    Apply { id: String, insert: bool },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub struct TemplateEntryPayload {
+    pub id: String,
+    pub name: String,
+    pub content: String,
+    pub assets: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub struct TemplateResultPayload {
+    pub entries: Vec<TemplateEntryPayload>,
+    pub version: String,
+    pub selected: Option<String>,
+    pub content: Option<String>,
+    pub file_path: Option<String>,
 }

@@ -25,8 +25,11 @@ type MarkdownInputProps = {
   readonly syntax?: MarkdownSyntax;
   readonly layoutMode: LayoutMode;
   readonly lineWrappingEnabled: boolean;
+  readonly completionAcceptKey?: "tab" | "enter";
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
+  readonly onTemplates?: () => void;
+  readonly onAssetInsert?: (file: string, valid: () => boolean) => Promise<string | null>;
   readonly onAssetDrop?: (droppedFilePaths: readonly string[]) => Promise<string | null>;
   readonly onAssetPaste?: (files: readonly PastedMarkdownAssetFile[]) => Promise<string | null>;
   readonly onEditorHandleChange?: (handle: MarkdownEditorHandle | null) => void;
@@ -54,8 +57,11 @@ function MarkdownInputComponent({
   syntax,
   layoutMode,
   lineWrappingEnabled,
+  completionAcceptKey,
   multiCursorModifier,
   showLineNumbers,
+  onTemplates,
+  onAssetInsert,
   onAssetDrop,
   onAssetPaste,
   onEditorHandleChange,
@@ -78,8 +84,10 @@ function MarkdownInputComponent({
             editFontId={editFontId}
             syntax={syntax}
             lineWrappingEnabled={lineWrappingEnabled}
+            completionAcceptKey={completionAcceptKey}
             multiCursorModifier={multiCursorModifier}
             showLineNumbers={showLineNumbers}
+            onTemplates={onTemplates} onAssetInsert={onAssetInsert}
             onAssetDrop={onAssetDrop}
             onAssetPaste={onAssetPaste}
             onEditorHandleChange={onEditorHandleChange}

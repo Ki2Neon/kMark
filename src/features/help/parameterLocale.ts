@@ -5,6 +5,8 @@ import type { HelpLanguage } from "./types";
 
 type ParameterText = { readonly label: string; readonly description: string; readonly constraints: string };
 const constraintText: Readonly<Record<string, Record<"en" | "zh" | "ko", string>>> = {
+  dummy_text: { en: "Use 1–100,000 characters. The default language follows kMark.", zh: "1–100000 个字符。默认采用 kMark 的界面语言。", ko: "1~100000자. 기본 언어는 kMark 표시 언어를 따른다." },
+  dummy_text_lang: { en: "Use together with dummy_text.", zh: "与 dummy_text 搭配使用。", ko: "dummy_text와 함께 사용한다." },
   valign: { en: "The block needs extra height for vertical alignment to be visible.", zh: "仅在块内有额外高度时生效。", ko: "블록 안에 남는 높이가 있어야 한다." },
   page_valign: { en: "Placement is relative to the current sheet’s text area.", zh: "相对于当前纸张的正文区定位。", ko: "현재 용지의 본문 영역을 기준으로 한다." },
   toc: { en: "Only headings after the directive are included.", zh: "只收录指令之后的标题。", ko: "지시문 다음에 있는 제목만 포함한다." },
@@ -24,7 +26,7 @@ const constraintText: Readonly<Record<string, Record<"en" | "zh" | "ko", string>
   "3d_convert_up": { en: "OBJ and STL only.", zh: "仅限 OBJ 和 STL。", ko: "OBJ와 STL만 지원한다." },
   "3d_convert_center": { en: "OBJ and STL only.", zh: "仅限 OBJ 和 STL。", ko: "OBJ와 STL만 지원한다." },
   layout: { en: "Applies to the entire scope.", zh: "应用于整个范围。", ko: "범위 전체에 적용된다." },
-  ratio: { en: "Separate positive integer weights or fixed lengths with commas.", zh: "用逗号分隔正整数比例或固定尺寸。", ko: "양의 정수 비율이나 고정 길이를 쉼표로 구분한다." },
+  ratio: { en: "Separate positive integer weights or fixed lengths with colons.", zh: "用冒号分隔正整数比例或固定尺寸。", ko: "양의 정수 비율이나 고정 길이를 콜론으로 구분한다." },
   gap: { en: "Sets spacing between items inside the scope.", zh: "设置范围内子项的间距。", ko: "범위 안의 요소 사이 간격이다." },
   wrap: { en: "Use within a layout that may need to wrap.", zh: "在布局内换行。", ko: "레이아웃 안에서 줄을 바꾼다." },
   page_size: { en: "Supply both dimensions for custom paper. Aspect ratio presets initially use landscape orientation.", zh: "custom 必须同时设置宽高。比例预设默认为横向。", ko: "custom에는 너비와 높이가 모두 필요하다. 비율로 지정하면 처음에 가로 방향이 된다." },

@@ -178,6 +178,10 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     return commitChange(current => controller.changeShortcutOverrides(current, shortcutOverrides));
   }, [controller, commitChange]);
 
+  const handleCompletionAcceptKeyChange = useCallback((key: EditorPreferences["completionAcceptKey"]) => {
+    scheduleChange(current => controller.changeCompletionAcceptKey(current, key));
+  }, [controller, scheduleChange]);
+
   const handleMultiCursorModifierChange = useCallback((multiCursorModifier: MultiCursorModifier) => {
     scheduleChange((current) => controller.changeMultiCursorModifier(current, multiCursorModifier));
   }, [controller, scheduleChange]);
@@ -284,6 +288,8 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     underscoreUnderline: editorPreferences.underscoreUnderline,
     doubleUnderscoreUnderline: editorPreferences.doubleUnderscoreUnderline,
     memoSettings,
+    completionAcceptKey: editorPreferences.completionAcceptKey,
+    onCompletionAcceptKeyChange: handleCompletionAcceptKeyChange,
     multiCursorModifier: editorPreferences.multiCursorModifier,
     showLineNumbers: editorPreferences.showLineNumbers,
     shortcutOverrides: editorPreferences.shortcutOverrides,

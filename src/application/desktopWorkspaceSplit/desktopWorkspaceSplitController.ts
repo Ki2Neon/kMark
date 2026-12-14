@@ -1,99 +1,68 @@
-import { type DesktopWorkspaceSplitGateway } from "./desktopWorkspaceSplitPorts";
+import type { DesktopWorkspacePreferences, DesktopWorkspaceSplitGateway } from "./desktopWorkspaceSplitPorts";
 
-const DESKTOP_DIVIDER_WIDTH = 8;
-const DESKTOP_MIN_PANEL_WIDTH = 180;
-const DESKTOP_SPLIT_KEYBOARD_STEP = 5;
+const DIVIDER_WIDTH = 8;
+const MIN_PANEL_WIDTH = 180;
+const KEYBOARD_STEP = 0.05;
 
-type DesktopWorkspaceSplitControllerDependencies = {
-  readonly gateway: DesktopWorkspaceSplitGateway;
-};
+function availableWidth(workspaceWidth: number): number {
+  return Math.max(2 * MIN_PANEL_WIDTH, workspaceWidth - DIVIDER_WIDTH);
+}
+
+function clampWidth(width: number, available: number): number {
+  return Math.max(MIN_PANEL_WIDTH, Math.min(Math.round(width), Math.floor(available - MIN_PANEL_WIDTH)));
+}
 
 export class DesktopWorkspaceSplitController {
   readonly #gateway: DesktopWorkspaceSplitGateway;
+  #pendingSave = Promise.resolve();
 
-  constructor(dependencies: DesktopWorkspaceSplitControllerDependencies) {
-    this.#gateway = dependencies.gateway;
+  constructor({ gateway }: { readonly gateway: DesktopWorkspaceSplitGateway }) {
+    this.#gateway = gateway;
   }
 
-  createState(): number {
-    return this.#gateway.defaultRatio;
+  async load(): Promise<DesktopWorkspacePreferences> {
+    return this.#gateway.load().catch(() => ({ desktopSplitRatio: 50, desktopPreviewWidthPx: null }));
   }
 
-  getMaximumRatio(): number {
-    return this.#gateway.maximumRatio;
+  // A legacy percentage is measured only on the first visible desktop split.
+  initialWidth(preferences: DesktopWorkspacePreferences, workspaceWidth: number): number {
+    const available = availableWidth(workspaceWidth);
+    return preferences.desktopPreviewWidthPx
+      ?? clampWidth(available * (100 - preferences.desktopSplitRatio) / 100, available);
   }
 
-  getMinimumRatio(): number {
-    return this.#gateway.minimumRatio;
+  // The separator exposes the current edit percentage even when preview is temporarily constrained.
+  layout(workspaceWidth: number, preferredWidth: number | null) {
+    const available = availableWidth(workspaceWidth);
+    const previewWidth = clampWidth(preferredWidth ?? available / 2, available);
+    return {
+      previewWidth,
+      minimumDesktopSplitRatio: Math.round(MIN_PANEL_WIDTH / available * 100),
+      maximumDesktopSplitRatio: Math.round((available - MIN_PANEL_WIDTH) / available * 100),
+      desktopSplitRatio: Math.round((available - previewWidth) / available * 100),
+    };
   }
 
-  async loadRatio(): Promise<number> {
-    return this.#gateway.loadRatio();
-  }
-
-  async subscribeToRatio(callback: (splitRatio: number) => void): Promise<() => void> {
-    return this.#gateway.listenRatio(callback);
-  }
-
-  async persistRatio(splitRatio: number): Promise<number> {
-    return this.#gateway.persistRatio(splitRatio);
-  }
-
-  resetRatio(): number {
-    return this.#gateway.defaultRatio;
-  }
-
-  resolvePointerRatio(clientX: number, workspaceLeft: number, workspaceWidth: number): number | null {
-    const availableWidth = workspaceWidth - DESKTOP_DIVIDER_WIDTH;
-
-    if (availableWidth <= 0) {
-      return null;
+  resolveKeyboardWidth(key: string, currentWidth: number, workspaceWidth: number): number | null {
+    const available = availableWidth(workspaceWidth);
+    const step = Math.round(available * KEYBOARD_STEP);
+    switch (key) {
+      case "Home": return Math.floor(available - MIN_PANEL_WIDTH);
+      case "End": return MIN_PANEL_WIDTH;
+      case "ArrowLeft": return clampWidth(currentWidth + step, available);
+      case "ArrowRight": return clampWidth(currentWidth - step, available);
+      default: return null;
     }
-
-    return this.#clampRatio(
-      Math.round(((clientX - workspaceLeft - DESKTOP_DIVIDER_WIDTH / 2) / availableWidth) * 100),
-      availableWidth,
-    );
   }
 
-  resolveKeyboardRatio(key: string, currentRatio: number, workspaceWidth: number): number | null {
-    const availableWidth = workspaceWidth - DESKTOP_DIVIDER_WIDTH;
-
-    if (availableWidth <= 0) {
-      return null;
-    }
-
-    if (key === "Home") {
-      return this.#clampRatio(this.#gateway.minimumRatio, availableWidth);
-    }
-
-    if (key === "End") {
-      return this.#clampRatio(this.#gateway.maximumRatio, availableWidth);
-    }
-
-    if (key !== "ArrowLeft" && key !== "ArrowRight") {
-      return null;
-    }
-
-    const delta = key === "ArrowLeft" ? -DESKTOP_SPLIT_KEYBOARD_STEP : DESKTOP_SPLIT_KEYBOARD_STEP;
-
-    return this.#clampRatio(currentRatio + delta, availableWidth);
-  }
-
-  #clampRatio(splitRatio: number, containerWidth: number): number {
-    if (containerWidth <= DESKTOP_MIN_PANEL_WIDTH * 2) {
-      return this.#gateway.defaultRatio;
-    }
-
-    const normalizedRatio = Number.isFinite(splitRatio)
-      ? Math.round(splitRatio)
-      : this.#gateway.defaultRatio;
-    const minRatio = Math.max(
-      this.#gateway.minimumRatio,
-      (DESKTOP_MIN_PANEL_WIDTH / containerWidth) * 100,
-    );
-    const maxRatio = Math.min(this.#gateway.maximumRatio, 100 - minRatio);
-
-    return Math.round(Math.min(maxRatio, Math.max(minRatio, normalizedRatio)));
+  persistWidth(previewWidth: number, workspaceWidth: number): void {
+    const { desktopSplitRatio } = this.layout(workspaceWidth, previewWidth);
+    const preferences = {
+      desktopPreviewWidthPx: previewWidth,
+      // Older versions support only this range for the edit percentage.
+      desktopSplitRatio: Math.min(80, Math.max(20, desktopSplitRatio)),
+    };
+    // Keep rapid keyboard changes ordered. A failed save must not move this window's divider.
+    this.#pendingSave = this.#pendingSave.then(() => this.#gateway.persist(preferences)).catch(() => {});
   }
 }

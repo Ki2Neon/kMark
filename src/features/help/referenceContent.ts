@@ -16,6 +16,11 @@ function item(name: string, description: string, value: string, ja: string, en: 
 }
 
 export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
+  dummy_text: item("Sample text", "Repeat a built-in public-domain excerpt up to the requested length.", "400", "表示言語で400文字の本文が表示される。", "A 400-character sample appears in the interface language."),
+  dummy_text_lang: item("Sample text language", "Set the language independently of the interface language.", "en", "表示言語に関係なく英語で400文字表示される。", "The 400-character sample stays in English."),
+  dummy_image: item("Sample image", "Insert the built-in lighthouse illustration.", "true", "海辺と灯台の画像が表示される。", "An illustration of the coast and lighthouse appears."),
+  dummy_movie: item("Sample video", "Insert a silent clip of a sailboat.", "true", "ヨットが動く無音動画が表示される。", "The sailboat video can be played offline."),
+  dummy_3d: item("Sample 3D model", "Insert a pair of gears.", "true", "歯車の3Dモデルを回転できる。", "You can rotate the model of two gears."),
   text_align: item("Text alignment", "Align text within a paragraph, heading or table cell.", "right", "Sample が段落の右端に揃う。", "Sample lines up with the right edge of the paragraph."),
   block_align: item("Block alignment", "Position the entire block horizontally within the available width.", "center", "幅 60% の枠が中央に置かれる。", "The box takes up 60% of the available width and sits in the center."),
   layout_align: item("Horizontal placement", "Arrange child blocks horizontally within a layout.", "center", "A と B が横並びのまま中央に寄る。", "A and B sit side by side in the middle of the row."),
@@ -102,7 +107,7 @@ export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
   table_layout: item("Column sizing", "Choose whether content or a fixed layout determines column widths.", "fixed", "列幅を固定レイアウトで計算し、長い文字列による幅の変化を抑える。", "Fixed column sizing keeps long entries from changing the column widths."),
 
   layout: item("Layout direction", "Arrange the blocks of a scope in a row or a column.", "row", "A と B が横に並ぶ。", "A and B appear side by side."),
-  ratio: item("Split proportions", "Set table column widths, widths in a row or heights in a column using weights and fixed lengths.", "1,2", "間隔を除いた幅を1対2に分け、B の枠が A の2倍になる。", "After spacing, B gets twice as much width as A."),
+  ratio: item("Split proportions", "Set table column widths, widths in a row or heights in a column using weights and fixed lengths.", "1:2", "幅を1対2に分け、B の枠が A の2倍になる。", "B gets twice as much width as A."),
   gap: item("Gap between blocks", "Set the distance between children of the layout.", "12px", "A と B の間に 12 px の間隔が空く。", "A 12 px gap separates A and B."),
   wrap: item("Wrap a row", "Allow a row to continue on the next line when the items do not fit.", "true", "横幅が足りないと B が次の行に移る。", "B moves to the next line when the row runs out of space."),
 

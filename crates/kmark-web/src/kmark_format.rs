@@ -1,4 +1,5 @@
 //! Web editor adapter. The core owns the parser, formatting rules and selection mapping.
+use kmark_contract::HistoryBlockPayload as Block;
 use kmark_core::{FormatAction, FormatDocument, FormatRange, FormatScope};
 use serde::Deserialize;
 use serde_json::json;
@@ -25,6 +26,7 @@ struct Request {
     #[serde(default)]
     columns: Vec<Option<usize>>,
     insert: Option<String>,
+    block: Option<Block>,
 }
 
 fn ratio_target(target: &kmark_core::RatioTarget) -> serde_json::Value {
@@ -92,7 +94,7 @@ impl WebKmarkFormat {
                 ).collect();
                 return Ok(serde_json::Value::Array(warnings).to_string());
             }
-            Some("set" | "tableColumns") => FormatAction::Set,
+            Some("set" | "tableColumns" | "insertBlock") => FormatAction::Set,
             Some("toggle") => FormatAction::Toggle,
             Some("clear") => FormatAction::Clear,
             Some("migrate") => FormatAction::Migrate,
@@ -112,16 +114,35 @@ impl WebKmarkFormat {
             "selection" => FormatScope::Selection,
             _ => return Err("unknown_scope".into()),
         };
-        let result = if req.action.as_deref() == Some("tableColumns") {
+        let result = if req.action.as_deref() == Some("insertBlock") {
+            self.0.insert_block(
+                &ranges,
+                req.block.ok_or("missing_block")?.into(),
+                req.values,
+            )
+        } else if req.action.as_deref() == Some("tableColumns") {
             self.0.edit_table_columns(&ranges, main, &req.columns)
         } else {
             self.0
                 .edit(&ranges, main, action, scope, req.values, req.keys)
         };
-        let (changes, selection, error) = match result {
-            Ok(edit) => (edit.changes, edit.ranges, None),
-            Err(reason) => (vec![], ranges, Some(reason)),
+        let (changes, selection, applied, error) = match result {
+            Ok(edit) => (edit.changes, edit.ranges, edit.applied, None),
+            Err(reason) => (vec![], ranges, None, Some(reason)),
         };
+        let applied = applied.map(|(scope, values)| {
+            let scope = match scope {
+                FormatScope::Auto => "auto",
+                FormatScope::Inline => "inline",
+                FormatScope::Block => "block",
+                FormatScope::Scope => "scope",
+                FormatScope::Page => "page",
+                FormatScope::Document => "document",
+                FormatScope::Section => "section",
+                FormatScope::Selection => "selection",
+            };
+            json!({"scope":scope,"values":values})
+        });
         let changes: Vec<_> = changes
             .iter()
             .map(|c| json!({"from":c.from,"to":c.to,"insert":c.insert}))
@@ -130,7 +151,7 @@ impl WebKmarkFormat {
             .iter()
             .map(|s| json!({"anchor":s.anchor,"head":s.head}))
             .collect();
-        Ok(json!({"changes":changes,"ranges":ranges,"mainIndex":main,"error":error}).to_string())
+        Ok(json!({"changes":changes,"ranges":ranges,"mainIndex":main,"applied":applied,"error":error}).to_string())
     }
 }
 
@@ -149,6 +170,10 @@ mod tests {
         edit["keys"] = json!(["font_weight"]);
         let output = index.query_json(&edit.to_string()).unwrap();
         let output: serde_json::Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(
+            output["applied"],
+            json!({"scope":"inline","values":{"font_weight":"normal"}})
+        );
         assert_eq!(output["ranges"], json!([{"anchor":2,"head":6}]));
         let mut text: Vec<u16> = "😀**word**".encode_utf16().collect();
         for c in output["changes"].as_array().unwrap().iter().rev() {
@@ -159,5 +184,41 @@ mod tests {
             );
         }
         assert_eq!(String::from_utf16(&text).unwrap(), "😀word");
+    }
+
+    #[test]
+    fn only_repeatable_parameters_are_returned() {
+        let index = WebKmarkFormat::new("body".into());
+        let query = |input: serde_json::Value| {
+            let mut input = input;
+            input["ranges"] = json!([{"anchor":0,"head":0}]);
+            input["mainIndex"] = json!(0);
+            let output = index.query_json(&input.to_string()).unwrap();
+            serde_json::from_str::<serde_json::Value>(&output).unwrap()
+        };
+        let typed = query(
+            json!({"action":"insert","insert":"private text","values":{"color":"red","font_weight":"bold"}}),
+        );
+        assert_eq!(
+            typed["applied"],
+            json!({"scope":"inline","values":{"color":"red","font_weight":"bold"}})
+        );
+        let page = query(
+            json!({"action":"set","scope":"document","values":{"page_direction":"landscape"}}),
+        );
+        assert_eq!(
+            page["applied"],
+            json!({"scope":"document","values":{"page_direction":"horizontal"}})
+        );
+        for action in [
+            json!({"action":"clear"}),
+            json!({"action":"set","values":{"define":"demo"}}),
+            json!({"action":"set","values":{"use":"not_defined"}}),
+            json!({"action":"wrap"}),
+            json!({"action":"migrate"}),
+            json!({"action":"migrateItalic"}),
+        ] {
+            assert!(query(action)["applied"].is_null());
+        }
     }
 }

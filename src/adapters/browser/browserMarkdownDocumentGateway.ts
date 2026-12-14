@@ -73,6 +73,10 @@ export function createBrowserMarkdownDocumentGateway(): MarkdownDocumentGateway 
   return {
     supportsNativeOpenPicker,
 
+    bindCreatedFile(fileHandle) {
+      saveTarget = { kind: "browser-file-handle", fileHandle };
+    },
+
     restoreDocumentReference(filePath) {
       saveTarget = resolveSaveTargetFromFilePath(filePath);
     },

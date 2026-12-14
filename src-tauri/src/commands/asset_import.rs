@@ -6,6 +6,7 @@ use kmark_contract::{
     MarkdownPathSuggestionPayload,
 };
 use tauri::State;
+use tauri_plugin_dialog::DialogExt;
 
 use super::error::CommandErrorPayload;
 use crate::{
@@ -17,6 +18,54 @@ use crate::{
     },
     AppState,
 };
+
+/// Selection only. Copying is deferred until the editor confirms its insertion.
+#[tauri::command]
+pub async fn pick_markdown_asset(
+    app: tauri::AppHandle,
+    kind: ImportedAssetKindPayload,
+) -> Result<Option<String>, CommandErrorPayload> {
+    let kind = match kind {
+        ImportedAssetKindPayload::Image => ImportedAssetKind::Image,
+        ImportedAssetKindPayload::Video => ImportedAssetKind::Video,
+        ImportedAssetKindPayload::Model => ImportedAssetKind::Model,
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let extensions = kind.extensions();
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter(extensions.join(", "), extensions)
+            .blocking_pick_file()
+        else {
+            return Ok(None);
+        };
+        let path = super::file_open::resolve_dialog_path(file)?;
+        if !path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|ext| {
+                extensions
+                    .iter()
+                    .any(|supported| supported.eq_ignore_ascii_case(ext))
+            })
+        {
+            return Err(CommandErrorPayload::new(
+                "unsupported_asset_type",
+                "Unsupported file type",
+            ));
+        }
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|error| {
+        CommandErrorPayload::with_detail(
+            "asset_picker_failed",
+            "Could not open the file picker",
+            error.to_string(),
+        )
+    })?
+}
 
 fn imported_asset_kind_payload(asset_kind: ImportedAssetKind) -> ImportedAssetKindPayload {
     match asset_kind {

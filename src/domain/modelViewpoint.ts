@@ -1,4 +1,5 @@
 import type { KmarkFormatEdit } from "./kmarkFormat";
+import { collectKmarkDirectiveOccurrences, parseKmarkParamTokens } from "./kmarkScopeSyntax";
 
 export type ModelProjection = "orthographic" | "perspective";
 
@@ -47,9 +48,16 @@ export function modelViewpointEdit(
   const line = markdown.slice(from, end < 0 ? markdown.length : end);
   const marker = line.indexOf("![");
   // A block directive cannot distinguish two destinations on the same line.
-  if (marker < 0 || line.indexOf("![", marker + 2) >= 0) return null;
-
-  const anchor = from + marker;
+  if (marker >= 0 && line.indexOf("![", marker + 2) >= 0) return null;
+  // A built-in model can share a table row with other directives. The
+  // viewer identifies a source line, so reject ambiguous destinations.
+  const samples = line.includes("<!--") ? collectKmarkDirectiveOccurrences(markdown).filter(item =>
+    item.executable && item.closed && item.lineNumber === sourceLine + 1
+    && parseKmarkParamTokens(item.directiveText, item.rangeStart)
+      .some(token => token.name === "dummy_3d" && token.value === "true")
+  ) : [];
+  if (samples.length + Number(marker >= 0) !== 1) return null;
+  const anchor = marker < 0 ? samples[0].commentStart : from + marker;
   const values: Record<string, string> = {
     "3d_projection": viewpoint.projection,
     "3d_camera_position": viewpoint.position.map(formatNumber).join(","),

@@ -19,7 +19,7 @@ Select the image line and set width and alignment in **More**. Set just the widt
 이미지 줄을 선택하고 상세에서 너비와 배치를 정한다. 너비만 지정하면 비율을 유지하기 쉽다. 용지의 남은 공간에 비율을 유지해 맞추려면 \`page_fit_contain\`을 쓴다.`,
     },
     keywords: ["画像", "写真", "挿入", "drop", "paste", "image", "PNG", "JPEG", "SVG", "GIF", "WebP", "BMP", "路径", "이미지"],
-    related: ["media.video", "media.models", "media.diagrams", "param.width", "paper.portable"],
+    related: ["writing.insert", "media.samples", "media.video", "media.models", "media.diagrams", "param.width", "paper.portable"],
     examples: [
       {
         code: `<!-- kmark width:68mm block_align:center radius:2mm shadow:sm -->
@@ -33,6 +33,44 @@ Select the image line and set width and alignment in **More**. Set just the widt
         render: false,
       },
     ],
+  },
+  {
+    id: "media.samples",
+    parent: "media",
+    title: { ja: "ダミーで紙面やテンプレートを試す", en: "Test page layouts with built-in samples", zh: "用示例素材测试版面和模板", ko: "예시 자료로 지면과 서식 파일 확인하기" },
+    body: {
+      ja: `**挿入** → **ダミー** から種類を選ぶ。テキストは **文字数** と **言語** を指定する。**表示言語に合わせる** では kMark の言語を変えると本文も変わる。テンプレートの言語を固定するには日本語・英語・簡体字・繁体字・韓国語から選ぶ。
+
+カーソル位置に挿入する。文字を選んでから挿入すると選択範囲を置き換える。見出し、箇条書き、引用、表のセルに置いたり、本文の一部として太字や下線を付けたりできる。編集欄には指定だけが残る。
+
+本文は著作権の切れた作品を指定文字数（1～100,000文字）まで繰り返す。画像・動画・3Dモデルは各1種類を内蔵する。通常の素材と同様にサイズや配置を指定でき、印刷やポータブルHTMLにも反映される。`,
+      en: `Choose **Insert** → **Samples** and select a type. For text, set **Characters** and **Language**. With **Follow app language**, switching kMark’s language changes the text. To keep a template in one language, choose Japanese, English, Simplified Chinese, Traditional Chinese or Korean.
+
+Insert at the cursor or select text to replace it. Use a sample in a heading, list, quote or table cell. Apply bold or underline to sample text just as you would to other words. Only the directive appears in the source.
+
+Public-domain excerpts repeat to the requested length, from 1 to 100,000 characters. One image, one video and one 3D model are included. Adjust their size and placement as you would for your own media. Samples appear in print and portable HTML.`,
+      zh: `选择 **插入** → **示例素材** 并选择类型。文本可指定 **字符数** 和 **语言**。选择 **跟随界面语言** 后，切换 kMark 的语言会更换示例文本。也可以将模板固定为日语、英语、简体中文、繁体中文或韩语。
+
+在光标处插入，或先选中文字再插入以替换选区。可以放在标题、列表、引用或表格单元格中，也能像普通文字一样加粗或添加下划线。源文档中仅保留指令。
+
+公版作品节选会重复到指定长度（1 至 100,000 个字符）。内置一张图片、一个视频和一个 3D 模型。可像使用自己的素材一样设置尺寸与布局，也可打印或导出为便携 HTML。`,
+      ko: `**삽입** → **예시 자료** 에서 유형을 고른다. 텍스트는 **글자 수** 와 **언어** 를 지정한다. **표시 언어 따르기** 를 선택하면 kMark의 표시 언어에 맞춰 본문이 바뀐다. 서식 파일 언어를 고정하려면 일본어, 영어, 중국어 간체, 중국어 번체, 한국어 중에서 고른다.
+
+커서 위치에 삽입한다. 글자를 먼저 선택하면 선택한 부분을 바꾼다. 제목, 목록, 인용문이나 표의 셀에 넣을 수 있다. 일반 텍스트처럼 굵게 표시하거나 밑줄을 그을 수도 있다. 편집 영역에는 지시문만 남는다.
+
+저작권이 만료된 작품의 일부를 지정한 길이(1~100,000자)까지 반복한다. 이미지, 동영상, 3D 모델이 하나씩 내장되어 있다. 일반 미디어처럼 크기와 배치를 지정할 수 있고 인쇄와 휴대용 HTML에도 반영된다.`,
+    },
+    keywords: ["dummy_text", "dummy_image", "dummy_movie", "dummy_3d", "ダミー", "見本", "サンプル", "samples", "模板", "예시"],
+    related: ["writing.insert", "start.templates", "group.dummy", "param.dummy_text_lang", "paper.portable"],
+    examples: [{
+      code: `- **<!-- kmark dummy_text:120(lang:en) -->**
+- <!-- kmark dummy_image:true width:90mm -->
+
+<!-- kmark dummy_movie:true width:90mm -->
+<!-- kmark dummy_3d:true height:60mm -->`,
+      result: { ja: "英語120文字、海辺の画像、ヨットの動画、歯車の3Dモデルが並ぶ。", en: "The 120-character English sample is followed by the coast, the sailboat clip and the gears.", zh: "120 个英文字符后依次显示海岸图片、帆船视频和齿轮模型。", ko: "영어 120자 뒤에 해안 그림, 요트 동영상, 기어 모델이 이어진다." },
+      render: false,
+    }],
   },
   {
     id: "media.video",

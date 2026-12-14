@@ -7,7 +7,9 @@ export const formattingTopics: readonly HelpTopic[] = [
     body: {
       ja: `1. 本文を選ぶ。文字を選ばずに文字書式を押すと次の入力に、段落書式はカーソルのある段落に反映される。
 2. 太字・斜体・下線を切り替える。既定のキーは \`Ctrl+B\`、\`Ctrl+I\`、\`Ctrl+U\`。複数の状態を含む選択は **混在** と表示される。
-3. 表、画像、図、用紙などは **詳細** から分類を選ぶかキーを検索し、対象・範囲・値を確認して **適用**。対象外なら編集欄で対象のブロックを選び直す。
+3. **詳細** を開き、13個の分類アイコンから1つ選ぶ。一覧から項目を選ぶか、名前やキーで検索する。スタイルは [詳細 → スタイル](#formatting.styles) にある。対象、適用範囲、値を確認して **適用**。対象外なら編集欄でブロックを選び直す。
+
+同じウィンドウでは、別の文書に移っても分類、検索語、選んだ項目、項目ごとの入力値と範囲、スクロール位置が残る。**現在値に戻す** でその項目の入力を破棄し、今の選択に合わせる。ウィンドウを閉じるとこれらの一時情報は消える。適用した操作は [履歴](#formatting.history) から再利用できる。
 
 ## Markdown で書式を付ける
 ボタンは \`**太字**\`、\`*斜体*\`、\`***太字と斜体***\`、\`~~取り消し線~~\` を優先する。手入力した記号も状態に反映する。[下線](#formatting.underline) は既定で \`_語_\`。色や継承の打ち消し、前後の記号で Markdown の解釈が変わる場合は kMark を使う。
@@ -16,7 +18,9 @@ export const formattingTopics: readonly HelpTopic[] = [
 下の例で B を選ぶ。**太字** をオフにすると \`**\` が外れ、下線の打ち消しは残る。**直接書式をクリア** は選択した文字の 太字・斜体・下線・取り消し線の記号や \`<u>\` タグと文字単位の kMark 指定を外す。B は親の下線を継承する。1項目だけ外すには **詳細 → 指定を削除**。操作を戻すには \`Ctrl+Z\`。`,
       en: `1. Select text. With an empty selection, character formatting applies to the next text you type. Paragraph controls affect the current paragraph.
 2. Toggle bold, italic or underline with the buttons or the default keys \`Ctrl+B\`, \`Ctrl+I\` and \`Ctrl+U\`. **Mixed** indicates that the selection contains different styles.
-3. For a table, image, diagram or page, open **More**. Choose a category or search for a key. Check the target, scope and value, then **Apply**. If a control is unavailable, select the relevant block in the source.
+3. Open **More**. Choose one of the 13 category icons and select a setting from the list, or search by name or key. Find named styles under [More → Styles](#formatting.styles). Check the target, scope and value, then choose **Apply**. If a control is unavailable, select the relevant block in the editor.
+
+Switching documents in the same window keeps your category, search, selected setting, values and scopes entered for each setting, and scroll position. **Reset to current** discards your input for that setting and shows the current selection’s values. Closing the window clears these temporary choices. Reuse applied actions from [History](#formatting.history).
 
 ## Format with Markdown
 The toolbar prefers \`**bold**\`, \`*italics*\`, \`***both***\` and \`~~strikethrough~~\`. Buttons reflect marks you type by hand. [Underline](#formatting.underline) uses \`_word_\` by default. Colors and overrides of inherited styles use kMark, as do cases where nearby punctuation would change how Markdown is read.
@@ -25,7 +29,9 @@ The toolbar prefers \`**bold**\`, \`*italics*\`, \`***both***\` and \`~~striketh
 Select B below. Turning off **Bold** removes \`**\` and keeps the underline override. **Clear direct formatting** removes bold, italic, underline and strikethrough markers, \`<u>\` tags and inline kMark styles on the selection. B inherits the underline again. For a single kMark field, choose **More → Remove setting**. Undo with \`Ctrl+Z\`.`,
       zh: `1. 选中正文。没有选区时，字符格式从接下来输入的文字开始生效，段落格式作用于当前段落。
 2. 用按钮或默认快捷键 \`Ctrl+B\`、\`Ctrl+I\`、\`Ctrl+U\` 切换粗体、斜体和下划线。选区包含不同样式时显示 **混合**。
-3. 对于表格、图片、图表或纸张，打开 **详细**，按类别或键名查找。确认对象、范围和值后选择 **应用**。如果不可用，请在源文档中重新选择相关块。
+3. 打开 **详细**，从 13 个类别图标中选择一个，再从列表中选择项目，也可以按名称或键名搜索。样式位于 [详细 → 样式](#formatting.styles)。确认对象、范围和值后选择 **应用**。若项目不可用，请在编辑区重新选择相应的块。
+
+在同一窗口切换文档时，类别、搜索词、所选项目、每项输入的值和范围以及滚动位置都会保留。选择 **恢复当前值** 可放弃该项的输入，显示当前选区的设置。关闭窗口会清除这些临时状态。已应用的操作可以从[历史记录](#formatting.history)中再次使用。
 
 ## 使用 Markdown 设置格式
 工具栏优先使用 \`**粗体**\`、\`*斜体*\`、\`***粗斜体***\` 和 \`~~删除线~~\`。按钮也会反映手动输入的标记。[下划线](#formatting.underline) 默认写为 \`_文字_\`。颜色、覆盖继承样式以及相邻符号会影响 Markdown 解析的情况使用 kMark。
@@ -34,7 +40,9 @@ Select B below. Turning off **Bold** removes \`**\` and keeps the underline over
 选中下例中的 B。关闭 **粗体** 会移除 \`**\`，保留取消下划线的设置。**清除直接格式** 会移除选区中的粗体、斜体、下划线、删除线标记、\`<u>\` 标签和行内 kMark 样式。B 将重新继承下划线。若只想移除一项 kMark 设置，可在 **详细** 中删除该项。按 \`Ctrl+Z\` 撤销操作。`,
       ko: `1. 본문을 선택한다. 선택 영역이 없으면 문자 서식은 다음 입력부터, 단락 서식은 현재 단락에 적용된다.
 2. 버튼이나 기본 단축키 \`Ctrl+B\`, \`Ctrl+I\`, \`Ctrl+U\`로 굵게, 기울임꼴, 밑줄을 전환한다. 서로 다른 서식이 섞이면 **혼합**으로 표시된다.
-3. 표, 이미지, 다이어그램, 용지는 **상세**에서 분류를 고르거나 키를 검색한다. 대상, 범위, 값을 확인하고 **적용**한다. 비활성 상태라면 원문에서 해당 블록을 다시 선택한다.
+3. **상세**를 열고 13개 분류 아이콘 중 하나를 고른 뒤 목록에서 항목을 선택한다. 이름이나 키로 검색할 수도 있다. 스타일은 [상세 → 스타일](#formatting.styles)에 있다. 대상, 적용 범위, 값을 확인하고 **적용**을 누른다. 항목이 비활성 상태라면 편집 영역에서 해당 블록을 다시 선택한다.
+
+같은 창에서 문서를 바꿔도 분류, 검색어, 선택한 항목, 항목별 입력값과 범위, 스크롤 위치가 유지된다. **현재 값으로 복원**을 누르면 해당 항목의 입력을 버리고 현재 선택 영역의 설정을 표시한다. 창을 닫으면 임시 상태가 사라진다. 적용한 작업은 [기록](#formatting.history)에서 다시 사용할 수 있다.
 
 ## Markdown으로 서식 지정하기
 도구 모음은 \`**굵게**\`, \`*기울임꼴*\`, \`***굵은 기울임꼴***\`, \`~~취소선~~\`을 우선 사용한다. 직접 입력한 기호도 버튼에 반영된다. [밑줄](#formatting.underline)의 기본 표기는 \`_단어_\`이다. 색상과 상위 서식 무효화에는 kMark를 사용한다. 주변 기호가 Markdown 해석에 영향을 줄 때도 kMark를 사용한다.
@@ -43,7 +51,7 @@ Select B below. Turning off **Bold** removes \`**\` and keeps the underline over
 아래 B를 선택한다. **굵게**를 끄면 \`**\`가 사라지고 밑줄 해제 설정은 남는다. **직접 서식 지우기**는 선택한 글자의 굵게, 기울임꼴, 밑줄, 취소선 기호와 \`<u>\` 태그 및 인라인 kMark 서식을 제거한다. B는 상위 밑줄을 다시 상속한다. kMark 설정 한 항목만 지울 때는 **상세**에서 해당 설정을 삭제한다. \`Ctrl+Z\`로 실행을 취소한다.`,
     },
     keywords: ["文字", "段落", "ツールバー", "太字", "斜体", "取り消し線", "bold", "italic", "strikethrough", "混在", "解除", "clear", "direct", "toolbar", "override", "格式", "서식"],
-    related: ["formatting.underline", "formatting.syntax", "formatting.input", "formatting.layout", "paper.scope", "reference"],
+    related: ["formatting.history", "formatting.underline", "formatting.syntax", "formatting.input", "formatting.layout", "paper.scope", "reference"],
     examples: [
       {
         code: `<!-- kmark underline:true -->
@@ -56,6 +64,59 @@ A <!-- k { underline:false -->**B**<!-- } --> C`,
         },
       },
     ],
+  },
+  {
+    id: "formatting.history",
+    parent: "formatting",
+    title: { ja: "履歴から書式と挿入を繰り返す", en: "Reuse formatting and insertions from History", zh: "从历史记录重复格式和插入操作", ko: "기록에서 서식과 삽입 작업 다시 사용하기" },
+    body: {
+      ja: `1. 書式を反映したい文字や段落を選ぶ。挿入ならカーソルを置く。
+2. ツールバーの時計アイコン **履歴** を開き、操作を選ぶ。上下キーで移動し、Enter でも実行できる。たとえば表の列を中央揃えにした後、別の列を選んで同じ操作を繰り返せる。
+
+直近20件の書式と挿入操作が新しい順に並ぶ。内容が完全に一致する操作は先頭に移動する。表、横並び・縦並び、ダミー、画像、動画、3D モデルも対象。次に入力する文字の書式は、文字入力や日本語変換を確定してから記録される。
+
+## 保存内容と削除
+デスクトップ版と Web 版は端末内に別々の履歴を保存する。元の選択本文は保存しない。素材の参照先、URL、代替文、相対パスの基準となる文書のパスは残る。
+
+デスクトップ版で別の文書に適用すると、ローカル素材をその文書のフォルダーにコピーする。元の素材が見つからなければファイルを選び直す。Web 版で参照先を求められたら確認または再指定する。
+
+1件だけ外すには行末の **×**、まとめて削除するには **履歴を消去 → すべての履歴を削除** を選ぶ。文書や素材ファイルは残る。`,
+      en: `1. Select the text or paragraph to format. For an insertion, place the cursor where you want it.
+2. Open **History** using the clock icon on the toolbar and choose an action. You can also use the up and down arrows and press Enter. For example, after centering one table column, select another column and repeat the alignment.
+
+The list holds the 20 most recent formatting and insertion actions. An exact repeat moves to the top. It includes tables, row and column layouts, samples, images, videos and 3D models. Formatting for the next text you type enters the list when you commit the input, including any input method composition.
+
+## Stored information and removal
+Desktop and web keep separate histories on this device. They omit the originally selected text. Media entries can include file references, URLs, alternative text and the document path used to resolve relative references.
+
+On desktop, reusing a local asset in another document copies it into the destination folder. Choose the file again if the original is missing. On the web, confirm or replace the reference when prompted.
+
+Choose **×** at the end of a row to remove one entry. To remove all entries, choose **Clear history → Delete all history**. Documents and media files stay in place.`,
+      zh: `1. 选中要设置格式的文字或段落。若要插入内容，先将光标放到目标位置。
+2. 点击工具栏的时钟图标打开 **历史记录**，选择要重复的操作。也可以用上下方向键移动后按 Enter。例如，将表格的一列居中后，选中另一列即可重复相同的对齐操作。
+
+列表按时间倒序保留最近 20 条格式和插入操作。完全相同的操作会移至首位。记录涵盖表格、横向和纵向排列、示例素材、图像、视频和 3D 模型。为下一次输入设置的字符格式会在文字输入或输入法选字确认后记录。
+
+## 保存内容和删除方法
+桌面版和网页版分别在本机保存历史记录。记录不含原来选中的正文，但可包含素材路径、网址、替代文本以及解析相对路径所需的文档路径。
+
+桌面版在其他文档中复用本地素材时，会将素材复制到目标文档所在的文件夹。若找不到原文件，请重新选择文件。网页版出现提示时，请确认或重新指定素材路径。
+
+点击行末的 **×** 可删除一条记录。选择 **清空历史记录 → 删除全部历史记录** 可清除全部记录。文档和素材文件会保留。`,
+      ko: `1. 서식을 적용할 글자나 단락을 선택한다. 삽입하려면 원하는 위치에 커서를 둔다.
+2. 도구 모음의 시계 아이콘으로 **기록**을 열고 작업을 선택한다. 위아래 방향키로 이동한 뒤 Enter를 눌러도 된다. 예를 들어 표의 한 열을 가운데 정렬한 다음 다른 열을 선택해 같은 정렬을 적용할 수 있다.
+
+최근 서식 및 삽입 작업 20개가 최신순으로 표시된다. 완전히 같은 작업은 맨 위로 이동한다. 표, 가로·세로 배치, 예시 자료, 이미지, 동영상, 3D 모델도 포함한다. 다음에 입력할 글자의 서식은 한글 조합 등 문자 입력을 확정한 뒤 기록한다.
+
+## 저장 내용과 삭제 방법
+데스크톱과 웹은 각각 기기에 기록을 저장한다. 원래 선택한 본문은 저장하지 않는다. 미디어 항목에는 파일 경로, URL, 대체 텍스트, 상대 경로의 기준이 되는 문서 경로가 포함될 수 있다.
+
+데스크톱에서 다른 문서에 로컬 자료를 다시 쓰면 해당 문서 폴더로 파일을 복사한다. 원본이 없으면 파일을 다시 선택한다. 웹에서 경로 확인을 요청하면 확인하거나 다시 지정한다.
+
+한 항목을 지우려면 행 끝의 **×**를 누른다. 모두 지우려면 **기록 지우기 → 모든 기록 삭제**를 선택한다. 문서와 미디어 파일은 그대로 남는다.`,
+    },
+    keywords: ["履歴", "再適用", "書式", "挿入", "History", "repeat", "历史记录", "重复", "기록", "다시 적용"],
+    related: ["formatting", "writing.insert", "media.samples", "formatting.styles"],
   },
   {
     id: "formatting.underline",
@@ -236,7 +297,8 @@ Field notes
     title: { ja: "補完・コメント切替・警告", en: "Completion, comments and warnings", zh: "补全、注释和警告", ko: "자동 완성, 주석 및 경고" },
     body: {
       ja: `- \`Ctrl+Shift+/\` で単発、\`Ctrl+Shift+[\` で範囲の開始、\`Ctrl+Shift+]\` で終了を挿入する。
-- キーや値をクリック、約 200 ms 停止、または \`Ctrl+Space\` で候補を開く。\`Tab\` で確定、\`Esc\` で閉じる。\`Enter\` は改行。上下キーで候補を選んだ後だけ候補を確定する。
+- 新しい設定の入力中は候補が自動で開く。一度離れたキーや値で再び候補を出すには \`Ctrl+Space\` を押す。上下キーで選び、\`Esc\` で閉じる。
+- **Edit** → **サジェストの確定キー** で \`Tab\`（初期値）か \`Enter\` を選ぶ。パラメータ、Markdown、コードの候補はすべて同じキーで確定する。
 - 設定内では \`(\` と引用符に閉じ記号が付く。閉じ記号を再入力して先へ進み、空の組は \`Backspace\` で消す。\`()\` 内で改行すると2文字分下がる。モバイルでは入力補助の括弧と補完を使える。
 - 設定内で \`Ctrl+/\` を押すと指定を無効化し、もう一度で戻す。部分選択は設定単位に広げられる。グループを選ぶと子も含む。\`//\` は行末まで、\`/* … */\` は囲んだ部分だけを無効にする。
 
@@ -247,7 +309,8 @@ Field notes
 
 警告は未知のキー、重複、値不足、単位、対象外の項目、未定義のスタイル、閉じ忘れを順に調べる。`,
       en: `- Insert a directive with \`Ctrl+Shift+/\`, open a range with \`Ctrl+Shift+[\` and close it with \`Ctrl+Shift+]\`.
-- Click a key or value, pause for about 200 ms or press \`Ctrl+Space\` for suggestions. \`Tab\` accepts and \`Esc\` closes. \`Enter\` starts a new line unless you selected a suggestion with the arrow keys.
+- Suggestions open as you type a new setting. When revisiting a key or value, press \`Ctrl+Space\` to reopen them. Use the arrow keys to select an item and \`Esc\` to close the list.
+- In **Edit** → **Accept suggestion with**, choose \`Tab\` (default) or \`Enter\`. The same key accepts parameter, Markdown and code suggestions.
 - Parentheses and quotes close automatically in settings. Type the closing mark to move past it. \`Backspace\` removes an empty pair. A newline inside \`()\` indents by two spaces. On mobile use the helper buttons for parentheses and completion.
 - Press \`Ctrl+/\` inside a setting to disable it and press again to restore it. Partial selections expand to whole settings. Selecting a group includes its children. \`//\` ignores the rest of a line and \`/* … */\` ignores the enclosed text.
 
@@ -258,7 +321,8 @@ A literal color such as \`color:#1769aa\` has a swatch in the editor. Values res
 
 Check warnings for unknown or duplicate keys, missing values, units, unsupported targets, undefined styles and unclosed ranges.`,
       zh: `- 用 \`Ctrl+Shift+/\` 插入单条指令，用 \`Ctrl+Shift+[\` 开始范围，用 \`Ctrl+Shift+]\` 结束。
-- 点击键或值、停留约 200 毫秒或按 \`Ctrl+Space\` 打开候选。\`Tab\` 确认，\`Esc\` 关闭。\`Enter\` 通常换行，用方向键选择候选后可按它确认。
+- 输入新设置时自动显示候选项。返回已有的键或值时，按 \`Ctrl+Space\` 重新打开候选列表。用上下键选择，按 \`Esc\` 关闭。
+- 在 **Edit** → **确认补全的按键** 中选择 \`Tab\`（默认）或 \`Enter\`。参数、Markdown 和代码的候选项都用此键确认。
 - 设置中的圆括号和引号会自动配对。再键入闭合符号可跳过它。\`Backspace\` 删除空对。在 \`()\` 内换行会缩进两格。移动端可用辅助栏插入括号或调用补全。
 - 在设置内按 \`Ctrl+/\` 停用，再按恢复。局部选区会扩展到完整设置。选中组时包含子项。\`//\` 忽略到行尾，\`/* … */\` 仅忽略包围部分。
 
@@ -269,7 +333,8 @@ Check warnings for unknown or duplicate keys, missing values, units, unsupported
 
 警告出现时检查未知或重复的键、缺值、单位、适用对象、未定义的样式及未闭合的范围。`,
       ko: `- \`Ctrl+Shift+/\`로 단독 지시문을 넣고 \`Ctrl+Shift+[\`로 범위를 열고 \`Ctrl+Shift+]\`로 닫는다.
-- 키나 값을 클릭하거나 약 200ms 멈추거나 \`Ctrl+Space\`를 누르면 후보가 열린다. \`Tab\`으로 확정하고 \`Esc\`로 닫는다. \`Enter\`는 줄을 바꾸며 방향키로 후보를 고른 뒤에는 후보를 확정한다.
+- 새 설정을 입력하면 후보가 자동으로 열린다. 기존 키나 값으로 돌아오면 \`Ctrl+Space\`로 다시 연다. 위아래 방향키로 선택하고 \`Esc\`로 닫는다.
+- **Edit** → **자동 완성 확정 키**에서 \`Tab\`(기본값) 또는 \`Enter\`를 고른다. 매개변수, Markdown, 코드 후보를 모두 같은 키로 확정한다.
 - 설정 안의 괄호와 따옴표는 자동으로 닫힌다. 닫는 기호를 다시 치면 건너뛴다. \`Backspace\`로 빈 쌍을 지운다. \`()\` 안에서 줄을 바꾸면 두 칸 들여쓴다. 모바일 보조 막대에서 괄호와 자동 완성을 사용할 수 있다.
 - 설정 안에서 \`Ctrl+/\`를 누르면 비활성화되고 다시 누르면 복원된다. 일부만 선택하면 온전한 설정으로 확장된다. 그룹을 선택하면 하위 항목도 포함된다. \`//\`는 줄 끝까지, \`/* … */\`는 감싼 부분을 무시한다.
 
@@ -280,7 +345,7 @@ Check warnings for unknown or duplicate keys, missing values, units, unsupported
 
 경고가 뜨면 알 수 없는 키, 중복, 값 누락, 단위, 적용 대상, 정의하지 않은 스타일, 닫지 않은 범위를 확인한다.`,
     },
-    keywords: ["コメント", "補完", "警告", "色見本", "色分け", "swatch", "色块", "견본", "Ctrl+/", "Ctrl+Space", "comment", "diagnostics", "autocomplete", "注释", "자동완성"],
+    keywords: ["コメント", "補完", "サジェストの確定キー", "Tab", "Enter", "警告", "色見本", "色分け", "swatch", "色块", "견본", "Ctrl+/", "Ctrl+Space", "comment", "diagnostics", "autocomplete", "注释", "자동완성"],
     related: ["formatting.groups", "formatting.styles", "writing.code", "param.color", "shortcuts", "troubleshooting"],
     examples: [
       {

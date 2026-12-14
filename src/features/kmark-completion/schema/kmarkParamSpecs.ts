@@ -119,7 +119,7 @@ export function matchesKmarkSchema(spec: KmarkParamSpec, decoded: string): boole
     case "integer": case "number": return validNumber(spec, value);
     case "numberOrAuto": return value === "auto" || validNumber(spec, value);
     case "angle": return finiteNumber(value.replace(/(?:deg|rad|turn)$/u, ""));
-    case "ratio": return value.split(",").every(track => {
+    case "ratio": return value.split(value.includes(":") ? ":" : ",").every(track => {
       const token = track.trim();
       if (/^\d+$/u.test(token)) return Number(token) > 0 && Number(token) <= 0xffff_ffff;
       const match = /^(\d+(?:\.\d+)?|\.\d+)([a-z]+)$/u.exec(token);

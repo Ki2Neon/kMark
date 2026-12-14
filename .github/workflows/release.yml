@@ -232,6 +232,7 @@ jobs:
           set -euo pipefail
           node tools/check-licenses.mjs
           printf '{"version":"%s"}\n' "${RELEASE_TAG#v}" > src-tauri/tauri.ci.conf.json
+          echo "KMARK_RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
 
       - name: Build Windows installers for the system WebView2 runtime
         if: runner.os == 'Windows'

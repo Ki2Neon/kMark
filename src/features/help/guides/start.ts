@@ -13,6 +13,8 @@ export const startTopics: readonly HelpTopic[] = [
 通常のMarkdownが初めてなら [文章の書き方](#writing)、配布用のひな形が必要なら [文書例](#recipes) から始められる。
 
 ## この説明書の使い方
+メニューの **ヘルプ → kMarkについて** でバージョンと作者を確認できる。**更新の確認** を押したときだけ GitHub から最新のデスクトップ正式版の情報を取得する。配布ページから手動で更新できる。
+
 サイドバーの **言語** で日本語・英語・簡体字中国語・韓国語を選ぶと画面表示がすぐに切り替わる。\`F1\` または \`F2\` に続けて \`H\` を押すと、デスクトップ版は別ウィンドウ、ブラウザ版は別タブで説明書が開く。説明書も同じ4言語に対応。\`Ctrl+K\`（macOS は \`⌘+K\`）で項目名や \`font_size\` などのキーを検索できる。
 
 例を挿入すると、開いていた文書のカーソル位置、または選択した本文の直後に追加される。文書を切り替えた場合はコピーして貼り付ける。説明書の例は挿入先の書式を継承するため、初めて試すときは空の文書が分かりやすい。`,
@@ -24,6 +26,8 @@ export const startTopics: readonly HelpTopic[] = [
 See [Writing in Markdown](#writing) for the basics, or choose a [complete document](#recipes) to adapt.
 
 ## Using this manual
+Choose **Help → About kMark** to see the version and author. Only **Check for updates** asks GitHub for the latest stable desktop release. Open the release page to update manually.
+
 Choose Japanese, English, Simplified Chinese or Korean under **Language** in the sidebar to switch the interface immediately. Press \`F1\` or press \`F2\` followed by \`H\`. The manual opens in a separate desktop window or browser tab and offers the same four languages. Press \`Ctrl+K\` (\`⌘+K\` on macOS) to search for a task or a key such as \`font_size\`.
 
 Inserting a sample adds it at the caret in the original document, or immediately after the selected text. If you switch documents, copy and paste the sample instead. A blank document makes it easier to see the effect without inheriting other formatting.`,
@@ -35,6 +39,8 @@ Inserting a sample adds it at the caret in the original document, or immediately
 初学者可以先看 [用 Markdown 写作](#writing)，也可以从 [文档示例](#recipes) 中选择模板。
 
 ## 使用帮助
+在 **帮助 → 关于 kMark** 中查看版本和作者。只有点击 **检查更新** 时才会向 GitHub 查询桌面端最新正式版。打开发布页面可手动更新。
+
 在侧边栏的 **语言** 中选择日语、英语、简体中文或韩语，界面会立即切换。按 \`F1\` 或依次按 \`F2\`、\`H\` 打开帮助。桌面版会打开新窗口，网页版会打开新标签页。帮助中也可以切换这四种语言。按 \`Ctrl+K\`（macOS 上用 \`⌘+K\`）搜索操作或 \`font_size\` 等参数名。
 
 插入示例时，内容会添加到原文档的光标处或所选文字之后。如果已切换文档，请复制并粘贴。示例会继承所在位置的格式，建议先在空白文档中试用。`,
@@ -46,12 +52,14 @@ Inserting a sample adds it at the caret in the original document, or immediately
 Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [문서 예제](#recipes)에서 서식을 골라 시작한다.
 
 ## 도움말 사용하기
+**도움말 → kMark 정보**에서 버전과 제작자를 확인한다. **업데이트 확인**을 누를 때만 GitHub에서 최신 데스크톱 정식 버전 정보를 가져온다. 배포 페이지를 열어 직접 업데이트할 수 있다.
+
 사이드바의 **언어**에서 일본어, 영어, 중국어 간체, 한국어 중 하나를 선택하면 화면에 바로 적용된다. \`F1\`을 누르거나 \`F2\`에 이어 \`H\`를 누르면 데스크톱에서는 새 창에, 브라우저에서는 새 탭에 도움말이 열린다. 도움말에서도 네 언어를 전환할 수 있다. \`Ctrl+K\`(macOS에서는 \`⌘+K\`)를 눌러 작업 이름이나 \`font_size\` 같은 설정 키를 검색한다.
 
 예제를 삽입하면 원래 문서의 커서 위치나 선택한 글자 바로 뒤에 추가된다. 다른 문서로 전환했다면 예제를 복사해 붙여 넣는다. 예제는 주변 서식을 물려받으므로 처음에는 빈 문서에서 확인하는 것이 좋다.`,
     },
     keywords: ["はじめに", "入門", "quickstart", "F1", "help", "説明書", "insert", "保存"],
-    related: ["start.files", "writing", "formatting", "recipes", "shortcuts"],
+    related: ["start.files", "start.templates", "writing", "formatting", "recipes", "shortcuts"],
     examples: [
       {
         code: `# 展示の準備

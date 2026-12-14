@@ -1,5 +1,5 @@
 import { type PreviewDisplayMode } from "../domain/preview";
-import type { MarkdownSyntaxPayload } from "../contracts/generated";
+import type { MarkdownSyntaxPayload, UpdateCheckPayload } from "../contracts/generated";
 import {
   type EditorDocumentSnapshotPayload,
   type EditorMutationAckPayload,
@@ -138,6 +138,15 @@ export function createHelpIndex(json: string) {
   return new WebHelpIndex(json);
 }
 
+export function checkWebRelease(body: string): UpdateCheckPayload {
+  return parseJsonPayload<UpdateCheckPayload>(loadKmarkWebModuleSync().check_web_release_json(body));
+}
+
+export async function createTemplateLibrary() {
+  await initializeKmarkWeb();
+  return new (loadKmarkWebModuleSync().WebTemplates)();
+}
+
 function loadKmarkWebModuleSync(): KmarkWebModule {
   if (loadedModule === null) {
     throw new Error("kmark wasm module is not initialized");
@@ -192,6 +201,7 @@ export async function renderMarkdownPreviewWithWasm(
   return parseJsonPayload<RenderedMarkdownPreviewPayload>(
     loadKmarkWebModuleSync().render_markdown_preview_json(
       content, filePath ?? null, displayMode, syntax?.underscoreUnderline, syntax?.doubleUnderscoreUnderline,
+      syntax?.dummyLanguage,
     ),
   );
 }
@@ -256,6 +266,11 @@ export function normalizeEditorDraftJsonWithWasmSync(input: string | null): stri
 export async function normalizeEditorDraftWithWasm(input: string | null): Promise<string | null> {
   await initializeKmarkWeb();
   return normalizeEditorDraftJsonWithWasmSync(input);
+}
+
+export async function reduceFormatHistoryWithWasm(current: string | null, action: string): Promise<string> {
+  await initializeKmarkWeb();
+  return loadKmarkWebModuleSync().format_history_json(current, action);
 }
 
 export function normalizeRecentFilesJsonWithWasmSync(input: string | null): string {

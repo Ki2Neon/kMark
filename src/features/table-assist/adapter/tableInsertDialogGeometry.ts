@@ -1,3 +1,25 @@
+export const GRID_LIMIT = 20;
+type GridCell = [rows: number, columns: number];
+
+/** Both insertion surfaces count the header as the first row. */
+export function gridCell(point: Pick<MouseEvent, "clientX" | "clientY">,
+  bounds: DOMRect, pitch: number): GridCell {
+  return [
+    clamp(Math.floor((point.clientY - bounds.top) / pitch) + 1, 1, GRID_LIMIT),
+    clamp(Math.floor((point.clientX - bounds.left) / pitch) + 1, 1, GRID_LIMIT),
+  ];
+}
+
+export function moveGridCell(key: string, rows: number, columns: number): GridCell | null {
+  switch (key) {
+    case "ArrowLeft": return [rows, Math.max(1, columns - 1)];
+    case "ArrowRight": return [rows, Math.min(GRID_LIMIT, columns + 1)];
+    case "ArrowUp": return [Math.max(1, rows - 1), columns];
+    case "ArrowDown": return [Math.min(GRID_LIMIT, rows + 1), columns];
+    default: return null;
+  }
+}
+
 export type AnchoredDialogGroupPositionInput = {
   readonly anchorOffsetX: number;
   readonly anchorOffsetY: number;

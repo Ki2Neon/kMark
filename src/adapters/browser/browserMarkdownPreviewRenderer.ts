@@ -1,4 +1,5 @@
-import { t } from "../../i18n";
+import { getUiLanguage, t } from "../../i18n";
+import { resolveSampleMedia } from "./browserSampleMedia";
 import { highlightCodeHtml } from "../../features/code/highlight";
 import { getCodeGrammarRevision } from "../../features/code/preferences";
 import { invokeTauriCommand } from "../../infra/tauriCommand";
@@ -187,8 +188,9 @@ async function normalizePreviewHtmlMediaTag(tagHtml: string): Promise<string> {
 }
 
 async function normalizePreviewHtmlMediaSources(html: string): Promise<string> {
+  html = resolveSampleMedia(html);
   if (!isTauri()) {
-    return html;
+    return html.includes("assets-") ? (await import("./browserTemplates")).resolveTemplateMedia(html) : html;
   }
 
   const replacements = await Promise.all(
@@ -699,7 +701,9 @@ export async function renderMarkdownPreview(
       throw new Error(t("Web Preview Sessionまたは本文Snapshotがありません。"));
     }
     return normalizeRenderedMarkdownPreview(
-      await renderMarkdownPreviewWithWasm(content, filePath, displayMode, options?.syntax),
+      await renderMarkdownPreviewWithWasm(content, filePath, displayMode, options?.syntax ?? {
+        underscoreUnderline: true, doubleUnderscoreUnderline: false, dummyLanguage: getUiLanguage(),
+      }),
       options,
     );
   }

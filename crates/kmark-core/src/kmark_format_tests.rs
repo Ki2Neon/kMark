@@ -32,6 +32,81 @@ fn apply(s: &str, edit: &FormatEdit) -> String {
     result
 }
 
+#[test]
+fn layout_insertion_and_preview_share_image_slots() {
+    for (source, expected) in [
+        (
+            "![絵😀](<a (1).png>) ![B](b.png)",
+            "![絵😀](<a (1).png>)\n\n![B](b.png)",
+        ),
+        (
+            "![](a.png)\ncaption\n\nParagraph",
+            "![](a.png)\ncaption\n\nParagraph",
+        ),
+        (
+            "![](a.png) ![](b.png)\ncaption\n\nC",
+            "![](a.png) ![](b.png)\ncaption\n\nC",
+        ),
+        (
+            "<!-- k width:5mm -->\n![](a.png) ![](b.png)",
+            "<!-- k width:5mm -->\n![](a.png)\n\n![](b.png)",
+        ),
+        (
+            "[![](a.png)](x) [![](b.png)](y)",
+            "[![](a.png)](x)\n\n[![](b.png)](y)",
+        ),
+        (
+            "<!-- k width:5mm -->\n<!-- k dummy_image:true -->\n\nB",
+            "<!-- k width:5mm -->\n<!-- k dummy_image:true -->\n\nB",
+        ),
+        (
+            "<!-- k dummy_image:true --> <!-- k dummy_movie:true -->",
+            "<!-- k dummy_image:true -->\n\n<!-- k dummy_movie:true -->",
+        ),
+        (
+            "![A](a.png) <!-- k dummy_3d:true -->",
+            "![A](a.png)\n\n<!-- k dummy_3d:true -->",
+        ),
+    ] {
+        let doc = FormatDocument::new(source.into());
+        let ranges = [selected(source, source)];
+        assert_eq!(
+            doc.inspect(&ranges, 0).unwrap().ratio_layout.count,
+            2,
+            "{source}"
+        );
+        let result = doc
+            .insert_block(
+                &ranges,
+                BlockInsert::Layout {
+                    rows: 1,
+                    columns: 2,
+                    vertical: false,
+                    label: "項目".into(),
+                },
+                Values::new(),
+            )
+            .unwrap();
+        let text = apply(source, &result);
+        assert_eq!(
+            text,
+            format!("<!-- kmark {{ layout:row ratio:1:1 -->\n{expected}\n<!-- kmark }} -->")
+        );
+        assert!(
+            FormatDocument::new(text.clone())
+                .ratio_warnings()
+                .is_empty(),
+            "{text}"
+        );
+        let preview = crate::render_markdown_preview(&text);
+        assert_eq!(
+            preview.html.matches("class=\"kmark-ratio-slot\"").count(),
+            2,
+            "{text}"
+        );
+    }
+}
+
 fn edit(
     s: &str,
     r: FormatRange,
@@ -881,6 +956,111 @@ fn definitions_persist_without_editing_the_definition() {
 }
 
 #[test]
+fn dummy_inline_targets_are_independent_in_tables_and_lists() {
+    let source = concat!(
+        "| A | B |\n|---|---|\n",
+        "| <!-- k dummy_image:true width:10mm --> | <!-- k dummy_3d:true 3d_view:iso --> |\n\n",
+        "- **<!-- k dummy_text:5(lang:en) color:red -->** tail",
+    );
+    let doc = FormatDocument::new(source.to_owned());
+    let model = selected(source, "<!-- k dummy_3d:true 3d_view:iso -->");
+    let state = doc.inspect(&[model], 0).unwrap();
+    assert_eq!(state.target, "model");
+    assert_eq!(state.params["dummy_3d"].value.as_deref(), Some("true"));
+    assert_eq!(state.params["3d_view"].value.as_deref(), Some("iso"));
+    assert_ne!(state.params["width"].value.as_deref(), Some("10mm"));
+    let (edited, _) = edit(
+        source,
+        model,
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("3d_camera_zoom", "2")],
+        &["3d_view"],
+    );
+    assert_eq!(edited, source.replace("3d_view:iso", "3d_camera_zoom:2"));
+    let text = selected(source, "dummy_text:5");
+    let state = doc.inspect(&[text], 0).unwrap();
+    assert_eq!(state.target, "text");
+    assert_eq!(state.params["font_weight"].value.as_deref(), Some("bold"));
+    assert_eq!(state.params["color"].value.as_deref(), Some("red"));
+    let (edited, _) = edit(
+        source,
+        text,
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("color", "blue")],
+        &[],
+    );
+    assert_eq!(edited, source.replace("color:red", "color:blue"));
+    let (cleared, _) = edit(
+        source,
+        text,
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &[],
+    );
+    assert_eq!(cleared, source.replace(" color:red", ""));
+    assert_eq!(
+        doc.inspect(&[selected(source, "tail")], 0).unwrap().params["color"].source,
+        "default"
+    );
+}
+
+#[test]
+fn dummy_text_can_be_formatted_alongside_authored_text() {
+    let source = "前<!-- k dummy_text:6(lang:ja) -->後";
+    let (edited, _) = edit(
+        source,
+        selected(source, source),
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("color", "red")],
+        &[],
+    );
+    let html = crate::render_markdown_preview(&edited).html;
+    assert_eq!(html.matches("color:red").count(), 3, "{edited} => {html}");
+    assert!(edited.contains("dummy_text:6(lang:ja)"), "{edited}");
+    assert!(html.contains("吾輩"), "{html}");
+}
+
+#[test]
+fn dummy_targets_are_editable_and_isolated_from_adjacent_blocks() {
+    let source = "<!-- k dummy_image:true width:20mm -->\n<!-- k dummy_movie:true video_loop:true -->\nAfter";
+    let doc = FormatDocument::new(source.to_owned());
+    let video = selected(source, "dummy_movie");
+    let state = doc.inspect(&[video], 0).unwrap();
+    assert_eq!(state.target, "video");
+    assert_eq!(state.params["video_loop"].value.as_deref(), Some("true"));
+    assert_ne!(state.params["width"].source, "direct");
+    let (changed, _) = edit(
+        source,
+        video,
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("width", "25mm")],
+        &[],
+    );
+    assert!(changed.contains("dummy_image:true width:20mm"), "{changed}");
+    assert!(
+        changed.contains("dummy_movie:true video_loop:true width:25mm"),
+        "{changed}"
+    );
+    let (changed, _) = edit(
+        source,
+        selected(source, "After"),
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("color", "red")],
+        &[],
+    );
+    assert!(
+        changed.ends_with("<!-- kmark color:red -->\nAfter"),
+        "{changed}"
+    );
+}
+
+#[test]
 fn all_public_parameters_round_trip_their_own_example_values() {
     let mut failures = Vec::new();
     for s in KMARK_PARAM_SPECS {
@@ -896,12 +1076,14 @@ fn all_public_parameters_round_trip_their_own_example_values() {
         };
         let source = match s.group {
             "table" => "| A |\n| - |\n| B |",
+            "layout" if s.name == "ratio" => "| A | B |\n| - | - |\n| C | D |",
             "image" => "![x](a.png)",
             "video" => "![x](v.mp4)",
             "model" => "![x](x.glb)",
             "heading" => "# 表題",
             "mermaid" => "~~~mermaid\ngraph LR\nA --> B\n~~~",
             "toc" => "<!-- kmark toc:true -->\n# A",
+            "dummy" => s.examples[0],
             "style" => s.examples[0],
             _ => "本文",
         };

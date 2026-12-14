@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import { startTransition, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import type { TemplateDocument } from "../../adapters/browser/browserTemplates";
 import { createBrowserDraftStore } from "../../adapters/browser/browserDraftStore";
 import { createBrowserEditorStateRules } from "../../adapters/browser/browserEditorStateRules";
 import { createBrowserMarkdownAssetImporter } from "../../adapters/browser/browserMarkdownAssetImporter";
@@ -1127,23 +1128,37 @@ export function useMarkdownEditor(
     });
   }, [controller, executeWithErrorHandling, flushEditorSession, plantUmlDocumentKey, plantumlHttpsHosts, plantumlRenderEpoch, store, syntax]);
 
-  const handleImportDroppedAssets = useCallback(async (droppedFilePaths: readonly string[]) => {
-    try {
-      return await controller.importDroppedAssets(store, droppedFilePaths);
-    } catch (error) {
-      controller.raiseError(store, toEditorSessionErrorMessage(error));
-      return null;
-    }
+  // A memo save can rename the file. Read the acknowledged path inside the
+  // same queue, before React has necessarily rendered the save result.
+  const importAssets = useCallback((run: (filePath: string | null) => Promise<string | null>) => {
+    const binding = documentBindingRef.current;
+    const task = saveTaskRef.current.then(async () => {
+      if (documentBindingRef.current !== binding) return null;
+      try {
+        const markdown = await run(activeDocumentSessionRef.current?.filePath ?? null);
+        return documentBindingRef.current === binding ? markdown : null;
+      } catch (error) {
+        if (documentBindingRef.current === binding) {
+          controller.raiseError(store, toEditorSessionErrorMessage(error));
+        }
+        return null;
+      }
+    });
+    saveTaskRef.current = task.then(() => true);
+    return task;
   }, [controller, store]);
 
-  const handleImportPastedAssets = useCallback(async (files: readonly MarkdownAssetDataFile[]) => {
-    try {
-      return await controller.importPastedAssets(store, files);
-    } catch (error) {
-      controller.raiseError(store, toEditorSessionErrorMessage(error));
-      return null;
-    }
-  }, [controller, store]);
+  const handleInsertAsset = useCallback(async (selectedFile: string, valid: () => boolean) => {
+    if (!activeDocumentSessionRef.current?.filePath && !await saveCurrentDocument()) return null;
+    if (!valid()) return null;
+    return importAssets(path => valid() ? controller.importSelectedAsset(path, selectedFile) : Promise.resolve(null));
+  }, [controller, importAssets, saveCurrentDocument]);
+
+  const handleImportDroppedAssets = useCallback((paths: readonly string[]) =>
+    importAssets((path) => controller.importDroppedAssets(path, paths)), [controller, importAssets]);
+
+  const handleImportPastedAssets = useCallback((files: readonly MarkdownAssetDataFile[]) =>
+    importAssets((path) => controller.importPastedAssets(path, files)), [controller, importAssets]);
 
   const handleResetDocument = useCallback((discardMemo = false) => {
     void executeWithErrorHandling(async () => {
@@ -1215,6 +1230,44 @@ export function useMarkdownEditor(
   }, [flushEditorSession, getContentSnapshot, plantumlHttpsHosts, syntax]);
 
 
+  // Bind a template action to the same session and revision as the selection.
+  const prepareTemplate = useCallback(async (kind: "capture" | "insert" | "new", assets: boolean) => {
+    const key = documentBindingRef.current?.key;
+    if (kind === "new") {
+      if (!await flushBeforeDocumentChange()) return null;
+    } else {
+      if (kind === "insert" && assets && isDesktopRuntime && !activeDocumentSessionRef.current?.filePath
+          && !await saveCurrentDocument()) return null;
+      await flushEditorMutations();
+    }
+    const active = activeDocumentSessionRef.current;
+    if (!active || documentBindingRef.current?.key !== key) return null;
+    return { sessionId: active.sessionId, revision: active.revision, content: kind === "capture" ? getContentSnapshot() : "" };
+  }, [flushBeforeDocumentChange, flushEditorMutations, getContentSnapshot, isDesktopRuntime, saveCurrentDocument]);
+
+  const applyTemplate = useCallback(async (
+    source: { sessionId: string; revision: number }, insert: boolean,
+    doc: TemplateDocument,
+  ) => {
+    const active = activeDocumentSessionRef.current;
+    if (active?.sessionId !== source.sessionId || active.revision !== source.revision || mutationQueueRef.current?.hasPendingTransactions) {
+      throw new Error(t("編集中の文書が切り替わりました。もう一度書き出してください。"));
+    }
+    if (insert) {
+      // Templates are plain Markdown. A duplicated or imported design must
+      // keep the same standalone paper scope even without its catalogue ID.
+      const paperScope = doc.content.startsWith("<!-- kmark { page(");
+      if (!editorHandleRef.current?.insertHelpExample(doc.content, paperScope)) {
+        throw new Error(t("テンプレートを挿入できません。"));
+      }
+      return;
+    }
+    const { content, filePath, fileName, handle } = doc;
+    await installLoadedDocument({ content, fileName, filePath }, filePath === null && !handle);
+    if (handle) controller.bindCreatedFile(handle);
+    if (filePath) await applyRecentFilesRequest(() => controller.recordRecentFile(fileName, filePath));
+  }, [applyRecentFilesRequest, controller, installLoadedDocument]);
+
   const insertHelpExample = useCallback((key: string, text: string) => {
     if (key !== documentBindingRef.current?.key) return false;
     return editorHandleRef.current?.insertHelpExample(text) ?? false;
@@ -1270,6 +1323,8 @@ export function useMarkdownEditor(
     endManagedMemo,
     handleClearPendingExternalDocuments,
     getContentSnapshot,
+    applyTemplate,
+    prepareTemplate,
     getPortableExportSource,
     openEditorSearch,
     applyPreviewEdit,
@@ -1283,6 +1338,7 @@ export function useMarkdownEditor(
     handleExternalFileCancel,
     handleExternalFileDiscard,
     handleExternalFileOverwrite,
+    handleInsertAsset,
     handleImportDroppedAssets,
     handleImportPastedAssets,
     handleLoadExternalDocument,

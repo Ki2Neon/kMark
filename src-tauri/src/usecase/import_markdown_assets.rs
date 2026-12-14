@@ -22,6 +22,16 @@ pub enum ImportedAssetKind {
     Model,
 }
 
+impl ImportedAssetKind {
+    pub fn extensions(&self) -> &'static [&'static str] {
+        match self {
+            Self::Image => IMAGE_EXTENSIONS,
+            Self::Video => VIDEO_EXTENSIONS,
+            Self::Model => MODEL_EXTENSIONS,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImportedMarkdownAsset {
     pub original_path: PathBuf,

@@ -57,11 +57,22 @@ impl MemoFileName {
         self.sequence
     }
 
-    pub fn filename(&self, content: &str) -> String {
+    /// Stable directory identifier, independent of the mutable heading.
+    pub fn directory_name(&self) -> String {
         let mut name = self.timestamp.clone();
         if self.sequence > 1 {
             name.push_str(&format!("-{}", self.sequence));
         }
+        name
+    }
+
+    pub fn parse_directory(name: &str) -> Option<Self> {
+        let memo = Self::parse(&format!("{name}.md"))?;
+        (memo.directory_name() == name).then_some(memo)
+    }
+
+    pub fn filename(&self, content: &str) -> String {
+        let mut name = self.directory_name();
         if let Some(heading) = first_markdown_heading_text(content) {
             let suffix = sanitize_heading(&heading);
             if !suffix.is_empty() {
@@ -102,6 +113,20 @@ mod tests {
     use super::*;
 
     const TIMESTAMP: &str = "2026-12-08_14-25-30";
+
+    #[test]
+    fn accepts_only_the_canonical_directory_without_a_heading() {
+        for sequence in [1, 2, 12] {
+            let memo = MemoFileName::from_timestamp(TIMESTAMP, sequence);
+            assert_eq!(
+                MemoFileName::parse_directory(&memo.directory_name()),
+                Some(memo)
+            );
+        }
+        for suffix in ["-1", "-02", "-2_plan", "_plan", ".md"] {
+            assert!(MemoFileName::parse_directory(&format!("{TIMESTAMP}{suffix}")).is_none());
+        }
+    }
 
     #[test]
     fn derives_title_from_the_first_markdown_heading() {

@@ -20,7 +20,7 @@ export function prepareKmarkVideoPosterFrame(video: HTMLVideoElement): () => voi
   }
 
   const seekPosterFrame = () => {
-    if (video.dataset.kmarkVideoPosterPlaybackStarted === "true") {
+    if (video.dataset.kmarkVideoPosterPlaybackStarted === "true" || video.dataset.kmarkVideoPosterFrameReady === "true") {
       return;
     }
 
@@ -64,4 +64,35 @@ export function prepareKmarkVideoPosterFrame(video: HTMLVideoElement): () => voi
     video.removeEventListener("loadedmetadata", seekPosterFrame);
     video.removeEventListener("play", handlePlay);
   };
+}
+
+/** Serializing a preview for printing discards the playback position. Seek in
+ * the print document and wait for a decoded frame without touching the editor.
+ * Explicit poster images take precedence. Missing media must not block printing. */
+export async function preparePrintVideoFrame(video: HTMLVideoElement, defaultSeconds: number | null): Promise<void> {
+  const seconds = parseKmarkVideoPosterTime(video) ?? defaultSeconds;
+  if (seconds === null || video.poster || video.dataset.kmarkVideoPoster || video.error) return;
+  video.autoplay = false;
+  video.pause();
+  video.controls = false;
+  await new Promise<void>(resolve => {
+    const events = ["loadedmetadata", "loadeddata", "seeked", "error"];
+    const finish = () => {
+      clearTimeout(timer);
+      for (const event of events) video.removeEventListener(event, update);
+      resolve();
+    };
+    const timer = window.setTimeout(finish, 5000);
+    function update() {
+      if (video.error) return finish();
+      if (video.readyState < HTMLMediaElement.HAVE_METADATA || video.seeking) return;
+      const time = clampVideoTime(video, seconds!);
+      if (Math.abs(video.currentTime - time) > 0.05) {
+        try { video.currentTime = time; } catch { finish(); }
+      } else if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) finish();
+    }
+    for (const event of events) video.addEventListener(event, update);
+    video.preload = "auto";
+    update();
+  });
 }

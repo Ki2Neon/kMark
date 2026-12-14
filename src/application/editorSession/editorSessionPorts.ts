@@ -159,6 +159,7 @@ export type PreviewRenderOptions = {
 export type MarkdownDocumentGateway = {
   supportsNativeOpenPicker(): boolean;
   restoreDocumentReference(filePath: string | null): void;
+  bindCreatedFile?(file: FileSystemFileHandle): void;
   openDocumentFromPicker(): Promise<LoadedMarkdownDocument | null>;
   openDocumentFromFile(file: File): Promise<LoadedMarkdownDocument | null>;
   openDocumentFromPath(filePath: string): Promise<LoadedMarkdownDocument | null>;

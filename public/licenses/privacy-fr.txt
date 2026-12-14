@@ -1,5 +1,5 @@
 kMark | Informations sur la confidentialité
-Français · 2026-12-13 · r2 · Ki2Neon
+Français · 2026-12-14 · r3 · Ki2Neon
 
 1. Ce que reçoit le développeur
 
@@ -18,6 +18,8 @@ Vérifiez séparément les documents enregistrés, les mémos, les médias, les 
 3. Connexions au réseau
 
 GitHub héberge l’application web et les fichiers à télécharger. GitHub Pages enregistre les adresses IP des visiteurs à des fins de sécurité, même sans connexion à un compte. GitHub gère ses propres journaux. Les prestataires de services peuvent traiter des informations à l’étranger.
+
+kMark contacte api.github.com pour connaître la dernière version stable uniquement lorsque vous demandez une vérification des mises à jour. GitHub reçoit votre adresse IP et les en-têtes HTTP. Cette vérification ne transmet ni le contenu des documents, ni les noms de fichiers, ni les chemins, ni la version installée. Les mises à jour ne sont pas installées automatiquement.
 
 Lors d’un aperçu, d’une impression, d’une exportation ou de l’ouverture d’un lien, votre adresse IP et l’URL demandée, y compris le chemin et les paramètres de la requête, peuvent être transmis au serveur qui héberge la ressource. Des ressources peuvent se charger sans clic. Dans l’application web, même un chemin relatif peut déclencher une requête vers le serveur. Pour des travaux sensibles, utilisez des ressources locales de confiance dans l’application de bureau et déconnectez-vous du réseau.
 

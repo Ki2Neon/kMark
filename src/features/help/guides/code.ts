@@ -14,7 +14,7 @@ export const codeTopics: readonly HelpTopic[] = [
 空行で \`Ctrl+Space\` を押し、\`code fence\` を選ぶと開始行と閉じ行を同時に挿入できる。言語名を入力して候補を閉じ、\`Tab\` でコードの入力位置へ移動する。
 
 ## 入力中に使うキー
-- \`Ctrl+Space\` で対応言語のキーワードや、同じコードブロック内で使った名前を表示する。候補は \`Tab\` または \`Enter\` で確定し、\`Esc\` で閉じる。
+- \`Ctrl+Space\` で対応言語のキーワードや、同じコードブロック内で使った名前を表示する。\`Tab\` で確定し、\`Esc\` で閉じる。[確定キーの設定](#formatting.input) で \`Enter\` に変更できる。
 - 候補を閉じた状態で \`Tab\` は字下げ、\`Shift+Tab\` は字下げを戻す。\`Enter\` は次の行を自動で字下げする。対応する括弧や引用符、HTML の終了タグを補う。スニペットの入力欄がある間は \`Tab\` と \`Shift+Tab\` で欄を移動する。
 - コメントにしたい行を選んで \`Ctrl+/\` を押す。もう一度で戻る。対応言語に合わせて TypeScript の \`//\`、Python の \`#\`、SQL の \`--\` などを使う。
 
@@ -28,7 +28,7 @@ export const codeTopics: readonly HelpTopic[] = [
 You can also press \`Ctrl+Space\` on a blank line and select \`code fence\`. Type the language name, close the suggestions and press \`Tab\` to jump to the code area.
 
 ## Keys inside a block
-- Press \`Ctrl+Space\` for supported keywords and names used in this block. Accept a suggestion with \`Tab\` or \`Enter\` and close the list with \`Esc\`.
+- Press \`Ctrl+Space\` for supported keywords and names used in this block. Press \`Tab\` to accept or \`Esc\` to dismiss. You can switch the [accept key](#formatting.input) to \`Enter\`.
 - With the list closed, use \`Tab\` to indent and \`Shift+Tab\` to outdent. \`Enter\` indents the next line. The editor closes supported brackets, quotes and HTML tags. While filling in a snippet, \`Tab\` and \`Shift+Tab\` move between fields.
 - Select lines and press \`Ctrl+/\` to toggle comments in supported languages. The marker follows the language, such as \`//\` in TypeScript, \`#\` in Python or \`--\` in SQL.
 
@@ -42,7 +42,7 @@ In **Code blocks** in the sidebar, set **Auto indent**, **Close brackets** and *
 也可以在空行中按 \`Ctrl+Space\`，选择 \`code fence\` 同时插入起始行和结束行。输入语言名并关闭候选列表，按 \`Tab\` 跳到代码输入位置。
 
 ## 代码块中的按键
-- 按 \`Ctrl+Space\` 查看支持的关键字及当前代码块中使用过的名称。用 \`Tab\` 或 \`Enter\` 接受候选项，按 \`Esc\` 关闭列表。
+- 按 \`Ctrl+Space\` 查看支持的关键字及当前代码块中使用过的名称。按 \`Tab\` 确认，按 \`Esc\` 关闭列表。也可以将[确认键](#formatting.input)改为 \`Enter\`。
 - 列表关闭时，按 \`Tab\` 增加缩进，按 \`Shift+Tab\` 减少缩进。\`Enter\` 会自动缩进下一行。编辑器会补齐支持的括号、引号和 HTML 结束标签。填写代码片段时，用 \`Tab\` 和 \`Shift+Tab\` 在字段之间移动。
 - 选中代码行，按 \`Ctrl+/\` 添加或移除注释。支持此操作的语言会使用对应的符号，例如 TypeScript 的 \`//\`、Python 的 \`#\` 或 SQL 的 \`--\`。
 
@@ -56,7 +56,7 @@ In **Code blocks** in the sidebar, set **Auto indent**, **Close brackets** and *
 빈 줄에서 \`Ctrl+Space\`를 누르고 \`code fence\`를 선택해 시작 줄과 닫는 줄을 함께 넣을 수도 있다. 언어 이름을 입력하고 후보를 닫은 뒤 \`Tab\`으로 코드 입력 위치로 이동한다.
 
 ## 코드 블록 안의 키
-- \`Ctrl+Space\`를 누르면 지원하는 키워드와 같은 코드 블록에서 쓴 이름이 후보로 표시된다. \`Tab\` 또는 \`Enter\`로 확정하고 \`Esc\`로 목록을 닫는다.
+- \`Ctrl+Space\`를 누르면 지원하는 키워드와 같은 코드 블록에서 쓴 이름이 후보로 표시된다. \`Tab\`으로 확정하고 \`Esc\`로 목록을 닫는다. [확정 키](#formatting.input)를 \`Enter\`로 변경할 수 있다.
 - 목록이 닫힌 상태에서 \`Tab\`은 들여쓰기, \`Shift+Tab\`은 내어쓰기다. \`Enter\`로 다음 줄을 자동으로 들여쓴다. 지원하는 괄호와 따옴표, HTML 닫는 태그가 자동 완성된다. 코드 조각을 작성하는 동안 \`Tab\`과 \`Shift+Tab\`으로 입력란 사이를 이동한다.
 - 줄을 선택하고 \`Ctrl+/\`를 눌러 주석을 추가하거나 해제한다. 지원하는 언어에 맞춰 TypeScript는 \`//\`, Python은 \`#\`, SQL은 \`--\` 등을 쓴다.
 

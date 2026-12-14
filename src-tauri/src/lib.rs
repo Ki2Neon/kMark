@@ -281,6 +281,9 @@ fn create_tray<R: tauri::Runtime + 'static>(app: &tauri::AppHandle<R>) -> tauri:
     )?;
     let menu = Menu::with_items(app, &[&quit_item])?;
 
+    #[cfg(windows)]
+    let icon = infra::windows_icon::tray_image(app);
+    #[cfg(not(windows))]
     let icon = app
         .default_window_icon()
         .ok_or_else(|| tauri::Error::AssetNotFound("default window icon".into()))?
@@ -409,6 +412,8 @@ fn start_tray_coordinator<R: tauri::Runtime + 'static>(
 
     let worker_app = app.clone();
     let worker_coordinator = Arc::clone(&coordinator);
+    #[cfg(windows)]
+    let mut tray_pixels = infra::windows_icon::tray_pixels(app);
     std::thread::spawn(move || loop {
         if worker_app
             .state::<AppState>()
@@ -421,6 +426,9 @@ fn start_tray_coordinator<R: tauri::Runtime + 'static>(
         if let Err(error) = maybe_register_tray(&worker_app, &worker_coordinator) {
             eprintln!("failed to register tray owner: {error}");
         }
+        // The tray owner can run without any windows receiving DPI events.
+        #[cfg(windows)]
+        infra::windows_icon::refresh_tray(&worker_app, TRAY_ICON_ID, &mut tray_pixels);
 
         let pending_command = {
             let mut coordinator = lock_tray_coordinator(&worker_coordinator);
@@ -478,6 +486,8 @@ pub fn run() {
 
     #[cfg(desktop)]
     let builder = builder.plugin(infra::webview_context_menu::init());
+    #[cfg(windows)]
+    let builder = builder.plugin(infra::windows_icon::init());
 
     #[cfg(feature = "e2e")]
     let builder = builder
@@ -499,6 +509,10 @@ pub fn run() {
 
     let builder = builder
         .on_window_event(|window, event| match event {
+            #[cfg(windows)]
+            tauri::WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                infra::windows_icon::update_window(window, *scale_factor);
+            }
             _ if window.label().starts_with(commands::help::PREFIX) => {}
             tauri::WindowEvent::Resized(_) => {
                 if window.label() != MAIN_WINDOW_LABEL {
@@ -846,6 +860,8 @@ pub fn run() {
             commands::app_exit::complete_app_exit,
             commands::app_exit::complete_window_close,
             commands::app_exit::reveal_app_exit_confirmation,
+            commands::templates::template_action,
+            commands::asset_import::pick_markdown_asset,
             commands::asset_import::import_markdown_asset_data,
             commands::asset_import::import_markdown_asset_files,
             commands::asset_import::list_markdown_path_suggestions,
@@ -901,6 +917,8 @@ pub fn run() {
             commands::preview_preferences::get_preview_preferences,
             commands::preview_preferences::set_preview_preferences,
             commands::print::show_print_dialog,
+            commands::format_history::format_history,
+            commands::format_history::resolve_history_asset,
             commands::recent_files::get_recent_files,
             commands::recent_files::record_recent_file,
             commands::state_recovery::take_state_recovery_notices,
@@ -909,6 +927,9 @@ pub fn run() {
             commands::sub_window::get_sub_window_sources,
             commands::sub_window::open_sub_window,
             commands::help::open_help_window,
+            commands::help::get_installed_release,
+            commands::help::open_kmark_project,
+            commands::help::check_for_updates,
             commands::ui_language::set_ui_language,
             commands::sub_window::publish_sub_window_source_state,
             commands::sub_window::register_sub_window_source,

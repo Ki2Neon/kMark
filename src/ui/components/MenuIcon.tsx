@@ -10,6 +10,7 @@ export type MenuIconName =
   | "folder"
   | "fullscreen"
   | "history"
+  | "info"
   | "new-file"
   | "open-file"
   | "print"
@@ -54,6 +55,8 @@ function renderMenuIconPath(name: MenuIconName): ReactNode {
       return <path d="M3.5 6.5h5l1.4 2H16.5v7H3.5z" />;
     case "fullscreen":
       return <path d="M4.5 8V4.5H8M12 4.5h3.5V8M15.5 12v3.5H12M8 15.5H4.5V12" />;
+    case "info":
+      return <><circle cx="10" cy="10" r="7.25" /><path d="M10 9v5M10 6v.5" /></>;
     case "history":
       return (
         <>

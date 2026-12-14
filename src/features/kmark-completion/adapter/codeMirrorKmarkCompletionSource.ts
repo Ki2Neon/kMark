@@ -20,6 +20,7 @@ import { completionSections } from "../schema/completionLocale";
 import { loadLocalFontFamilies } from "./localFontFamilies";
 
 const sectionRanks: Record<KmarkCompletionSection, number> = {
+  dummy: 72,
   image: 10, video: 15, model: 18, mermaid: 19, plantuml: 20, heading: 21,
   scope: 30, table: 40, text: 50, toc: 60, page: 65, style: 70, snippet: 80, general: 90,
 };

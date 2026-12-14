@@ -1,5 +1,5 @@
 // Capture the live app with the same views for all localized READMEs.
-// Run after pnpm build:web or pass a running kMark server. --overview captures only the GIF.
+// Run after pnpm build:web or pass a running kMark server. --overview captures all GIFs, --demo=NAME captures one.
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
@@ -9,7 +9,13 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 
 const root = resolve(import.meta.dirname, "..");
 const out = resolve(root, "docs/screenshots");
-const overview = process.argv.includes("--overview");
+const options = process.argv.slice(2).filter(arg => arg.startsWith("--"));
+const animated = options.length > 0;
+const { demos, captureDemo, viewport } = animated ? await import("./capture-overview.mjs") : {};
+const demo = options[0]?.match(/^--demo=(.+)$/u)?.[1];
+if (animated && (options.length > 1 || options[0] !== "--overview" && (!demo || !Object.hasOwn(demos, demo)))) {
+  throw new Error("Use --overview or --demo=" + Object.keys(demos).join("|"));
+}
 const address = process.argv.slice(2).find(arg => !arg.startsWith("--"));
 
 // Original two-gear assembly. Only its GLB bytes are served by Playwright.
@@ -110,63 +116,6 @@ const codeSample = [
   "**実行結果**　合計 2,450 円",
 ].join("\n");
 
-const workshop = `# 版画ワークショップ
-
-## 版を彫る前に
-
-紙に描いた下絵を裏返し、版木に転写します。
-
-<!-- kmark font(weight:bold size:15pt) color:#137466 -->
-文字の向きに注意してください。
-
-## 紙とインク
-
-- 薄手の和紙
-- 水性インク 2色
-- ばれん、ローラー`;
-
-const table = `<!-- kmark color:#1d617c -->
-# 陶芸教室の時間割
-
-両工房とも、午後は自由制作です。
-
-<!-- kmark ratio:90px,1,1
-     table(cell(padding:9px 10px)) -->
-| 時間 | 第1工房 | 第2工房 |
-| :--- | :---: | :---: |
-| 08:45 | 受付 | < |
-| 09:00 | 道具の使い方 | < |
-| 09:30 | 手びねり | 電動ろくろ |
-| 10:00 | ^ | ^ |
-| 10:30 | 釉薬の選び方 | < |
-| 13:00 | 自由制作 | < |
-| 15:00 | 作品の撮影 | 片付け |
-| 15:30 | 片付け | 作品の撮影 |`;
-
-const diagrams = `<!-- kmark color:#1d617c -->
-# 焙煎から出荷まで
-
-~~~mermaid
-flowchart LR
-  A[生豆を選別] --> B[焙煎・冷却]
-  B --> C{香りを確認}
-  C --> D[豆で包装] & E[粉で包装]
-  C -->|調整| B
-  D & E --> F[出荷]
-  style A fill:#daf3ec,stroke:#158270
-  style B fill:#f9ebcf,stroke:#bf7b16
-  style C fill:#ffe7dd,stroke:#b25638
-  style D fill:#e4effd,stroke:#5374b1
-  style E fill:#e4effd,stroke:#5374b1
-  style F fill:#daf3ec,stroke:#158270
-~~~
-
-## 包装前の確認
-
-- [x] ロット番号と焙煎日が注文票と一致する
-- [x] 豆のまま届ける分と粉に挽く分を分けた
-- [ ] 袋の重さを差し引いて計量した`;
-
 const model = `<!-- kmark color:#146980 -->
 # 歯車の組み合わせ
 
@@ -201,18 +150,17 @@ ${schedule}
 - 記録用のノート、筆記用具
 <!-- kmark } -->`;
 
-async function capture(browser, url) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 796 }, locale: "ja-JP" });
+async function capture(context, url, name) {
   const page = await context.newPage();
   const editor = page.locator(".cm-content").first();
   const previewPane = page.locator(".section--preview");
   const key = value => page.keyboard.press(value);
-  async function save(name, target = page, clip) {
+  async function save(name, target = page) {
     const owner = target.page?.() ?? target;
     await owner.mouse.move(0, 0);
     await owner.evaluate(() => document.fonts.ready);
     await owner.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-    await target.screenshot({ path: resolve(out, name + ".png"), animations: "disabled", caret: "hide", clip });
+    await target.screenshot({ path: resolve(out, name + ".png"), animations: "disabled", caret: "hide" });
     console.log("Captured", name);
   }
   async function write(markdown, heading) {
@@ -225,66 +173,39 @@ async function capture(browser, url) {
     await previewPane.locator(".preview-section__cursor-target").waitFor({ state: "hidden" });
   }
   const menu = () => key("Control+Shift+b");
-  const glb = await assemblyGlb();
-  await page.route("**/part.glb", route => route.fulfill({ contentType: "model/gltf-binary", body: glb }));
+  if (name === "media") {
+    const glb = await assemblyGlb();
+    await page.route("**/part.glb", route => route.fulfill({ contentType: "model/gltf-binary", body: glb }));
+  }
   await page.goto(url);
   await editor.waitFor();
-  if (overview) {
-    const { captureOverview } = await import("./capture-overview.mjs");
+  if (name) {
     page.setDefaultTimeout(8000);
     try {
-      return await captureOverview({ page, editor, previewPane, key, write, out, schedule, workshop, table, diagrams, codeSample, model });
+      return await captureDemo(name, { page, editor, previewPane, key, write, out, schedule, model });
     } catch (error) {
-      await page.screenshot({ path: resolve(root, "artifacts/readme-gif/failure.png") });
+      await page.screenshot({ path: resolve(root, `artifacts/readme-gif/failure-${name}.png`) });
       throw error;
     }
+  }
+  // New window sizes preserve the preview width. Reset the divider when
+  // a still calls for a half-width preview, just as in the desktop editor.
+  async function split(width, height) {
+    await page.setViewportSize({ width, height });
+    await page.locator(".workspace-grid__divider").dblclick();
   }
   await write(journal, "海辺の観察ノート");
   await previewPane.locator(".kmark-mermaid-rendered svg").waitFor();
   await save("editor");
 
-  await page.setViewportSize({ width: 1568, height: 654 });
-  await write(workshop, "版画ワークショップ");
-  const clip = { x: 0, y: 0, width: 780, height: 500 };
-  await editor.getByText("文字の向きに注意してください。", { exact: true }).click();
-  await key("Home");
-  await key("Shift+End");
-  await page.locator('.kmark-tools [data-panel="color"]').click();
-  await page.locator(".kmark-field__scope").waitFor();
-  await save("toolbar", page, clip);
-  await key("Escape");
-  const setting = editor.locator(".cm-line").filter({ hasText: "15pt" });
-  await setting.click();
-  await key("Home");
-  const position = "<!-- kmark font(weight:bo".length;
-  for (let i = 0; i < position; i++) await key("ArrowRight");
-  await page.locator(".cm-tooltip-autocomplete").getByText("normal", { exact: true }).waitFor();
-  await save("completion", page, clip);
-  await key("Escape");
-
-  await page.setViewportSize({ width: 1280, height: 590 });
+  await split(1280, 590);
   await write(codeSample, "TypeScript で合計を求める");
   await editor.locator(".cm-kmark-swatch").first().waitFor();
   await editor.locator(".kmark-code-keyword").first().waitFor();
   await previewPane.locator("code .kmark-code-keyword").first().waitFor();
   await save("code");
 
-  await page.setViewportSize({ width: 1030, height: 576 });
-  await write(table, "陶芸教室の時間割");
-  await previewPane.locator("td[colspan]").first().waitFor();
-  await save("table");
-
-  await page.setViewportSize({ width: 1568, height: 476 });
-  await write(diagrams, "焙煎から出荷まで");
-  await previewPane.locator(".kmark-mermaid-rendered svg").waitFor();
-  await save("diagrams", previewPane);
-
-  await page.setViewportSize({ width: 1568, height: 550 });
-  await write(model, "歯車の組み合わせ");
-  await previewPane.locator('[data-kmark-model-state="ready"][data-kmark-model-frame-state="rendered"]').waitFor();
-  await save("model", previewPane);
-
-  await page.setViewportSize({ width: 1568, height: 550 });
+  await split(1568, 550);
   await write(paper, "観察会のご案内");
   await menu();
   await page.locator('input[aria-label="プレビュー表示形式を切り替え"]').locator("..").click();
@@ -294,7 +215,7 @@ async function capture(browser, url) {
   await previewPane.locator(".preview-section__cursor-target").waitFor({ state: "hidden" });
   await save("paper", previewPane);
 
-  await page.setViewportSize({ width: 1420, height: 960 });
+  await split(1420, 960);
   await write(await readFile(resolve(root, "docs/ratio-example.md"), "utf8"), "海辺の観察会");
   await previewPane.locator('[data-kmark-a4-pagination-ready="true"] [data-kmark-ratio="column"] table colgroup').waitFor({ state: "attached" });
   await save("ratio");
@@ -320,7 +241,17 @@ const server = address ? null : await preview({
 });
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
-  await capture(browser, address ?? server.resolvedUrls.local[0]);
+  // No settings, draft or formatting history can leak between demos.
+  for (const name of animated && demo === undefined ? Object.keys(demos) : [demo]) {
+    const context = await browser.newContext({
+      viewport: name ? viewport : { width: 1440, height: 796 }, deviceScaleFactor: 1.5, locale: "ja-JP",
+    });
+    try {
+      await capture(context, address ?? server.resolvedUrls.local[0], name);
+    } finally {
+      await context.close();
+    }
+  }
 } finally {
   await browser.close();
   await server?.close();

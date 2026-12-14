@@ -1,8 +1,10 @@
 mod code_blocks;
 mod code_preferences;
+mod format_history;
 mod help;
 mod kmark_format;
 mod kmark_syntax;
+mod templates;
 
 use kmark_contract::{
     DesktopLayoutPreferencesPayload, EditorDocumentSnapshotPayload, EditorDraftPayload,
@@ -26,6 +28,14 @@ use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
+pub fn check_web_release_json(body: &str) -> String {
+    let result = serde_json::from_str::<kmark_contract::GitHubRelease>(body)
+        .map(|release| release.compare(None))
+        .unwrap_or(kmark_contract::UpdateCheckPayload::InvalidResponse);
+    serde_json::to_string(&result).expect("release status contains only strings")
+}
+
+#[wasm_bindgen]
 pub fn is_valid_kmark_value(name: &str, value: &str) -> bool {
     kmark_core::is_valid_kmark_value(name, value)
 }
@@ -42,6 +52,7 @@ struct ThemePreferencesInput {
 #[serde(rename_all = "camelCase")]
 struct DesktopLayoutPreferencesInput {
     desktop_split_ratio: Option<u32>,
+    desktop_preview_width_px: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -52,6 +63,7 @@ struct EditorPreferencesInput {
     system_font_size_px: Option<u32>,
     edit_font_size_px: Option<u32>,
     multi_cursor_modifier: Option<String>,
+    completion_accept_key: Option<String>,
     line_wrapping_enabled: Option<bool>,
     underscore_underline: Option<bool>,
     double_underscore_underline: Option<bool>,
@@ -227,9 +239,11 @@ pub fn render_markdown_preview_json(
     display_mode: String,
     underline: Option<bool>,
     double: Option<bool>,
+    dummy_language: Option<String>,
 ) -> String {
     let syntax =
-        kmark_core::MarkdownSyntax::new(underline.unwrap_or(true), double.unwrap_or(false));
+        kmark_core::MarkdownSyntax::new(underline.unwrap_or(true), double.unwrap_or(false))
+            .with_dummy_language(dummy_language.as_deref().unwrap_or("ja"));
     let rendered_preview =
         render_markdown_preview_with_syntax(&content, file_path.as_deref(), syntax);
     let display_mode = PreviewDisplayMode::from_str(&display_mode).unwrap_or_default();
@@ -292,8 +306,10 @@ pub fn normalize_theme_preferences_json(input: Option<String>) -> String {
 #[wasm_bindgen]
 pub fn normalize_desktop_layout_preferences_json(input: Option<String>) -> String {
     let payload = parse_json::<DesktopLayoutPreferencesInput>(input);
-    let desktop_layout_preferences =
-        DesktopLayoutPreferences::new(payload.as_ref().and_then(|value| value.desktop_split_ratio));
+    let desktop_layout_preferences = DesktopLayoutPreferences::new(
+        payload.as_ref().and_then(|value| value.desktop_split_ratio),
+        payload.and_then(|value| value.desktop_preview_width_px),
+    );
     stringify(&DesktopLayoutPreferencesPayload::from(
         &desktop_layout_preferences,
     ))
@@ -324,6 +340,11 @@ pub fn normalize_editor_preferences_json(input: Option<String>, mac: Option<bool
         payload
             .as_ref()
             .and_then(|value| value.windows_startup_tray_resident_enabled),
+    )
+    .with_completion_accept_key(
+        payload
+            .as_ref()
+            .and_then(|p| p.completion_accept_key.as_deref()),
     )
     .with_underscore_preferences(
         payload
@@ -596,6 +617,15 @@ mod tests {
         assert_eq!(defaults.edit_font_id, "monospace");
         assert!(defaults.underscore_underline);
         assert!(!defaults.double_underscore_underline);
+        assert_eq!(defaults.completion_accept_key, "tab");
+        assert_eq!(
+            normalize(r#"{"completionAcceptKey":"enter"}"#).completion_accept_key,
+            "enter"
+        );
+        assert_eq!(
+            normalize(r#"{"completionAcceptKey":"other"}"#).completion_accept_key,
+            "tab"
+        );
         let legacy = normalize(r#"{"editFontId":"Iosevka Term"}"#);
         assert_eq!(legacy.edit_font_id, "Iosevka Term");
         assert!(legacy.underscore_underline);
@@ -664,6 +694,7 @@ mod tests {
                 markdown.to_owned(),
                 None,
                 "standard".to_owned(),
+                None,
                 None,
                 None,
             ),

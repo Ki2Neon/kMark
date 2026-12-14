@@ -51,10 +51,19 @@ test("snippets use translated names, help and title placeholders while retaining
     const row = complete("<!-- k " + query + "¦ -->\nSample", language);
     const option = row.items.find(x => x.label === "scope row");
     assert.equal(option.displayLabel, query);
-    assert.ok(row.apply(option).startsWith("<!-- k { layout:row"));
+    assert.ok(row.apply(option).startsWith("<!-- k { layout:row -->"));
     const header = complete("<!-- k page¦ -->\nSample", language).items.find(x => x.label === "page header");
     assert.ok(header.insertText.includes(title));
+    assert.doesNotMatch(header.insertText, /font|color/u);
   }
+});
+
+test("quick layout and paper snippets leave optional formatting unset", () => {
+  const snippets = new Map(KMARK_SNIPPET_SPECS.map(item => [item.label, item.insertText]));
+  assert.equal(snippets.get("scope row"), "{ layout:row");
+  assert.equal(snippets.get("scope column"), "{ layout:column");
+  assert.equal(snippets.get("page A4 vertical"), "{ page(size:A4 direction:vertical)");
+  assert.equal(snippets.get("page A4 horizontal"), "{ page(size:A4 direction:horizontal)");
 });
 
 test("localized diagnostics preserve typed values, suggested keys, enum choices and raw domain messages", () => {

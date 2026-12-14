@@ -59,7 +59,7 @@ async function checkVideo(page: Page) {
   if (await video.count() === 0) {
     const warning = await page.locator(".kmark-portable-missing").allTextContents();
     assert.equal(page.context().browser()?.browserType().name(), "webkit", JSON.stringify(warning));
-    assert.match(warning.join(" "), /sample\.webm.*コーデック/u);
+    assert.match(warning.join(" "), /(?:sample|sea)\.webm.*コーデック/u);
     return "unsupported codec notice";
   }
   await video.evaluate(async (element: HTMLVideoElement) => {
@@ -139,7 +139,7 @@ export async function verifyOffline(browser: Browser, url: string) {
     await page.goto(url);
     assert.equal(await page.title(), "Portable");
     await checkToolbar(page);
-    await page.locator('img[alt="Photo"]').evaluate((image: HTMLImageElement) => image.decode());
+    await page.locator('img[alt="Photo"], img[alt="kMark image"]').evaluate((image: HTMLImageElement) => image.decode());
     assert.equal(await page.getByText("Start", { exact: true }).getAttribute("href"), "#portable");
     assert.equal(await page.getByText("External").getAttribute("href"), "https://example.org/guide");
     const [download] = await Promise.all([

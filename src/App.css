@@ -536,12 +536,16 @@ input:focus-visible,
 
 .workspace-grid {
   display: grid;
+  /* Only edit absorbs window resizes. Preserve the preferred preview width during a squeeze. */
   grid-template-columns:
-    minmax(180px, calc((100% - 8px) * var(--desktop-split-ratio, 50) / 100))
+    minmax(180px, 1fr)
     8px
-    minmax(180px, 1fr);
+    minmax(180px, min(var(--desktop-preview-width, (100% - 8px) / 2), 100% - 188px));
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: var(--surface);
 }
 
@@ -995,6 +999,26 @@ input:focus-visible,
 .menu-section__actions.menu-quick {
   padding-block: 12px;
   border-bottom: 1px solid var(--border);
+}
+
+.menu-release-details {
+  display: grid;
+  gap: .35em;
+  padding: .55em .8em;
+  font-size: .8em;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--surface-muted) 45%, var(--surface));
+  border-left: 2px solid var(--border-strong);
+}
+
+.menu-release-details:empty {
+  display: none;
+}
+
+.menu-release-details a {
+  color: var(--text);
+  text-underline-offset: .18em;
 }
 
 .menu-section__actions button:hover {
@@ -1621,11 +1645,15 @@ input:focus-visible,
 .preview-section__page-scale {
   position: relative;
   flex: 0 0 auto;
-  transform: scale(var(--a4-scale, 1));
-  transform-origin: top left;
+  /* The wrapper already reserves the scaled dimensions. Transforming it
+     again creates phantom scroll space when enlarging small sheets. */
+  overflow: clip;
+  box-shadow: 0 0 0 1px var(--preview-border), 0 10px 24px rgba(0, 0, 0, 0.12);
 }
 
 .preview-section__page-frame {
+  transform: scale(var(--a4-scale, 1));
+  transform-origin: top left;
   --kmark-page-fit-width: calc(
     var(--kmark-page-width, 210mm)
     - var(--kmark-page-margin-left, 16mm)
@@ -1648,8 +1676,6 @@ input:focus-visible,
     var(--kmark-page-margin-left, 16mm);
   background: var(--preview-surface);
   overflow: hidden;
-  /* The sheet outline must not consume any of its printable area. */
-  box-shadow: 0 0 0 1px var(--preview-border), 0 10px 24px rgba(0, 0, 0, 0.12);
 }
 
 .preview-section__cursor-target {

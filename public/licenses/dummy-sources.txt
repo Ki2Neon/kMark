@@ -1,0 +1,29 @@
+kMark · Sample texts / 見本の原文
+
+Public-domain literary excerpts. Only the original text is included, without
+site navigation, modern commentary, editorial notes, illustrations or ruby.
+Whitespace was normalized, then the opening text was truncated by extended
+grapheme cluster count. No translation into a modern language was used.
+
+ja.txt · 3,605 · 夏目漱石 (1867–1916) 『吾輩は猫である』初出 1905–1906
+青空文庫 作品番号789。底本『夏目漱石全集1』ちくま文庫、筑摩書房、1987年。
+入力 柴田卓治。校正 田尻幹二、高橋真也、しず、瀬戸さえ子、おのしげひこ、渡部峰子。
+https://www.aozora.gr.jp/cards/000148/card789.html
+https://www.aozora.gr.jp/cards/000148/files/789_14547.html
+
+zh-Hans.txt / zh-Hant.txt · 4,685 each · 羅貫中『三國演義』第一回
+Simplified and traditional forms of the same public-domain text.
+https://zh.wikisource.org/zh-hans/三國演義/第001回
+https://zh.wikisource.org/zh-hant/三國演義/第001回
+
+ko.txt · 4,718 · 홍길동전 (30장 경판본) · Old Hangul, traditional Korean text
+https://ko.wikisource.org/wiki/홍길동전_(30장_경판본)
+
+en.txt · 4,010 · Lewis Carroll (1832–1898), Alice’s Adventures in Wonderland
+Original English text (1865), Chapter I. Public-domain text of eBook 11.
+https://www.gutenberg.org/ebooks/11
+
+Media · original kMark artwork under the project's MIT license
+coast.svg · coastal illustration from tools/fixtures/coast.svg
+sea.webm · silent sailboat animation of the same illustration
+gears.glb · two-gear assembly from tools/capture-readmes.mjs, reduced mesh detail

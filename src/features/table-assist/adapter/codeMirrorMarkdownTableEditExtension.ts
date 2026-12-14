@@ -1,15 +1,19 @@
 import { isolateHistory } from "@codemirror/commands";
-import { EditorSelection, Transaction, type EditorState, type Extension, type Text } from "@codemirror/state";
+import { Annotation, EditorSelection, Transaction, type EditorState, type Extension, type Text } from "@codemirror/state";
 import { EditorView, ViewPlugin, type Command, type ViewUpdate } from "@codemirror/view";
 import { editKmarkFormat, formatMarkdownTablesInLineRanges } from "../../../adapters/browser/browserRustCore";
 import { commandLabel, COMMANDS } from "../../../domain/shortcuts";
+import type { FormatHistoryItem } from "../../../domain/formatHistory";
 import { getUiLanguage, t } from "../../../i18n";
 import { buildInsertedMarkdownTable } from "../core/markdownTableInsert";
 import { resolveMarkdownTableFormatTextChanges } from "./markdownTableFormatTextChanges";
-import { resolveAnchoredDialogGroupPosition } from "./tableInsertDialogGeometry";
+import { gridCell, moveGridCell, GRID_LIMIT, resolveAnchoredDialogGroupPosition } from "./tableInsertDialogGeometry";
 import { codeContext } from "../../code/regions";
 
 type TableAlignment = "default" | "left" | "center" | "right";
+
+/** Only the original dispatch carries the operation, never undo or redo. */
+export const tableFormatApplied = Annotation.define<Extract<FormatHistoryItem, { kind: "column" | "insert" }>>();
 
 type MarkdownTableCell = {
   readonly columnIndex: number;
@@ -84,8 +88,8 @@ let activeTableContextMenu: TableContextMenuState | null = null;
 let activeTableInsertDialog: TableInsertDialogState | null = null;
 const DEFAULT_INSERTED_TABLE_ROW_COUNT = 1;
 const DEFAULT_INSERTED_TABLE_COLUMN_COUNT = 1;
-const INITIAL_TABLE_INSERT_GRID_ROW_COUNT = 20;
-const INITIAL_TABLE_INSERT_GRID_COLUMN_COUNT = 20;
+const INITIAL_TABLE_INSERT_GRID_ROW_COUNT = GRID_LIMIT;
+const INITIAL_TABLE_INSERT_GRID_COLUMN_COUNT = GRID_LIMIT;
 const TABLE_INSERT_GRID_CELL_PITCH_PX = 21;
 const TABLE_INSERT_DIMENSION_LABEL_GAP_PX = 8;
 const TABLE_INSERT_DIALOG_MARGIN_PX = 12;
@@ -504,9 +508,7 @@ function openTableInsertDialog(view: EditorView, anchor: TableInsertDialogAnchor
 
   const updateSelectionFromPointer = (event: MouseEvent): void => {
     const bounds = grid.getBoundingClientRect();
-    const row = Math.floor((event.clientY - bounds.top) / TABLE_INSERT_GRID_CELL_PITCH_PX) + 1;
-    const column = Math.floor((event.clientX - bounds.left) / TABLE_INSERT_GRID_CELL_PITCH_PX) + 1;
-
+    const [row, column] = gridCell(event, bounds, TABLE_INSERT_GRID_CELL_PITCH_PX);
     updateSelection(row, column);
   };
 
@@ -517,33 +519,14 @@ function openTableInsertDialog(view: EditorView, anchor: TableInsertDialogAnchor
   });
 
   grid.addEventListener("keydown", (event) => {
-    let nextRow = selectedRowCount;
-    let nextColumn = selectedColumnCount;
-
-    switch (event.key) {
-      case "ArrowLeft":
-        nextColumn -= 1;
-        break;
-      case "ArrowRight":
-        nextColumn += 1;
-        break;
-      case "ArrowUp":
-        nextRow -= 1;
-        break;
-      case "ArrowDown":
-        nextRow += 1;
-        break;
-      case "Enter":
-      case " ":
-        event.preventDefault();
-        insertSelectedTable();
-        return;
-      default:
-        return;
+    const cell = moveGridCell(event.key, selectedRowCount, selectedColumnCount);
+    if (cell) {
+      event.preventDefault();
+      updateSelection(...cell);
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      insertSelectedTable();
     }
-
-    event.preventDefault();
-    updateSelection(nextRow, nextColumn);
   });
 
   updateSelection(selectedRowCount, selectedColumnCount);
@@ -1193,7 +1176,8 @@ function insertMarkdownTable(view: EditorView, rowCount: number, columnCount: nu
   const insertsInsideBlankLine = line.text.trim().length === 0;
   const from = insertsInsideBlankLine ? line.from : line.to;
   const to = insertsInsideBlankLine ? line.to : line.to;
-  const table = buildInsertedMarkdownTable(rowCount, columnCount, t("列"));
+  const label = t("列");
+  const table = buildInsertedMarkdownTable(rowCount, columnCount, label);
   const insert = insertsInsideBlankLine
     ? table
     : `\n\n${table}${line.to < view.state.doc.length ? "\n" : ""}`;
@@ -1210,6 +1194,10 @@ function insertMarkdownTable(view: EditorView, rowCount: number, columnCount: nu
   if (changes.length > 0) {
     view.dispatch({
       changes: [...changes],
+      annotations: [
+        isolateHistory.of("full"),
+        tableFormatApplied.of({ kind: "insert", block: { kind: "table", rows: rowCount, columns: columnCount, label }, values: {} }),
+      ],
     });
   }
   selectTableCell(view, tableStartLineNumber + (rowCount > 1 ? 2 : 0), 0);
@@ -1505,7 +1493,11 @@ export function setTableColumnAlignment(view: EditorView, alignment: TableAlignm
       changes.push(pattern.endsWith(":") ? { from: to, insert: ":" } : { from: to - 1, to });
     }
   }
-  if (changes.length) view.dispatch({ changes, annotations: isolateHistory.of("full"), userEvent: TABLE_ALIGNMENT_EVENT });
+  if (changes.length) view.dispatch({
+    changes, userEvent: TABLE_ALIGNMENT_EVENT,
+    annotations: alignment === "default" ? isolateHistory.of("full")
+      : [isolateHistory.of("full"), tableFormatApplied.of({ kind: "column", alignment })],
+  });
   return true;
 }
 

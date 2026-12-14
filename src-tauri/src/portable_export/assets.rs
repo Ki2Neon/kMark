@@ -28,6 +28,7 @@ enum Source {
     Local(PathBuf),
     Remote(Url),
     Data(String),
+    Bundled(&'static str),
 }
 
 impl Source {
@@ -35,6 +36,17 @@ impl Source {
         let value = value.trim();
         if value.is_empty() {
             return Err("参照先が空です".into());
+        }
+        if parent.is_none() {
+            match value {
+                "kmark-dummy:coast.svg" => return Ok(Self::Bundled("coast.svg")),
+                "kmark-dummy:sea.webm" => return Ok(Self::Bundled("sea.webm")),
+                "kmark-dummy:gears.glb" => return Ok(Self::Bundled("gears.glb")),
+                _ => {}
+            }
+        }
+        if matches!(parent, Some(Self::Bundled(_))) {
+            return Err("内蔵素材は外部ファイルを参照できません".into());
         }
         if value
             .get(..5)
@@ -105,6 +117,7 @@ impl Source {
             Self::Local(path) => path.to_string_lossy().into_owned(),
             Self::Remote(url) => url.origin().ascii_serialization(),
             Self::Data(_) => "文書内データ".into(),
+            Self::Bundled(_) => "kMark".into(),
         }
     }
 
@@ -128,6 +141,7 @@ impl Source {
                     .to_owned()
             }
             Self::Data(_) => "埋め込み素材".into(),
+            Self::Bundled(name) => (*name).to_owned(),
         }
     }
 }
@@ -289,6 +303,26 @@ impl AssetResolver {
                 fs::write(&path, bytes).map_err(|e| e.to_string())?;
                 (path, mime)
             }
+            Source::Bundled(name) => {
+                let (mime, bytes): (&str, &[u8]) = match *name {
+                    "coast.svg" => (
+                        "image/svg+xml",
+                        include_bytes!("../../../crates/kmark-core/assets/dummy/coast.svg"),
+                    ),
+                    "sea.webm" => (
+                        "video/webm",
+                        include_bytes!("../../../crates/kmark-core/assets/dummy/sea.webm"),
+                    ),
+                    "gears.glb" => (
+                        "model/gltf-binary",
+                        include_bytes!("../../../crates/kmark-core/assets/dummy/gears.glb"),
+                    ),
+                    _ => return Err("不明な内蔵素材です".into()),
+                };
+                let path = self.temp_path("data");
+                fs::write(&path, bytes).map_err(|e| e.to_string())?;
+                (path, mime.to_owned())
+            }
         };
         let mime = detect_mime(&path, &declared, &source.name())?;
         let file = InputFile {
@@ -296,7 +330,7 @@ impl AssetResolver {
             path,
             mime,
         };
-        if matches!(source, Source::Remote(_)) {
+        if matches!(source, Source::Remote(_) | Source::Bundled(_)) {
             self.downloads.insert(source.clone(), file.clone());
         }
         Ok(file)
@@ -452,6 +486,26 @@ mod tests {
                 "{path}"
             );
         }
+    }
+
+    #[test]
+    fn dummy_media_export_without_base_directory_or_network() {
+        let root = tempfile::tempdir().unwrap();
+        let mut resolver = AssetResolver::new(None, root.path()).unwrap();
+        for (kind, name, mime) in [
+            ("image", "coast.svg", "image/svg+xml"),
+            ("video", "sea.webm", "video/webm"),
+            ("model", "gears.glb", "model/gltf-binary"),
+        ] {
+            let file = resolver
+                .resolve(kind, &format!("kmark-dummy:{name}"), None)
+                .unwrap();
+            assert_eq!(file.name, name);
+            assert_eq!(file.mime, mime);
+            assert!(file.path.metadata().unwrap().len() > 0);
+            assert_eq!(file.origin, "kMark");
+        }
+        assert!(resolver.client.is_none());
     }
 
     #[test]

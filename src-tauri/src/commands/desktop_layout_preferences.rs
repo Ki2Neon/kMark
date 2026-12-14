@@ -1,12 +1,10 @@
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Runtime, State};
 
 use super::error::CommandErrorPayload;
 use crate::{
     dto::DesktopLayoutPreferencesPayload, infra::persist_desktop_layout_preferences, AppState,
 };
 use kmark_core::DesktopLayoutPreferences;
-
-pub const DESKTOP_LAYOUT_PREFERENCES_UPDATED_EVENT: &str = "desktop-layout-preferences-updated";
 
 #[tauri::command]
 pub fn get_desktop_layout_preferences(
@@ -31,26 +29,16 @@ pub fn set_desktop_layout_preferences<R: Runtime>(
     let next_desktop_layout_preferences: DesktopLayoutPreferences =
         desktop_layout_preferences.into();
 
-    {
-        let mut current_desktop_layout_preferences = state
-            .desktop_layout_preferences
-            .lock()
-            .map_err(|_| CommandErrorPayload::state_poisoned("desktop layout preferences"))?;
-        *current_desktop_layout_preferences = next_desktop_layout_preferences;
-    }
-
+    // Persist the default for future windows only. Each open editor owns its divider.
+    let mut current_desktop_layout_preferences = state
+        .desktop_layout_preferences
+        .lock()
+        .map_err(|_| CommandErrorPayload::state_poisoned("desktop layout preferences"))?;
     persist_desktop_layout_preferences(&app, &next_desktop_layout_preferences)
         .map_err(CommandErrorPayload::from)?;
+    *current_desktop_layout_preferences = next_desktop_layout_preferences;
 
-    let payload = DesktopLayoutPreferencesPayload::from(&next_desktop_layout_preferences);
-    app.emit(DESKTOP_LAYOUT_PREFERENCES_UPDATED_EVENT, &payload)
-        .map_err(|source| {
-            CommandErrorPayload::with_detail(
-                "event_dispatch_failed",
-                "failed to dispatch desktop layout preferences update",
-                source.to_string(),
-            )
-        })?;
-
-    Ok(payload)
+    Ok(DesktopLayoutPreferencesPayload::from(
+        &next_desktop_layout_preferences,
+    ))
 }

@@ -8,14 +8,11 @@ import { loadLocalFontFamilies } from "../../features/kmark-completion/adapter/l
 import type { KmarkParamGroup, KmarkParamSpec } from "../../features/kmark-completion/core/types";
 import { canonicalKmarkValue, findKmarkParamSpec, isValidKmarkValue, KMARK_PARAM_SPECS } from "../../features/kmark-completion/schema/kmarkParamSpecs";
 import { kmarkFontSizePresets, KMARK_LENGTH_VALUE_PRESETS, KMARK_PAGE_LENGTH_VALUE_PRESETS, KMARK_SIZE_VALUE_PRESETS } from "../../features/kmark-completion/schema/kmarkValuePresets";
+import { DetailsCategories, DetailsList, detailsSession, useDetailDraft, type DetailsSession, type FieldDraft, type RatioDraft } from "./KmarkFormatDetails";
+import { FormatIcon, type FormatIconName } from "./KmarkFormatIcon";
 
 export const ALIGNMENT_CHOICES = [["left", "左揃え"], ["center", "中央揃え"], ["right", "右揃え"]] as const;
 
-const groups: Record<KmarkParamGroup, string> = {
-  text: "文字", paragraph: "段落・枠・寸法", layout: "レイアウト", heading: "見出し番号",
-  toc: "目次", table: "表", image: "画像", video: "動画", model: "3D モデル",
-  mermaid: "Mermaid", page: "用紙・印刷", style: "スタイル",
-};
 const sources = {
   direct: "直接指定", scope: "範囲から継承", preset: "スタイル", default: "既定",
   markdown: "Markdown", mixed: "混在", parent: "親の値を継承",
@@ -43,7 +40,7 @@ function groupForTarget(targets: readonly string[]): KmarkParamGroup {
   return "text";
 }
 
-function choices(spec: KmarkParamSpec, state: ToolbarState) {
+export function choices(spec: KmarkParamSpec, state: ToolbarState) {
   if (spec.control === "style") return state.inspection.presets;
   if (spec.control === "toggle") return ["true", "false"];
   if (spec.values?.length) return spec.values.filter(value => canonicalKmarkValue(spec.name, value) === value);
@@ -53,7 +50,7 @@ function choices(spec: KmarkParamSpec, state: ToolbarState) {
   return spec.control === "length" ? KMARK_LENGTH_VALUE_PRESETS : [];
 }
 
-function displayValue(value: string): string {
+export function displayValue(value: string): string {
   switch (value) {
     case "true": return t("オン");
     case "false": return t("オフ");
@@ -62,60 +59,106 @@ function displayValue(value: string): string {
     case "left": return t("左");
     case "right": return t("右");
     case "center": return t("中央");
+    case "top": return t("上");
+    case "bottom": return t("下");
+    case "stretch": return t("引き伸ばす");
+    case "row": return t("横並び");
+    case "column": return t("縦並び");
+    case "top_left": return t("左上");
+    case "top_right": return t("右上");
+    case "bottom_left": return t("左下");
+    case "bottom_right": return t("右下");
     default: return value;
   }
 }
 
-function RatioField({ spec, state, apply, preferTable }: {
+const choiceIcons: Record<string, FormatIconName> = {
+  true: "true", false: "false", left: "left", center: "center", right: "right", top: "top", bottom: "bottom",
+  stretch: "stretch", row: "row", column: "column", vertical: "vertical", horizontal: "horizontal", table: "table",
+};
+const positions = ["top_left", "top", "top_right", "left", "center", "right", "bottom_left", "bottom", "bottom_right"];
+
+function ChoiceButtons({ label, name, options, value, disabled, choose }: {
+  label: string; name: string; options: readonly string[]; value: string; disabled?: boolean;
+  choose: (next: string) => void;
+}) {
+  const grid = name === "object_position";
+  const source = grid ? positions.filter(option => options.includes(option)) : options;
+  return <div className="kmark-field__choices" role="group" aria-label={label} data-grid={grid || undefined}>
+    {source.map((option, index) => {
+      const icon = option === "center" && name.endsWith("valign") ? "middle" : choiceIcons[option];
+      const caption = name === "ratio" ? t(option === "table" ? "表の列幅" : option === "row" ? "横に分割" : "縦に分割") : displayValue(option);
+      return <button key={option} type="button" data-value={option} disabled={disabled}
+        aria-label={caption} title={caption} aria-pressed={value === option} onClick={() => choose(option)}>
+        {grid ? <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22">
+          <rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" />
+          <circle cx={6.5 + (index % 3) * 5.5} cy={6.5 + Math.floor(index / 3) * 5.5} r="2.4" fill="currentColor" />
+        </svg> : <>
+          {icon && <FormatIcon name={icon} />}
+          {caption}
+        </>}
+      </button>;
+    })}
+  </div>;
+}
+
+function ResetDraft({ reset }: {reset: () => void}) {
+  return <button type="button" aria-label={t("現在値に戻す")} title={t("現在値に戻す")} onClick={reset}>
+    <FormatIcon name="reset" size={15} /><span>{t("現在値に戻す")}</span>
+  </button>;
+}
+
+function RatioField({ spec, state, apply, preferTable, session }: {
   spec: KmarkParamSpec;
   state: ToolbarState;
   apply: (command: FormatCommand) => void;
   preferTable: boolean;
+  session?: DetailsSession;
 }) {
   const { ratioTable, ratioLayout, targets } = state.inspection;
   const table = targets.length === 1 && targets[0] === "table" && ratioTable;
   const { label, description, constraints } = parameterLocale(spec.name, useUiLanguage()) ?? spec;
   const id = useId();
-  const [axis, setAxis] = useState(table && preferTable ? "table" : ratioLayout?.direction ?? "row");
-  const [values, setValues] = useState({ table: ratioTable?.value ?? "", layout: ratioLayout?.value ?? "" });
+  const defaultAxis = table && preferTable ? "table" : ratioLayout?.direction ?? "row";
+  const { draft, update: save, reset } = useDetailDraft<RatioDraft>(session?.ratio, { axis: defaultAxis }, next => {
+    if (session) session.ratio = next;
+  });
+  const axis = draft.axis === "table" && !table ? defaultAxis : draft.axis;
   const isTable = axis === "table";
   const scope = isTable ? "block" : "scope";
   const target = isTable ? ratioTable : ratioLayout;
   const key = isTable ? "table" : "layout";
-  const value = values[key];
-  const update = (text: string) => setValues({ ...values, [key]: text });
+  const value = draft[key] ?? target?.value ?? "";
+  const update = (text: string) => save({ ...draft, axis, [key]: text });
   const count = target?.count ?? 0;
   const disabled = !count || state.inspection.protected;
-  const matches = target?.wrap || value.split(",").length === count;
+  const matches = target?.wrap || value.split(/[:,]/u).length === count;
   const valid = !disabled && matches && isValidKmarkValue(spec, value.trim());
   const canClear = !disabled && target?.source === (isTable ? "direct" : "scope");
-  const presets = spec.values?.filter(v => (target?.wrap || v.split(",").length === count) && v !== "1,1" && v !== "1,1,1");
+  const presets = spec.values?.filter(v => (target?.wrap || v.split(":").length === count) && v !== "1:1" && v !== "1:1:1");
   return (
     <form className="kmark-field" onSubmit={event => {
       event.preventDefault();
       if (!valid) return;
       const ratio = value.trim();
+      update(ratio);
       apply({ action: "set", scope, values: isTable || axis === target?.direction ? { ratio } : { layout: axis, ratio } });
     }}>
       <div className="kmark-field__heading">
-        <label className="kmark-field__key" htmlFor={id}><span className="visually-hidden">{label}</span><span aria-hidden="true">ratio</span></label>
+        <label className="kmark-field__key" htmlFor={id}>{label}<code>ratio</code></label>
         <span>{t(sources[target?.source ?? "default"])}</span>
       </div>
-      <div className="kmark-field__scope">
-        <select aria-label={t("適用範囲")} value={axis} onChange={event => setAxis(event.target.value)}>
-          {table && <option value="table">{t("表の列幅")}</option>}
-          <option value="row">{t("横に分割")}</option>
-          <option value="column">{t("縦に分割")}</option>
-        </select>
-        <span>{t("対象数 {count}").replace("{count}", String(count))}</span>
-      </div>
+      <ChoiceButtons label={t("適用範囲")} name="ratio" value={axis}
+        options={table ? ["table", "row", "column"] : ["row", "column"]}
+        choose={next => save({ ...draft, axis: next })} />
       <div className="kmark-field__value">
         <input value={value} id={id} disabled={disabled} type="text" autoComplete="off" spellCheck={false}
-          placeholder={count === 1 ? "1" : count === 2 ? "1,2" : "80px,1,2"} aria-invalid={!!value && !valid}
+          placeholder={count === 1 ? "1" : count === 2 ? "1:2" : "80px:1:2"} aria-invalid={!!value && !valid}
           onFocus={event => event.target.select()} onChange={event => update(event.target.value)} />
+        <span>{t("対象数 {count}").replace("{count}", String(count))}</span>
       </div>
       <div className="kmark-field__presets">
-        <button type="button" disabled={disabled} onClick={() => update(Array(count).fill("1").join(","))}>{t("均等分割")}</button>
+        <button type="button" disabled={disabled} onClick={() => update(Array(count).fill("1").join(":"))}>{t("均等分割")}</button>
         {presets?.map(v => <button type="button" key={v} disabled={disabled} aria-pressed={v === value} onClick={() => update(v)}>{v}</button>)}
       </div>
       <div className="kmark-field__hint">{description}<div>{constraints}</div><div>{spec.units.join(" / ")}</div></div>
@@ -123,6 +166,7 @@ function RatioField({ spec, state, apply, preferTable }: {
         {t(state.message || (disabled ? "現在の対象には適用できない" : matches ? "値を確認" : "対象数と比率の数を一致させる"))}
       </div>}
       <div className="kmark-field__buttons">
+        {session && <ResetDraft reset={reset} />}
         <button type="button" disabled={!canClear} onClick={() => apply({ action: "clear", keys: ["ratio"], scope })}>{t("指定を削除")}</button>
         <button type="submit" className="kmark-field__apply" disabled={!valid}>{t("適用")}</button>
       </div>
@@ -130,37 +174,55 @@ function RatioField({ spec, state, apply, preferTable }: {
   );
 }
 
-function FormatField({ spec, state, apply }: {
+function FormatField({ spec, state, apply, session }: {
   spec: KmarkParamSpec;
   state: ToolbarState;
   apply: (command: FormatCommand) => void;
+  session?: DetailsSession;
 }) {
   const { name, control, rule, contexts } = spec;
   const { label, description, constraints } = parameterLocale(name, useUiLanguage()) ?? spec;
   const param = currentParam(state, name);
-  const [value, setValue] = useState(param?.mixed ? "" : param?.value ?? spec.defaultValue ?? "");
-  const [scope, setScope] = useState<KmarkFormatScope>(spec.group === "layout" ? "scope" : "auto");
+  const { draft, update, reset } = useDetailDraft<FieldDraft>(session?.fields.get(name), {
+    value: param?.mixed ? "" : param?.value ?? spec.defaultValue ?? "",
+    scope: spec.group === "layout" ? "scope" : "auto",
+  }, next => {
+    if (next) session?.fields.set(name, next);
+    else session?.fields.delete(name);
+  });
+  const { value, scope } = draft;
+  const setValue = (next: string) => update({ value: next, scope });
+  const setScope = (next: KmarkFormatScope) => update({ value, scope: next });
   const [fonts, setFonts] = useState<readonly string[]>([]);
   const id = useId();
   const options = control === "font" ? fonts : choices(spec, state);
   const select = control === "select" || control === "toggle" || control === "style";
+  const buttons = control === "toggle" || (control === "select" && (
+    name === "object_position" || options.length <= 4 && options.every(option => option in choiceIcons)
+  ));
   const optional = rule === "optionalText";
   const isPage = spec.group === "page";
   const editable = Boolean(param?.applicable);
   const disabled = !editable || (control === "style" && !options.length);
   const text = optional || control === "font" || rule === "text" ? value : value.trim();
-  const valid = !disabled && (text.length > 0 || optional) && isValidKmarkValue(spec, text || '""');
+  const needsSelection = (scope === "selection" || scope === "inline") && !state.hasSelection;
+  const missingStyle = control === "style" && !options.includes(value);
+  const valid = !disabled && !needsSelection && !missingStyle
+    && (text.length > 0 || optional) && isValidKmarkValue(spec, text || '""');
   const reason = !editable ? (state.inspection.protected ? "コードやコメントの内部には適用できない" : "現在の対象には適用できない")
-    : disabled ? "先にスタイルを定義" : null;
+    : disabled ? "先にスタイルを定義" : needsSelection ? "対象範囲を選択してください" : null;
   const source = name in state.pending ? "次の入力" : param?.mixed ? "混在" : sources[param?.source ?? "default"];
   const inline = contexts.includes("inline") && spec.group === "text";
   const rangeLabel = inline && (state.hasSelection || state.inspection.canType) ? (state.hasSelection ? "選択した文字" : "次に入力する文字")
     : spec.group === "style" && name === "define" ? "現在の書式を定義"
     : spec.group === "layout" ? "現在のレイアウトまたは選択ブロック" : (state.hasSelection ? "選択ブロック" : "現在のブロック");
-  const commit = (next: string) => apply({ action: "set", values: { [name]: next }, scope });
+  const commit = (next: string) => {
+    setValue(next);
+    apply({ action: "set", values: { [name]: next }, scope });
+  };
   const isDirect = param?.source === "direct" || param?.source === "mixed";
   const editsScope = isPage || spec.group === "layout" || scope === "scope";
-  const canClear = editable && (isDirect || (editsScope && param?.source === "scope") || name in state.pending);
+  const canClear = editable && !needsSelection && (isDirect || (editsScope && param?.source === "scope") || name in state.pending);
 
   return (
     <form className="kmark-field" onSubmit={event => {
@@ -168,7 +230,7 @@ function FormatField({ spec, state, apply }: {
       if (valid) commit(text);
     }}>
       <div className="kmark-field__heading">
-        <label className="kmark-field__key" htmlFor={id}><span className="visually-hidden">{label}</span><span aria-hidden="true">{name}</span></label>
+        <label className="kmark-field__key" htmlFor={buttons ? undefined : id}>{label}<code>{name}</code></label>
         <span>{t(source)}</span>
       </div>
       <div className="kmark-field__value">
@@ -177,9 +239,11 @@ function FormatField({ spec, state, apply }: {
             value={/^#[\da-f]{6}$/iu.test(value) ? value : "#000000"}
             onChange={event => setValue(event.target.value)} />
         )}
-        {select ? (
+        {buttons ? (
+          <ChoiceButtons label={label} name={name} value={value} options={options} choose={setValue} disabled={disabled} />
+        ) : select ? (
           <select value={value} id={id} disabled={disabled} onChange={event => setValue(event.target.value)}>
-            {!options.includes(value) && <option value="">{t(param?.mixed ? "混在" : "選択")}</option>}
+            {!options.includes(value) && <option value={value}>{value || t(param?.mixed ? "混在" : "選択")}</option>}
             {options.map(option => <option key={option} value={option}>{displayValue(option)}</option>)}
           </select>
         ) : (
@@ -219,13 +283,14 @@ function FormatField({ spec, state, apply }: {
             onChange={event => setScope(event.target.value as KmarkFormatScope)}>
             {isPage ? <>
               <option value="auto">{t(state.inspection.hasPageScope ? "現在の用紙設定範囲" : "文書全体（既定）")}</option>
-              {state.inspection.hasPageScope && <option value="document">{t("文書全体")}</option>}
+              {(state.inspection.hasPageScope || scope === "document") && <option value="document">{t("文書全体")}</option>}
               <option value="section">{t("明示改ページ区間")}</option>
               <option value="selection" disabled={!state.hasSelection}>{t("選択ブロック")}</option>
             </> : <>
               <option value="auto">{t(rangeLabel)}</option>
               {inline && contexts.includes("single") && <option value="block">{t("段落全体")}</option>}
-              {name === "use" && state.hasSelection && <option value="inline">{t("選択した文字")}</option>}
+              {name === "use" && (state.hasSelection || scope === "inline") &&
+                <option value="inline" disabled={!state.hasSelection}>{t("選択した文字")}</option>}
               <option value="scope">{t("ブロックを範囲指定")}</option>
             </>}
           </select>
@@ -239,6 +304,7 @@ function FormatField({ spec, state, apply }: {
         {t(reason || state.message || "値を確認")}
       </div>}
       <div className="kmark-field__buttons">
+        {session && <ResetDraft reset={reset} />}
         <button type="button" disabled={!canClear} onClick={() => apply({ action: "clear", keys: [name], scope })}>
           {t("指定を削除")}
         </button>
@@ -248,37 +314,8 @@ function FormatField({ spec, state, apply }: {
   );
 }
 
-export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, close }: PanelProps) {
-  const language = useUiLanguage();
-  const local = (spec: KmarkParamSpec) => parameterLocale(spec.name, language) ?? spec;
-  const details = panel === "details" || panel === "style" || panel === "page";
-  const initial = panel === "style" || panel === "page" ? panel : groupForTarget(state.inspection.targets);
-  const [group, setGroup] = useState<KmarkParamGroup>(initial);
-  const [name, setName] = useState(panel === "page" ? "page_size" :
-    panel === "style" && state.inspection.presets.length ? "use" : panel);
-  const [search, setSearch] = useState("");
-  const [migrationCount, setMigrationCount] = useState(() =>
-    panel === "migrateItalic" ? formatting.legacyItalicCount() : null);
+export function useToolbarPanel(anchor: HTMLElement, mobile: boolean) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const query = search.toLowerCase().trim();
-  const options = KMARK_PARAM_SPECS.filter(spec => query
-    ? [spec.name, local(spec).label, local(spec).description, ...(spec.aliases ?? [])].some(label => label.toLowerCase().includes(query))
-    : spec.group === group || (group === "table" && spec.name === "ratio"));
-  if (group === "table" && !query) options.sort((a, b) => Number(a.name === "ratio") - Number(b.name === "ratio"));
-  const selected = details
-    ? options.find(spec => spec.name === name) ?? options.find(spec => currentParam(state, spec.name)?.applicable) ?? options[0]
-    : findKmarkParamSpec(name);
-  const selectedLabel = selected && local(selected).label;
-  const title = migrationCount !== null ? t("旧斜体記法を変換")
-    : details ? t("書式の詳細設定") : panel === "column-align" ? t("列の配置") : selectedLabel;
-  const dismiss = () => {
-    close();
-    formatting.focus();
-  };
-  const apply = (command: FormatCommand) => {
-    if (formatting.run(command, state.revision)) close();
-  };
-
   useLayoutEffect(() => {
     const element = panelRef.current;
     if (!element) return;
@@ -290,6 +327,7 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
       const height = viewport?.height ?? window.innerHeight;
       const top = viewport?.offsetTop ?? 0;
       const left = viewport?.offsetLeft ?? 0;
+      element.style.maxWidth = Math.max(0, width - 12) + "px";
       const editor = anchor.closest(".kmark-editor-column")?.getBoundingClientRect();
       const end = editor && editor.width > element.offsetWidth + 12 ? editor.right - 6 : left + width - 6;
       const x = mobile ? left + (width - element.offsetWidth) / 2 : Math.min(target.left, end - element.offsetWidth);
@@ -323,8 +361,51 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
     };
   }, [anchor, mobile]);
 
+  return panelRef;
+}
+
+export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, close }: PanelProps) {
+  const language = useUiLanguage();
+  const local = (spec: KmarkParamSpec) => parameterLocale(spec.name, language) ?? spec;
+  const details = panel === "details" || panel === "style" || panel === "page";
+  const session = details ? detailsSession(anchor, formatting) : undefined;
+  const previous = panel === "details" ? session?.selection : undefined;
+  const initial = panel === "style" || panel === "page" ? panel : groupForTarget(state.inspection.targets);
+  const [group, setGroup] = useState<KmarkParamGroup>(previous?.group ?? initial);
+  const [name, setName] = useState(previous?.name ?? (panel === "page" ? "page_size" :
+    panel === "style" && state.inspection.presets.length ? "use" : panel));
+  const [search, setSearch] = useState(previous?.search ?? "");
+  const [migrationCount, setMigrationCount] = useState(() =>
+    panel === "migrateItalic" ? formatting.legacyItalicCount() : null);
+  const panelRef = useToolbarPanel(anchor, mobile);
+  useLayoutEffect(() => {
+    const root = panelRef.current;
+    if (!session || !root) return;
+    if (panel === "details") root.scrollTop = session.panelScroll;
+    return () => { session.panelScroll = root.scrollTop; };
+  }, [panel, panelRef, session]);
+  const query = search.toLowerCase().trim();
+  const options = KMARK_PARAM_SPECS.filter(spec => query
+    ? [spec.name, local(spec).label, local(spec).description, ...(spec.aliases ?? [])].some(label => label.toLowerCase().includes(query))
+    : spec.group === group || (group === "table" && spec.name === "ratio"));
+  if (group === "table" && !query) options.sort((a, b) => Number(a.name === "ratio") - Number(b.name === "ratio"));
+  const selected = details
+    ? options.find(spec => spec.name === name) ?? options.find(spec => currentParam(state, spec.name)?.applicable) ?? options[0]
+    : findKmarkParamSpec(name);
+  const selectedLabel = selected && local(selected).label;
+  const title = migrationCount !== null ? t("旧斜体記法を変換")
+    : details ? t("書式の詳細設定") : panel === "column-align" ? t("列の配置") : selectedLabel;
+  const dismiss = () => {
+    close();
+    formatting.focus();
+  };
+  const apply = (command: FormatCommand) => {
+    if (formatting.run(command, state.revision)) close();
+  };
+
   return createPortal(
-    <div className="kmark-format-panel" ref={panelRef} role="dialog" tabIndex={-1}
+    <div className="kmark-format-panel" data-details={details && migrationCount === null || undefined}
+      data-compact={mobile || undefined} ref={panelRef} role="dialog" tabIndex={-1}
       aria-label={title}>
       <header>
         <strong>{title}</strong>
@@ -332,8 +413,8 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
           onClick={() => {
             close();
             window.dispatchEvent(new CustomEvent("kmark-context-help", { detail: "param." + selected.name }));
-          }}>?</button>}
-        <button type="button" onClick={dismiss} aria-label={t("書式設定を閉じる")}>×</button>
+          }}><FormatIcon name="help" /></button>}
+        <button type="button" onClick={dismiss} aria-label={t("書式設定を閉じる")}><FormatIcon name="close" /></button>
       </header>
       {migrationCount !== null ? <div className="kmark-field">
         <p role="status">{migrationCount === 0 ? t("変換対象なし")
@@ -345,34 +426,26 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
           </button>}
         </div>
       </div> : <>
-      {details && <div className="kmark-format-panel__picker">
-        <select value={group} aria-label={t("書式の分類")} onChange={event => {
-          setGroup(event.target.value as KmarkParamGroup);
-          setSearch("");
-          setName("");
-        }}>
-          {Object.entries(groups).map(([key, label]) => <option value={key} key={key}>{t(label)}</option>)}
-        </select>
-        <input type="search" aria-label={t("パラメータを検索")} placeholder={t("名前・キーで検索")} value={search}
-          onChange={event => { setSearch(event.target.value); setName(""); }} />
-        <select aria-label={t("パラメータ")} value={selected?.name ?? ""} onChange={event => setName(event.target.value)}>
-          {!options.length && <option value="">{t("一致する項目なし")}</option>}
-          {options.map(spec => <option value={spec.name} key={spec.name}>
-            {local(spec).label}　{spec.name}{currentParam(state, spec.name)?.applicable ? "" : "　" + t("対象外")}
-          </option>)}
-        </select>
-      </div>}
+      {details && <DetailsCategories group={query && selected ? selected.group : group} choose={next => {
+        setGroup(next);
+        setSearch("");
+        setName("");
+      }} />}
+      <div className={details ? "kmark-details__body" : undefined}>
+      {session && <DetailsList session={session} state={state} selected={selected} options={options} group={group}
+        search={search} choose={setName} filter={next => { setSearch(next); setName(""); }} />}
       {panel === "column-align" && <div className="kmark-field__buttons">
         {ALIGNMENT_CHOICES.map(([value, label]) =>
           <button key={value} type="button"
             aria-pressed={state.columnAlignment?.mixed ? "mixed" : state.columnAlignment?.value === value}
             onClick={() => {
               if (formatting.currentRevision() === state.revision && formatting.alignTable(value)) close();
-            }}>{t(label)}</button>)}
+            }}><FormatIcon name={value} />{t(label)}</button>)}
       </div>}
       {selected?.name === "ratio"
-        ? <RatioField key={group} preferTable={group === "table" || !!query} state={state} spec={selected} apply={apply} />
-        : selected && <FormatField key={selected.name} state={state} spec={selected} apply={apply} />}
+        ? <RatioField session={session} key={group} preferTable={group === "table" || !!query} state={state} spec={selected} apply={apply} />
+        : selected && <FormatField session={session} key={selected.name} state={state} spec={selected} apply={apply} />}
+      </div>
       {details && <div className="kmark-format-panel__footer">
         <button type="button" onClick={() => apply({ action: "clear" })} disabled={state.inspection.protected}>
           {t("直接書式をクリア")}

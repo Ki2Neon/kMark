@@ -3,7 +3,7 @@ import {
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { EditorView, keymap } from "@codemirror/view";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { kmarkInputExtension } from "../../../src/adapters/editor/codeMirrorKmarkInput";
 import { getUiLanguage, setUiLanguage } from "../../../src/i18n";
 import { afterEach, expect, test, vi } from "vitest";
@@ -38,7 +38,7 @@ test("scope snippet inserts a standalone end marker and displays a single scope 
   if (!result || !item || typeof item.apply !== "function") throw new Error("Missing scope completion");
   item.apply(view, item, result.from, result.to ?? view.state.selection.main.head);
   const markdown = view.state.doc.toString();
-  expect(markdown).toBe("<!--k { layout:row gap:8 wrap:true -->\n\n<!-- kmark } -->\nOutside");
+  expect(markdown).toBe("<!--k { layout:row -->\n\n<!-- kmark } -->\nOutside");
   expect(validateKmarkDocument(markdown)).toEqual([]);
   await vi.waitFor(() => expect(view.dom.querySelectorAll(".kmark-scope-bar")).toHaveLength(1));
   expect(view.dom.querySelectorAll(".cm-kmarkValidationWarning")).toHaveLength(0);
@@ -117,7 +117,7 @@ test("ratio count warning is attached to the nested field and clears after editi
   await vi.waitFor(() => expect(warning()).toBeNull());
 });
 
-function interactive(input: string, options: CodeMirrorKmarkCompletionSourceOptions = {}) {
+function interactive(input: string, options: CodeMirrorKmarkCompletionSourceOptions & { completionAcceptKey?: "tab" | "enter" } = {}) {
   const at = input.indexOf("¦");
   const source = input.replace("¦", "");
   view = new EditorView({
@@ -142,6 +142,20 @@ const labels = () => currentCompletions(view.state).map(item => item.label);
 const waitForOption = (label: string) =>
   vi.waitFor(() => expect(labels()).toContain(label), { timeout: 3000, interval: 20 });
 const moveTo = (anchor: number) => view.dispatch({ selection: { anchor } });
+const manual = () => userEvent.keyboard("{Control>}{Space}{/Control}");
+
+// Advance both the intent debounce and the native CodeMirror completion query.
+async function expectQuiet(action: () => void | Promise<void>) {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await action();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(completionStatus(view.state)).toBeNull();
+    expect(labels()).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 async function clickAt(offset: number) {
   const rect = view.coordsAtPos(offset)!;
@@ -152,9 +166,10 @@ async function clickAt(offset: number) {
   expect(view.state.selection.main.head).toBe(offset);
 }
 
-test("clicking inside true reopens both options, Tab replaces the whole value, Ctrl+Z restores it", async () => {
+test("clicking inside true is silent, explicit completion replaces the whole value, Ctrl+Z restores it", async () => {
   const { at, source } = interactive("<!-- kmark underline:tr¦ue -->\n本文");
-  await clickAt(at);
+  await expectQuiet(() => clickAt(at));
+  await manual();
   await waitForOption("false");
   expect(labels()).toEqual(["true", "false"]);
   await userEvent.keyboard("{ArrowDown}");
@@ -166,8 +181,9 @@ test("clicking inside true reopens both options, Tab replaces the whole value, C
 });
 
 test("reopening ratio completion inside a physical length preserves the other tracks and comments", async () => {
-  const { at, source } = interactive("<!-- k { layout:col(ratio:1, /* keep */ 32p¦x,2) -->\nA\n\nB\n\nC\n<!-- k } -->");
+  const { at, source } = interactive("<!-- k { layout:col(ratio:1: /* keep */ 32p¦x:2) -->\nA\n\nB\n\nC\n<!-- k } -->");
   moveTo(at);
+  await manual();
   await waitForOption("32pt");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("32pt")) });
   await userEvent.keyboard("{Tab}");
@@ -176,47 +192,117 @@ test("reopening ratio completion inside a physical length preserves the other tr
   expect(view.state.doc.toString()).toBe(source);
 });
 
-test("Escape cancels an idle request and suppresses reopen until movement or Ctrl+Space", async () => {
-  const { at } = interactive("<!-- k underline:tr¦ue -->\n本文");
+test("revisiting and editing a parameter stays quiet until a manual request", async () => {
+  const { at } = interactive("<!-- k ¦ -->\n本文");
   moveTo(at);
-  await userEvent.keyboard("{Escape}");
-  await wait();
-  expect(completionStatus(view.state)).toBeNull();
-  await userEvent.keyboard("{ArrowLeft}");
+  await userEvent.keyboard("underline:tr");
+  await waitForOption("true");
+  await expectQuiet(() => moveTo(at + 3));
+  await expectQuiet(() => moveTo(at + 12));
+  await expectQuiet(() => userEvent.keyboard("u"));
+  await expectQuiet(() => userEvent.keyboard("{Backspace}"));
+  await expectQuiet(() => userEvent.keyboard("{ArrowLeft}"));
+  await manual();
   await waitForOption("false");
   await userEvent.keyboard("{Escape}");
-  await wait();
-  expect(completionStatus(view.state)).toBeNull();
-  await userEvent.keyboard("{Control>}{Space}{/Control}");
-  await waitForOption("false");
-  await userEvent.keyboard("{Escape}");
-  await clickAt(at - 1);
+  await expectQuiet(() => clickAt(at + 11));
+  await expectQuiet(() => userEvent.keyboard("{Delete}"));
+  await userEvent.keyboard("rue stri");
+  await waitForOption("strike");
+});
+
+test("the description never covers the completion list when the editor shrinks", async () => {
+  const { innerWidth, innerHeight } = window;
+  const { at } = interactive("<!-- k font_¦ -->\n本文");
+  view.dom.style.height = "90vh";
+  moveTo(at);
+  await manual();
+  await waitForOption("font_size");
+  const check = async (visible: boolean) => vi.waitFor(() => {
+    const list = view.dom.querySelector<HTMLElement>(".cm-tooltip-autocomplete > ul")!;
+    const info = view.dom.querySelector<HTMLElement>(".cm-completionInfo")!;
+    const a = list.getBoundingClientRect();
+    const editor = view.dom.getBoundingClientRect();
+    expect(a.width).toBeGreaterThan(0);
+    expect(a.left).toBeGreaterThanOrEqual(editor.left - 1);
+    expect(a.right).toBeLessThanOrEqual(Math.min(editor.right + 1, window.innerWidth));
+    if (getComputedStyle(info).visibility === "hidden" || getComputedStyle(info).display === "none") {
+      expect(visible).toBe(false);
+      return;
+    }
+    const b = info.getBoundingClientRect();
+    expect(b.left).toBeGreaterThanOrEqual(editor.left - 1);
+    expect(b.right).toBeLessThanOrEqual(editor.right + 1);
+    expect(b.top).toBeGreaterThanOrEqual(0);
+    expect(b.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(b.right <= a.left || b.left >= a.right || b.bottom <= a.top || b.top >= a.bottom).toBe(true);
+  });
+  try {
+    await check(true);
+    view.dom.style.width = "212px";
+    view.dom.style.marginLeft = "120px";
+    await userEvent.keyboard("{ArrowDown}");
+    await check(true);
+    view.dom.style.removeProperty("width");
+    view.dom.style.removeProperty("margin-left");
+    await page.viewport(320, 480);
+    await userEvent.keyboard("{ArrowDown}");
+    await check(true);
+    await page.viewport(230, 160);
+    await check(false);
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
+});
+
+test("IME commit during a revisit stays quiet until a manual request", async () => {
+  const { at } = interactive("<!-- kmark underline:tr¦ -->\n本文");
+  moveTo(at);
+  await expectQuiet(() => {
+    view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    view.dispatch({ ...view.state.replaceSelection("u"), userEvent: "input.type.compose.start" });
+    view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "u" }));
+  });
+  await manual();
   await waitForOption("false");
 });
 
-test("Enter inserts a newline by default and accepts after explicit arrow selection", async () => {
+test("Tab is the default commit key even after arrow selection", async () => {
   const { at, source } = interactive("<!-- k underline:true¦ -->\n本文");
   moveTo(at);
+  await manual();
   await waitForOption("false");
   await userEvent.keyboard("{Enter}");
   expect(view.state.doc.toString()).toBe(source.replace("true ", "true\n"));
   moveTo(at - 1);
+  await manual();
   await waitForOption("false");
-  await userEvent.keyboard("{ArrowDown}{Enter}");
+  await userEvent.keyboard("{ArrowDown}{Tab}");
   expect(view.state.doc.toString()).toBe(source.replace("true ", "false\n"));
 });
 
-test("Backspace and Delete restart filtering after Escape or an invalid value", async () => {
-  const { at } = interactive("<!-- k underline:x¦ -->\n本文");
+test("Enter mode accepts the first suggestion without navigation", async () => {
+  const { at } = interactive("<!-- k underline:tr¦ -->", {completionAcceptKey: "enter"});
   moveTo(at);
-  await userEvent.keyboard("{Escape}{Backspace}");
+  await manual();
+  await waitForOption("true");
+  await userEvent.keyboard("{Enter}");
+  expect(view.state.doc.toString()).toContain("underline:true");
+});
+
+test("Backspace restarts filtering during continuous input after an invalid value", async () => {
+  const { at } = interactive("<!-- k ¦ -->\n本文");
+  moveTo(at);
+  await userEvent.keyboard("underline:x");
+  await waitForOption("false");
+  await userEvent.keyboard("{Backspace}");
   await waitForOption("false");
   await userEvent.keyboard("tr");
   await waitForOption("true");
   expect(labels()).toEqual(["true"]);
   await userEvent.keyboard("x");
   await waitForOption("false");
-  await userEvent.keyboard("{ArrowLeft}{Escape}{Delete}");
+  await userEvent.keyboard("{Backspace}");
   await waitForOption("true");
   expect(labels()).toEqual(["true"]);
   await userEvent.keyboard("{Tab}");
@@ -224,21 +310,23 @@ test("Backspace and Delete restart filtering after Escape or an invalid value", 
 });
 
 test("Backspace restarts the key list after an unmatched prefix", async () => {
-  const { at } = interactive("<!-- k unde¦ -->\n本文");
+  const { at } = interactive("<!-- k ¦ -->\n本文");
   moveTo(at);
-  await userEvent.keyboard("x");
+  await userEvent.keyboard("undex");
   await vi.waitFor(() => expect(completionStatus(view.state)).toBeNull());
   await userEvent.keyboard("{Backspace}");
   await waitForOption("underline");
 });
 
-test("a click at the current caret expands the filtered list to all alternatives", async () => {
-  const { at } = interactive("<!-- k underline:¦ -->\n本文");
+test("a repeated click does not reopen the list or change its filter", async () => {
+  const { at } = interactive("<!-- k ¦ -->\n本文");
   moveTo(at);
-  await userEvent.keyboard("tr");
+  await userEvent.keyboard("underline:tr");
   await waitForOption("true");
   expect(labels()).toEqual(["true"]);
-  await clickAt(at + 2);
+  await userEvent.keyboard("{Escape}");
+  await expectQuiet(() => clickAt(at + 12));
+  await manual();
   await waitForOption("false");
 });
 
@@ -255,6 +343,7 @@ test("blurring the editor while reading a path does not open a stale popup", asy
     },
   });
   moveTo(at);
+  await manual();
   await vi.waitFor(() => expect(called).toBe(true));
   view.contentDOM.blur();
   resolve();
@@ -265,6 +354,7 @@ test("blurring the editor while reading a path does not open a stale popup", asy
 test("selecting an existing key at column zero preserves its colon and value", async () => {
   const { at, source } = interactive("<!-- kmark {\n¦underline:true\n-->\n本文\n<!-- kmark } -->");
   moveTo(at);
+  await manual();
   await waitForOption("strike");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("strike")) });
   await userEvent.keyboard("{Tab}");
@@ -274,6 +364,7 @@ test("selecting an existing key at column zero preserves its colon and value", a
 test("nested values including quoted values preserve their delimiters and neighbor properties", async () => {
   const { at, source } = interactive('<!-- kmark {\n page(size:A4 direction:"hori¦zontal" margin:15mm)\n-->\n本文\n<!-- kmark } -->');
   moveTo(at);
+  await manual();
   await waitForOption("vertical");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("vertical")) });
   await userEvent.keyboard("{Tab}");
@@ -283,6 +374,7 @@ test("nested values including quoted values preserve their delimiters and neighb
 test("group insertion places the caret inside the pair and continues to child options", async () => {
   const { at } = interactive("<!-- kmark {\n pa¦\n-->\n本文\n<!-- kmark } -->");
   moveTo(at);
+  await manual();
   await waitForOption("page()");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("page()")) });
   await userEvent.keyboard("{Tab}");
@@ -298,6 +390,7 @@ test("group insertion places the caret inside the pair and continues to child op
 test("an individual padding component is replaced without moving adjacent values or comments", async () => {
   const { at, source } = interactive("<!-- k padding:2mm 1¦5mm 6mm /* fixed */ -->\n本文");
   moveTo(at);
+  await manual();
   await waitForOption("20mm");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("20mm")) });
   await userEvent.keyboard("{Tab}");
@@ -320,6 +413,7 @@ test("manual completion inside inactive kMark expressions never leaks Markdown s
 test("IME composition cancels visible options and resumes only after commit", async () => {
   const { at } = interactive("<!-- kmark underline:¦ -->\n本文");
   moveTo(at);
+  await manual();
   await waitForOption("true");
   view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
   view.dispatch({ ...view.state.replaceSelection("t"), userEvent: "input.type.compose.start" });
@@ -342,6 +436,7 @@ test("a slow path result cannot replace suggestions for a newly edited prefix", 
     },
   });
   moveTo(at);
+  await manual();
   await vi.waitFor(() => expect(requests.length).toBe(1));
   await userEvent.keyboard("b");
   await waitForOption("ab.png");

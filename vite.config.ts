@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { plantUmlAssetsPlugin, plantUmlBuildAssetsPlugin } from "./tools/vite-plantuml-assets.mjs";
 import { portableViewerPlugin } from "./tools/vite-portable-viewer.mjs";
@@ -10,9 +11,18 @@ const env = process.env;
 const host = env.TAURI_DEV_HOST;
 const base = env.KMARK_BASE_PATH ?? "./";
 
+function buildId(): string {
+  try {
+    return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return env.GITHUB_SHA?.slice(0, 12) ?? "local";
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   base,
+  define: { "import.meta.env.VITE_KMARK_BUILD_ID": JSON.stringify(buildId()) },
   // Browser test Vite servers must not replace the live app's optimized chunks.
   cacheDir: "node_modules/.vite-kmark-app",
   optimizeDeps: { include: ["@codemirror/language-data", "shiki/core", "shiki/engine/oniguruma", "shiki/wasm"] },

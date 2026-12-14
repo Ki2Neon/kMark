@@ -104,6 +104,7 @@ pub struct EditorPreferences {
     edit_font_id: EditFontId,
     system_font_size_px: u32,
     edit_font_size_px: u32,
+    completion_accept_key: &'static str,
     multi_cursor_modifier: MultiCursorModifier,
     line_wrapping_enabled: bool,
     underscore_underline: bool,
@@ -124,6 +125,7 @@ impl Default for EditorPreferences {
             edit_font_id: DEFAULT_EDIT_FONT_ID.to_owned(),
             system_font_size_px: DEFAULT_SYSTEM_FONT_SIZE_PX,
             edit_font_size_px: DEFAULT_EDIT_FONT_SIZE_PX,
+            completion_accept_key: "tab",
             multi_cursor_modifier: MultiCursorModifier::Alt,
             line_wrapping_enabled: DEFAULT_LINE_WRAPPING_ENABLED,
             underscore_underline: syntax.underscore_underline,
@@ -183,6 +185,7 @@ impl EditorPreferences {
             edit_font_size_px: clamp_edit_font_size_px(
                 edit_font_size_px.unwrap_or(defaults.edit_font_size_px),
             ),
+            completion_accept_key: defaults.completion_accept_key,
             multi_cursor_modifier: multi_cursor_modifier
                 .and_then(MultiCursorModifier::from_str)
                 .unwrap_or(defaults.multi_cursor_modifier),
@@ -215,6 +218,15 @@ impl EditorPreferences {
 
     pub fn edit_font_size_px(&self) -> u32 {
         self.edit_font_size_px
+    }
+
+    pub fn with_completion_accept_key(mut self, key: Option<&str>) -> Self {
+        self.completion_accept_key = if key == Some("enter") { "enter" } else { "tab" };
+        self
+    }
+
+    pub fn completion_accept_key(&self) -> &'static str {
+        self.completion_accept_key
     }
 
     pub fn multi_cursor_modifier(&self) -> MultiCursorModifier {

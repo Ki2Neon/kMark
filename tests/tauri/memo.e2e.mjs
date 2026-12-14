@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 const runRoot = process.env.KMARK_E2E_RUN_ROOT;
@@ -28,8 +28,8 @@ async function waitForAppState(command, message, condition) {
   return state;
 }
 
-function memoNames() {
-  return readdirSync(memoDirectory).filter((name) => name.endsWith('.md'));
+function memoNames(directory = memoDirectory) {
+  return readdirSync(directory).filter((name) => name.endsWith('.md'));
 }
 
 async function openMenu() {
@@ -96,7 +96,7 @@ async function waitForSavedMemo(path, content) {
     && existsSync(path)
     && readFileSync(path, 'utf8').replace(/\r\n/gu, '\n') === content,
   );
-  assert.deepEqual(memoNames(), [basename(path)]);
+  assert.deepEqual(memoNames(dirname(path)), [basename(path)]);
   return state;
 }
 
@@ -131,23 +131,66 @@ describe('real Tauri memo workflow', () => {
     it('restarts in a new memo, saves heading changes, finds it by name or body and reopens it', async () => {
       await $(editorSelector).waitForDisplayed();
       const startup = await waitForAppState('get_e2e_debug_snapshot', 'Startup memo was not created', (state) =>
-        typeof state.activeDocument === 'string' && dirname(state.activeDocument) === memoDirectory,
+        typeof state.activeDocument === 'string' && dirname(dirname(state.activeDocument)) === memoDirectory,
       );
       assert.equal(startup.windowVisible, false);
       assert.equal(startup.appConfigDir, join(runRoot, 'memo-app-config'));
       assert.match(basename(startup.activeDocument), /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.md$/u);
       assert.equal(readFileSync(startup.activeDocument, 'utf8'), '');
-      assert.deepEqual(memoNames(), [basename(startup.activeDocument)]);
+      const folder = dirname(startup.activeDocument);
+      assert.deepEqual(memoNames(), []);
+      assert.deepEqual(memoNames(folder), [basename(startup.activeDocument)]);
 
       const stem = basename(startup.activeDocument, '.md');
-      const firstPath = join(memoDirectory, stem + '_最初の見出し.md');
+      assert.equal(basename(folder), stem);
+      const firstPath = join(folder, stem + '_最初の見出し.md');
       await replaceEditorContent('# 最初の見出し\n\n' + body);
       await waitForSavedMemo(firstPath, '# 最初の見出し\n\n' + body);
 
-      const updatedPath = join(memoDirectory, stem + '_改名後.md');
-      const updatedContent = '改名後\n======\n\n' + body;
+      const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lGoAAAAASUVORK5CYII=', 'base64');
+      const source = join(runRoot, 'logo.png');
+      writeFileSync(source, image);
+      const imported = await browser.executeAsync((path, file, done) => {
+        window.__TAURI__.core.invoke('import_markdown_asset_files', {
+          markdownFilePath: path, droppedFilePaths: [file],
+        }).then(done, (error) => done({ error }));
+      }, firstPath, source);
+      assert.equal(imported[0]?.markdownText, '![](logo.png)', JSON.stringify(imported));
+      // Reference the imported file through the same toolbar and revisioned
+      // autosave as a user. No replacement backend or simulated disk IO.
+      await browser.execute(() => document.querySelector('.kmark-tools [data-panel="insert"]').click());
+      await $('.kmark-insert__menu').waitForDisplayed();
+      await browser.execute(() => Array.from(document.querySelectorAll('.kmark-insert__menu button'))
+        .find(button => button.textContent === '画像').click());
+      await $('.kmark-insert__file input').waitForDisplayed();
+      await browser.execute(() => {
+        const set = (selector, value) => {
+          const input = document.querySelector(selector);
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        set('.kmark-insert__file input', 'logo.png');
+        set('.kmark-insert input[name="width"]', '40mm');
+      });
+      await browser.execute(() => document.querySelector('form.kmark-insert').requestSubmit());
+      await waitForSavedMemo(firstPath, '# 最初の見出し\n\n' + body + '\n\n<!-- kmark width:40mm -->\n![](logo.png)');
+      const pasted = await browser.execute((selector, bytes) => {
+        const editor = document.querySelector(selector);
+        editor.focus();
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(new File([new Uint8Array(bytes)], 'paste.png', { type: 'image/png' }));
+        return !editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+      }, editorSelector, [...image]);
+      assert.equal(pasted, true);
+      await browser.waitUntil(() => existsSync(join(folder, 'paste.png')) &&
+        readFileSync(firstPath, 'utf8').includes('![](paste.png)'), { timeoutMsg: 'The pasted memo image was not saved locally' });
+      assert.deepEqual(readFileSync(join(folder, 'paste.png')), image);
+      const updatedPath = join(folder, stem + '_改名後.md');
+      const updatedContent = '改名後\n======\n\n' + body + '\n\n' + imported[0].markdownText;
       await replaceEditorContent(updatedContent);
       await waitForSavedMemo(updatedPath, updatedContent);
+      assert.deepEqual(readFileSync(join(folder, 'logo.png')), image);
+      assert.equal(existsSync(join(memoDirectory, 'logo.png')), false);
       await browser.waitUntil(async () => (await browser.getTitle()).includes('改名後'), {
         timeoutMsg: 'The renamed memo did not update the window title',
       });
@@ -158,9 +201,19 @@ describe('real Tauri memo workflow', () => {
       await waitForAppState('get_e2e_debug_snapshot', 'Explicit New did not return to untitled', (state) =>
         typeof state.sessionId === 'string' && state.activeDocument === null,
       );
-      assert.deepEqual(memoNames(), [basename(updatedPath)]);
+      assert.deepEqual(memoNames(folder), [basename(updatedPath)]);
 
+      const legacy = join(memoDirectory, '2001-02-03_04-05-06_Legacy.md');
+      writeFileSync(legacy, '# Legacy\n\nold memo');
       let menu = await openMenu();
+      await clickMenuButton('保存したメモ');
+      await waitForMemoResult(legacy);
+      await clickMenuButton(null, legacy);
+      await $(menuSelector).waitForDisplayed({ reverse: true });
+      await waitForSavedMemo(legacy, '# Legacy\n\nold memo');
+      await replaceEditorContent('# Revised\n\nold memo');
+      await waitForSavedMemo(join(memoDirectory, '2001-02-03_04-05-06_Revised.md'), '# Revised\n\nold memo');
+      menu = await openMenu();
       await clickMenuButton('保存したメモ');
       await searchMemos('no-such-memo');
       await menu.$('p=一致するメモなし').waitForDisplayed();

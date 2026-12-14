@@ -104,17 +104,22 @@ pnpm test:browser
 
 ## README の画面例
 
-10言語の README は `docs/screenshots/` の操作デモと静止画を共有する。`pnpm build:web` 後に Playwright の Chromium で実画面を撮影する。静止画11枚と冒頭の GIF は個別に更新できる。
+10言語の README で `docs/screenshots/` の操作デモ8本と静止画6枚を共有する。`pnpm build:web` 後に Playwright の Chromium で実画面を撮影する。起動中の開発サーバーを使う場合は撮影コマンドの末尾に `http://localhost:1420/` を追加する。
 
 ```powershell
-node tools/capture-readmes.mjs
-node tools/capture-readmes.mjs --overview
+node tools/capture-readmes.mjs                   # 静止画のみ
+node tools/capture-readmes.mjs --overview        # GIF 全8本
+node tools/capture-readmes.mjs --demo=slides     # スライドの GIF のみ
 node tools/check-readmes.mjs
 ```
 
-起動中の開発サーバーを使う場合は撮影コマンドに `http://localhost:1420/` を追加する。歯車の GLB はメモリ内で生成する。デモの表紙と動画には `tools/fixtures/coast.svg` を使う。デスクトップ専用の操作は同梱ヘルプで紹介する。
+単独撮影には `--demo=NAME` の `NAME` に拡張子を除いたファイル名を指定する。README の目次前には `overview`（Markdown 入力と即時プレビュー）、`paper`（用紙と印刷）、`slides`（テンプレートからスライドを作成）を置く。本文には `formatting`、`completion`、`layout`、`diagrams`、`media` をこの順に置く。各デモは第3階層の見出し、現地語の代替テキストを付けた GIF、説明文を空行で区切る。
 
-`--overview` の撮影時のみ、libvpx、palettegen、paletteuse が利用できる FFmpeg が必要。PATH 上の `ffmpeg` または環境変数 `FFMPEG` で実行ファイルの絶対パスを指定する。各フレームと表示時間は `artifacts/readme-gif/` 配下に保存し、GIF を最後まで復号できたら `docs/screenshots/overview.gif` を更新する。通常のビルドと `pnpm check:docs` には FFmpeg は不要。
+GIF の操作画面は日本語で共通。見出し・説明・代替テキストを各言語で記述する。用紙デモの最後はアプリが生成した印刷用の紙面を表示し、プリンターには送信しない。
+
+GIF の撮影には FFmpeg が必要。実行ファイルの絶対パスを環境変数 `FFMPEG` に設定するか、`ffmpeg` を PATH に追加する。通常のビルドと `pnpm check:docs` には FFmpeg は不要。
+
+各 GIF は幅1,000px以上の横長、5〜9秒の無限ループとする。動きは毎秒25フレーム（40ms間隔）で撮影し、静止時間も40ms単位にする。操作結果は最後に1〜1.5秒静止させる。容量の目安は1本1〜2MB。撮影後は `node tools/check-readmes.mjs` で各言語の掲載順・構成・リンク、GIF のループと表示時間を確認する。
 
 ## Architecture Core
 

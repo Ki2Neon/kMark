@@ -82,6 +82,12 @@ function inheritance(spec: KmarkParamSpec): LocalText {
     "현재 표 또는 레이아웃의 바로 아래 요소에 적용한다. 중첩 레이아웃과 표는 따로 지정한다.",
   );
   switch (spec.group) {
+    case "dummy": return pair(
+      "文中、箇条書き、表のセル、独立した行で使える。素材ファイルは不要。",
+      "Use a sample in a sentence, list item or table cell, or on its own line. No external file is required.",
+      "可在句子、列表项、表格单元格中使用，也可单独成行。无需外部文件。",
+      "문장, 목록 항목, 표의 셀 또는 별도 줄에서 사용할 수 있다. 외부 파일은 필요 없다.",
+    );
     case "toc": return pair("この目次だけに適用。別の目次には引き継がれない。", "Applies to this contents list only. Other lists keep their own settings.", "仅应用于此目录，不传递到其他目录。", "이 목차에만 적용하며 다른 목차에는 상속되지 않는다.");
     case "page": return pair("次の変更まで有効。範囲内では未指定の用紙設定を外側から引き継ぎ、範囲を閉じると元に戻る。", "Page settings continue until changed. A scope inherits unspecified fields and restores its parent settings when closed.", "持续到下次更改。范围内从外层继承未指定的页面设置，范围结束时恢复。", "변경할 때까지 유지된다. 지정하지 않은 용지 설정은 상위 범위에서 상속하며 범위를 닫으면 원래 설정으로 돌아간다.");
     case "layout": return pair("囲んだ子要素の配置に適用。入れ子のレイアウトは別に指定する。", "The layout controls the children of this scope. Set nested layouts separately.", "控制此范围中的子项。嵌套布局需另行指定。", "범위 안의 하위 요소에 적용한다. 중첩 레이아웃은 따로 정한다.");
@@ -113,7 +119,7 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
   const list = (keys: readonly string[], items: Record<string, LocalText>) =>
     keys.flatMap(key => items[key]?.[lang] ? [items[key][lang]] : []).join(lang === "ja" ? "・" : lang === "zh" ? "、" : ", ");
   const flat = tick(spec.name + ":" + copy.value);
-  const short = spec.name === "ratio" ? " / " + tick("layout:row(ratio:1,2)") + " / " + tick("table(ratio:1,2)")
+  const short = spec.name === "ratio" ? " / " + tick("layout:row(ratio:1:2)") + " / " + tick("table(ratio:1:2)")
     : spec.path.length > 1 ? " / " + tick(groupedPath(spec, copy.value)) : "";
   row(pair("書き方", "Syntax", "书写方式", "표기법")[lang], flat + short);
   row(pair("許容値", "Values", "允许值", "허용 값")[lang], values(spec, lang));
@@ -161,7 +167,7 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
     "merge 和 user-first 优先使用图内设置，kmark-first 优先使用 kMark 设置，replace 以图内设置为基础。",
     "merge와 user-first는 도표 설정을, kmark-first는 kMark 설정을 우선한다. replace는 도표 초기 설정을 기준으로 한다.",
   )[lang]);
-  if (spec.contexts.includes("inline") && spec.name !== "ruby" && spec.name !== "use") notes.push(pair(
+  if (spec.contexts.includes("inline") && spec.group !== "dummy" && spec.name !== "ruby" && spec.name !== "use") notes.push(pair(
     "「直接書式をクリア」は文字単位の kMark 指定と太字・斜体・下線・取り消し線の記号やタグを外し、親の書式に戻す。",
     "Clear direct formatting removes inline kMark styles and the markers for bold, italics, underline and strikethrough, restoring inherited styles.",
     "清除直接格式会移除行内 kMark 样式以及粗体、斜体、下划线和删除线标记，恢复继承的样式。",

@@ -3,6 +3,8 @@ import { type MarkdownDocumentPrinter } from "../../application/editorSession/ed
 import { createKmarkModelViewerScope, renderKmarkModelViewerNow } from "./browserModelRenderer";
 import { printMarkdownDocument, type PrepareA4PrintPreview } from "../../infra/printDocument";
 import { resolveDocumentFileStem } from "./browserRustCore";
+import { preparePrintVideoFrame } from "./browserVideoPosterFrame";
+import { sampleMovieUrl } from "./browserSampleMedia";
 
 const PRINT_MODEL_RENDER_TIMEOUT_MS = 10000;
 const PRINT_MODEL_CAPTURE_TIMEOUT_MS = 5000;
@@ -26,7 +28,7 @@ export function createBrowserMarkdownDocumentPrinter(
       const title = resolveDocumentFileStem(request.sourceFileName);
       const runtimeOptions = {
         prepareA4Preview: options.prepareA4Preview,
-        preparePrintWindow: preparePrintWindowModelViewers,
+        preparePrintWindow: preparePrintMedia,
         printWindow: options.printWindow,
       };
 
@@ -49,8 +51,11 @@ export function createBrowserMarkdownDocumentPrinter(
   };
 }
 
-async function preparePrintWindowModelViewers(printWindow: Window): Promise<() => void> {
+async function preparePrintMedia(printWindow: Window): Promise<() => void> {
   const printDocument = printWindow.document;
+  // The portable viewer shares the poster helper but must not import app assets.
+  await Promise.all(Array.from(printDocument.querySelectorAll("video"), video =>
+    preparePrintVideoFrame(video, video.src === sampleMovieUrl ? 0 : null)));
   const modelViewers = Array.from(
     printDocument.querySelectorAll<HTMLElement>(PRINT_MODEL_VIEWER_SELECTOR),
   );

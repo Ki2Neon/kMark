@@ -1,0 +1,106 @@
+.kmark-format-panel.kmark-insert-panel {
+  width: min(368px, calc(100vw - 12px));
+}
+
+.kmark-insert-panel:has(.kmark-insert__menu) {
+  width: min(294px, calc(100vw - 12px));
+}
+
+.kmark-insert__menu, .kmark-insert__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kmark-format-panel .kmark-insert__menu button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 34px;
+  white-space: normal;
+  text-align: start;
+  padding: 6px;
+}
+
+.kmark-insert__menu button:last-child {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+}
+
+.kmark-insert fieldset {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  gap: 12px;
+}
+
+.kmark-insert .kmark-insert__bar, .kmark-insert__file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kmark-insert .kmark-insert__bar button, .kmark-insert .kmark-insert__file button {
+  background: var(--surface-muted);
+  border-color: var(--border);
+}
+
+.kmark-insert__grid {
+  --cell: clamp(8px, min(calc((100vw - 48px) / 20), calc((100dvh - 144px) / 20)), 16px);
+  --line: color-mix(in srgb, var(--text) 19%, transparent);
+  width: calc(20 * var(--cell));
+  aspect-ratio: 1;
+  align-self: center;
+  background:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  box-shadow: inset -1px -1px var(--line);
+  cursor: crosshair;
+  user-select: none;
+}
+
+.kmark-insert__grid > div {
+  pointer-events: none;
+  background: color-mix(in srgb, var(--focus) 17%, transparent);
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.kmark-insert label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.kmark-insert :is(input,select) {
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+}
+
+.kmark-insert [aria-invalid="true"] { border-color: var(--danger, #bf4545); }
+.kmark-insert :is([role="alert"], label small) { color: var(--danger, #bf4545); }
+.kmark-insert small { color: var(--text-soft); }
+.kmark-insert details { border-top: 1px solid var(--border); }
+.kmark-insert summary { padding-block: 9px; cursor: pointer; }
+.kmark-insert details input[type="search"] { margin-bottom: 8px; }
+.kmark-insert details .kmark-insert__fields { max-height: 28dvh; overflow: auto; padding: 2px; }
+.kmark-insert button.kmark-field__apply {
+  align-self: end;
+  min-width: 88px;
+  background: var(--selection);
+  border-color: var(--focus);
+  font-weight: 600;
+}
+
+@media (max-width: 300px) {
+  .kmark-insert__fields, .kmark-insert__menu { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,6 +1,8 @@
 import { planModelViewpointSave } from "../../adapters/browser/browserModelViewpointEdit";
 import { t, useUiLanguage } from "../../i18n";
 import {
+  lazy,
+  Suspense,
   startTransition,
   useCallback,
   useEffect,
@@ -55,6 +57,8 @@ import {
 } from "../../application/subWindow/subWindowPorts";
 import { type RecentFile } from "../../domain/recentFiles";
 
+const TemplateDialog = lazy(() => import("../components/TemplateDialog"));
+
 const ACCEPTED_MARKDOWN_FILES = ".md,.markdown,.mdown,.mkd,.txt,text/markdown,text/plain";
 const DESKTOP_MENU_TRANSITION_MS = 60;
 const ERROR_TOAST_DURATION_MS = 2400;
@@ -82,6 +86,7 @@ type MarkdownEditorScreenProps = {
   readonly doubleUnderscoreUnderline: boolean;
   readonly memoSettings?: MemoSettings | null;
   readonly systemFontSizePx: SystemFontSizePx;
+  readonly completionAcceptKey: "tab" | "enter";
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
   readonly startupEditMode: StartupEditMode;
@@ -93,6 +98,7 @@ type MarkdownEditorScreenProps = {
   readonly onLineWrappingEnabledChange: (lineWrappingEnabled: boolean) => void;
   readonly onMarkdownSyntaxChange: (key: MarkdownSyntaxSetting, enabled: boolean) => void;
   readonly onSystemFontSizeChange: (systemFontSizePx: SystemFontSizePx) => void;
+  readonly onCompletionAcceptKeyChange: (key: "tab" | "enter") => void;
   readonly onMultiCursorModifierChange: (multiCursorModifier: MultiCursorModifier) => void;
   readonly onPreviewUsesAppThemeColorsChange: (previewUsesAppThemeColors: boolean) => void;
   readonly onShowLineNumbersChange: (showLineNumbers: boolean) => void;
@@ -136,6 +142,7 @@ export function MarkdownEditorScreen({
   doubleUnderscoreUnderline,
   memoSettings,
   systemFontSizePx,
+  completionAcceptKey,
   multiCursorModifier,
   showLineNumbers,
   startupEditMode,
@@ -147,6 +154,7 @@ export function MarkdownEditorScreen({
   onLineWrappingEnabledChange,
   onMarkdownSyntaxChange,
   onSystemFontSizeChange,
+  onCompletionAcceptKeyChange,
   onMultiCursorModifierChange,
   onPreviewUsesAppThemeColorsChange,
   onShowLineNumbersChange,
@@ -154,7 +162,7 @@ export function MarkdownEditorScreen({
   onWindowsStartupTrayResidentChange,
   previewUsesAppThemeColors,
 }: MarkdownEditorScreenProps) {
-  useUiLanguage();
+  const dummyLanguage = useUiLanguage();
   const [activeEditCursorLine, setActiveEditCursorLine] = useState<number | null>(1);
   const externalApi = useExternalApiPreferences();
   const {
@@ -169,8 +177,8 @@ export function MarkdownEditorScreen({
     isPreviewVisible, previewDisplayMode, previewUsesAppThemeColors,
   }), [isPreviewVisible, previewDisplayMode, previewUsesAppThemeColors]);
   const syntax = useMemo(() => ({
-    underscoreUnderline, doubleUnderscoreUnderline,
-  }), [underscoreUnderline, doubleUnderscoreUnderline]);
+    underscoreUnderline, doubleUnderscoreUnderline, dummyLanguage,
+  }), [underscoreUnderline, doubleUnderscoreUnderline, dummyLanguage]);
   const {
     canOpenDocumentWithNativePicker,
     document: editorDocument,
@@ -199,6 +207,8 @@ export function MarkdownEditorScreen({
     confirmDiscard,
     endManagedMemo,
     getPortableExportSource,
+    prepareTemplate,
+    applyTemplate,
     openEditorSearch,
     applyPreviewEdit,
     insertHelpExample,
@@ -223,6 +233,7 @@ export function MarkdownEditorScreen({
     subscribeToExternalDocumentRequests,
     handleErrorClear,
     handleErrorRaise,
+    handleInsertAsset,
     handleImportDroppedAssets,
     handleImportPastedAssets,
   } = useMarkdownEditor(startupEditMode, {
@@ -281,7 +292,7 @@ export function MarkdownEditorScreen({
     isDesktopResizing,
     maximumDesktopSplitRatio,
     minimumDesktopSplitRatio,
-  } = useDesktopWorkspaceSplit({ layoutMode });
+  } = useDesktopWorkspaceSplit({ layoutMode, isPreviewVisible: isEditorReady && isPreviewVisible });
   const {
     dismissMobileMenu,
     handleMobileTrackPointerDown,
@@ -783,6 +794,13 @@ export function MarkdownEditorScreen({
     openEditorSearch(mode);
   }, [closeDesktopMenu, layoutMode, openEditorSearch, requestMobileSection]);
 
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const showTemplates = useCallback(() => {
+    closeDesktopMenu();
+    if (layoutMode === "mobile") requestMobileSection("edit");
+    setTemplatesOpen(true);
+  }, [closeDesktopMenu, layoutMode, requestMobileSection]);
+
   const help = useHelpWindow(editorDocument.key, insertHelpExample, handleErrorRaise);
   const showHelp = () => {
     closeDesktopMenu();
@@ -856,6 +874,7 @@ export function MarkdownEditorScreen({
     underscoreUnderline,
     doubleUnderscoreUnderline,
     memoSettings,
+    completionAcceptKey,
     multiCursorModifier,
     onAppFontChange,
     onAppThemeChange,
@@ -868,8 +887,10 @@ export function MarkdownEditorScreen({
     onMarkdownSyntaxChange,
     onSystemFontSizeChange,
     onLayoutModeChange: handleLayoutModeChange,
+    onCompletionAcceptKeyChange,
     onMultiCursorModifierChange,
     onNewDocument: handleRequestNew,
+    onTemplates: showTemplates,
     onOpenCurrentDocumentFolder: handleRequestOpenCurrentDocumentFolder,
     onOpenDocument: handleRequestOpen,
     onOpenSubWindow: handleRequestOpenSubWindow,
@@ -945,8 +966,11 @@ export function MarkdownEditorScreen({
                   syntax={syntax}
                   layoutMode={layoutMode}
                   lineWrappingEnabled={lineWrappingEnabled}
+                  completionAcceptKey={completionAcceptKey}
                   multiCursorModifier={multiCursorModifier}
                   showLineNumbers={showLineNumbers}
+                  onTemplates={showTemplates}
+                  onAssetInsert={handleInsertAsset}
                   onAssetDrop={handleImportDroppedAssets}
                   onAssetPaste={handleImportPastedAssets}
                   onEditorHandleChange={handleEditorHandleChange}
@@ -973,11 +997,13 @@ export function MarkdownEditorScreen({
                     onPointerMove={handleDividerPointerMove}
                     onPointerUp={handleDividerPointerEnd}
                     onPointerCancel={handleDividerPointerEnd}
+                    onLostPointerCapture={handleDividerPointerEnd}
                     onDoubleClick={handleDividerDoubleClick}
                   />
 
                   <div className="workspace-grid__panel workspace-grid__panel--preview">
                     <MarkdownPreview
+                      key={editorDocument?.key}
                       activeSourceLine={previewHighlightSourceLine}
                       displayMode={renderedPreviewMode}
                       enableInteractiveViewportNavigation
@@ -1039,8 +1065,11 @@ export function MarkdownEditorScreen({
                         syntax={syntax}
                         layoutMode={layoutMode}
                         lineWrappingEnabled={lineWrappingEnabled}
+                        completionAcceptKey={completionAcceptKey}
                         multiCursorModifier={multiCursorModifier}
                         showLineNumbers={showLineNumbers}
+                        onTemplates={showTemplates}
+                        onAssetInsert={handleInsertAsset}
                         onAssetDrop={handleImportDroppedAssets}
                         onAssetPaste={handleImportPastedAssets}
                         onEditorHandleChange={handleEditorHandleChange}
@@ -1052,6 +1081,7 @@ export function MarkdownEditorScreen({
                       />
                     ) : (
                       <MarkdownPreview
+                        key={editorDocument?.key}
                         activeSourceLine={previewHighlightSourceLine}
                         displayMode={renderedPreviewMode}
                         enableInteractiveViewportNavigation
@@ -1106,6 +1136,10 @@ export function MarkdownEditorScreen({
           />
         ) : null}
 
+        {templatesOpen && <Suspense fallback={null}>
+          <TemplateDialog initialName={documentFileStem} onClose={() => setTemplatesOpen(false)}
+            confirmDiscard={confirmDiscard} prepare={prepareTemplate} apply={applyTemplate} />
+        </Suspense>}
         {exportDialog !== null && !confirmSaveOnExit.isOpen && (
           <PortableExportDialog state={exportDialog} onCancel={cancelExport} onSave={saveExport} />
         )}

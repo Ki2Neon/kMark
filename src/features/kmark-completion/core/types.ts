@@ -26,6 +26,7 @@ export type KmarkParamContext =
   | "toc";
 
 export type KmarkParamGroup =
+  | "dummy"
   | "text" | "paragraph" | "layout" | "table" | "image" | "video" | "model"
   | "mermaid" | "toc" | "heading" | "page" | "style";
 
@@ -119,6 +120,7 @@ export type KmarkPathCompletionEntry = {
 };
 
 export type KmarkCompletionSection =
+  | "dummy"
   | "mermaid"
   | "heading"
   | "plantuml"

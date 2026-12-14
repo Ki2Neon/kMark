@@ -11,13 +11,20 @@ declare module "vitest/browser" {
   }
 }
 
-test("a moved portable HTML opens offline with live media, diagrams, links and attachments", async () => {
+test.each(["local", "dummy"])("a moved portable HTML opens offline with %s media, diagrams, links and attachments", async kind => {
   await initializeKmarkWeb();
   const source = [
     "# Portable",
-    "![Photo](photo.png)",
-    "<!-- kmark video_poster:photo.png -->\n![Movie](sample.webm)",
-    "![Model](model.obj)",
+    ...(kind === "dummy" ? [
+      "<!-- kmark dummy_text:32(lang:en) -->",
+      "<!-- kmark dummy_image:true -->",
+      "<!-- kmark dummy_movie:true video_poster:photo.png -->",
+      "<!-- kmark dummy_3d:true -->",
+    ] : [
+      "![Photo](photo.png)",
+      "<!-- kmark video_poster:photo.png -->\n![Movie](sample.webm)",
+      "![Model](model.obj)",
+    ]),
     "[Attachment](../配布資料.bin)",
     "[Start](#portable) [External](https://example.org/guide)",
     "```js\nconst offline = true;\n```",
@@ -28,6 +35,10 @@ test("a moved portable HTML opens offline with live media, diagrams, links and a
   const rawHtml = await commands.portableFixture(source);
   const body = await preparePortableBody(rawHtml, []);
   expect(body.resources.filter(item => item.issue)).toEqual([]);
+  if (kind === "dummy") {
+    expect(body.html).toContain("Alice was beginning");
+    expect(body.resources.filter(item => item.source.startsWith("kmark-dummy:"))).toHaveLength(3);
+  }
   const { css, script } = await loadPortableViewerAssets(true);
   expect(body.html).toContain('class="kmark-code-keyword"');
   expect(css).toContain(".kmark-code-keyword");

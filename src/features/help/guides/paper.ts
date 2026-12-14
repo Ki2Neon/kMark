@@ -7,18 +7,34 @@ export const paperTopics: readonly HelpTopic[] = [
     body: {
       ja: `\`F8\` でプレビューを表示し、\`Shift+F8\` で通常と用紙を切り替える。通常は連続して読むとき、用紙は余白、ヘッダー、ページ番号、改ページの確認に使う。プレビューの本文をダブルクリックすると対応する編集行へ戻れる。
 
+デスクトップでは中央の境界線をドラッグしてプレビュー幅を決める。境界線にフォーカスして左右キーで調整でき、\`Home\` と \`End\` で左右の端に移動する。ダブルクリックで左右を均等にする。設定した幅は次に開くウィンドウに引き継がれ、ほかの開いているウィンドウには影響しない。
+
+ウィンドウを縮めると、まず編集欄が狭くなる。編集欄が 180 px に達するとプレビューも一時的に縮み、両方が 180 px になると横スクロールできる。ウィンドウを広げるとプレビューは元の幅に戻る。
+
 \`Ctrl\` を押したままホイールで拡大・縮小し、余白を左ドラッグして表示位置を動かす。右クリックの **Fit** で幅に、用紙表示の **Fit All** で1枚全体に合わせる。**プレビュー → 配色** で固定色とアプリテーマ色を選べる。用紙設定は \`F2\` に続けて \`P\`。`,
       en: `Press \`F8\` to show the preview and \`Shift+F8\` to switch modes. Read continuously in normal view. Check margins, headers, numbering and breaks in paper view. Double-click preview text to jump to the source line.
+
+On desktop, drag the divider to set the preview width. With the divider focused, use the left and right arrows to adjust it or \`Home\` and \`End\` to move to either limit. Double-click the divider for equal widths. New windows inherit the setting. Other open windows keep their own widths.
+
+Narrowing the window shrinks the editor first. Once it reaches 180 px, the preview narrows temporarily. Scroll horizontally when both panes reach 180 px. Widen the window to restore the preview width.
 
 Hold \`Ctrl\` and scroll to zoom. Drag a blank area with the left button to pan. Right-click for **Fit** to fit the width or, in paper view, **Fit All** to see an entire sheet. Under **Preview → Colors**, choose fixed colors or the app theme. Press \`F2\` then \`P\` for paper settings.`,
       zh: `按 \`F8\` 显示预览，按 \`Shift+F8\` 切换视图。普通视图便于连续阅读，纸张视图用于检查页边距、页眉、页码和分页。双击预览正文可跳转到对应的源文档行。
 
+在桌面布局中，拖动分隔线可设置预览宽度。将焦点移到分隔线上后，用左右方向键微调，用 \`Home\` 和 \`End\` 移至两端。双击分隔线可让两栏等宽。新窗口会沿用此设置，其他已打开的窗口保持原有宽度。
+
+缩小窗口时，编辑区先变窄。编辑区缩至 180 px 后，预览区才会暂时变窄。两栏都缩至 180 px 后可横向滚动。放大窗口即可恢复原来的预览宽度。
+
 按住 \`Ctrl\` 滚动鼠标滚轮缩放，用左键拖动空白处平移。右键选择 **Fit** 适应宽度，或在纸张视图中选择 **Fit All** 显示整页。在 **预览 → 配色** 中选择固定配色或应用主题。依次按 \`F2\` 和 \`P\` 打开纸张设置。`,
       ko: `\`F8\`로 미리 보기를 표시하고 \`Shift+F8\`로 보기를 전환한다. 일반 보기는 이어 읽기에, 용지 보기는 여백, 머리글, 페이지 번호와 나누기 확인에 쓴다. 미리 보기 본문을 두 번 클릭하면 원문의 해당 줄로 이동한다.
 
+데스크톱에서 구분선을 끌어 미리 보기 너비를 정한다. 구분선에 초점을 두고 좌우 방향키로 조절하거나 \`Home\`과 \`End\`로 양 끝까지 이동한다. 구분선을 두 번 클릭하면 양쪽 너비가 같아진다. 새 창에는 이 설정을 적용하고 이미 열려 있는 다른 창은 기존 너비를 유지한다.
+
+창을 좁히면 편집 영역이 먼저 줄어든다. 편집 영역이 180 px에 이르면 미리 보기도 일시적으로 줄어든다. 양쪽 모두 180 px에 이르면 가로로 스크롤할 수 있다. 창을 넓히면 미리 보기가 원래 너비로 돌아온다.
+
 \`Ctrl\`을 누른 채 휠을 돌려 확대하거나 축소한다. 빈 곳을 왼쪽 버튼으로 끌어 이동한다. 오른쪽 클릭으로 **Fit**을 선택해 너비에 맞추거나 용지 보기에서 **Fit All**로 한 페이지 전체를 표시한다. **미리 보기 → 색상**에서 고정 색상 또는 앱 테마를 선택한다. \`F2\` 다음 \`P\`를 누르면 용지 설정이 열린다.`,
     },
-    keywords: ["用紙", "通常", "表示", "印刷", "preview", "paper", "page", "Fit", "纸张", "용지"],
+    keywords: ["用紙", "通常", "表示", "印刷", "preview", "paper", "page", "Fit", "纸张", "용지", "境界線", "セパレータ", "プレビュー幅", "divider", "preview width", "分隔线", "预览宽度", "구분선", "미리 보기 너비"],
     related: ["paper.scope", "paper.headers", "paper.toc", "paper.print", "paper.subwindow", "paper.portable"],
     examples: [
       {

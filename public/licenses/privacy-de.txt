@@ -1,5 +1,5 @@
 kMark | Datenschutzhinweise
-Deutsch · 2026-12-13 · r2 · Ki2Neon
+Deutsch · 2026-12-14 · r3 · Ki2Neon
 
 1. Welche Informationen der Entwickler erhält
 
@@ -18,6 +18,8 @@ Prüfe gespeicherte Dokumente, Notizen, Medien, konvertierte Dateien, Exporte, S
 3. Wann Verbindungen entstehen
 
 GitHub stellt die Web-App und die Downloads bereit. GitHub Pages protokolliert die IP-Adressen von Besuchern zu Sicherheitszwecken, auch wenn sie nicht angemeldet sind. GitHub verwaltet eigene Protokolle. Dienstleister können Informationen außerhalb deines Landes verarbeiten.
+
+Nur wenn du nach Updates suchst, fragt kMark die neueste stabile Version bei api.github.com ab. GitHub erhält deine IP-Adresse und die HTTP-Header. Bei der Abfrage werden keine Dokumentinhalte, Dateinamen, Pfade oder Angaben zur installierten Version übertragen. Updates werden nicht automatisch installiert.
 
 Bei der Vorschau, beim Drucken, beim Export oder beim Öffnen eines Links können deine IP-Adresse und die angeforderte URL einschließlich Pfad und Abfrageparametern an den jeweiligen Server übermittelt werden. Ressourcen können ohne Klick geladen werden. In der Web-App kann selbst ein relativer Pfad eine Anfrage an den Server auslösen. Nutze für vertrauliche Arbeiten vertrauenswürdige lokale Ressourcen in der Desktop-App und trenne die Netzwerkverbindung.
 

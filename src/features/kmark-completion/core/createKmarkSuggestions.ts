@@ -103,7 +103,7 @@ function createParamNameSuggestions(context: KmarkCompletionContext, language: H
     }
   }
   const available = KMARK_PARAM_SPECS.filter(spec => (spec.name.startsWith(parent) || spec.aliases?.includes(parent + spec.name))
-    && (applicableParam(spec, context.contexts) || (spec.name === "toc" && context.contexts.includes("single")))
+    && (applicableParam(spec, context.contexts) || (spec.name === "toc" && context.contexts.includes("single") && !context.contexts.includes("inline")))
     && (!context.usedParamNames.has(spec.name) || spec.allowMultiple));
   const items: KmarkCompletionItem[] = [];
   for (const spec of available) {
@@ -280,14 +280,14 @@ function createSnippetSuggestions(context: KmarkCompletionContext, language: Hel
     if (insertText.startsWith("{")) {
       if (contexts.includes("scope")) {
         insertText = insertText.slice(1).trimStart();
-      } else if (contexts.includes("single") && usedParamNames.size === 0
+      } else if (contexts.includes("single") && !contexts.includes("inline") && usedParamNames.size === 0
         && /^\s*(?:-->)?\s*$/u.test(context.suffixAfterCursor)) {
         // Reuse the existing comment terminator on the new closing line.
         insertText += " -->\n${99}\n<!-- kmark }" + (context.suffixAfterCursor.includes("-->") ? "" : " -->");
       } else continue;
       section = spec.contexts.includes("page") ? "page" : "scope";
     } else if (keys.includes("toc")) {
-      if (!contexts.includes("single")) continue;
+      if (!contexts.includes("single") || contexts.includes("inline")) continue;
       section = "toc";
     } else if (keys.includes("use")) {
       const [defaultName] = context.definitions ?? [];

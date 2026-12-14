@@ -17,6 +17,8 @@ const params = new Map(KMARK_PARAM_SPECS.map(spec => [spec.name, spec]));
 
 /** A syntax family can span several toolbar categories, e.g. text_align and text_background. */
 const groups: Readonly<Record<string, LocalText>> = {
+  dummy: pair("ダミー", "Samples", "示例素材", "예시 자료"),
+  dummy_text: pair("ダミーテキスト", "Sample text", "示例文本", "예시 텍스트"),
   "3d": pair("3D モデル", "3D models", "3D 模型", "3D 모델"),
   "3d_auto": pair("カメラの自動操作", "Automatic camera motion", "自动相机运动", "카메라 자동 동작"),
   "3d_auto_rotate": pair("カメラの自動回転", "Camera orbit", "相机环绕", "카메라 자동 회전"),
@@ -103,7 +105,7 @@ const categories: readonly HelpTopic[] = [
 ];
 
 function category(key: string): string {
-  if (["3d", "mermaid", "object", "video"].includes(key)) return "category.media";
+  if (["3d", "mermaid", "object", "video", "dummy"].includes(key)) return "category.media";
   if (["page", "heading", "toc"].includes(key)) return "category.paper";
   if (["font", "text", "letter", "ruby", "color", "underline", "strike", "use", "define"].includes(key)) return "category.text";
   return "category.blocks";
@@ -122,6 +124,7 @@ const exampleKeys: Record<string, string> = {
 
 /** These prefixes can themselves take a value, separately from their children. */
 const combined: Record<string, string> = {
+  dummy_text: "dummy_text:400(lang:en)",
   "3d_auto_rotate": "3d(auto(rotate:true(speed:1.5)))",
   "3d_convert": "3d(convert:force(scale:0.5 up:y))",
   "3d_turn_table": "3d(turn(table:true(axis:y speed:1)))",

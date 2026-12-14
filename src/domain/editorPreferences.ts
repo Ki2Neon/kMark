@@ -1,5 +1,7 @@
 import { type ShortcutOverrides } from "./shortcuts";
 
+export type CompletionAcceptKey = "tab" | "enter";
+
 export type MultiCursorModifier = "alt" | "ctrlCmd";
 
 export type StartupEditMode = "start-page" | "blank";
@@ -41,6 +43,7 @@ export type EditorPreferences = {
   readonly editFontId: EditFontId;
   readonly systemFontSizePx: SystemFontSizePx;
   readonly editFontSizePx: EditFontSizePx;
+  readonly completionAcceptKey: CompletionAcceptKey;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly lineWrappingEnabled: boolean;
   readonly underscoreUnderline: boolean;

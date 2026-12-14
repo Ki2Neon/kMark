@@ -1,8 +1,10 @@
+/// <reference lib="es2022.intl" />
 import type { RenderedPreviewPage } from "../../domain/preview";
 import { prepareA4TocRows } from "./browserA4Toc";
 import { syncA4PageLayout } from "./browserPageLayout";
 import { PAGE_COLUMN } from "./browserPageRatio";
 import { fitPreviewTables } from "./browserTableLayout";
+import { prepareVideoMeasurements } from "./browserPreviewVideo";
 
 const OVERFLOW_TOLERANCE_PX = 1;
 const INLINE_TAGS = new Set(["a", "abbr", "b", "cite", "del", "em", "i", "ins", "mark", "small", "span", "strong", "sub", "sup", "u"]);
@@ -104,29 +106,88 @@ function appendWhole(measure: PageMeasure, node: Node): boolean {
   return false;
 }
 
-function textTokens(text: string): string[] {
-  return (text.match(/\s+|[^\s]+/gu) ?? []).flatMap((token) => (
-    CJK_TEXT.test(token) || Array.from(token).length > 24 ? Array.from(token) : [token]
-  ));
+// Keep potential breakpoints as offsets into the original tree. Only materialize
+// the candidate fragment for a page, never a DOM node per character.
+type InlinePoint = { readonly container: Node; readonly offset: number };
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+function* inlineBreaks(element: Element): Generator<InlinePoint> {
+  for (let index = 0; index < element.childNodes.length; index += 1) {
+    const node = element.childNodes[index];
+    if (node instanceof Text) {
+      const text = node.data;
+      for (const match of text.matchAll(/\s+|[^\s]+/gu)) {
+        const token = match[0];
+        if (CJK_TEXT.test(token) || token.length > 24) {
+          for (const { index: start, segment } of graphemes.segment(token)) {
+            yield { container: node, offset: match.index! + start + segment.length };
+          }
+        } else {
+          yield { container: node, offset: match.index! + token.length };
+        }
+      }
+    } else if (node instanceof Element && node.hasChildNodes()
+      && (INLINE_TAGS.has(node.localName) || node.localName === "p")
+      && !Array.from(ATOMIC_INLINE_CLASSES).some(name => node.classList.contains(name))) {
+      yield* inlineBreaks(node);
+    } else {
+      yield { container: element, offset: index + 1 };
+    }
+  }
 }
 
-function inlineUnits(element: Element): Node[] {
-  return Array.from(element.childNodes).flatMap((node): Node[] => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      return textTokens(node.textContent ?? "").map((text) => document.createTextNode(text));
-    }
-    if (node instanceof Element && INLINE_TAGS.has(node.tagName.toLowerCase())
-      && !Array.from(ATOMIC_INLINE_CLASSES).some((name) => node.classList.contains(name))) {
-      const children = inlineUnits(node);
-      return children.length > 0 ? children.map((child, index) => {
-        const shell = node.cloneNode(false);
-        if (index > 0 && shell instanceof Element) shell.removeAttribute("id");
-        shell.appendChild(child);
-        return shell;
-      }) : [node.cloneNode(true)];
-    }
-    return [node.cloneNode(true)];
-  });
+// Snap a terminal offset out of fully consumed wrappers. This avoids empty
+// links, repeated anchors and phantom margins at the start of the next page.
+function normalizePoint(root: Element, point: InlinePoint): InlinePoint {
+  let { container, offset } = point;
+  while (container !== root && offset === (container instanceof Text ? container.length : container.childNodes.length)) {
+    const parent = container.parentNode!;
+    offset = Array.prototype.indexOf.call(parent.childNodes, container) + 1;
+    container = parent;
+  }
+  return { container, offset };
+}
+
+function inlineFragment(root: Element, start: InlinePoint, end: InlinePoint): DocumentFragment {
+  const range = root.ownerDocument.createRange();
+  range.setStart(start.container, start.offset);
+  range.setEnd(end.container, end.offset);
+  const fragment = range.cloneContents();
+  // Range.cloneContents omits common ancestors. Reproduce their inline
+  // styling, but the id of a partially consumed element belongs to its first page.
+  let ancestor = range.commonAncestorContainer;
+  if (ancestor instanceof Text) ancestor = ancestor.parentNode!;
+  for (let node = start.container; node !== ancestor; node = node.parentNode!) {
+    if (node instanceof Element && node.id) fragment.getElementById(node.id)?.removeAttribute("id");
+  }
+  while (ancestor !== root) {
+    const wrapper = ancestor.cloneNode(false) as Element;
+    wrapper.removeAttribute("id");
+    wrapper.append(fragment);
+    fragment.append(wrapper);
+    ancestor = ancestor.parentNode!;
+  }
+  return fragment;
+}
+
+/** Exponential bracketing bounds work by the size of one sheet. The final
+ * binary search finds the longest fitting prefix without measuring the tail. */
+function* fittingEnd(start: number, limit: number, fits: (end: number) => boolean, step: number): Generator<void, number> {
+  let low = start;
+  let high = Math.min(limit, start + step);
+  while (fits(high)) {
+    if (high === limit) return limit;
+    low = high;
+    high = Math.min(limit, start + (high - start) * 2);
+    yield;
+  }
+  while (high - low > 1) {
+    yield;
+    const middle = Math.floor((low + high) / 2);
+    if (fits(middle)) low = middle;
+    else high = middle;
+  }
+  return low;
 }
 
 type Shell = { readonly root: HTMLElement; readonly slot: HTMLElement };
@@ -170,144 +231,130 @@ function appendUnits(
   }
 }
 
-function splitParagraph(measure: PageMeasure, element: HTMLElement): void {
-  appendUnits(measure, inlineUnits(element), (continuation) => {
+function* splitInline(
+  measure: PageMeasure,
+  element: HTMLElement,
+  append: (continuation: boolean) => HTMLElement,
+  breakPage: () => void,
+): Generator<void> {
+  const points: InlinePoint[] = [{ container: element, offset: 0 }];
+  for (const point of inlineBreaks(element)) {
+    points.push(point);
+    if (points.length % 2048 === 0) yield;
+  }
+  const limit = points.length - 1;
+  if (limit === 0) return;
+  points[limit] = { container: element, offset: element.childNodes.length };
+  let start = 0;
+  while (start < limit) {
+    const shell = append(start > 0);
+    const render = (end: number) => {
+      shell.replaceChildren(inlineFragment(element, points[start], normalizePoint(element, points[end])));
+    };
+    let end = yield* fittingEnd(start, limit, candidate => {
+      render(candidate);
+      return !overflowing(measure);
+    }, 512);
+    if (end === start) {
+      shell.remove();
+      if (hasContent(measure.body)) {
+        breakPage();
+        yield;
+        continue;
+      }
+      // One atomic inline object exceeds the printable area. Keep it once.
+      const oversized = append(start > 0);
+      end += 1;
+      oversized.append(inlineFragment(element, points[start], normalizePoint(element, points[end])));
+    } else if (end < limit) {
+      render(end);
+      if (measure.needsPageLayout) syncA4PageLayout(measure.root);
+    }
+    if (end < limit) {
+      points[end] = normalizePoint(element, points[end]);
+      breakPage();
+      yield;
+    }
+    start = end;
+  }
+}
+
+function* splitParagraph(measure: PageMeasure, element: HTMLElement): Generator<void> {
+  yield* splitInline(measure, element, continuation => {
     const root = element.cloneNode(false) as HTMLElement;
     if (continuation) root.removeAttribute("id");
-    return { root, slot: root };
-  });
+    measure.body.append(root);
+    return root;
+  }, () => commit(measure));
 }
 
 function listItems(element: Element): HTMLElement[] {
   return Array.from(element.children).filter((child): child is HTMLElement => child instanceof HTMLElement && child.tagName === "LI");
 }
 
-type ListItemUnit = { readonly paragraph: HTMLElement | null; readonly node: Node };
-
-function listItemUnits(item: HTMLElement): ListItemUnit[] {
-  return Array.from(item.childNodes).flatMap((child): ListItemUnit[] => {
-    if (child.nodeType === Node.TEXT_NODE) {
-      return textTokens(child.textContent ?? "").map((text) => ({ paragraph: null, node: document.createTextNode(text) }));
-    }
-    if (child instanceof HTMLElement && child.tagName === "P") {
-      return inlineUnits(child).map((node) => ({ paragraph: child, node }));
-    }
-    if (child instanceof Element && INLINE_TAGS.has(child.tagName.toLowerCase())) {
-      return inlineUnits(child).map((node, index) => {
-        const shell = child.cloneNode(false);
-        if (index > 0 && shell instanceof Element) shell.removeAttribute("id");
-        shell.appendChild(node);
-        return { paragraph: null, node: shell };
-      });
-    }
-    return [{ paragraph: null, node: child.cloneNode(true) }];
-  });
-}
-
-function splitList(measure: PageMeasure, element: HTMLElement): void {
+function* splitList(measure: PageMeasure, element: HTMLElement): Generator<void> {
   const items = listItems(element);
   let activeList: HTMLElement | null = null;
-  let continuation = false;
-  let completedItems = 0;
-  let continuingItem = false;
   const originalStart = Number.parseInt(element.getAttribute("start") ?? "", 10);
   const reversed = element.hasAttribute("reversed");
-  const firstNumber = Number.isFinite(originalStart) ? originalStart : reversed ? items.length : 1;
+  let number = Number.isFinite(originalStart) ? originalStart : reversed ? items.length : 1;
+  let completed = 0;
+  let continuation = false;
   const list = (): HTMLElement => {
     if (activeList !== null) return activeList;
-    activeList = element.cloneNode(false) as HTMLElement;
+    const root = element.cloneNode(false) as HTMLElement;
     if (continuation) {
-      activeList.classList.add("kmark-list-continuation");
-      activeList.removeAttribute("id");
-      if (activeList.tagName === "OL") {
-        activeList.setAttribute("start", String(firstNumber + (reversed ? -completedItems : completedItems)));
-      }
+      root.classList.add("kmark-list-continuation");
+      root.removeAttribute("id");
     }
-    measure.body.append(activeList);
-    return activeList;
+    if (root.tagName === "OL" && (continuation || reversed)) root.setAttribute("start", String(number));
+    measure.body.append(root);
+    activeList = root;
+    return root;
   };
   const breakPage = (): void => {
+    if (activeList && !activeList.childElementCount) activeList.remove();
+    else continuation = true;
     commit(measure);
     activeList = null;
-    continuation = true;
+  };
+  const advance = () => {
+    const value = Number.parseInt(items[completed].getAttribute("value") ?? "", 10);
+    number = (Number.isFinite(value) ? value : number) + (reversed ? -1 : 1);
+    completed += 1;
   };
 
-  for (const item of items) {
-    const whole = item.cloneNode(true);
-    list().append(whole);
-    if (!overflowing(measure)) {
-      completedItems += 1;
-      continue;
-    }
-    whole.parentNode?.removeChild(whole);
-
-    const units = listItemUnits(item);
-    if (units.length < 2) {
-      if (hasContent(measure.body)) breakPage();
-      list().append(item.cloneNode(true));
-      if (overflowing(measure)) breakPage();
-      completedItems += 1;
-      continue;
-    }
-
-    let activeItem: HTMLElement | null = null;
-    let activeParagraph: HTMLElement | null = null;
-    let paragraphSource: HTMLElement | null = null;
-    const itemShell = (): HTMLElement => {
-      if (activeItem !== null) return activeItem;
-      activeItem = item.cloneNode(false) as HTMLElement;
-      if (continuation) {
-        activeItem.classList.add("kmark-li-continuation");
-        activeItem.removeAttribute("id");
-        if (continuingItem) activeItem.style.listStyleType = "none";
+  while (completed < items.length) {
+    const root = list();
+    const priorCount = root.childElementCount;
+    const renderItems = (end: number) => {
+      const count = priorCount + end - completed;
+      while (root.childElementCount > count) root.lastElementChild!.remove();
+      while (root.childElementCount < count) {
+        root.append(items[completed + root.childElementCount - priorCount].cloneNode(true));
       }
-      list().append(activeItem);
-      activeParagraph = null;
-      paragraphSource = null;
-      return activeItem;
     };
-    const appendUnit = (unit: ListItemUnit): Node => {
-      let slot = itemShell();
-      if (unit.paragraph !== null) {
-        if (paragraphSource !== unit.paragraph || activeParagraph === null) {
-          activeParagraph = unit.paragraph.cloneNode(false) as HTMLElement;
-          activeParagraph.removeAttribute("id");
-          slot.append(activeParagraph);
-          paragraphSource = unit.paragraph;
-        }
-        slot = activeParagraph;
-      } else {
-        activeParagraph = null;
-        paragraphSource = null;
-      }
-      const clone = unit.node.cloneNode(true);
-      slot.appendChild(clone);
-      return clone;
-    };
+    const end = yield* fittingEnd(completed, items.length, candidate => {
+      renderItems(candidate);
+      return !overflowing(measure);
+    }, 8);
+    renderItems(end);
+    while (completed < end) advance();
+    if (completed === items.length) break;
 
-    for (const unit of units) {
-      const added = appendUnit(unit);
-      if (!overflowing(measure)) continue;
-      added.parentNode?.removeChild(added);
-      const currentParagraph = activeParagraph as HTMLElement | null;
-      const currentItem = activeItem as HTMLElement | null;
-      if (currentParagraph !== null && !hasContent(currentParagraph)) currentParagraph.remove();
-      if (currentItem !== null && !hasContent(currentItem)) currentItem.remove();
-      continuingItem = currentItem !== null && hasContent(currentItem);
-      breakPage();
-      activeItem = null;
-      activeParagraph = null;
-      paragraphSource = null;
-      appendUnit(unit);
-      if (overflowing(measure)) {
-        breakPage();
-        activeItem = null;
-        activeParagraph = null;
-        paragraphSource = null;
+    const item = items[completed];
+    yield* splitInline(measure, item, continued => {
+      const li = item.cloneNode(false) as HTMLElement;
+      if (continued) {
+        li.classList.add("kmark-li-continuation");
+        li.removeAttribute("id");
+        li.style.listStyleType = "none";
       }
-    }
-    completedItems += 1;
-    continuingItem = false;
+      list().append(li);
+      return li;
+    }, breakPage);
+    advance();
+    yield;
   }
 }
 
@@ -438,7 +485,7 @@ function appendAtomic(measure: PageMeasure, node: Node): void {
   if (overflowing(measure)) commit(measure);
 }
 
-function appendNode(measure: PageMeasure, node: Node): void {
+function* appendNode(measure: PageMeasure, node: Node): Generator<void> {
   if (appendWhole(measure, node)) return;
   if (!(node instanceof HTMLElement)) {
     appendAtomic(measure, node);
@@ -449,9 +496,9 @@ function appendNode(measure: PageMeasure, node: Node): void {
   } else if (node.classList.contains("kmark-toc")) {
     splitToc(measure, node);
   } else if (node.tagName === "P") {
-    splitParagraph(measure, node);
+    yield* splitParagraph(measure, node);
   } else if (node.matches("ul,ol")) {
-    splitList(measure, node);
+    yield* splitList(measure, node);
   } else if (node.tagName === "TABLE") {
     splitTable(measure, node);
   } else if (node.tagName === "PRE") {
@@ -467,8 +514,8 @@ function minimumNextNode(node: Node): Node {
   if (!(node instanceof HTMLElement)) return node.cloneNode(true);
   if (node.tagName === "P") {
     const shell = node.cloneNode(false);
-    const first = inlineUnits(node)[0];
-    if (first) shell.appendChild(first);
+    const first = inlineBreaks(node).next().value;
+    if (first) shell.appendChild(inlineFragment(node, { container: node, offset: 0 }, first));
     return shell;
   }
   if (node.matches("ul,ol")) {
@@ -510,11 +557,15 @@ function headingNeedsNextPage(measure: PageMeasure, heading: HTMLElement, next: 
  * Browser measurement adapter. Explicit Rust pages remain the boundaries;
  * only overflow within one explicit page produces continuation pages.
  */
-export function paginateA4RenderedPage(page: RenderedPreviewPage): readonly RenderedPreviewPage[] {
+export function* measureA4RenderedPage(
+  page: RenderedPreviewPage,
+  viewport?: HTMLElement | null,
+): Generator<void, readonly RenderedPreviewPage[]> {
   const measure = createMeasure(page);
   try {
     const template = document.createElement("template");
     template.innerHTML = page.html;
+    const restoreVideos = prepareVideoMeasurements(template, viewport);
     if (page.html.includes("kmark-toc")) prepareA4TocRows(template.content);
     const nodes = Array.from(template.content.childNodes)
       .filter((node) => node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim()));
@@ -533,7 +584,8 @@ export function paginateA4RenderedPage(page: RenderedPreviewPage): readonly Rend
         && next !== undefined && headingNeedsNextPage(measure, node, next)) {
         commit(measure);
       }
-      appendNode(measure, node);
+      yield* appendNode(measure, node);
+      yield;
       const valign = node instanceof HTMLElement ? node.dataset.pageValign : undefined;
       const nextValign = next instanceof HTMLElement ? next.dataset.pageValign : undefined;
       if ((valign === "center" || valign === "bottom")
@@ -545,10 +597,18 @@ export function paginateA4RenderedPage(page: RenderedPreviewPage): readonly Rend
     const pages = measure.html.length > 0 ? measure.html : [""];
     return pages.map((html, index) => ({
       ...page,
-      html,
+      html: restoreVideos(html),
       pageNumberConfig: index === 0 ? page.pageNumberConfig : { ...page.pageNumberConfig, reset: false },
     }));
   } finally {
     measure.root.remove();
   }
+}
+
+/** Synchronous adapter for one-shot measurements. Interactive previews drain the same iterator in slices. */
+export function paginateA4RenderedPage(page: RenderedPreviewPage): readonly RenderedPreviewPage[] {
+  const work = measureA4RenderedPage(page);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
 }

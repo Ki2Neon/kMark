@@ -2,7 +2,7 @@
 
 [Terms of use](TERMS_OF_USE.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
-2026-12-13 · r2
+2026-12-14 · r3
 
 編集内容は開発者に自動送信されない。保存操作の前でも端末に下書きが残り得る。削除手順は第2節、外部への通信や共有は第3・4節を参照。GitHub Issues は一般質問専用の公開窓口。個人情報や非公開の相談は投稿しないこと。
 

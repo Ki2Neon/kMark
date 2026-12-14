@@ -2,11 +2,16 @@ import { useContext, useEffect, useRef, useState, useSyncExternalStore, type Key
 import { currentParam, isFormatOn, type KmarkFormatting } from "../../adapters/editor/codeMirrorKmarkFormatting";
 import { t, useUiLanguage } from "../../i18n";
 import { ALIGNMENT_CHOICES, KmarkFormatPanel } from "./KmarkFormatPanel";
+import { KmarkHistoryPanel } from "./KmarkHistoryPanel";
+import { KmarkInsertPanel, type InsertAsset } from "./KmarkInsertPanel";
 import { MenuExpandedContext, useShortcutCommands, useShortcuts } from "../shortcuts";
 import { ToolbarPreviewContext } from "../toolbarPreview";
 import "./kmarkFormatToolbar.css";
 
 const paths = {
+  history: "M3 4v6h6M3.4 10a9 9 0 1 1 .9 6M12 7v5l3 2",
+  templates: "M3 3h18v18H3zM3 9h18M10 9v12M14 13h4M14 17h3",
+  insert: "M4 3h12l4 4v14H4ZM15 3v5h5M12 10v8M8 14h8",
   menu: "M3 5h18M3 12h18M3 19h18",
   preview: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
   paper: "M5 2h9l5 5v15H5ZM14 2v6h5M9 13h6M9 17h6",
@@ -24,7 +29,6 @@ const paths = {
   highlight: "m13 3 8 8-8 8H5l-3-3 8-8M7 11l6 6M3 19h5",
   leading: "M11 5h10M11 12h10M11 19h10M5 4v16M2 7l3-3 3 3M2 17l3 3 3-3",
   clear: "m3 13 10-10 8 8-9 9H8l-5-5zM9 7l8 8M9 20h12",
-  styles: "M4 5h12M10 5v14M7 19h5M16 13l1.3 3.7L21 18l-3.7 1.3L16 23l-1.3-3.7L11 18l3.7-1.3z",
   detail: "M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
   down: "m5 9 7 7 7-7",
 };
@@ -93,7 +97,10 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
-export function KmarkFormatToolbar({ formatting, mobile = false }: {
+export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null, mobile = false, onTemplates, onAssetInsert }: {
+  readonly currentDocumentFilePath?: string | null;
+  readonly onTemplates?: () => void;
+  readonly onAssetInsert?: InsertAsset;
   readonly formatting: KmarkFormatting;
   readonly mobile?: boolean;
 }) {
@@ -237,6 +244,10 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
           {button("元に戻す", <Icon name="undo" />, { disabled: !state.canUndo, command: "edit.undo" })}
           {button("やり直す", <Icon name="redo" />, { disabled: !state.canRedo, command: "edit.redo" })}
         </div>
+        {button("挿入", <Icon name="insert" />,
+          { panelName: "insert", className: "kmark-tools__insert" })}
+        {onTemplates && <button type="button" title={t("テンプレート")} aria-label={t("テンプレート")} aria-haspopup="dialog"
+          onMouseDown={event => event.preventDefault()} onClick={() => { setPanel(null); onTemplates(); }}><Icon name="templates" /></button>}
         <div className="kmark-tools__fonts">
           {field("font_family", "フォント")}
           {field("font_size", "サイズ")}
@@ -277,11 +288,11 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
           {button("直接書式をクリア", <Icon name="clear" />, {
             disabled: inspection.protected, title: "継承された書式に戻す", command: "format.clear",
           })}
-          {button("スタイル", <><Icon name="styles" /><span>{t("スタイル")}</span></>, { panelName: "style", className: "kmark-tools__styles" })}
           {button("詳細設定", <><Icon name="detail" /><span>{t("詳細")}</span><Icon name="down" /></>, {
             panelName: "details", className: "kmark-tools__details",
           })}
         </div>
+        {button("履歴", <Icon name="history" />, { panelName: "history", title: "書式と挿入の履歴", className: "kmark-tools__repeat" })}
         {!mobile && preview && <div className="kmark-tools__preview" role="group" aria-label={t("プレビュー")}>
           {viewSwitch("preview", "プレビューの表示を切り替え", preview.isPreviewVisible, "非表示", "表示")}
           {viewSwitch("paper", "プレビュー表示形式を切り替え", preview.previewDisplayMode === "a4", "通常", "用紙")}
@@ -294,7 +305,15 @@ export function KmarkFormatToolbar({ formatting, mobile = false }: {
           <output className="kmark-tools__notice">{t(state.message)}</output>
         </div>
       )}
-      {panel && panel.revision === state.revision && (
+      {panel?.name === "insert" && panel.revision === state.revision && (
+        <KmarkInsertPanel anchor={panel.anchor} state={state} formatting={formatting}
+          onAssetInsert={onAssetInsert} mobile={mobile} close={() => setPanel(null)} />
+      )}
+      {panel?.name === "history" && panel.revision === state.revision && (
+        <KmarkHistoryPanel anchor={panel.anchor} state={state} formatting={formatting} mobile={mobile}
+          currentDocumentFilePath={currentDocumentFilePath} onAssetInsert={onAssetInsert} close={() => setPanel(null)} />
+      )}
+      {panel && panel.name !== "insert" && panel.name !== "history" && panel.revision === state.revision && (
         <KmarkFormatPanel key={panel.name} anchor={panel.anchor} panel={panel.name}
           state={state} formatting={formatting} mobile={mobile} close={() => setPanel(null)} />
       )}

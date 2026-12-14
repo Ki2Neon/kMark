@@ -283,6 +283,18 @@ impl DirectiveSyntax {
         }
     }
 
+    /// Source byte ranges of active, fully qualified settings. Used by
+    /// document packaging to rewrite a resource without flattening groups.
+    pub fn value_ranges<'a>(
+        &'a self,
+        input: &'a str,
+        key: &'a str,
+    ) -> impl Iterator<Item = Range<usize>> + 'a {
+        self.active(input)
+            .filter(move |(node, _)| node.key == key)
+            .filter_map(|(node, _)| node.value.clone())
+    }
+
     /// Retain source order. A group in progress is available to completion
     /// without leaking its settings into the rendered page.
     pub(crate) fn active<'a>(
@@ -367,14 +379,15 @@ mod tests {
     #[test]
     fn ratio_has_one_key_in_layout_and_table_groups() {
         check(
-            "layout:col(ratio:1, 80px, 2 align:left)",
+            "layout:col(ratio:1: 80px: 2 align:left)",
             &[
                 ("layout", "col"),
-                ("ratio", "1, 80px, 2"),
+                ("ratio", "1: 80px: 2"),
                 ("layout_align", "left"),
             ],
         );
         check("table(ratio:1, /* disabled */ 2)", &[("ratio", "1, 2")]);
+        check("table(ratio:1: /* disabled */ 2)", &[("ratio", "1: 2")]);
         check("font(ratio:1,1)", &[]);
     }
 

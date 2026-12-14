@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import {
+  type ImportedAssetKindPayload,
   type ImportedMarkdownAssetPayload as ContractImportedMarkdownAssetPayload,
   type MarkdownAssetDataPayload as ContractMarkdownAssetDataPayload,
 } from "../contracts/generated";
@@ -8,6 +9,10 @@ import { invokeTauriCommand } from "./tauriCommand";
 
 const IMPORT_MARKDOWN_ASSET_FILES_COMMAND = "import_markdown_asset_files";
 const IMPORT_MARKDOWN_ASSET_DATA_COMMAND = "import_markdown_asset_data";
+
+export function pickMarkdownAsset(kind: ImportedAssetKindPayload): Promise<string | null> {
+  return invokeTauriCommand<string | null>("pick_markdown_asset", { kind }, "ファイルを選択できませんでした。");
+}
 
 export type ImportedMarkdownAssetPayload = Readonly<ContractImportedMarkdownAssetPayload>;
 export type MarkdownAssetDataPayload = Readonly<
