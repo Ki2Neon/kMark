@@ -4,7 +4,7 @@ export const codeTopics: readonly HelpTopic[] = [
   {
     id: "writing.code",
     parent: "writing",
-    title: { ja: "コードブロックの色分けと入力支援", en: "Highlight code and use typing aids", zh: "代码块高亮与输入辅助", ko: "코드 블록 구문 강조와 입력 보조" },
+    title: { ja: "コードブロックの色分けと入力支援", en: "Highlight code and use typing aids", zh: "代码块高亮与输入辅助", ko: "코드 블록 구문 강조와 입력 보조", vi: "Tô màu mã và hỗ trợ nhập" },
     body: {
       ja: `## 言語を指定する
 1. 空行にバッククォートを3個、または \`~~~\` と入力する。続けて言語名の先頭を入力するか、\`Ctrl+Space\` で言語の候補を開く。下の例は \`typescript\`。言語名を途中から直すときも候補で名前全体を置き換えられる。
@@ -62,6 +62,12 @@ In **Code blocks** in the sidebar, set **Auto indent**, **Close brackets** and *
 
 ## 입력 보조 조정하기
 사이드바의 **코드 블록**에서 **자동 들여쓰기**, **괄호 자동 닫기**, **코드 자동 완성**을 따로 설정한다. 처음에는 모두 켜져 있다. 자동 후보를 꺼도 \`Ctrl+Space\`로 목록을 열 수 있다. 완성할 수 있는 항목은 언어마다 다르다.`,
+      vi: `## Chọn ngôn ngữ
+Mở khối mã bằng ba dấu huyền ngược hoặc ba dấu ngã trên một dòng trống. Gõ tên ngôn ngữ ngay sau đó, chọn gợi ý rồi xuống dòng. Đóng khối bằng cùng dấu phân cách.
+
+Trong **Khối mã**, bật **Tự động thụt lề**, **Tự đóng ngoặc** và **Gợi ý mã** theo nhu cầu. Thử nhập một phần tên biến đã khai báo trong khối.
+
+Xem [Gợi ý](#formatting.input), [In](#paper.print) và [HTML độc lập](#paper.portable).`,
     },
     keywords: ["コードブロック", "ハイライト", "字下げ", "言語", "Ctrl+Space", "Ctrl+/", "Tab", "code", "fence", "autocomplete", "indent", "代码", "코드"],
     related: ["writing.code.languages", "formatting.input", "media.diagrams", "paper.print", "paper.portable"],
@@ -77,6 +83,7 @@ function total(prices: number[]) {
           en: "The total function uses TypeScript highlighting. Insert the example and type pri inside the function to try completing prices.",
           zh: "函数 total 会按 TypeScript 语法高亮。插入示例，在函数中输入 pri，尝试补全 prices。",
           ko: "total 함수에 TypeScript 구문 강조가 적용된다. 예제를 삽입한 뒤 함수 안에 pri를 입력하여 prices 자동 완성을 시험해 본다.",
+          vi: "Hàm total được tô màu theo TypeScript. Chèn ví dụ rồi gõ pri trong hàm để thử hoàn thành prices.",
         },
       },
     ],
@@ -84,7 +91,7 @@ function total(prices: number[]) {
   {
     id: "writing.code.languages",
     parent: "writing.code",
-    title: { ja: "言語を探す・TextMate 文法を追加する", en: "Find languages and import TextMate grammars", zh: "查找语言与导入 TextMate 语法", ko: "언어 검색과 TextMate 문법 가져오기" },
+    title: { ja: "言語を探す・TextMate 文法を追加する", en: "Find languages and import TextMate grammars", zh: "查找语言与导入 TextMate 语法", ko: "언어 검색과 TextMate 문법 가져오기", vi: "Tìm ngôn ngữ và nhập ngữ pháp TextMate" },
     body: {
       ja: `## 使える言語を調べる
 サイドバーの **コードブロック** で **言語を検索** を使い、名前や別名から対象言語を探す。Shiki と CodeMirror の対応言語を利用できる。開始行の言語名で色分けを選ぶ。\`kmark\` なら設定をコード例として表示する。\`mermaid\`、\`plantuml\`、\`dot\` はプレビューで[図](#media.diagrams)になる。
@@ -146,6 +153,14 @@ Select a search result to check **Highlighting** and **Editing support**. Under 
 - 단독으로 사용할 수 있는 \`.tmLanguage.json\` 또는 \`.json\` 파일을 가져온다. 파일당 최대 1MiB이며 \`scopeName\`과 \`patterns\`가 필수다. \`$self\`, \`$base\`, \`#rule\` 같은 내부 참조를 쓴다. 외부 문법 참조와 스크립트는 지원하지 않는다.
 - 문법은 이 기기에 저장된다. 다른 기기에서 \`.md\`를 편집하려면 같은 문법을 그 기기에도 추가한다. 식별자와 별칭은 중복될 수 없다.
 - **이 문법 사용**을 끄면 잠시 사용을 중지한다. **문법 삭제**는 해당 언어의 들여쓰기 설정도 지운다. 갱신하려면 원본 파일을 보관하고 이전 문법 삭제를 확인한 다음 새 파일을 가져온다.`,
+      vi: `## Tìm ngôn ngữ
+Mở **Khối mã** → **Tìm ngôn ngữ**. Nhập tên, ID hoặc bí danh. Kiểm tra riêng **Tô màu cú pháp** và **Hỗ trợ soạn mã**.
+
+## Thiết lập theo ngôn ngữ
+Trong **Thụt lề cho ngôn ngữ này**, chọn tab hoặc dấu cách và đặt độ rộng. Chọn **Khôi phục tự động nhận diện** để bỏ thiết lập riêng.
+
+## Thêm ngữ pháp
+Lưu ví dụ JSON vào tệp cục bộ không quá 1 MiB. Chọn **Thêm ngữ pháp TextMate**, mở tệp và chọn **Bật ngữ pháp này**. Không dùng tham chiếu bên ngoài hoặc ID trùng. **Xóa ngữ pháp** cũng xóa thiết lập thụt lề đi kèm. Xem [Sơ đồ](#media.diagrams).`,
     },
     keywords: ["TextMate", "tmLanguage", "Shiki", "CodeMirror", "言語を検索", "オフライン", "grammar", "offline", "语法", "문법"],
     related: ["writing.code", "formatting.input", "media.diagrams"],
@@ -164,6 +179,7 @@ Select a search result to check **Highlighting** and **Editing support**. Under 
           en: "A grammar that recognizes READY and WAIT as keywords. Save only the JSON in the file.",
           zh: "该语法将 READY 和 WAIT 识别为关键字。文件里只需保存 JSON。",
           ko: "READY와 WAIT를 키워드로 인식하는 문법이다. 파일에는 JSON만 저장한다.",
+          vi: "Ngữ pháp nhận dạng READY và WAIT là từ khóa. Chỉ lưu nội dung JSON vào tệp.",
         },
       },
       {
@@ -176,6 +192,7 @@ WAIT
           en: "READY and WAIT are highlighted on a device with the grammar installed. Before import, this block is plain text.",
           zh: "已导入该语法的设备会高亮显示 READY 和 WAIT。导入前显示为纯文本。",
           ko: "문법을 추가한 기기에서 READY와 WAIT가 강조된다. 가져오기 전에는 일반 텍스트로 표시된다.",
+          vi: "READY và WAIT được tô màu trên thiết bị đã cài ngữ pháp. Trước khi nhập, đây là văn bản thường.",
         },
       },
     ],

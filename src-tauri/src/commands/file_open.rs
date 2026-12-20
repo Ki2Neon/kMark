@@ -16,7 +16,7 @@ use tauri_plugin_dialog::{DialogExt, FilePath, MessageDialogButtons, MessageDial
 
 use super::error::CommandErrorPayload;
 use crate::{
-    infra::FileSystemMarkdownDocumentRepository,
+    infra::{memo_files, FileSystemMarkdownDocumentRepository},
     usecase::{
         clear_pending_markdown_open_requests as clear_pending_markdown_open_requests_usecase,
         read_markdown_document, take_pending_markdown_open_path, write_editor_document_snapshot,
@@ -491,6 +491,50 @@ pub async fn open_markdown_document_dialog(
     let file_path = resolve_dialog_path(selected_file)?;
 
     open_markdown_path(window, state.markdown_document_repository, file_path).await
+}
+
+/// A selection never opens a session or a native prompt. Large files return
+/// None so that only an explicit Open can ask to read past the warning limit.
+#[tauri::command]
+pub async fn preview_library_document(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<Option<String>, CommandErrorPayload> {
+    let recent = state
+        .recent_files
+        .lock()
+        .map_err(|_| CommandErrorPayload::state_poisoned("recent files"))?
+        .files()
+        .iter()
+        .any(|file| file.file_path() == path);
+    let memo_root = if recent {
+        None
+    } else {
+        Some(super::memo::configured_directory(&state)?)
+    };
+    let repository = state.markdown_document_repository;
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = PathBuf::from(path);
+        if let Some(root) = memo_root {
+            if !memo_files::is_managed_memo(&root, &path).unwrap_or(false) {
+                return Err(CommandErrorPayload::new(
+                    "invalid_library_path",
+                    "document is not in the library",
+                ));
+            }
+        }
+        read_markdown_document(&repository, &path, |_| false)
+            .map(|document| document.map(|doc| doc.content().to_owned()))
+            .map_err(CommandErrorPayload::from)
+    })
+    .await
+    .map_err(|error| {
+        CommandErrorPayload::with_detail(
+            "library_preview_failed",
+            "failed to join library preview task",
+            error.to_string(),
+        )
+    })?
 }
 
 #[tauri::command]

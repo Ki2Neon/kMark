@@ -16,6 +16,7 @@ pub(crate) enum UiLanguage {
     En,
     Zh,
     Ko,
+    Vi,
 }
 
 #[derive(Default)]
@@ -63,6 +64,15 @@ impl UiLanguage {
                 open: "打开",
                 cancel: "取消",
             },
+            Self::Vi => Labels {
+                #[cfg(desktop)]
+                quit: "Thoát",
+                help: "Trợ giúp kMark",
+                base_folder: "Chọn thư mục cơ sở cho đường dẫn tương đối",
+                large_file: "Mở tệp lớn",
+                open: "Mở",
+                cancel: "Hủy",
+            },
             Self::Ko => Labels {
                 #[cfg(desktop)]
                 quit: "종료",
@@ -81,6 +91,7 @@ impl UiLanguage {
             Self::Ja => format!("「{file_name}」は {size:.2} MiB（{byte_len} バイト）です。\n読み込みに時間がかかる場合があります。開きますか？"),
             Self::En => format!("“{file_name}” is {size:.2} MiB ({byte_len} bytes).\nLoading may take a while. Open the file?"),
             Self::Zh => format!("“{file_name}”的大小为 {size:.2} MiB（{byte_len} 字节）。\n加载可能需要一些时间。是否打开文件？"),
+            Self::Vi => format!("“{file_name}” có dung lượng {size:.2} MiB ({byte_len} byte).\nQuá trình tải có thể mất một lúc. Mở tệp này?"),
             Self::Ko => format!("‘{file_name}’ 파일 크기는 {size:.2} MiB({byte_len}바이트)입니다.\n불러오는 데 시간이 걸릴 수 있습니다. 파일을 여시겠습니까?"),
         }
     }
@@ -138,6 +149,7 @@ mod tests {
             ("ja", "終了", "開く", "kMark ヘルプ"),
             ("en", "Quit", "Open", "kMark Help"),
             ("zh", "退出", "打开", "kMark 帮助"),
+            ("vi", "Thoát", "Mở", "Trợ giúp kMark"),
             ("ko", "종료", "열기", "kMark 도움말"),
         ] {
             let language: UiLanguage = serde_json::from_str(&format!("\"{code}\"")).unwrap();

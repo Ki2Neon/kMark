@@ -951,6 +951,7 @@ export function useMarkdownEditor(
   const openDocument = useCallback(async (
     load: () => Promise<LoadedMarkdownDocument | null>,
   ) => {
+    let opened = false;
     await executeWithErrorHandling(async () => {
       if (!await flushBeforeDocumentChange()) {
         return;
@@ -960,12 +961,14 @@ export function useMarkdownEditor(
         return;
       }
       await installLoadedDocument(loadedDocument);
+      opened = true;
       if (loadedDocument.filePath !== null) {
         await applyRecentFilesRequest(() => (
           controller.recordRecentFile(loadedDocument.fileName, loadedDocument.filePath)
         ));
       }
     });
+    return opened;
   }, [applyRecentFilesRequest, controller, executeWithErrorHandling, flushBeforeDocumentChange, installLoadedDocument]);
 
   const handleOpenDocumentFromPicker = useCallback(

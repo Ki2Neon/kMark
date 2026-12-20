@@ -19,7 +19,7 @@ function complete(source, language) {
 }
 
 test("translated labels match canonical keys and replace only the query words, including in a group", () => {
-  for (const language of ["ja", "en", "zh", "ko"]) {
+  for (const language of ["ja", "en", "zh", "ko", "vi"]) {
     const { label, description } = parameterLocale("font_size", language);
     const result = complete("<!-- k color:red " + label + "¦ -->\nSample", language);
     const item = result.items.find(x => x.label === "font_size");
@@ -41,7 +41,7 @@ test("translated labels match canonical keys and replace only the query words, i
 
 test("snippets use translated names, help and title placeholders while retaining stable keys", () => {
   for (const spec of KMARK_SNIPPET_SPECS) {
-    for (const language of ["ja", "en", "zh", "ko"]) {
+    for (const language of ["ja", "en", "zh", "ko", "vi"]) {
       const { label, description } = snippetText(spec, language);
       assert.ok(label && description, spec.label + " " + language);
       if (language !== "ja") assert.doesNotMatch(description, /[\p{Script=Hiragana}\p{Script=Katakana}]/u);

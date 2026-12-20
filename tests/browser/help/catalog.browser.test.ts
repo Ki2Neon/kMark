@@ -6,7 +6,7 @@ import { exampleId, exampleText, HELP_TOPICS } from "../../../src/features/help/
 import { KMARK_PARAM_GROUPS, KMARK_PARAM_SPECS } from "../../../src/features/kmark-completion/schema/kmarkParamSpecs";
 import { childTopics, topicFor } from "../../../src/ui/screens/helpNavigation";
 
-const languages = ["ja", "en", "zh", "ko"] as const;
+const languages = ["ja", "en", "zh", "ko", "vi"] as const;
 
 test("all chapters, settings, groups and related topics are reachable under unique IDs", () => {
   const roots = childTopics("").map(topic => topic.id);

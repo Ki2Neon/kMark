@@ -3,7 +3,7 @@ import type { HelpTopic } from "../types.ts";
 export const writingTopics: readonly HelpTopic[] = [
   {
     id: "writing",
-    title: { ja: "Markdownで文章を書く", en: "Write in Markdown", zh: "用 Markdown 写作", ko: "Markdown으로 글쓰기" },
+    title: { ja: "Markdownで文章を書く", en: "Write in Markdown", zh: "用 Markdown 写作", ko: "Markdown으로 글쓰기", vi: "Viết bằng Markdown" },
     body: {
       ja: `## 見出しと段落
 行頭に \`# \` を置くと章、\`## \` で節になる。見出しの前後に空行を入れ、本文の段落も空行で分ける。見出しを順番に使うと [目次](#paper.toc) が作りやすい。
@@ -33,6 +33,13 @@ Begin with \`- \` for a bullet or \`1. \` for a numbered list. Mark a task with 
 
 ## 목록 이어 쓰기
 줄 앞에 \`- \`를 쓰면 글머리 기호 목록, \`1. \`을 쓰면 번호 매기기 목록이 된다. 할 일은 \`- [ ] \`로 표시하고 완료하면 \`- [x] \`로 바꾼다. 항목 끝에서 \`Enter\`를 누르면 다음 항목이 생긴다. 빈 항목에서 한 번 더 누르면 목록을 끝낸다. \`Tab\`과 \`Shift+Tab\`으로 들여쓰기를 조절한다.`,
+      vi: `## Tiêu đề và đoạn văn
+Bắt đầu chương bằng \`# \` và mục bằng \`## \`. Để dòng trống giữa các đoạn và quanh tiêu đề. Dùng cấp tiêu đề nhất quán để [tạo mục lục](#paper.toc).
+
+Viết \`**đậm**\`, \`*nghiêng*\` và \`_gạch chân_\`. Chọn [Định dạng](#formatting) để đổi màu và cỡ chữ. Nhấn \`Ctrl+Space\` để xem gợi ý chèn.
+
+## Danh sách
+Bắt đầu dòng bằng \`- \` hoặc \`1. \`. Dùng \`- [ ] \` cho việc cần làm và \`- [x] \` cho việc đã xong.`,
     },
     keywords: ["Markdown", "見出し", "リスト", "task", "checklist", "snippet", "箇条書き", "チェックボックス"],
     related: ["writing.insert", "writing.links", "writing.math", "writing.tables", "writing.code", "formatting.underline", "paper.toc"],
@@ -51,6 +58,7 @@ Begin with \`- \` for a bullet or \`1. \` for a numbered list. Mark a task with 
           en: "Two tasks sit under a chapter and section. Room 2 is crossed out.",
           zh: "章标题和节标题下方有两项任务，旧会场 Room 2 带有删除线。",
           ko: "장과 절 제목 아래에 할 일 두 개가 표시되고 이전 장소인 Room 2에 취소선이 그어진다.",
+          vi: "Hai việc nằm dưới một chương và một mục. Room 2 bị gạch ngang.",
         },
       },
     ],
@@ -58,7 +66,7 @@ Begin with \`- \` for a bullet or \`1. \` for a numbered list. Mark a task with 
   {
     id: "writing.insert",
     parent: "writing",
-    title: { ja: "ツールバーから表・素材・複数段を挿入する", en: "Insert tables, media and grids", zh: "用工具栏插入表格、素材和多行布局", ko: "도구 모음에서 표, 미디어, 여러 단 삽입하기" },
+    title: { ja: "ツールバーから表・素材・複数段を挿入する", en: "Insert tables, media and grids", zh: "用工具栏插入表格、素材和多行布局", ko: "도구 모음에서 표, 미디어, 여러 단 삽입하기", vi: "Chèn bảng, phương tiện và lưới" },
     body: {
       ja: `ツールバーで用紙に＋が付いた **挿入** アイコンを押す。画面の幅にかかわらずアイコンだけが表示される。**表** はマスで行数と列数を選ぶとすぐに入る。列幅も決めるには先に **挿入設定** を開き、行数・列数と比率を入力する。例えば3列に \`1:2:1\` と指定すると中央の列が両端の2倍になる。
 
@@ -84,6 +92,11 @@ Select six paragraphs separated by blank lines. In **Row layout** or **Column la
 
 ## 2행 3열로 배치하기
 빈 줄로 나눈 여섯 단락을 선택하고 **가로 배치** 또는 **세로 배치** 에서 2행 3열을 선택한다. A부터 F까지 가로로 채우면 첫 행이 A, B, C이고 세로로 채우면 A, C, E가 된다. 빈칸의 임시 문구는 나중에 바꿀 수 있다. 칸이 부족하면 격자를 늘린다. 파일이 없을 때는 [예시 자료](#media.samples)를 사용한다.`,
+      vi: `Trên thanh công cụ chọn **Chèn** (biểu tượng trang có dấu cộng). Chọn **Bảng** rồi chọn số hàng và cột trên lưới. Mở **Tùy chọn chèn** để đặt kích thước và tỷ lệ. Với ba cột, \`1:2:1\` cho cột giữa rộng gấp đôi mỗi cột bên.
+
+Với **Hình ảnh**, **Video** hoặc **Mô hình 3D**, nhập **Đường dẫn hoặc URL** và kích thước. Trên máy tính, lưu tài liệu rồi dùng **Chọn tệp** để sao chép tài nguyên vào cùng thư mục khi chèn. Xem [Mẫu](#media.samples).
+
+Chọn **Định dạng nâng cao** để điều chỉnh **Bố cục theo hàng** hoặc **Bố cục theo cột**. Thử lưới hai hàng ba cột bằng ví dụ sau.`,
     },
     keywords: ["挿入", "複数段", "マス", "横並び", "縦並び", "grid", "insert", "网格", "삽입"],
     related: ["writing.tables", "media", "media.samples", "formatting.ratio", "formatting.history"],
@@ -105,13 +118,13 @@ E
 F
 <!-- kmark } -->
 <!-- kmark } -->`,
-      result: { ja: "上段に A・B・C、下段に D・E・F を配置。", en: "A, B and C appear above D, E and F.", zh: "上排为 A、B、C，下排为 D、E、F。", ko: "첫 행은 A, B, C이고 둘째 행은 D, E, F다." },
+      result: { ja: "上段に A・B・C、下段に D・E・F を配置。", en: "A, B and C appear above D, E and F.", zh: "上排为 A、B、C，下排为 D、E、F。", ko: "첫 행은 A, B, C이고 둘째 행은 D, E, F다.", vi: "A, B, C ở hàng trên và D, E, F ở hàng dưới." },
     }],
   },
   {
     id: "writing.links",
     parent: "writing",
-    title: { ja: "リンク・脚注・引用・注意書き", en: "Links, footnotes, quotes and callouts", zh: "链接、脚注、引用和提示框", ko: "링크, 각주, 인용 및 강조 상자" },
+    title: { ja: "リンク・脚注・引用・注意書き", en: "Links, footnotes, quotes and callouts", zh: "链接、脚注、引用和提示框", ko: "링크, 각주, 인용 및 강조 상자", vi: "Liên kết, chú thích cuối trang, trích dẫn và lưu ý" },
     body: {
       ja: `資料へのリンクは \`[表示名](URL)\` で書く。文書内の見出しへ移動する場合は、リンク先に \`#\` と見出し名を書く。\`## 検品 {#check}\` のように固定IDを付け、リンク先を \`#check\` にすれば、見出し名を変更してもリンクを保てる。
 
@@ -141,6 +154,9 @@ Some raw HTML and unsafe links are suppressed. Use Markdown and kMark for format
 인용할 줄 앞에 \`> \`를 붙인다. 안내를 강조하려면 첫 인용 줄에 \`[!TIP]\` 같은 표시를 추가하고 다음 인용 줄에 내용을 쓴다. \`NOTE\`, \`TIP\`, \`IMPORTANT\`, \`WARNING\`, \`CAUTION\`을 사용할 수 있다. 표시 뒤에 제목을 적으면 기본 제목을 바꿀 수 있다.
 
 일부 HTML 태그와 안전하지 않은 링크는 차단된다. 서식에는 Markdown과 kMark를 사용한다.`,
+      vi: `Dùng \`[nhãn](URL)\` để tạo liên kết. Gán ID cố định cho tiêu đề như \`## Kiểm tra {#check}\` rồi liên kết đến \`#check\` để có thể đổi tên tiêu đề.
+
+Đặt \`[^1]\` trong câu và viết chú thích ở đoạn riêng bắt đầu bằng \`[^1]: \`. Đặt \`> \` trước trích dẫn. Để tạo mẹo, viết \`> [!TIP]\` trên dòng đầu và nội dung trích dẫn trên dòng tiếp theo.`,
     },
     keywords: ["hyperlinks", "footnote", "quotation", "NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION", "引用", "注釈", "callout", "脚注"],
     related: ["formatting", "writing.math", "recipes.procedure"],
@@ -157,6 +173,7 @@ Some raw HTML and unsafe links are suppressed. Use Markdown and kMark for format
           en: "The sentence has a link and a footnote. The tip is titled “Check the title”.",
           zh: "句子中有指南链接和脚注编号，提示框的标题为“Check the title”。",
           ko: "문장에 안내서 링크와 각주 번호가 붙고 팁 제목은 ‘Check the title’로 표시된다.",
+          vi: "Câu có liên kết và chú thích cuối trang. Mẹo có tiêu đề “Check the title”.",
         },
       },
     ],
@@ -164,7 +181,7 @@ Some raw HTML and unsafe links are suppressed. Use Markdown and kMark for format
   {
     id: "writing.math",
     parent: "writing",
-    title: { ja: "コードと数式を載せる", en: "Include code and equations", zh: "插入代码和数学公式", ko: "코드와 수식 넣기" },
+    title: { ja: "コードと数式を載せる", en: "Include code and equations", zh: "插入代码和数学公式", ko: "코드와 수식 넣기", vi: "Chèn mã và công thức" },
     body: {
       ja: `行内のコードはバッククォートで、複数行のコードはバッククォート3個の行で囲む。開始行に \`js\` や \`text\` を付ける。kMark記法をそのまま紹介するときもコードの中に置く。
 
@@ -178,6 +195,9 @@ Use \`$x^2$\` inside a sentence. Surround a display equation with \`$$\`. The ma
       ko: `문장 안의 코드는 백틱으로 감싼다. 여러 줄의 코드는 앞뒤에 백틱 세 개를 한 줄씩 입력해 감싼다. 첫 줄에는 \`js\`나 \`text\`와 같은 언어를 지정할 수 있다. kMark 문법을 그대로 보여 줄 때도 코드 블록에 넣는다.
 
 문장 안의 수식은 \`$x^2$\`처럼 쓰고 별도 줄의 수식은 \`$$\`로 감싼다. 분수, 근호, 위아래 첨자, 행렬을 조합할 수 있다. 수식이 제대로 표시되지 않으면 식만 따로 떼어 중괄호와 구분 기호가 짝을 이루는지 확인한다.`,
+      vi: `Bao mã trong dòng bằng dấu huyền ngược. Để tạo khối, đặt ba dấu huyền ngược trên dòng mở và dòng đóng riêng. Thêm tên ngôn ngữ như \`js\` hoặc \`text\` vào dòng mở.
+
+Dùng \`$x^2$\` trong câu hoặc cặp \`$$\` cho công thức riêng. Kiểm tra các cặp ngoặc khi phân số, căn, chỉ số hoặc ma trận không hiển thị.`,
     },
     keywords: ["数式", "コード", "数学", "MathML", "LaTeX", "matrix", "fraction", "fenced", "code"],
     related: ["writing", "media.diagrams"],
@@ -197,6 +217,7 @@ const mean = (a + b) / 2
           en: "The mean appears as an inline fraction, the square root as a display equation, and the final line as code.",
           zh: "平均值以行内分数显示，平方根单独成行，最后是代码块。",
           ko: "평균값은 문장 안의 분수로, 제곱근은 별도 수식으로, 마지막 줄은 코드로 표시된다.",
+          vi: "Giá trị trung bình hiện thành phân số trong dòng, căn bậc hai hiện riêng và dòng cuối là mã.",
         },
       },
     ],
@@ -204,7 +225,7 @@ const mean = (a + b) / 2
   {
     id: "writing.tables",
     parent: "writing",
-    title: { ja: "表を作る・貼り付ける", en: "Create a table and paste spreadsheet data", zh: "创建表格和粘贴电子表格数据", ko: "표 만들기 및 스프레드시트 데이터 붙여넣기" },
+    title: { ja: "表を作る・貼り付ける", en: "Create a table and paste spreadsheet data", zh: "创建表格和粘贴电子表格数据", ko: "표 만들기 및 스프레드시트 데이터 붙여넣기", vi: "Tạo bảng và dán dữ liệu từ bảng tính" },
     body: {
       ja: `## まず列を作る
 1. Editの表以外の場所で右クリックし、**表を追加** から行数と列数を選ぶ。または下の表を挿入する。
@@ -238,6 +259,9 @@ Place the caret in the top-left destination cell. Paste tab-separated cells or m
 
 ## 스프레드시트 범위 붙여넣기
 붙여 넣을 영역의 왼쪽 위 셀에 커서를 놓는다. 탭으로 구분된 셀이나 여러 줄의 CSV를 붙여 넣으면 필요한 행과 열이 추가되고 해당 영역의 기존 값이 바뀐다. 위치가 잘못되었다면 즉시 실행을 취소한다.`,
+      vi: `Nhấp chuột phải ngoài bảng, chọn **Chèn bảng** và chọn kích thước. Dùng \`:---\`, \`:---:\` và \`---:\` trong dòng phân cách để căn trái, giữa và phải.
+
+Dùng \`Tab\` và \`Shift+Tab\` để đổi ô, \`Enter\` để xuống dưới. Sao chép vùng trong bảng tính, đặt con trỏ tại ô trên trái của vùng đích rồi dán. Xem [Chia cột](#formatting.ratio).`,
     },
     keywords: ["table", "spreadsheet", "Excel", "表の追加", "セル", "CSV", "TSV", "貼り付け", "align"],
     related: ["writing.merge", "formatting.ratio", "param.table_layout", "param.table_fit", "shortcuts"],
@@ -252,6 +276,7 @@ Place the caret in the top-left destination cell. Paste tab-separated cells or m
           en: "Item names line up on the left, zones in the center, and quantities on the right.",
           zh: "物品名称左对齐，区域居中，数量右对齐。",
           ko: "품목은 왼쪽, 구역은 가운데, 수량은 오른쪽에 맞춰진다.",
+          vi: "Tên mục căn trái, khu vực căn giữa và số lượng căn phải.",
         },
       },
     ],
@@ -259,7 +284,7 @@ Place the caret in the top-left destination cell. Paste tab-separated cells or m
   {
     id: "writing.merge",
     parent: "writing",
-    title: { ja: "表の行・列・セル結合・縮小", en: "Reshape tables, merge cells and fit the page", zh: "调整行列、合并单元格和缩放表格", ko: "행과 열 편집, 셀 병합 및 표 축소" },
+    title: { ja: "表の行・列・セル結合・縮小", en: "Reshape tables, merge cells and fit the page", zh: "调整行列、合并单元格和缩放表格", ko: "행과 열 편집, 셀 병합 및 표 축소", vi: "Sửa bảng, gộp ô và điều chỉnh cho vừa trang" },
     body: {
       ja: `## 行と列を編集する
 セル内の右クリックメニューから行・列の追加、移動、削除、列の配置を選ぶ。\`Ctrl+Enter\` は下、\`Ctrl+Shift+Enter\` は上に本文行を追加する。選択セルの中身だけ消すには \`Delete\` を使う。
@@ -297,6 +322,9 @@ For a wide table, reduce \`table_cell_padding_x\` under **More** and set \`table
 원문에서 \`<\`는 왼쪽 셀과, \`^\`는 위쪽 셀과 병합한다. 기호 자체를 표시하려면 \`\\<\` 또는 \`\\^\`를 쓴다.
 
 표가 용지 너비를 넘으면 **상세**에서 \`table_cell_padding_x\`를 줄이고 \`table_fit\`을 \`shrink\`로 설정한 뒤 용지 미리보기에서 확인한다.`,
+      vi: `Nhấp chuột phải vào ô để thêm, chuyển, xóa hàng và cột hoặc đổi cách căn. \`Ctrl+Enter\` thêm hàng dưới, \`Ctrl+Shift+Enter\` thêm hàng trên. Dùng \`Delete\` để xóa nội dung các ô đã chọn.
+
+Chọn vùng chữ nhật trong thân bảng. Chỉ giữ nội dung ô trên trái, để trống các ô còn lại rồi chọn **Gộp ô**. Chọn **Tách ô** để tách lại. Dùng \`table_fit\` để điều chỉnh khi bảng quá rộng.`,
     },
     keywords: ["セル結合", "結合解除", "行", "列", "削除", "はみ出し", "rowspan", "colspan", "merge", "shrink"],
     related: ["writing.tables", "paper.print", "param.table_cell_padding_x"],
@@ -313,6 +341,7 @@ For a wide table, reduce \`table_cell_padding_x\` under **More** and set \`table
           en: "Welcome spans both rooms. Workshop spans the two later time slots.",
           zh: "Welcome 横跨两列，Workshop 纵跨两行。",
           ko: "Welcome은 두 열에 걸쳐 표시되고 Workshop은 두 행에 걸쳐 표시된다.",
+          vi: "Welcome trải rộng trên hai phòng. Workshop chiếm hai khung giờ sau.",
         },
       },
     ],

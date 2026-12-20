@@ -1,0 +1,118 @@
+import { useState } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import "../../../src/App.css";
+import { getUiLanguage, setUiLanguage } from "../../../src/i18n";
+import type { LibraryTab } from "../../../src/domain/library";
+import { readLibraryTab } from "../../../src/adapters/browser/browserLibrary";
+import { openMarkdownDocumentFolder, previewLibraryDocument } from "../../../src/adapters/tauri/tauriLibrary";
+import LibraryDialog from "../../../src/ui/components/TemplateDialog";
+
+vi.mock("../../../src/adapters/tauri/tauriLibrary", () => ({
+  openMarkdownDocumentFolder: vi.fn(async () => {}),
+  previewLibraryDocument: vi.fn(),
+  searchRecentFiles: vi.fn(),
+}));
+
+const files = [
+  { fileName: "議事録.md", filePath: "C:/Documents/開発定例/議事録.md" },
+  { fileName: "議事録.md", filePath: "C:/Documents/企画会議/議事録.md" },
+  { fileName: "取扱説明書.md", filePath: "C:/Documents/取扱説明書.md" },
+];
+const original = getUiLanguage();
+let dispose: () => void;
+
+function mount() {
+  const open = vi.fn(async () => true);
+  const confirm = vi.fn(() => true);
+  const close = vi.fn();
+  function Host() {
+    const [tab, setTab] = useState<LibraryTab>("recent");
+    return <LibraryDialog tab={tab} onTabChange={setTab} onOpen={open} onClose={close}
+      savedMemosRevision={0} memoDirectory={null} recentFiles={files} initialName="sample"
+      confirmDiscard={confirm} prepare={async () => null} apply={async () => {}} />;
+  }
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  setUiLanguage("ja");
+  flushSync(() => root.render(<Host />));
+  dispose = () => { flushSync(() => root.unmount()); host.remove(); };
+  return { dialog: host.querySelector("dialog")!, open, confirm, close };
+}
+
+afterEach(() => {
+  dispose();
+  setUiLanguage(original);
+  vi.resetAllMocks();
+});
+
+test("selection, folder, preview and open use the same path even with late reads and duplicate names", async () => {
+  let late!: (text: string) => void;
+  vi.mocked(previewLibraryDocument)
+    .mockImplementationOnce(() => new Promise(resolve => { late = resolve; }))
+    .mockResolvedValueOnce("# 企画会議\n\n## 議題\n\n- 企画書の確認\n- 次回の日程\n\n![外部画像](https://example.invalid/photo.png)")
+    .mockResolvedValueOnce(null);
+  const { dialog, open, confirm, close } = mount();
+  const rows = dialog.querySelectorAll<HTMLButtonElement>("li button");
+  expect(readLibraryTab()).toBe("recent");
+  expect(document.activeElement).toBe(dialog.querySelector('input[type="search"]'));
+  expect([...dialog.querySelectorAll("[data-library-tab]")].map(item => item.textContent))
+    .toEqual(["メモ", "最近開いた項目", "テンプレート"]);
+  expect(getComputedStyle(dialog.querySelector('[data-library-tab="recent"]')!).backgroundColor)
+    .not.toBe(getComputedStyle(dialog.querySelector('[data-library-tab="memos"]')!).backgroundColor);
+  expect(dialog.querySelector("nav")).toBeNull();
+  await userEvent.click(rows[1]);
+  await vi.waitFor(() => expect(dialog.querySelector(".template-sheet h1")?.textContent).toBe("企画会議"));
+  late("# 古い内容");
+  await userEvent.click(dialog.querySelector<HTMLButtonElement>(".library-file-actions button")!);
+  expect(openMarkdownDocumentFolder).toHaveBeenCalledWith(files[1].filePath);
+  expect(dialog.querySelector(".template-sheet img")).toBeNull();
+  expect(dialog.querySelector(".template-sheet h1")?.textContent).toBe("企画会議");
+  expect(open).not.toHaveBeenCalled();
+  expect(confirm).not.toHaveBeenCalled();
+  await userEvent.click(rows[2]);
+  await vi.waitFor(() => expect(dialog.textContent).toContain("大きなファイル"));
+  confirm.mockReturnValueOnce(false);
+  await userEvent.keyboard("{Enter}");
+  expect(close).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+  await userEvent.dblClick(rows[2]);
+  expect(open).toHaveBeenCalledExactlyOnceWith(files[2]);
+  expect(close).toHaveBeenCalledOnce();
+});
+
+test("the file list and preview fit a narrow window in every UI language", async () => {
+  vi.mocked(previewLibraryDocument).mockResolvedValue("# 定例会");
+  const { dialog } = mount();
+  const { innerWidth, innerHeight } = window;
+  try {
+    await page.viewport(320, 640);
+    await vi.waitFor(() => expect(dialog.querySelector(".template-sheet h1")).toBeTruthy());
+    for (const language of ["ja", "en", "zh", "ko", "vi"] as const) {
+      flushSync(() => setUiLanguage(language));
+      expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+      const list = dialog.querySelector(".template-list")!.getBoundingClientRect();
+      const preview = dialog.querySelector(".template-sheet")!.getBoundingClientRect();
+      expect(list.height).toBeGreaterThan(30);
+      expect(preview.top).toBeGreaterThanOrEqual(list.bottom);
+      expect(preview.height).toBeGreaterThan(100);
+    }
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
+});
+
+test("arrow keys switch the library toolbar and only templates have a second selector", async () => {
+  vi.mocked(previewLibraryDocument).mockResolvedValue("# 定例会");
+  const { dialog } = mount();
+  await userEvent.click(dialog.querySelector<HTMLButtonElement>('[data-library-tab="recent"]')!);
+  await userEvent.keyboard("{ArrowRight}");
+  await vi.waitFor(() => expect(dialog.querySelector("nav")?.textContent).toContain("ユーザーテンプレート"));
+  expect(readLibraryTab()).toBe("templates");
+  expect(dialog.querySelector(".library-files")).toBeNull();
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(readLibraryTab()).toBe("recent");
+  expect(dialog.querySelector("nav")).toBeNull();
+});

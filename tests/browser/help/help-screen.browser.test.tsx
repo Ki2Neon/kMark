@@ -150,7 +150,7 @@ test("language selection keeps the current topic and saves only the help prefere
   const { click, find, topic } = mount({ initialLanguage: undefined });
   const current = HELP_TOPICS.find(item => item.id === "start")!;
   expect(document.documentElement.lang).toBe("ko");
-  for (const lang of ["zh", "ko", "en", "ja"] as const) {
+  for (const lang of ["zh", "ko", "vi", "en", "ja"] as const) {
     click("[data-help-language=" + lang + "]");
     await vi.waitFor(() => expect(find(".help-prose")).toBeTruthy());
     expect(document.documentElement.lang).toBe(lang);
@@ -174,7 +174,7 @@ test("the live shortcut list displays unassigned, changed and inherited keys in 
     flushSync(() => root.unmount());
     host.remove();
   };
-  for (const language of ["ja", "en", "zh", "ko"] as const) {
+  for (const language of ["ja", "en", "zh", "ko", "vi"] as const) {
     const overrides = { "file.save": ["Ctrl+Shift+G", "F2 S"], "file.open": [] };
     flushSync(() => root.render(<HelpShortcuts language={language} overrides={overrides} />));
     expect(host.querySelectorAll("[data-help-command]")).toHaveLength(COMMANDS.length);

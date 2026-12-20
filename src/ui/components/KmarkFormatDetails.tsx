@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { currentParam, type KmarkFormatting, type ToolbarState } from "../../adapters/editor/codeMirrorKmarkFormatting";
-import type { KmarkFormatScope } from "../../domain/kmarkFormat";
+import type { KmarkFormatting } from "../../adapters/editor/codeMirrorKmarkFormatting";
+import type { KmarkFormatInspection, KmarkFormatScope } from "../../domain/kmarkFormat";
+import { findKmarkParamSpec } from "../../features/kmark-completion/schema/kmarkParamSpecs";
 import { parameterLocale } from "../../features/help/parameterLocale";
 import type { KmarkParamGroup, KmarkParamSpec } from "../../features/kmark-completion/core/types";
 import { t, useUiLanguage } from "../../i18n";
@@ -11,6 +12,13 @@ const groups: Record<KmarkParamGroup, string> = {
   toc: "目次", table: "表", image: "画像", video: "動画", model: "3D モデル",
   mermaid: "Mermaid", page: "用紙・印刷", style: "スタイル", dummy: "ダミー",
 };
+
+/**
+ * Panels that behave as a workbench: applying a parameter keeps them open so
+ * further parameters can be set in a row. Every other panel closes on the first
+ * applied edit. The set is keyed by the toolbar panel name.
+ */
+export const stickyPanels: ReadonlySet<string> = new Set(["details"]);
 
 export type DetailsSelection = { group: KmarkParamGroup; name: string; search: string };
 export type FieldDraft = { value: string; scope: KmarkFormatScope };
@@ -65,26 +73,48 @@ function moveButton(event: KeyboardEvent<HTMLElement>, vertical: boolean) {
   button.focus();
 }
 
-export function DetailsCategories({ group, choose }: {
-  group: KmarkParamGroup; choose: (group: KmarkParamGroup) => void;
+export function DetailsCategories({ group, availableGroups, choose }: {
+  group: KmarkParamGroup; availableGroups: readonly string[]; choose: (group: KmarkParamGroup) => void;
 }) {
   return <div className="kmark-details__groups" role="toolbar" aria-label={t("書式の分類")}
     onKeyDown={event => moveButton(event, false)}>
-    {(Object.keys(groups) as KmarkParamGroup[]).map(key => <button key={key} type="button"
-      title={t(groups[key])} aria-label={t(groups[key])} data-group={key} aria-pressed={key === group}
-      tabIndex={key === group ? 0 : -1} onClick={() => choose(key)}>
-      <FormatIcon name={key} />
-    </button>)}
+    {(Object.keys(groups) as KmarkParamGroup[]).map(key => {
+      const unavailable = !availableGroups.includes(key);
+      const label = t(groups[key]);
+      return <button key={key} type="button" data-group={key} aria-pressed={key === group}
+        data-unavailable={unavailable || undefined} aria-description={unavailable ? t("対象外") : undefined}
+        title={unavailable ? label + " · " + t("対象外") : label} aria-label={label}
+        tabIndex={key === group ? 0 : -1} onClick={() => choose(key)}>
+        <FormatIcon name={key} />
+      </button>;
+    })}
   </div>;
 }
 
-export function DetailsList({ session, state, group, search, selected, options, choose, filter }: {
+type DetailOption = { spec: KmarkParamSpec; available: boolean };
+
+/** Project the two ordered partitions onto the current category or localized search. */
+export function detailOptions(details: KmarkFormatInspection["details"], group: KmarkParamGroup,
+    matches?: (spec: KmarkParamSpec) => boolean): DetailOption[] {
+  const options: DetailOption[] = [];
+  for (const available of [true, false]) {
+    for (const key of available ? details.available : details.unavailable) {
+      const spec = findKmarkParamSpec(key);
+      if (spec && (matches ? matches(spec) : spec.group === group)) options.push({ spec, available });
+    }
+    if (!matches && group === "table" && available === details.tableRatio) {
+      options.push({ spec: findKmarkParamSpec("ratio")!, available });
+    }
+  }
+  return options;
+}
+
+export function DetailsList({ session, group, search, selected, options, choose, filter }: {
   session: DetailsSession;
-  state: ToolbarState;
   group: KmarkParamGroup;
   search: string;
   selected?: KmarkParamSpec;
-  options: readonly KmarkParamSpec[];
+  options: readonly DetailOption[];
   choose: (name: string) => void;
   filter: (query: string) => void;
 }) {
@@ -131,10 +161,10 @@ export function DetailsList({ session, state, group, search, selected, options, 
     </div>
     <div className="kmark-details__list" ref={listRef} role="listbox" aria-label={t("パラメータ")}
       onKeyDown={event => moveButton(event, true)}>
-      {options.map(spec => {
+      {options.map(({ spec, available }) => {
         const active = spec.name === selected?.name;
         const label = parameterLocale(spec.name, language)?.label ?? spec.label;
-        const unavailable = !currentParam(state, spec.name)?.applicable;
+        const unavailable = !available;
         return <button type="button" key={spec.name} role="option" aria-selected={active}
           data-parameter={spec.name} data-unavailable={unavailable || undefined}
           aria-description={unavailable ? t("対象外") : undefined}

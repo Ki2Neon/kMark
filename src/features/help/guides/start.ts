@@ -3,7 +3,7 @@ import type { HelpTopic } from "../types.ts";
 export const startTopics: readonly HelpTopic[] = [
   {
     id: "start",
-    title: { ja: "最初の文書を作る", en: "Create your first document", zh: "创建第一份文档", ko: "첫 문서 만들기" },
+    title: { ja: "最初の文書を作る", en: "Create your first document", zh: "创建第一份文档", ko: "첫 문서 만들기", vi: "Tạo tài liệu đầu tiên" },
     body: {
       ja: `## 3分で書いて保存する
 1. 編集欄 **Edit** の空行に下の例を挿入する。**Preview** に見出しとチェックリストが現れる。
@@ -15,7 +15,7 @@ export const startTopics: readonly HelpTopic[] = [
 ## この説明書の使い方
 メニューの **ヘルプ → kMarkについて** でバージョンと作者を確認できる。**更新の確認** を押したときだけ GitHub から最新のデスクトップ正式版の情報を取得する。配布ページから手動で更新できる。
 
-サイドバーの **言語** で日本語・英語・簡体字中国語・韓国語を選ぶと画面表示がすぐに切り替わる。\`F1\` または \`F2\` に続けて \`H\` を押すと、デスクトップ版は別ウィンドウ、ブラウザ版は別タブで説明書が開く。説明書も同じ4言語に対応。\`Ctrl+K\`（macOS は \`⌘+K\`）で項目名や \`font_size\` などのキーを検索できる。
+サイドバーの **言語** で日本語・英語・簡体字中国語・韓国語・ベトナム語を選ぶと画面表示がすぐに切り替わる。\`F1\` または \`F2\` に続けて \`H\` を押すと、デスクトップ版は別ウィンドウ、ブラウザ版は別タブで説明書が開く。説明書も同じ5言語に対応。\`Ctrl+K\`（macOS は \`⌘+K\`）で項目名や \`font_size\` などのキーを検索できる。
 
 例を挿入すると、開いていた文書のカーソル位置、または選択した本文の直後に追加される。文書を切り替えた場合はコピーして貼り付ける。説明書の例は挿入先の書式を継承するため、初めて試すときは空の文書が分かりやすい。`,
       en: `## From a blank line to a saved file
@@ -28,7 +28,7 @@ See [Writing in Markdown](#writing) for the basics, or choose a [complete docume
 ## Using this manual
 Choose **Help → About kMark** to see the version and author. Only **Check for updates** asks GitHub for the latest stable desktop release. Open the release page to update manually.
 
-Choose Japanese, English, Simplified Chinese or Korean under **Language** in the sidebar to switch the interface immediately. Press \`F1\` or press \`F2\` followed by \`H\`. The manual opens in a separate desktop window or browser tab and offers the same four languages. Press \`Ctrl+K\` (\`⌘+K\` on macOS) to search for a task or a key such as \`font_size\`.
+Choose Japanese, English, Simplified Chinese, Korean or Vietnamese under **Language** in the sidebar to switch the interface immediately. Press \`F1\` or press \`F2\` followed by \`H\`. The manual opens in a separate desktop window or browser tab and offers the same five languages. Press \`Ctrl+K\` (\`⌘+K\` on macOS) to search for a task or a key such as \`font_size\`.
 
 Inserting a sample adds it at the caret in the original document, or immediately after the selected text. If you switch documents, copy and paste the sample instead. A blank document makes it easier to see the effect without inheriting other formatting.`,
       zh: `## 从空白行到保存文件
@@ -41,7 +41,7 @@ Inserting a sample adds it at the caret in the original document, or immediately
 ## 使用帮助
 在 **帮助 → 关于 kMark** 中查看版本和作者。只有点击 **检查更新** 时才会向 GitHub 查询桌面端最新正式版。打开发布页面可手动更新。
 
-在侧边栏的 **语言** 中选择日语、英语、简体中文或韩语，界面会立即切换。按 \`F1\` 或依次按 \`F2\`、\`H\` 打开帮助。桌面版会打开新窗口，网页版会打开新标签页。帮助中也可以切换这四种语言。按 \`Ctrl+K\`（macOS 上用 \`⌘+K\`）搜索操作或 \`font_size\` 等参数名。
+在侧边栏的 **语言** 中选择日语、英语、简体中文、韩语或越南语，界面会立即切换。按 \`F1\` 或依次按 \`F2\`、\`H\` 打开帮助。桌面版会打开新窗口，网页版会打开新标签页。帮助中也可以切换这五种语言。按 \`Ctrl+K\`（macOS 上用 \`⌘+K\`）搜索操作或 \`font_size\` 等参数名。
 
 插入示例时，内容会添加到原文档的光标处或所选文字之后。如果已切换文档，请复制并粘贴。示例会继承所在位置的格式，建议先在空白文档中试用。`,
       ko: `## 빈 줄에서 시작해 파일로 저장하기
@@ -54,9 +54,22 @@ Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [�
 ## 도움말 사용하기
 **도움말 → kMark 정보**에서 버전과 제작자를 확인한다. **업데이트 확인**을 누를 때만 GitHub에서 최신 데스크톱 정식 버전 정보를 가져온다. 배포 페이지를 열어 직접 업데이트할 수 있다.
 
-사이드바의 **언어**에서 일본어, 영어, 중국어 간체, 한국어 중 하나를 선택하면 화면에 바로 적용된다. \`F1\`을 누르거나 \`F2\`에 이어 \`H\`를 누르면 데스크톱에서는 새 창에, 브라우저에서는 새 탭에 도움말이 열린다. 도움말에서도 네 언어를 전환할 수 있다. \`Ctrl+K\`(macOS에서는 \`⌘+K\`)를 눌러 작업 이름이나 \`font_size\` 같은 설정 키를 검색한다.
+사이드바의 **언어**에서 일본어, 영어, 중국어 간체, 한국어, 베트남어 중 하나를 선택하면 화면에 바로 적용된다. \`F1\`을 누르거나 \`F2\`에 이어 \`H\`를 누르면 데스크톱에서는 새 창에, 브라우저에서는 새 탭에 도움말이 열린다. 도움말에서도 다섯 언어를 전환할 수 있다. \`Ctrl+K\`(macOS에서는 \`⌘+K\`)를 눌러 작업 이름이나 \`font_size\` 같은 설정 키를 검색한다.
 
 예제를 삽입하면 원래 문서의 커서 위치나 선택한 글자 바로 뒤에 추가된다. 다른 문서로 전환했다면 예제를 복사해 붙여 넣는다. 예제는 주변 서식을 물려받으므로 처음에는 빈 문서에서 확인하는 것이 좋다.`,
+      vi: `## Viết và lưu
+1. Chèn ví dụ vào dòng trống trong **Chỉnh sửa**. Xem tiêu đề và danh sách việc cần làm trong **Xem trước**.
+2. Chọn vài chữ rồi nhấn **Đậm**. Kiểm tra dấu sao trong mã nguồn và chữ đậm trong bản xem trước.
+3. Nhấn \`Ctrl+Shift+B\`, chọn **Tệp → Lưu thành** rồi đặt tên tệp có đuôi \`.md\`. Lần sau nhấn \`Ctrl+S\`.
+
+Xem [Cách viết Markdown](#writing) hoặc [Tài liệu mẫu](#recipes).
+
+## Sử dụng trợ giúp
+Đổi **Ngôn ngữ** ở thanh bên. Nhấn \`F1\` hoặc \`F2\` rồi \`H\` để mở hướng dẫn trong cửa sổ hoặc thẻ riêng. Nhấn \`Ctrl+K\` (macOS dùng \`⌘+K\`) để tìm chủ đề hoặc khóa như \`font_size\`.
+
+Ví dụ được chèn tại con trỏ hoặc sau vùng chọn và kế thừa định dạng tại đó. Khi chuyển tài liệu, hãy sao chép rồi dán.
+
+Xem phiên bản và tác giả trong **Trợ giúp → Giới thiệu kMark**. Nhấn **Kiểm tra cập nhật** để tra bản ổn định trên GitHub rồi cập nhật thủ công.`,
     },
     keywords: ["はじめに", "入門", "quickstart", "F1", "help", "説明書", "insert", "保存"],
     related: ["start.files", "start.templates", "writing", "formatting", "recipes", "shortcuts"],
@@ -74,6 +87,7 @@ Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [�
           en: "Only the first task is checked. The delivery note appears in bold dark green.",
           zh: "只有第一项已勾选。搬运时间以深绿色粗体显示。",
           ko: "첫 번째 항목에만 체크 표시가 있고 반입 시간은 짙은 녹색의 굵은 글씨로 표시된다.",
+          vi: "Chỉ việc đầu tiên được đánh dấu. Ghi chú giao hàng có chữ đậm màu xanh đậm.",
         },
       },
     ],
@@ -81,12 +95,12 @@ Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [�
   {
     id: "start.files",
     parent: "start",
-    title: { ja: "開く・保存・下書きの復元", en: "Open, save and recover a draft", zh: "打开、保存和恢复草稿", ko: "파일 열기, 저장 및 초안 복구" },
+    title: { ja: "開く・保存・下書きの復元", en: "Open, save and recover a draft", zh: "打开、保存和恢复草稿", ko: "파일 열기, 저장 및 초안 복구", vi: "Mở, lưu và khôi phục bản nháp" },
     body: {
       ja: `## ファイルを切り替える
 1. **ファイル → 開く** (\`Ctrl+O\`) で既存のMarkdownを選ぶ。新しいメモは **新規作成** (\`Ctrl+N\`) から始める。
 2. 同じファイルに反映するなら **上書き保存**、元の版を残すなら **名前を付けて保存** を選ぶ。未保存の確認が出たら、破棄する前に対象のファイル名を確認する。
-3. デスクトップ版で作業場所を探すには **最近開いたファイル** または **.mdのフォルダーを開く** を使う。相対パスの素材を使う場合は文書と一緒に移動する。
+3. デスクトップ版で作業場所を探すには **ライブラリ → 最近開いた項目** または **.mdのフォルダーを開く** を使う。相対パスの素材を使う場合は文書と一緒に移動する。
 
 ## 保存先の違い
 - デスクトップ版は選択したファイルへ書き込む。編集中の下書きはアプリ内にも保持される。
@@ -95,7 +109,7 @@ Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [�
       en: `## Switch files
 1. Choose **File → Open** (\`Ctrl+O\`) for an existing Markdown file, or **New document** (\`Ctrl+N\`) for a fresh note.
 2. Use **Save** to update the same file. Choose **Save as** to keep the previous version. Check the file name before discarding any unsaved changes.
-3. On desktop, use **Recent files** or **Open containing folder** to locate the document. Move linked assets with the document to preserve relative paths.
+3. On desktop, use **Library → Recent items** or **Open containing folder** to locate the document. Move linked assets with the document to preserve relative paths.
 
 ## Where your changes go
 - Desktop writes to the selected file and also keeps a local editing draft.
@@ -104,7 +118,7 @@ Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [�
       zh: `## 切换文件
 1. 选择 **文件 → 打开**（\`Ctrl+O\`）打开现有的 Markdown 文件，或选择 **新建文档**（\`Ctrl+N\`）开始写新笔记。
 2. 选择 **保存** 更新原文件，或选择 **另存为** 保留旧版。放弃未保存的修改之前，先核对文件名。
-3. 在桌面版中，可通过 **最近打开的文件** 或 **打开文档所在文件夹** 查找文档。如果使用相对路径，请将引用的素材与文档一起移动。
+3. 在桌面版中，可通过 **资料库 → 最近打开的项目** 或 **打开文档所在文件夹** 查找文档。如果使用相对路径，请将引用的素材与文档一起移动。
 
 ## 保存位置
 - 桌面版会写入所选文件，并在本地保留编辑草稿。
@@ -113,12 +127,17 @@ Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [�
       ko: `## 파일 전환하기
 1. **파일 → 열기**(\`Ctrl+O\`)로 기존 Markdown 파일을 열거나 **새 문서**(\`Ctrl+N\`)로 메모를 시작한다.
 2. 원래 파일을 갱신하려면 **저장**, 이전 버전을 남기려면 **다른 이름으로 저장**을 선택한다. 저장하지 않은 변경 사항을 버리기 전에 파일 이름을 확인한다.
-3. 데스크톱에서는 **최근 파일**이나 **문서가 있는 폴더 열기**로 문서를 찾을 수 있다. 상대 경로를 유지하려면 연결된 자료도 문서와 함께 옮긴다.
+3. 데스크톱에서는 **라이브러리 → 최근 항목**이나 **문서가 있는 폴더 열기**로 문서를 찾을 수 있다. 상대 경로를 유지하려면 연결된 자료도 문서와 함께 옮긴다.
 
 ## 저장 위치
 - 데스크톱에서는 선택한 파일에 쓰고 편집 중인 초안도 로컬에 보관한다.
 - 브라우저가 파일 쓰기를 지원하고 권한이 있으면 원래 파일에 저장할 수 있다. 새 사본이 다운로드되면 다운로드 폴더에서 최신 파일을 확인한다.
 - 초안에서 작업을 재개했다면 필요한 내용을 \`.md\` 파일로 저장한다. 사이트 데이터를 지우면 브라우저에 저장한 초안도 사라진다.`,
+      vi: `## Chuyển tệp
+Chọn **Tệp → Mở** (\`Ctrl+O\`) để mở Markdown hoặc **Tài liệu mới** để viết từ đầu. Lưu thay đổi trước khi chuyển nếu muốn giữ nội dung.
+
+## Lưu
+Dùng \`Ctrl+S\` để lưu và \`Ctrl+Shift+S\` để lưu thành tệp khác. Kiểm tra tên và vị trí tệp. Bản nháp giúp khôi phục công việc khi mở lại ứng dụng. Hãy lưu bản khôi phục thành tệp trước khi tiếp tục.`,
     },
     keywords: ["新規作成", "上書き保存", "履歴", "ダウンロード", "download", "draft", "recent", "autosave"],
     related: ["start", "media", "troubleshooting"],
@@ -126,10 +145,10 @@ Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [�
   {
     id: "start.workspace",
     parent: "start",
-    title: { ja: "画面の配置と言語を変える", en: "Adjust layout and language", zh: "调整布局和界面语言", ko: "화면 배치와 언어 설정" },
+    title: { ja: "画面の配置と言語を変える", en: "Adjust layout and language", zh: "调整布局和界面语言", ko: "화면 배치와 언어 설정", vi: "Đổi bố cục và ngôn ngữ" },
     body: {
       ja: `## 編集しやすい配置を選ぶ
-- サイドバーの **言語** で日本語・英語・簡体字中国語・韓国語を選ぶ。表示はすぐに切り替わり、文書の内容は変わらない。
+- サイドバーの **言語** で日本語・英語・簡体字中国語・韓国語・ベトナム語を選ぶ。表示はすぐに切り替わり、文書の内容は変わらない。
 - **表示モード → PC** では編集欄とプレビューの境界をドラッグして幅を変える。幅が狭くなるとツールバーは複数行に折り返す。
 - **Mobile** は下部の **menu / edit / preview** を切り替える。入力補助の **kmark** で設定を書き始め、\`(\` と \`)\` や **補完** で続ける。
 - メニュー上部で「行番号」「折り返し」などを検索する。長い表は横スクロール、文章は折り返しにすると読みやすい。
@@ -145,7 +164,7 @@ Markdown이 처음이라면 [Markdown으로 글쓰기](#writing)를 읽거나 [�
 
 **起動時の表示** でスタートページか無地を選べる。Windowsでは **Windows 起動時の常駐** を有効にすると、サインイン後にタスクトレイから利用できる。`,
       en: `## Choose a layout
-- Select Japanese, English, Simplified Chinese or Korean under **Language** in the sidebar. The interface switches immediately. Your document stays unchanged.
+- Select Japanese, English, Simplified Chinese, Korean or Vietnamese under **Language** in the sidebar. The interface switches immediately. Your document stays unchanged.
 - In **PC** mode drag the divider between Edit and Preview. The toolbar wraps onto more lines when the window gets narrower.
 - In **Mobile** mode switch between **menu**, **edit** and **preview** along the bottom. Use **kmark** to start a setting, then use the parentheses and **Suggest** buttons.
 - Search the top of the menu for **Line numbers** or **Wrap**. Horizontal scrolling helps with wide tables. Wrapping helps with prose.
@@ -161,7 +180,7 @@ Choose **Fixed** to keep the preview colors stable when changing the app theme.
 
 Choose a start page or blank document under **Startup content**. On Windows, enable **Launch in tray on startup** to run in the system tray after sign-in.`,
       zh: `## 选择合适的布局
-- 在侧边栏的 **语言** 中选择日语、英语、简体中文或韩语。切换后界面会立即更新，文档内容保持不变。
+- 在侧边栏的 **语言** 中选择日语、英语、简体中文、韩语或越南语。切换后界面会立即更新，文档内容保持不变。
 - 在 **PC** 模式下，拖动编辑区和预览区之间的分隔线即可调整宽度。窗口变窄时，工具栏会自动换行。
 - 在 **Mobile** 模式下，使用底部按钮切换菜单、编辑区和预览区。点按 **kmark** 开始输入设置，再使用括号和 **补全** 按钮。
 - 在菜单顶部搜索“行号”或“自动换行”。宽表格适合水平滚动，长段落适合自动换行。
@@ -177,7 +196,7 @@ Choose a start page or blank document under **Startup content**. On Windows, ena
 
 在启动设置中选择启动页或空白文档。在 Windows 上启用开机常驻后，登录时即可从系统托盘打开应用。`,
       ko: `## 편집하기 편한 배치 선택하기
-- 사이드바의 **언어**에서 일본어, 영어, 중국어 간체, 한국어 중 하나를 선택한다. 화면 언어가 즉시 바뀌며 문서 내용은 그대로 유지된다.
+- 사이드바의 **언어**에서 일본어, 영어, 중국어 간체, 한국어, 베트남어 중 하나를 선택한다. 화면 언어가 즉시 바뀌며 문서 내용은 그대로 유지된다.
 - **PC** 모드에서는 편집 영역과 미리보기 사이의 구분선을 끌어 너비를 조절한다. 창이 좁아지면 도구 모음이 여러 줄로 표시된다.
 - **Mobile** 모드에서는 화면 아래에서 메뉴, 편집, 미리보기를 전환한다. **kmark**로 설정을 시작하고 괄호와 **완성** 버튼으로 이어 쓴다.
 - 메뉴 상단에서 ‘줄 번호’나 ‘줄 바꿈’을 검색한다. 넓은 표는 가로 스크롤, 긴 글은 줄 바꿈이 편리하다.
@@ -192,6 +211,13 @@ Choose a start page or blank document under **Startup content**. On Windows, ena
 앱 테마를 바꿔도 미리보기 색상을 유지하려면 **고정**을 선택한다.
 
 시작 화면 설정에서 시작 페이지나 빈 문서를 선택한다. Windows에서 시작 시 상주 옵션을 켜면 로그인한 뒤 시스템 트레이에서 앱을 열 수 있다.`,
+      vi: `## Chọn bố cục
+Chọn **Ngôn ngữ → Tiếng Việt** ở thanh bên. Giao diện đổi ngay, nội dung tài liệu được giữ nguyên. Chọn bố cục máy tính để đặt hai khung cạnh nhau hoặc bố cục di động để chuyển giữa các phần.
+
+## Xem trước
+Dùng **Hiện** hoặc **Ẩn** để bật và tắt bản xem trước. Trong **Chế độ xem**, chọn **Tiêu chuẩn** để đọc liên tục hoặc **Giấy** để kiểm tra từng trang. Trong **Màu sắc**, chọn **Cố định** hoặc **Giao diện ứng dụng**.
+
+Có thể đổi phông chữ và cỡ chữ giao diện riêng với văn bản. Xem [Bảng](#writing.tables), [Giấy](#paper) và [Định dạng](#formatting).`,
     },
     keywords: ["設定", "画面", "行番号", "折り返し", "Mobile", "レイアウト", "フォント", "startup", "settings", "theme", "tray", "言語", "language", "语言", "언어"],
     related: ["paper", "formatting", "formatting.underline", "start.files"],
@@ -199,7 +225,7 @@ Choose a start page or blank document under **Startup content**. On Windows, ena
   {
     id: "start.edit",
     parent: "start",
-    title: { ja: "選択・複数カーソル・元に戻す", en: "Select, edit in several places and undo", zh: "选择文本、多光标编辑和撤销", ko: "선택, 다중 커서 편집 및 실행 취소" },
+    title: { ja: "選択・複数カーソル・元に戻す", en: "Select, edit in several places and undo", zh: "选择文本、多光标编辑和撤销", ko: "선택, 다중 커서 편집 및 실행 취소", vi: "Chọn, sửa nhiều vị trí và hoàn tác" },
     body: {
       ja: `## 同じ修正をまとめて行う
 1. メニューの **マルチカーソル → 追加カーソル** で \`Alt + Click\` または \`Ctrl + Click\` を選ぶ。Macで後者を選んだ場合は \`⌘\` を使う。
@@ -225,6 +251,7 @@ Select text and type \`(\` or \`「\` to surround the selection with paired punc
 3. 키를 놓고 한 번 클릭하면 커서가 하나로 돌아온다. 도구 모음의 **실행 취소**로 변경을 취소하고 **다시 실행**으로 복원할 수 있다.
 
 글자를 선택하고 \`(\` 또는 \`「\`를 입력하면 선택한 글자를 괄호로 감싼다. 서식을 적용할 때 미리보기에서 선택한 범위 밖의 글자도 확인한다.`,
+      vi: `Trong **Nhiều con trỏ → Thêm con trỏ**, chọn phím bổ trợ. Giữ phím đó rồi bấm vào từng vị trí muốn sửa. Nhập nội dung một lần để sửa đồng thời. Nhấn \`Esc\` để trở lại một con trỏ. Dùng \`Ctrl+Z\` để hoàn tác.`,
     },
     keywords: ["選択", "複数カーソル", "マルチカーソル", "Undo", "Redo", "multicursor", "wrap"],
     related: ["writing", "formatting", "shortcuts"],

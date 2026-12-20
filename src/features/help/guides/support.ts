@@ -3,7 +3,7 @@ import type { HelpTopic } from "../types.ts";
 export const supportTopics: readonly HelpTopic[] = [
   {
     id: "troubleshooting",
-    title: { ja: "表示や編集に困ったとき", en: "Troubleshoot editing and preview", zh: "编辑和预览问题排查", ko: "편집 및 미리 보기 문제 해결" },
+    title: { ja: "表示や編集に困ったとき", en: "Troubleshoot editing and preview", zh: "编辑和预览问题排查", ko: "편집 및 미리 보기 문제 해결", vi: "Khắc phục lỗi soạn thảo và xem trước" },
     body: {
       ja: `## 書式が付かない、範囲が広すぎる
 1. 直前の単発指定と本文の間の空行を消す。用紙設定を含むコメントの後にスタイル定義を置いている場合は、定義を先に書く。
@@ -41,13 +41,18 @@ export const supportTopics: readonly HelpTopic[] = [
 - \`F8\`로 미리 보기 표시 여부를 확인한다. 일반 보기에서 짧은 단락으로 시험한다. 여백과 번호는 용지 보기에서 확인한다.
 - 이미지가 없으면 저장한 문서의 폴더와 경로를 확인한다. 3D는 의존 파일과 변환 오류를 확인하고 모델마다 줄을 나눈다. 다이어그램은 코드 블록의 언어명과 문법을 확인한다.
 - 외부 수정과 편집 내용이 충돌하면 다른 이름으로 복사본을 저장하고 다시 불러온다. 문서 전환 후 예제를 삽입할 수 없으면 복사해서 원하는 문서에 붙여넣는다.`,
+      vi: `## Định dạng không có hiệu lực hoặc lan sang đoạn sau
+Bỏ dòng trống giữa chỉ thị đơn và khối. Kiểm tra dấu đóng phạm vi, tên khóa, đơn vị và cảnh báo. Với tài liệu cũ, xem [Chuyển đổi cú pháp](#formatting.migration).
+
+## Bản xem trước khác mã nguồn
+Kiểm tra chế độ xem, khổ giấy và phông chữ. Nếu thiếu ảnh, hãy kiểm tra vị trí tệp và thư mục cơ sở của đường dẫn tương đối. Thử riêng khối gây lỗi trong tài liệu trống.`,
     },
     keywords: ["困ったとき", "エラー", "警告", "消えた", "FAQ", "errors", "missing", "conflict", "troubleshooting", "故障", "오류"],
     related: ["start.files", "formatting.input", "formatting.migration", "media.conversion", "media.diagrams", "paper.print"],
   },
   {
     id: "shortcuts",
-    title: { ja: "ショートカット一覧と割り当て", en: "Keyboard shortcuts and bindings", zh: "快捷键列表和分配", ko: "단축키 목록과 할당" },
+    title: { ja: "ショートカット一覧と割り当て", en: "Keyboard shortcuts and bindings", zh: "快捷键列表和分配", ko: "단축키 목록과 할당", vi: "Phím tắt và cách gán" },
     body: {
       ja: `説明書のキー表記は既定値。現在の割り当てはこのページの一覧で確認できる。\`Ctrl+B\` など同時押しの主な操作は macOS では \`⌘\` を使う。
 
@@ -73,6 +78,7 @@ export const supportTopics: readonly HelpTopic[] = [
 - **추가**　\`F2\` 다음 \`K\`를 누르고 명령 이름 또는 키로 검색한다. **추가**를 선택하고 사용할 키를 눌러 확정한다. 한 작업에 여러 키를 지정할 수 있다.
 - **충돌**　충돌한 작업을 확인한다. 다시 할당하면 기존 할당이 해제된다. 유지하려면 취소한다.
 - **해제와 복원**　키별로 해제할 수 있다. **기본값**은 해당 작업만 복원하고 **모두 기본값으로 복원**는 추가와 해제를 모두 되돌린다.`,
+      vi: `Hướng dẫn dùng phím mặc định. Danh sách trên trang này hiển thị phím đang gán. Mở **Phím tắt bàn phím** để tìm lệnh hoặc tổ hợp phím. Chọn **Ghi phím tắt** rồi nhấn một hoặc hai tổ hợp theo thứ tự. Kiểm tra xung đột trước khi gán lại. Nhấn \`Esc\` để hủy.`,
     },
     keywords: ["F1", "F2", "キーボード", "ショートカット", "設定", "割り当て", "keyboard", "shortcuts", "keybindings", "快捷键", "단축키"],
     related: ["start", "start.edit", "formatting.input", "writing.tables"],

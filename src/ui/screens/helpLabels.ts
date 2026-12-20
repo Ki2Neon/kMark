@@ -5,6 +5,7 @@ export const languageNames = {
   en: "English",
   zh: "简体中文",
   ko: "한국어",
+  vi: "Tiếng Việt",
 } as const;
 
 export const helpLanguages = Object.keys(languageNames) as HelpLanguage[];
@@ -49,6 +50,18 @@ export const helpLabels = {
     insertFailure: "无法插入。请检查文档或复制示例。",
     offline: "未连接到文档，请复制示例后使用。",
     action: "操作", scope: "范围", current: "当前快捷键", or: " 或 ", unassigned: "未设置",
+  },
+  vi: {
+    title: "Trợ giúp kMark", back: "Quay lại", forward: "Tiến", home: "Trang chủ", history: "Lịch sử", language: "Ngôn ngữ",
+    contents: "Mục lục", breadcrumbs: "Vị trí hiện tại", children: "Trong phần này", related: "Chủ đề liên quan",
+    toggle: (title: string, open: boolean) => (open ? "Thu gọn " : "Mở rộng ") + title,
+    search: "Tìm trong trợ giúp", clear: "Xóa tìm kiếm", count: (n: number) => n + " kết quả",
+    empty: "Hãy thử từ khác hoặc tên tham số.",
+    example: "Ví dụ", result: "Kết quả", copy: "Sao chép", copied: "Đã sao chép", insert: "Chèn", inserted: "Đã chèn",
+    copyFailure: "Chọn và sao chép ví dụ theo cách thủ công.",
+    insertFailure: "Không thể chèn. Kiểm tra tài liệu hoặc sao chép ví dụ này.",
+    offline: "Chưa kết nối với tài liệu. Hãy sao chép ví dụ để sử dụng.",
+    action: "Thao tác", scope: "Phạm vi", current: "Phím tắt hiện tại", or: " hoặc ", unassigned: "Chưa gán",
   },
   ko: {
     title: "kMark 도움말", back: "뒤로", forward: "앞으로", home: "홈", history: "방문 기록", language: "언어",

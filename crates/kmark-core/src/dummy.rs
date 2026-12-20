@@ -15,6 +15,7 @@ pub(crate) enum Language {
     Japanese,
     English,
     Korean,
+    Vietnamese,
     SimplifiedChinese,
     TraditionalChinese,
 }
@@ -24,6 +25,7 @@ impl Language {
         match code {
             "ja" => Some(Self::Japanese),
             "en" => Some(Self::English),
+            "vi" => Some(Self::Vietnamese),
             "ko" => Some(Self::Korean),
             "zh-Hans" => Some(Self::SimplifiedChinese),
             "zh-Hant" => Some(Self::TraditionalChinese),
@@ -35,6 +37,7 @@ impl Language {
         match self {
             Self::Japanese => include_str!("../assets/dummy/ja.txt"),
             Self::English => include_str!("../assets/dummy/en.txt"),
+            Self::Vietnamese => include_str!("../assets/dummy/vi.txt"),
             Self::Korean => include_str!("../assets/dummy/ko.txt"),
             Self::SimplifiedChinese => include_str!("../assets/dummy/zh-Hans.txt"),
             Self::TraditionalChinese => include_str!("../assets/dummy/zh-Hant.txt"),
@@ -257,6 +260,7 @@ mod tests {
             (Language::SimplifiedChinese, 4685),
             (Language::TraditionalChinese, 4685),
             (Language::Korean, 4718),
+            (Language::Vietnamese, 585),
             (Language::English, 4010),
         ] {
             let sample = lang.sample();

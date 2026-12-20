@@ -4,7 +4,7 @@ export const stylesTopics: readonly HelpTopic[] = [
   {
     id: "formatting.styles",
     parent: "formatting",
-    title: { ja: "書式に名前を付けて使い回す", en: "Reuse a named style", zh: "复用命名样式", ko: "이름을 붙여 서식 재사용" },
+    title: { ja: "書式に名前を付けて使い回す", en: "Reuse a named style", zh: "复用命名样式", ko: "이름을 붙여 서식 재사용", vi: "Dùng lại kiểu có tên" },
     body: {
       ja: `ツールバーの **詳細 → スタイル** を開く。一覧にある \`define\` と \`use\` でスタイルを管理する。
 
@@ -26,6 +26,7 @@ Set a value directly beside \`use\` for a local override. See the [reference](#r
 별도 지시문에 \`define\`을 쓰고 뒤에서 \`use\`로 참조한다. 이름에는 영문자, 숫자, \`_\`, \`-\`를 쓴다. 정의를 수정하면 참조한 곳이 함께 바뀐다. 같은 이름을 다시 정의하면 이후부터 적용되며 명시적 페이지 나누기 뒤에도 사용할 수 있다.
 
 한 곳만 바꾸려면 \`use\` 옆에 값을 직접 지정한다. 정의할 수 있는 항목은 [참조 목록](#reference)에서 확인한다.`,
+      vi: `Mở **Thêm → Kiểu** trên thanh công cụ. Dùng \`define\` trong chú thích riêng trước nơi dùng kiểu. Tham chiếu tên bằng \`use\`. Trường ghi trực tiếp được ưu tiên hơn trường cùng tên trong kiểu. Xem [Tra cứu tham số](#reference).`,
     },
     keywords: ["スタイル", "定義", "テンプレート", "preset", "define", "use", "样式", "스타일"],
     related: ["param.define", "param.use", "formatting.syntax"],
@@ -43,6 +44,7 @@ FAIL · 2`,
           en: "Both lines are bold. PASS is green and the override makes FAIL red.",
           zh: "两行均为粗体。PASS 为绿色，FAIL 被覆盖为红色。",
           ko: "두 줄 모두 굵게 표시되며 PASS는 녹색, 직접 지정한 FAIL은 빨간색이다.",
+          vi: "Hai dòng đều đậm. PASS màu xanh lục, còn FAIL được đổi thành đỏ.",
         },
       },
     ],
@@ -50,7 +52,7 @@ FAIL · 2`,
   {
     id: "formatting.layout",
     parent: "formatting",
-    title: { ja: "文字揃え・枠・横並び", en: "Align text, boxes and rows", zh: "对齐文字、块与行", ko: "텍스트, 상자, 행 정렬" },
+    title: { ja: "文字揃え・枠・横並び", en: "Align text, boxes and rows", zh: "对齐文字、块与行", ko: "텍스트, 상자, 행 정렬", vi: "Căn chữ, khung và hàng" },
     body: {
       ja: `- \`text_align\` は枠の中の文字、\`block_align\` は枠全体。文字の背景は \`text_background\`、枠は \`block_background\`。
 - 高さのある枠内は \`valign\`、用紙の本文領域内は \`page_valign\` で縦位置を選ぶ。
@@ -64,6 +66,7 @@ FAIL · 2`,
       ko: `- \`text_align\`은 상자 안의 글자, \`block_align\`은 상자 전체를 정렬한다. 문자 배경에는 \`text_background\`, 상자 배경에는 \`block_background\`를 쓴다.
 - 높이가 있는 상자 안에서는 \`valign\`, 용지 본문 영역에서는 \`page_valign\`으로 세로 위치를 지정한다.
 - \`layout:row\` 또는 \`layout:column\` 범위 안에서 빈 줄로 단락을 나눈다. \`layout_align\`과 \`layout_valign\`으로 하위 항목을 정렬하고 \`gap\`으로 간격을 정한다. 상세에서 기존 배치를 바꾸거나 선택 블록을 새로 감쌀 수 있다.`,
+      vi: `Dùng \`text_align\` để căn chữ trong khung và \`block_align\` để đặt cả khung. Chọn chiều rộng nhỏ hơn vùng chứa để thấy vị trí khung. Dùng \`layout_align\` và \`layout_valign\` để căn các khối con trong bố cục.`,
     },
     keywords: ["配置", "揃え", "背景", "縦", "横", "align", "layout", "对齐", "정렬"],
     related: ["formatting.ratio", "param.text_align", "param.block_align", "param.layout", "param.page_valign"],
@@ -82,6 +85,7 @@ Pending   8
           en: "The centered box has a right-aligned total. The two paragraphs below share a row.",
           zh: "合计在居中框内右对齐，下方两段并排显示。",
           ko: "가운데 상자 안에서 합계는 오른쪽에 맞춰지고 아래 두 단락은 나란히 표시된다.",
+          vi: "Khung căn giữa có tổng số căn phải. Hai đoạn bên dưới nằm cùng hàng.",
         },
       },
     ],
@@ -89,7 +93,7 @@ Pending   8
   {
     id: "formatting.ratio",
     parent: "formatting",
-    title: { ja: "表・画像・用紙を比率で分ける", en: "Divide table columns, images and page space", zh: "按比例分配表格列宽、图片和页面空间", ko: "비율로 표 열, 이미지 및 용지 공간 나누기" },
+    title: { ja: "表・画像・用紙を比率で分ける", en: "Divide table columns, images and page space", zh: "按比例分配表格列宽、图片和页面空间", ko: "비율로 표 열, 이미지 및 용지 공간 나누기", vi: "Chia cột bảng, ảnh và không gian trang" },
     body: {
       ja: `## ツールバーで設定する
 1. 表のセルにカーソルを置くか、並べるブロックを選ぶ。**詳細** で \`ratio\` を検索する。
@@ -147,6 +151,13 @@ Check that the number of entries matches the columns or blocks. Avoid zero, nega
 
 ## 배치가 바뀌지 않을 때
 비율 개수와 열 또는 블록 수가 같은지 확인한다. 0, 음수, 단위 없는 소수, 빈 항목은 쓸 수 없다. 레이아웃에 \`wrap:true\`를 지정하면 다음 행에 같은 비율을 반복한다. 세로 배치는 다음 열에 반복한다.`,
+      vi: `## Đặt tỷ lệ trên thanh công cụ
+1. Đặt con trỏ trong ô hoặc chọn các khối. Mở **Thêm** và kiểm tra **Áp dụng cho**.
+2. Chọn **Cột trong bảng**, **Chia theo chiều ngang** hoặc **Chia theo chiều dọc**. Chọn **Kích thước bằng nhau** để chia đều.
+3. Nhập một giá trị cho mỗi phần rồi nhấn **Áp dụng**. Dùng **Xóa thiết lập** để bỏ tỷ lệ.
+
+## Chia chiều rộng và chiều cao
+Dùng trọng số nguyên dương hoặc độ dài cố định, phân cách bằng dấu hai chấm. Với \`layout:column\`, thêm \`ratio\` để chia chiều cao còn lại của trang sau khi trừ khoảng cách. Xem [Bảng](#writing.tables) và [In](#paper.print).`,
     },
     keywords: ["ratio", "layout:row", "layout:col", "layout:column", "wrap", "gap", "分割比率", "列幅", "均等", "縮小", "column width", "weights", "列宽", "비율"],
     related: ["formatting.layout", "param.ratio", "writing.tables", "paper.scope", "param.wrap"],
@@ -161,6 +172,7 @@ Check that the number of entries matches the columns or blocks. Avoid zero, nega
           en: "The first column takes 80 px. The other two share the remaining width in a 1 to 3 ratio. An 800 px table gives widths of 80, 180 and 540 px.",
           zh: "首列固定为 80 px，剩余宽度按 1 比 3 分配。表宽为 800 px 时，列宽分别为 80、180 和 540 px。",
           ko: "첫 열은 80px로 고정하고 나머지 너비를 1 대 3으로 나눈다. 표 너비가 800px이면 각 열은 80, 180, 540px이다.",
+          vi: "Cột đầu rộng 80 px. Hai cột còn lại theo tỷ lệ 1:3. Với bảng rộng 800 px, ba cột rộng 80, 180 và 540 px.",
         },
       },
       {
@@ -176,6 +188,7 @@ B
           en: "B gets twice as much width as A. Replace each label with Markdown for an image to use the same proportions for pictures.",
           zh: "B 的宽度是 A 的两倍。将两个标签分别替换为 Markdown 图片语法，图片也会按相同比例分配空间。",
           ko: "B는 A의 두 배 너비를 차지한다. A와 B를 각각 Markdown 이미지 표기로 바꿔도 같은 비율을 쓴다.",
+          vi: "B rộng gấp đôi A. Thay nhãn bằng cú pháp ảnh Markdown để chia ảnh theo cùng tỷ lệ.",
         },
       },
       {
@@ -194,6 +207,7 @@ Notes
           en: "In paper view, if 223 mm remain below the heading, the 7 mm gap leaves 72 mm for the upper slot and 144 mm for the lower slot.",
           zh: "在纸张视图中，如果标题下方还剩 223 mm，扣除 7 mm 间距后，上方分得 72 mm，下方分得 144 mm。",
           ko: "용지 보기에서 제목 아래에 223mm가 남으면 7mm 간격을 제외하고 위 칸에 72mm, 아래 칸에 144mm를 할당한다.",
+          vi: "Nếu còn 223 mm dưới tiêu đề, trừ khoảng cách 7 mm sẽ còn 72 mm cho ô trên và 144 mm cho ô dưới.",
         },
       },
     ],
@@ -201,7 +215,7 @@ Notes
   {
     id: "formatting.migration",
     parent: "formatting",
-    title: { ja: "旧記法の文書を移行する", en: "Migrate legacy documents", zh: "迁移旧版写法", ko: "이전 표기 변환" },
+    title: { ja: "旧記法の文書を移行する", en: "Migrate legacy documents", zh: "迁移旧版写法", ko: "이전 표기 변환", vi: "Chuyển đổi tài liệu cũ" },
     body: {
       ja: `開いただけでは原文は変わらない。**詳細 → 文書の旧記法を変換** を実行し、プレビューと原文を照合してから保存する。変換はまとめて元に戻せる。
 
@@ -223,6 +237,7 @@ Notes
 - \`w\`와 \`h\`는 \`width\`와 \`height\`로, \`orientation:landscape\`는 \`page_direction:horizontal\`로 바꾼다.
 - \`background_color\`는 \`text_background\`다. \`bg\`는 문자에서는 \`text_background\`, 블록에서는 \`block_background\`를 쓴다.
 - \`align\`은 글자, 상자, 배치 안의 하위 항목 중 무엇을 정렬할지 확인한다. 모호한 곳은 표준 키로 직접 바꾼다.`,
+      vi: `Khi mở tệp, mã nguồn được giữ nguyên. Chọn **Thêm → Chuyển đổi cú pháp cũ**, so sánh mã nguồn và bản xem trước rồi lưu. Có thể hoàn tác toàn bộ trong một bước. Tự kiểm tra trường không rõ nghĩa như \`align\` trong định nghĩa kiểu.`,
     },
     keywords: ["旧記法", "移行", "変換", "互換", "migration", "aliases", "legacy", "迁移", "이전"],
     related: ["formatting.underline", "formatting.layout", "param.page_direction", "reference"],

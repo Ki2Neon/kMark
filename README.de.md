@@ -34,7 +34,7 @@ Unter den 36 Vorlagen sind acht Präsentationen. Wähle eine aus, passe den Inha
   - Die Installationsdateien für Windows x64 (`no-webview2`) enthalten keine WebView2 Runtime. Falls sie fehlt, beziehe sie separat von Microsoft und installiere sie vor dem Start von kMark. Microsoft bietet auch ein Offline-Installationsprogramm an.
 - **[Im Browser testen](https://ki2neon.github.io/kMark/)** Keine Installation nötig. Kann der Browser die Originaldatei nicht überschreiben, lädt er beim Speichern eine Kopie herunter.
 
-Die Anleitung beschreibt den aktuellen Quellstand. Veröffentlichte Versionen können davon abweichen. Die Bildschirmfotos zeigen die japanische Oberfläche. Wähle in der Seitenleiste unter **Language** (言語) Englisch, Japanisch, vereinfachtes Chinesisch oder Koreanisch.
+Die Anleitung beschreibt den aktuellen Quellstand. Veröffentlichte Versionen können davon abweichen. Die Bildschirmfotos zeigen die japanische Oberfläche. Wähle in der Seitenleiste unter **Language** (言語) Englisch, Japanisch, vereinfachtes Chinesisch, Koreanisch oder Vietnamesisch.
 
 Füge das Beispiel in den Editor ein. In der Vorschau erscheinen eine blaue, fett gesetzte Zeile und eine Tabelle. Speichere die `.md`-Datei mit `Ctrl+S` (macOS `⌘+S`). Automatische Entwürfe werden separat abgelegt.
 
@@ -165,7 +165,7 @@ Vor dem Verschließen den Inhalt prüfen.
 | **Tastatur verwenden** | **Beispiele finden** |
 | --- | --- |
 | ![Tastenkürzel zum Speichern, Drucken und Exportieren als HTML](docs/screenshots/shortcuts.png) | ![Einstieg in die Hilfe mit Suche und vier Sprachen zur Auswahl](docs/screenshots/help.png) |
-| `Ctrl+Shift+B` öffnet das Menü, `Ctrl+B` schaltet Fettdruck um. Drücke `F2` und danach `K`, um Kürzel zu ändern. `Ctrl` entspricht `Strg`, unter macOS verwendest du `⌘`. | `F1` öffnet die Hilfe in einem neuen Fenster oder Tab. Sie unterstützt dieselben vier Sprachen. Suche mit `Ctrl+K` und kopiere ein Beispiel. |
+| `Ctrl+Shift+B` öffnet das Menü, `Ctrl+B` schaltet Fettdruck um. Drücke `F2` und danach `K`, um Kürzel zu ändern. `Ctrl` entspricht `Strg`, unter macOS verwendest du `⌘`. | `F1` öffnet die Hilfe in einem neuen Fenster oder Tab. Sie unterstützt dieselben fünf Sprachen. Suche mit `Ctrl+K` und kopiere ein Beispiel. |
 
 **Help → About kMark** zeigt Version und Autor. **Check for updates** fragt die neueste stabile Desktop-Version bei GitHub ab. Updates installierst du selbst.
 

@@ -6,14 +6,24 @@ import { dialogLabels } from "../../src/i18n/dialogs.ts";
 import { UnsavedExitDialog } from "../../src/ui/components/UnsavedExitDialog.tsx";
 import { ExternalFileConflictDialog } from "../../src/ui/components/ExternalFileConflictDialog.tsx";
 import { PortableExportDialog } from "../../src/ui/components/PortableExportDialog.tsx";
-import { SavedMemosPanel } from "../../src/ui/components/SavedMemosPanel.tsx";
+import { LibraryFiles } from "../../src/ui/components/LibraryFiles.tsx";
+import { resolveLibraryTab } from "../../src/domain/library.ts";
 
 afterEach(() => setUiLanguage("ja"));
+
+test("library remembers supported tabs and ignores invalid or unavailable ones", () => {
+  for (const tab of ["memos", "recent", "templates"]) {
+    expect(resolveLibraryTab(tab, true)).toBe(tab);
+    expect(resolveLibraryTab(tab, false)).toBe("templates");
+  }
+  expect(resolveLibraryTab(null, true)).toBe("memos");
+  expect(resolveLibraryTab("invalid", true)).toBe("memos");
+});
 
 test("dialog translations preserve every substitution field", () => {
   const fields = text => (text.match(/\{\w+\}/gu) ?? []).sort();
   for (const [source, translations] of Object.entries(dialogLabels)) {
-    expect(translations).toHaveLength(3);
+    expect(translations).toHaveLength(4);
     for (const translation of translations) {
       expect(translation.trim()).not.toBe("");
       expect(fields(translation)).toEqual(fields(source));
@@ -21,7 +31,7 @@ test("dialog translations preserve every substitution field", () => {
   }
 });
 
-test.each(["ja", "en", "zh", "ko"])("dialog labels in %s preserve filenames and values", language => {
+test.each(["ja", "en", "zh", "ko", "vi"])("dialog labels in %s preserve filenames and values", language => {
   setUiLanguage(language);
   const fileName = "保存(S)$&.md";
   const output = renderToStaticMarkup(createElement(UnsavedExitDialog, { fileName }));
@@ -31,9 +41,14 @@ test.each(["ja", "en", "zh", "ko"])("dialog labels in %s preserve filenames and 
   const conflict = renderToStaticMarkup(createElement(ExternalFileConflictDialog, { fileName: "保存(S)" }));
   expect(conflict).toContain("<strong>保存(S)</strong>");
   expect(conflict).toContain(t("未保存の編集を破棄"));
-  const memos = renderToStaticMarkup(createElement(SavedMemosPanel, { directory: null, revision: 1 }));
+  const props = { directory: null, revision: 1, recentFiles: [] };
+  const memos = renderToStaticMarkup(createElement(LibraryFiles, { ...props, tab: "memos" }));
   expect(memos).toContain(t("メモのファイル名と本文を検索"));
   expect(memos).toContain(t("検索中"));
+  const recent = renderToStaticMarkup(createElement(LibraryFiles, { ...props, tab: "recent" }));
+  expect(recent).toContain(t("ファイル名・パスを検索"));
+  expect(recent).toContain(t("保存先フォルダーを開く"));
+  expect(recent).toContain(t("履歴なし"));
   const state = {
     phase: "review",
     review: {

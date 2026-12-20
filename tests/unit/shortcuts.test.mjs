@@ -89,8 +89,8 @@ test("changing shortcuts preserves legacy startup, memo and editor settings", ()
   expect(current.shortcutOverrides).toEqual({});
 });
 
-test("all commands, errors and warnings have four language variants", () => {
-  const languages = ["ja", "en", "zh", "ko"];
+test("all commands, errors and warnings have five language variants", () => {
+  const languages = ["ja", "en", "zh", "ko", "vi"];
   for (const command of COMMANDS) {
     for (const language of languages) expect(commandLabel(command, language).length).toBeGreaterThan(0);
   }
@@ -105,7 +105,7 @@ test("all commands, errors and warnings have four language variants", () => {
 
 test("new welcome pages follow the UI language and blank pages stay empty", () => {
   const startup = (mode, language) => JSON.parse(create_startup_editor_state_json(mode, undefined, language)).content;
-  for (const [language, heading] of Object.entries({ ja: "ようこそ", en: "Welcome", zh: "欢迎", ko: "시작하기" })) {
+  for (const [language, heading] of Object.entries({ ja: "ようこそ", en: "Welcome", zh: "欢迎", ko: "시작하기", vi: "Chào mừng" })) {
     expect(startup(undefined, language)).toContain(heading);
     expect(startup(undefined, language)).not.toMatch(/Ctrl\+|Mod\+/u);
     expect(startup("blank", language)).toBe("");

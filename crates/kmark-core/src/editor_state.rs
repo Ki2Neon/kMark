@@ -31,6 +31,13 @@ fn welcome_text(language: &str) -> &'static str {
             "- 사이드바의 **파일**에서 문서를 열거나 저장하세요.\n",
             "- **도움말**에서 사용 설명서를 읽고 **키보드 단축키**에서 키를 확인하거나 변경하세요.",
         ),
+        "vi" => concat!(
+            "## Chào mừng bạn đến với kMark\n\n",
+            "Viết Markdown trong **Chỉnh sửa** và kiểm tra kết quả trong **Xem trước**.\n\n",
+            "- Chọn văn bản để định dạng bằng thanh công cụ. Mở **Thêm** để thiết lập bảng và trang.\n",
+            "- Mở và lưu tài liệu trong mục **Tệp** trên thanh bên.\n",
+            "- Xem hướng dẫn trong **Trợ giúp**. Xem hoặc đổi tổ hợp phím trong **Phím tắt bàn phím**.",
+        ),
         _ => DEFAULT_MARKDOWN,
     }
 }
@@ -322,6 +329,7 @@ mod tests {
             ("ja", "ようこそ"),
             ("zh", "欢迎使用"),
             ("ko", "시작하기"),
+            ("vi", "Chào mừng"),
             ("en", "Welcome"),
             ("unknown", "ようこそ"),
         ] {

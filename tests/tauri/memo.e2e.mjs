@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 const runRoot = process.env.KMARK_E2E_RUN_ROOT;
@@ -61,16 +61,43 @@ async function replaceEditorContent(content) {
   }, editorSelector, content), true);
 }
 
-async function clickMenuButton(text, filePath = null) {
-  assert.equal(await browser.execute((selector, label, path) => {
+async function clickMenuButton(text) {
+  assert.equal(await browser.execute((selector, label) => {
     const buttons = Array.from(document.querySelector(selector).querySelectorAll('button'));
-    const button = buttons.find((candidate) => path === null
-      ? (candidate.querySelector(':scope > span') ?? candidate).textContent.trim() === label
-      : candidate.title === path);
-    if (button === undefined) return false;
+    const button = buttons.find(candidate => (candidate.querySelector(':scope > span') ?? candidate).textContent.trim() === label);
+    if (!button) return false;
     button.click();
     return true;
-  }, menuSelector, text, filePath), true);
+  }, menuSelector, text), true);
+}
+
+const library = '.template-dialog[open]';
+
+async function libraryClick(selector) {
+  await $(library + ' ' + selector).waitForDisplayed();
+  await browser.execute(target => document.querySelector(target).click(), library + ' ' + selector);
+}
+
+async function openByShortcut(key, tab) {
+  await browser.execute(letter => {
+    for (const key of ['F2', letter]) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }
+  }, key);
+  await $(`[data-library-tab="${tab}"][aria-pressed="true"]`).waitForDisplayed();
+}
+
+async function selectMemo(filePath, expected) {
+  await waitForMemoResult(filePath);
+  await browser.execute(path => {
+    const entry = Array.from(document.querySelectorAll('.library-files li button')).find(item => item.title === path);
+    entry.focus();
+    entry.click();
+  }, filePath);
+  await browser.waitUntil(() => browser.execute(text =>
+    document.querySelector('.library-files .template-sheet')?.textContent.includes(text), expected),
+  { timeoutMsg: 'The selected memo did not render' });
+  assert.equal(await $('.library-file-actions button:first-child').getText(), '保存先フォルダーを開く');
 }
 
 async function searchMemos(query) {
@@ -205,29 +232,56 @@ describe('real Tauri memo workflow', () => {
 
       const legacy = join(memoDirectory, '2001-02-03_04-05-06_Legacy.md');
       writeFileSync(legacy, '# Legacy\n\nold memo');
-      let menu = await openMenu();
-      await clickMenuButton('保存したメモ');
-      await waitForMemoResult(legacy);
-      await clickMenuButton(null, legacy);
-      await $(menuSelector).waitForDisplayed({ reverse: true });
+      await openMenu();
+      await clickMenuButton('メモ');
+      await $(library).waitForDisplayed();
+      assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('[data-library-tab]')].map(b => b.textContent)),
+        ['メモ', '最近開いた項目', 'テンプレート']);
+      await libraryClick('[data-library-tab="templates"]');
+      await $('.template-dialog nav').waitForDisplayed();
+      await libraryClick('[data-library-tab="recent"]');
+      await libraryClick('.library-close');
+      await $(library).waitForExist({ reverse: true });
+      await openMenu();
+      await browser.execute(() => document.querySelector('.menu-library h2 button').click());
+      await $('[data-library-tab="recent"][aria-pressed="true"]').waitForDisplayed();
+      await libraryClick('[data-library-tab="memos"]');
+      await selectMemo(legacy, 'old memo');
+      assert.equal((await readAppState('get_e2e_debug_snapshot')).activeDocument, null);
+      // A document can disappear after previewing it. Only move the test fixture.
+      renameSync(legacy, legacy + '.bak');
+      try {
+        await libraryClick('.library-file-actions button.primary');
+        await $('.template-dialog > [role="alert"]').waitForDisplayed();
+        assert.equal((await readAppState('get_e2e_debug_snapshot')).activeDocument, null);
+      } finally {
+        renameSync(legacy + '.bak', legacy);
+      }
+      await browser.execute(() => document.querySelector('.library-files button[aria-pressed="true"]')
+        .dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+      await $(library).waitForExist({ reverse: true });
       await waitForSavedMemo(legacy, '# Legacy\n\nold memo');
       await replaceEditorContent('# Revised\n\nold memo');
       await waitForSavedMemo(join(memoDirectory, '2001-02-03_04-05-06_Revised.md'), '# Revised\n\nold memo');
-      menu = await openMenu();
-      await clickMenuButton('保存したメモ');
+      await openByShortcut('o', 'recent');
+      await libraryClick('.library-close');
+      await $(library).waitForExist({ reverse: true });
+      await openByShortcut('m', 'memos');
+      await $('.library-files input[type="search"]').waitForDisplayed();
       await searchMemos('no-such-memo');
-      await menu.$('p=一致するメモなし').waitForDisplayed();
+      await $(library).$('p=一致するメモなし').waitForDisplayed();
       await searchMemos(stem);
       await waitForMemoResult(updatedPath);
       await searchMemos('no-such-memo');
-      await menu.$('p=一致するメモなし').waitForDisplayed();
+      await $(library).$('p=一致するメモなし').waitForDisplayed();
       await searchMemos(body.toLowerCase());
-      await waitForMemoResult(updatedPath);
-      await clickMenuButton(null, updatedPath);
-      await $(menuSelector).waitForDisplayed({ reverse: true });
+      await selectMemo(updatedPath, body);
+      await browser.execute(() => document.querySelector('.library-files button[aria-pressed="true"]')
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+      await $(library).waitForExist({ reverse: true });
       await waitForSavedMemo(updatedPath, updatedContent);
 
-      menu = await openMenu();
+      const menu = await openMenu();
       await clickMenuButton('既定に戻す');
       await waitForAppState('get_editor_preferences', 'Memo directory reset was not saved', (preferences) =>
         preferences.memoDirectory === null,

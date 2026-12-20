@@ -16,7 +16,7 @@ function item(name: string, description: string, value: string, ja: string, en: 
 }
 
 export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
-  dummy_text: item("Sample text", "Repeat a built-in public-domain excerpt up to the requested length.", "400", "表示言語で400文字の本文が表示される。", "A 400-character sample appears in the interface language."),
+  dummy_text: item("Sample text", "Repeat a built-in text sample up to the requested length.", "400", "表示言語で400文字の本文が表示される。", "A 400-character sample appears in the interface language."),
   dummy_text_lang: item("Sample text language", "Set the language independently of the interface language.", "en", "表示言語に関係なく英語で400文字表示される。", "The 400-character sample stays in English."),
   dummy_image: item("Sample image", "Insert the built-in lighthouse illustration.", "true", "海辺と灯台の画像が表示される。", "An illustration of the coast and lighthouse appears."),
   dummy_movie: item("Sample video", "Insert a silent clip of a sailboat.", "true", "ヨットが動く無音動画が表示される。", "The sailboat video can be played offline."),

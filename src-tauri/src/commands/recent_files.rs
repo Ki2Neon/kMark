@@ -11,13 +11,17 @@ use crate::{
 #[tauri::command]
 pub fn get_recent_files(
     state: State<'_, AppState>,
+    query: Option<String>,
 ) -> Result<Vec<RecentFilePayload>, CommandErrorPayload> {
     let recent_files = state
         .recent_files
         .lock()
         .map_err(|_| CommandErrorPayload::state_poisoned("recent files"))?;
 
-    Ok(recent_file_payloads_from_recent_files(&recent_files))
+    Ok(recent_files
+        .search(query.as_deref().unwrap_or_default())
+        .map(Into::into)
+        .collect())
 }
 
 #[tauri::command]

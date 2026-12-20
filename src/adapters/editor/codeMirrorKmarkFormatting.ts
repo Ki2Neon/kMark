@@ -217,6 +217,7 @@ export class KmarkFormatting {
         invalid = true;
         this.message = String(error);
         inspection = {
+          details: { available: [], unavailable: [], availableGroups: [], tableRatio: false },
           target: "", targets: [], params: {}, presets: [], hasPageScope: false, protected: true, canType: false,
         };
       }
@@ -306,7 +307,12 @@ export class KmarkFormatting {
     return editKmarkFormat({ ...this.input(view.state), ...command }).error;
   }
 
-  run(command: FormatCommand, expectedRevision?: number, source?: FormatHistoryEntry): boolean {
+  run(
+    command: FormatCommand,
+    expectedRevision?: number,
+    source?: FormatHistoryEntry,
+    keepPanel?: (revision: number) => void,
+  ): boolean {
     const view = this.view;
     if (!view || !this.canEdit(view)) return false;
     if (expectedRevision !== undefined && expectedRevision !== this.revision) return false;
@@ -387,8 +393,11 @@ export class KmarkFormatting {
         this.message = result.changes.length ? "旧記法を変換した" : "変換対象なし";
       }
     }
+    // Accept only this command's revision before publishing it to the toolbar.
+    // Focusing CodeMirror would dismiss the panel through the focusin handler.
+    keepPanel?.(this.revision);
     this.refresh();
-    view.focus();
+    if (!keepPanel) view.focus();
     return true;
   }
 

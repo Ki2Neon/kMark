@@ -14,10 +14,10 @@ import { validateKmarkDocument } from "../../src/features/kmark-completion/core/
 import { highlightKmarkSource } from "../../src/features/kmark-completion/core/kmarkHighlight.ts";
 
 const topics = new Map(referenceTopics.map(topic => [topic.id, topic]));
-const languages = ["ja", "en", "zh", "ko"];
+const languages = ["ja", "en", "zh", "ko", "vi"];
 
 test.each([
-  ["start.templates", ["ファイル", "テンプレート", "見本", "ユーザーテンプレート", "新規作成", "挿入",
+  ["start.templates", ["ライブラリ", "テンプレート", "見本", "ユーザーテンプレート", "新規作成", "挿入",
     "現在の文書から追加", "複製", "名称変更", "現在の文書で上書き", "選択をZIPに書き出す", "すべてをZIPに書き出す", "ZIPを読み込む"]],
   ["formatting.input", ["サジェストの確定キー"]],
   ["writing.insert", ["挿入", "表", "挿入設定", "画像", "動画", "3D モデル", "参照先", "ファイルを選択", "詳細設定", "横並び", "縦並び"]],

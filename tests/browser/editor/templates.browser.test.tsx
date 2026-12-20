@@ -74,24 +74,25 @@ function replace(text: string) {
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } });
 }
 
-async function openLibrary(menu = false) {
-  if (menu) {
-    await userEvent.click(element(".kmark-tools__menu"));
-    const item = () => [...document.querySelectorAll<HTMLButtonElement>(".menu-section button")]
-      .find(button => button.textContent?.trim() === "テンプレート");
-    await wait(() => expect(item()).toBeDefined());
-    await userEvent.click(item()!);
-  } else {
-    await userEvent.click(element('.kmark-tools [aria-label="テンプレート"]'));
-  }
+async function openLibrary(heading = false) {
+  expect(document.querySelector('.kmark-tools [aria-label="テンプレート"]')).toBeNull();
+  await userEvent.click(element(".kmark-tools__menu"));
+  await wait(() => expect(element(".menu-library h2 button")).toBeTruthy());
+  expect(document.querySelectorAll(".menu-library .menu-section__actions button")).toHaveLength(1);
+  const entry = element(heading ? ".menu-library h2 button" : ".menu-library .menu-section__actions button");
+  if (!heading) expect(entry.textContent).toBe("テンプレート");
+  await userEvent.click(entry);
   await wait(() => {
     expect(error()).toBeUndefined();
+    expect(dialog().getAttribute("aria-label")).toBe("ライブラリ");
+    expect(dialog().querySelectorAll("[data-library-tab]")).toHaveLength(1);
+    expect(element('[data-library-tab="templates"]').getAttribute("aria-pressed")).toBe("true");
     expect(element(".template-dialog nav button:last-child").textContent).toMatch(/\d+$/u);
   });
 }
 
 const userTab = () => userEvent.click(element(".template-dialog nav button:last-child"));
-const close = () => userEvent.click(element(".template-dialog header button"));
+const close = () => userEvent.click(element(".template-dialog .library-close"));
 const waitClosed = () => wait(() => expect(document.querySelector(".template-dialog")).toBeNull());
 
 async function edit(action: string, name?: string) {

@@ -34,7 +34,7 @@ Dos 36 modelos, 8 são apresentações. Escolha uma, adapte o conteúdo e, na vi
   - Os instaladores para Windows x64 (`no-webview2`) não incluem o WebView2 Runtime. Se ele estiver ausente, obtenha-o diretamente da Microsoft e instale-o antes de abrir o kMark. A Microsoft também oferece um instalador offline.
 - **[Testar no navegador](https://ki2neon.github.io/kMark/)** Dispensa instalação. Se o navegador não puder gravar no arquivo original, ele baixará uma cópia ao salvar.
 
-Este guia descreve o código atual. As versões publicadas podem ter menos recursos. As capturas mostram a interface em japonês. Na barra lateral, abra **Language** (言語) e escolha inglês, japonês, chinês simplificado ou coreano.
+Este guia descreve o código atual. As versões publicadas podem ter menos recursos. As capturas mostram a interface em japonês. Na barra lateral, abra **Language** (言語) e escolha inglês, japonês, chinês simplificado, coreano ou vietnamita.
 
 Cole o exemplo no editor. Confira a linha azul em negrito e a tabela na prévia. Salve o arquivo `.md` com `Ctrl+S` (`⌘+S` no macOS). O rascunho automático é armazenado separadamente.
 
@@ -165,7 +165,7 @@ Confira o conteúdo antes de fechar a caixa.
 | **Usar o teclado** | **Encontrar exemplos** |
 | --- | --- |
 | ![Atalhos para salvar, imprimir e exportar em HTML](docs/screenshots/shortcuts.png) | ![Introdução da ajuda com busca e quatro opções de idioma](docs/screenshots/help.png) |
-| `Ctrl+Shift+B` abre o menu e `Ctrl+B` alterna o negrito. Pressione `F2` e depois `K` para mudar os atalhos. No macOS, use `⌘` no lugar de `Ctrl`. | `F1` abre a ajuda em outra janela ou aba, nos mesmos quatro idiomas. Pesquise com `Ctrl+K` e copie um exemplo. |
+| `Ctrl+Shift+B` abre o menu e `Ctrl+B` alterna o negrito. Pressione `F2` e depois `K` para mudar os atalhos. No macOS, use `⌘` no lugar de `Ctrl`. | `F1` abre a ajuda em outra janela ou aba, nos mesmos cinco idiomas. Pesquise com `Ctrl+K` e copie um exemplo. |
 
 **Help → About kMark** mostra a versão e o autor. **Check for updates** consulta a versão estável mais recente do aplicativo de desktop no GitHub. As atualizações são instaladas manualmente.
 

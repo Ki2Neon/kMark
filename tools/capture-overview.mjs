@@ -162,8 +162,10 @@ ${schedule}
 }
 
 async function slides({ page, key, editor, frame, click, hide }) {
-  const templates = page.locator('.kmark-tools [aria-label="テンプレート"]');
   await frame(10);
+  await click(page.locator(".kmark-tools__menu"));
+  const templates = page.locator(".menu-library").getByRole("button", { name: "テンプレート" });
+  await templates.scrollIntoViewIfNeeded();
   await click(templates);
   const dialog = page.locator(".template-dialog");
   await dialog.locator('[data-kmark-a4-pagination-ready=true]').waitFor();

@@ -3,11 +3,13 @@ import type { HelpTopic } from "../types.ts";
 export const formattingTopics: readonly HelpTopic[] = [
   {
     id: "formatting",
-    title: { ja: "ツールバーで書式を変える", en: "Format with the toolbar", zh: "使用工具栏设置格式", ko: "도구 모음으로 서식 지정" },
+    title: { ja: "ツールバーで書式を変える", en: "Format with the toolbar", zh: "使用工具栏设置格式", ko: "도구 모음으로 서식 지정", vi: "Định dạng bằng thanh công cụ" },
     body: {
       ja: `1. 本文を選ぶ。文字を選ばずに文字書式を押すと次の入力に、段落書式はカーソルのある段落に反映される。
 2. 太字・斜体・下線を切り替える。既定のキーは \`Ctrl+B\`、\`Ctrl+I\`、\`Ctrl+U\`。複数の状態を含む選択は **混在** と表示される。
 3. **詳細** を開き、13個の分類アイコンから1つ選ぶ。一覧から項目を選ぶか、名前やキーで検索する。スタイルは [詳細 → スタイル](#formatting.styles) にある。対象、適用範囲、値を確認して **適用**。対象外なら編集欄でブロックを選び直す。
+
+**適用** 後も詳細は開いたままなので、続けて設定できる。分類の位置は固定で、一覧と検索結果では使える項目が上に並ぶ。グレーの分類や項目を選ぶと枠だけが付き、説明とヘルプを読める。対象外の項目は適用できない。
 
 同じウィンドウでは、別の文書に移っても分類、検索語、選んだ項目、項目ごとの入力値と範囲、スクロール位置が残る。**現在値に戻す** でその項目の入力を破棄し、今の選択に合わせる。ウィンドウを閉じるとこれらの一時情報は消える。適用した操作は [履歴](#formatting.history) から再利用できる。
 
@@ -20,6 +22,8 @@ export const formattingTopics: readonly HelpTopic[] = [
 2. Toggle bold, italic or underline with the buttons or the default keys \`Ctrl+B\`, \`Ctrl+I\` and \`Ctrl+U\`. **Mixed** indicates that the selection contains different styles.
 3. Open **More**. Choose one of the 13 category icons and select a setting from the list, or search by name or key. Find named styles under [More → Styles](#formatting.styles). Check the target, scope and value, then choose **Apply**. If a control is unavailable, select the relevant block in the editor.
 
+**More** stays open after you choose **Apply**. Categories stay in place. Available settings appear first in lists and search results. Selecting a gray category or setting shows an outline. You can read its description and help, but you cannot apply an unavailable setting.
+
 Switching documents in the same window keeps your category, search, selected setting, values and scopes entered for each setting, and scroll position. **Reset to current** discards your input for that setting and shows the current selection’s values. Closing the window clears these temporary choices. Reuse applied actions from [History](#formatting.history).
 
 ## Format with Markdown
@@ -30,6 +34,8 @@ Select B below. Turning off **Bold** removes \`**\` and keeps the underline over
       zh: `1. 选中正文。没有选区时，字符格式从接下来输入的文字开始生效，段落格式作用于当前段落。
 2. 用按钮或默认快捷键 \`Ctrl+B\`、\`Ctrl+I\`、\`Ctrl+U\` 切换粗体、斜体和下划线。选区包含不同样式时显示 **混合**。
 3. 打开 **详细**，从 13 个类别图标中选择一个，再从列表中选择项目，也可以按名称或键名搜索。样式位于 [详细 → 样式](#formatting.styles)。确认对象、范围和值后选择 **应用**。若项目不可用，请在编辑区重新选择相应的块。
+
+选择 **应用** 后，**详细** 保持打开。类别位置固定，列表和搜索结果优先显示可用项目。选中灰色的类别或项目时只显示边框。可以查看说明和帮助，但无法应用不可用的项目。
 
 在同一窗口切换文档时，类别、搜索词、所选项目、每项输入的值和范围以及滚动位置都会保留。选择 **恢复当前值** 可放弃该项的输入，显示当前选区的设置。关闭窗口会清除这些临时状态。已应用的操作可以从[历史记录](#formatting.history)中再次使用。
 
@@ -42,6 +48,8 @@ Select B below. Turning off **Bold** removes \`**\` and keeps the underline over
 2. 버튼이나 기본 단축키 \`Ctrl+B\`, \`Ctrl+I\`, \`Ctrl+U\`로 굵게, 기울임꼴, 밑줄을 전환한다. 서로 다른 서식이 섞이면 **혼합**으로 표시된다.
 3. **상세**를 열고 13개 분류 아이콘 중 하나를 고른 뒤 목록에서 항목을 선택한다. 이름이나 키로 검색할 수도 있다. 스타일은 [상세 → 스타일](#formatting.styles)에 있다. 대상, 적용 범위, 값을 확인하고 **적용**을 누른다. 항목이 비활성 상태라면 편집 영역에서 해당 블록을 다시 선택한다.
 
+**적용** 후에도 **상세**는 열린 상태로 유지된다. 분류 위치는 고정되며 목록과 검색 결과에는 사용 가능한 항목이 먼저 나온다. 회색 분류나 항목을 선택하면 테두리만 표시된다. 설명과 도움말은 볼 수 있지만 사용할 수 없는 항목은 적용할 수 없다.
+
 같은 창에서 문서를 바꿔도 분류, 검색어, 선택한 항목, 항목별 입력값과 범위, 스크롤 위치가 유지된다. **현재 값으로 복원**을 누르면 해당 항목의 입력을 버리고 현재 선택 영역의 설정을 표시한다. 창을 닫으면 임시 상태가 사라진다. 적용한 작업은 [기록](#formatting.history)에서 다시 사용할 수 있다.
 
 ## Markdown으로 서식 지정하기
@@ -49,6 +57,12 @@ Select B below. Turning off **Bold** removes \`**\` and keeps the underline over
 
 ## 끄기와 지우기
 아래 B를 선택한다. **굵게**를 끄면 \`**\`가 사라지고 밑줄 해제 설정은 남는다. **직접 서식 지우기**는 선택한 글자의 굵게, 기울임꼴, 밑줄, 취소선 기호와 \`<u>\` 태그 및 인라인 kMark 서식을 제거한다. B는 상위 밑줄을 다시 상속한다. kMark 설정 한 항목만 지울 때는 **상세**에서 해당 설정을 삭제한다. \`Ctrl+Z\`로 실행을 취소한다.`,
+      vi: `Chọn văn bản rồi chọn kiểu trên thanh công cụ. Khi không chọn gì, định dạng ký tự áp dụng cho nội dung nhập tiếp theo.
+
+Sau khi nhấn **Áp dụng**, bảng **Thêm** vẫn mở. Vị trí các nhóm không đổi. Các mục dùng được đứng đầu danh sách và kết quả tìm kiếm. Khi chọn nhóm hoặc mục màu xám, chỉ đường viền hiện lên. Bạn có thể xem mô tả và trợ giúp nhưng không thể áp dụng mục đó.
+
+## Bỏ định dạng
+Nhấn lại nút đang bật hoặc chọn **Xóa định dạng trực tiếp** để trở lại kiểu kế thừa. Xem [Kiểu](#formatting.styles), [Lịch sử](#formatting.history) và [Gạch chân](#formatting.underline).`,
     },
     keywords: ["文字", "段落", "ツールバー", "太字", "斜体", "取り消し線", "bold", "italic", "strikethrough", "混在", "解除", "clear", "direct", "toolbar", "override", "格式", "서식"],
     related: ["formatting.history", "formatting.underline", "formatting.syntax", "formatting.input", "formatting.layout", "paper.scope", "reference"],
@@ -61,6 +75,7 @@ A <!-- k { underline:false -->**B**<!-- } --> C`,
           en: "A and C are underlined. B is bold with no underline.",
           zh: "A 和 C 带下划线，B 为粗体且没有下划线。",
           ko: "A와 C에 밑줄이 생기고 B는 밑줄 없는 굵은 글씨가 된다.",
+          vi: "A và C được gạch chân. B in đậm và không gạch chân.",
         },
       },
     ],
@@ -68,7 +83,7 @@ A <!-- k { underline:false -->**B**<!-- } --> C`,
   {
     id: "formatting.history",
     parent: "formatting",
-    title: { ja: "履歴から書式と挿入を繰り返す", en: "Reuse formatting and insertions from History", zh: "从历史记录重复格式和插入操作", ko: "기록에서 서식과 삽입 작업 다시 사용하기" },
+    title: { ja: "履歴から書式と挿入を繰り返す", en: "Reuse formatting and insertions from History", zh: "从历史记录重复格式和插入操作", ko: "기록에서 서식과 삽입 작업 다시 사용하기", vi: "Dùng lại thao tác từ lịch sử" },
     body: {
       ja: `1. 書式を反映したい文字や段落を選ぶ。挿入ならカーソルを置く。
 2. ツールバーの時計アイコン **履歴** を開き、操作を選ぶ。上下キーで移動し、Enter でも実行できる。たとえば表の列を中央揃えにした後、別の列を選んで同じ操作を繰り返せる。
@@ -114,6 +129,7 @@ Choose **×** at the end of a row to remove one entry. To remove all entries, ch
 데스크톱에서 다른 문서에 로컬 자료를 다시 쓰면 해당 문서 폴더로 파일을 복사한다. 원본이 없으면 파일을 다시 선택한다. 웹에서 경로 확인을 요청하면 확인하거나 다시 지정한다.
 
 한 항목을 지우려면 행 끝의 **×**를 누른다. 모두 지우려면 **기록 지우기 → 모든 기록 삭제**를 선택한다. 문서와 미디어 파일은 그대로 남는다.`,
+      vi: `Chọn văn bản hoặc đoạn cần định dạng. Để chèn, đặt con trỏ ở vị trí đích. Mở **Lịch sử** và chọn thao tác đã dùng. Kiểm tra đường dẫn khi dùng lại phương tiện. Dùng **Xóa khỏi lịch sử** cho một mục hoặc **Xóa lịch sử** cho toàn bộ danh sách.`,
     },
     keywords: ["履歴", "再適用", "書式", "挿入", "History", "repeat", "历史记录", "重复", "기록", "다시 적용"],
     related: ["formatting", "writing.insert", "media.samples", "formatting.styles"],
@@ -121,7 +137,7 @@ Choose **×** at the end of a row to remove one entry. To remove all entries, ch
   {
     id: "formatting.underline",
     parent: "formatting",
-    title: { ja: "下線と旧斜体記法の変換", en: "Underline text and convert legacy italics", zh: "添加下划线与转换旧版斜体语法", ko: "밑줄 표시와 이전 기울임꼴 문법 변환" },
+    title: { ja: "下線と旧斜体記法の変換", en: "Underline text and convert legacy italics", zh: "添加下划线与转换旧版斜体语法", ko: "밑줄 표시와 이전 기울임꼴 문법 변환", vi: "Gạch chân và chuyển đổi chữ nghiêng cũ" },
     body: {
       ja: `## 下線を引く
 文字を選択し **下線** または \`Ctrl+U\`（macOS は \`⌘+U\`）を押す。未選択なら次の入力に適用する。初期設定では \`_重要_\` と書き込む。\`前_重要_後\` のように語の途中では Markdown の区切りと認識されないため、ボタンは \`前<u>重要</u>後\` と書き込む。
@@ -191,6 +207,11 @@ In every mode \`*word*\` is italic, \`**word**\` is bold and \`<u>word</u>\` is 
 1. \`_단어_\`를 기울임꼴로 썼던 문서를 연다. 같은 표기로 밑줄을 그은 부분도 변환되므로 두 용도가 섞여 있는지 확인한다.
 2. 도구 모음의 **상세**에서 **이전 기울임꼴 문법 변환**을 선택한 뒤 확인한다. 문서 전체에서 인식한 \`_단어_\`를 \`*단어*\`로 바꾼다. \`__단어__\`, 코드, 링크 주소는 유지된다.
 3. 미리보기를 확인한 뒤 저장한다. \`Ctrl+Z\`로 전체 변환을 한 번에 취소할 수 있다.`,
+      vi: `Chọn chữ rồi nhấn **Gạch chân** hoặc \`Ctrl+U\` (macOS dùng \`⌘+U\`).
+
+Trong **Cú pháp Markdown**, bật **Dùng dấu gạch dưới để gạch chân** để gạch chân \`_text_\`. Bật **Gạch chân cả khi dùng hai dấu gạch dưới** để áp dụng cho \`__text__\`. Dùng \`*text*\` để viết nghiêng.
+
+Với tài liệu cũ, vào **Thêm** → **Chuyển đổi chữ nghiêng kiểu cũ**. Kiểm tra trước khi xác nhận vì thao tác này cũng đổi các phần mới gạch chân bằng dấu gạch dưới.`,
     },
     keywords: ["下線", "Markdown記法", "旧斜体記法", "アンダースコア", "underline", "underscore", "italics", "Ctrl+U", "CommonMark", "下划线", "밑줄"],
     related: ["writing", "start.workspace", "param.underline", "formatting.migration"],
@@ -202,6 +223,7 @@ In every mode \`*word*\` is italic, \`**word**\` is bold and \`<u>word</u>\` is 
           en: "With the defaults, A and C are underlined, B is bold and D is italic. Underscores inside a word remain visible.",
           zh: "默认情况下，A 和 C 带下划线，B 为粗体，D 为斜体。单词内部的下划线字符原样显示。",
           ko: "기본 설정에서는 A와 C에 밑줄이 생기고 B는 굵게, D는 기울임꼴로 표시된다. 단어 안의 밑줄 문자는 그대로 보인다.",
+          vi: "Theo mặc định A và C gạch chân, B đậm và D nghiêng. Dấu gạch dưới giữa từ vẫn hiện.",
         },
       },
     ],
@@ -209,7 +231,7 @@ In every mode \`*word*\` is italic, \`**word**\` is bold and \`<u>word</u>\` is 
   {
     id: "formatting.syntax",
     parent: "formatting",
-    title: { ja: "文字・ブロック・範囲を指定する", en: "Target text, blocks and ranges", zh: "指定文本、块和范围", ko: "문자, 블록, 범위 지정" },
+    title: { ja: "文字・ブロック・範囲を指定する", en: "Target text, blocks and ranges", zh: "指定文本、块和范围", ko: "문자, 블록, 범위 지정", vi: "Định dạng chữ, khối và phạm vi" },
     body: {
       ja: `- **単発**　対象の直前の行に \`<!-- kmark キー:値 -->\`。連続する指定は結合され、空行で失効する。対象外の指定が次のブロックに繰り越されることはない。
 - **複数ブロック**　開始行に \`<!-- kmark { … -->\`、終了行に \`<!-- kmark } -->\`。入れ子の終了後は外側の設定に戻る。
@@ -231,6 +253,9 @@ In every mode \`*word*\` is italic, \`**word**\` is bold and \`<u>word</u>\` is 
 - **문자**　문구를 \`<!-- k { … -->\`와 \`<!-- } -->\`로 감싼다. \`ruby\`로 읽는 법을 달 수 있다.
 
 \`k\`는 \`kmark\`의 줄임말이다. 코드 안에서는 기호가 그대로 표시된다. 가까운 설정이 우선하며 같은 단계에서 직접 지정한 값은 마지막 유효 값이 적용된다. [용지 범위](#paper.scope)도 참조한다.`,
+      vi: `- Đặt \`<!-- kmark key:value -->\` ngay trên khối cần định dạng.
+- Đặt nội dung giữa \`<!-- kmark { color:green -->\` và \`<!-- kmark } -->\` để định dạng nhiều khối. Kiểm tra dấu đóng để tránh ảnh hưởng đoạn sau.
+- Chọn một đoạn chữ rồi dùng thanh công cụ để định dạng trong dòng. Xem [Phạm vi trang](#paper.scope).`,
     },
     keywords: ["単発", "適用範囲", "囲み", "ルビ", "scope", "inline", "block", "range", "nested", "范围", "범위"],
     related: ["formatting.groups", "formatting.styles", "param.ruby", "paper.scope"],
@@ -249,6 +274,7 @@ Arrival`,
           en: "Two paragraphs are green. Only Departure is bold. 東京 has a reading. Arrival is outside the range.",
           zh: "前两段为绿色。仅 Departure 加粗，東京 标有读音。Arrival 在范围外。",
           ko: "두 단락이 녹색이다. Departure만 굵게 표시되고 東京에 읽는 법이 붙는다. Arrival은 범위 밖이다.",
+          vi: "Hai đoạn màu xanh lục. Chỉ Departure in đậm. 東京 có chú thích cách đọc. Arrival nằm ngoài phạm vi.",
         },
       },
     ],
@@ -256,7 +282,7 @@ Arrival`,
   {
     id: "formatting.groups",
     parent: "formatting",
-    title: { ja: "設定を括弧でまとめる", en: "Group keys and write values", zh: "组合键名并填写值", ko: "키 묶기와 값 입력" },
+    title: { ja: "設定を括弧でまとめる", en: "Group keys and write values", zh: "组合键名并填写值", ko: "키 묶기와 값 입력", vi: "Nhóm khóa và nhập giá trị" },
     body: {
       ja: `\`font(size:12pt weight:bold)\` は \`font_size:12pt font_weight:bold\` と同じ。正規名を \`_\` で区切った位置で括弧を開ける。\`page(margin:15mm(top:10mm))\` は全辺を 15 mm、上だけを 10 mm にする。括弧はキーをまとめ、波括弧は本文の適用範囲を決める。
 
@@ -270,6 +296,7 @@ Quote strings with spaces or colons, such as \`"Yu Gothic"\`. Give lengths units
       ko: `\`font(size:12pt weight:bold)\`는 \`font_size:12pt font_weight:bold\`와 같다. 표준 키 이름의 밑줄 위치에서 나눠 묶는다. \`page(margin:15mm(top:10mm))\`는 위쪽을 10 mm, 나머지를 15 mm로 설정한다. 소괄호는 키를 묶고 중괄호는 본문 범위를 결정한다.
 
 공백이나 콜론이 있는 문자열은 \`"Yu Gothic"\`처럼 따옴표로 감싼다. 길이에는 \`pt\`, \`mm\`, \`px\` 등의 단위를 붙인다. 길이에 단위 없이 정수를 쓰면 픽셀로 처리된다. 색상에는 \`#156c65\`와 \`rgb(21, 108, 101)\`을 쓸 수 있다. \`-->\`는 지시문을 끝낸다.`,
+      vi: `\`font(size:12pt weight:bold)\` tương đương \`font_size:12pt font_weight:bold\`. Dùng dấu cách giữa các trường. Đặt giá trị có khoảng trắng trong dấu ngoặc kép. Với chỉ thị nhiều dòng, giữ \`kmark\` trên cùng dòng với \`<!--\`.`,
     },
     keywords: ["括弧", "単位", "グループ", "字句", "色", "groups", "units", "quotes", "分组", "그룹"],
     related: ["formatting.syntax", "formatting.input", "group.font", "group.page"],
@@ -287,6 +314,7 @@ Field notes
           en: "The text is dark green, bold and 12 pt. Switch to paper view to check margins.",
           zh: "文字为深绿色、12 pt、粗体。在纸张视图中检查页边距。",
           ko: "진녹색 12pt 굵은 글씨다. 용지 보기에서 여백을 확인한다.",
+          vi: "Chữ màu xanh lục đậm, in đậm, cỡ 12 pt. Chuyển sang chế độ giấy để kiểm tra lề.",
         },
       },
     ],
@@ -294,7 +322,7 @@ Field notes
   {
     id: "formatting.input",
     parent: "formatting",
-    title: { ja: "補完・コメント切替・警告", en: "Completion, comments and warnings", zh: "补全、注释和警告", ko: "자동 완성, 주석 및 경고" },
+    title: { ja: "補完・コメント切替・警告", en: "Completion, comments and warnings", zh: "补全、注释和警告", ko: "자동 완성, 주석 및 경고", vi: "Gợi ý, chú thích và cảnh báo" },
     body: {
       ja: `- \`Ctrl+Shift+/\` で単発、\`Ctrl+Shift+[\` で範囲の開始、\`Ctrl+Shift+]\` で終了を挿入する。
 - 新しい設定の入力中は候補が自動で開く。一度離れたキーや値で再び候補を出すには \`Ctrl+Space\` を押す。上下キーで選び、\`Esc\` で閉じる。
@@ -344,6 +372,9 @@ Check warnings for unknown or duplicate keys, missing values, units, unsupported
 \`color:#1769aa\`처럼 직접 지정한 색상은 편집 영역의 값 옆에 견본이 표시된다. \`currentColor\`나 \`var(--name)\`처럼 표시 시점에 결정되는 색상에는 견본이 없다. 문서에 설정을 예제로 싣고 싶다면 [코드 블록](#writing.code)의 언어를 \`kmark\`로 지정한다.
 
 경고가 뜨면 알 수 없는 키, 중복, 값 누락, 단위, 적용 대상, 정의하지 않은 스타일, 닫지 않은 범위를 확인한다.`,
+      vi: `Nhấn \`Ctrl+Shift+/\` để chèn chỉ thị, \`Ctrl+Shift+[\` để mở phạm vi và \`Ctrl+Shift+]\` để đóng. Gõ một phần khóa hoặc tên đã dịch rồi chọn gợi ý. Đổi **Phím chấp nhận gợi ý** trong thiết lập.
+
+Dùng \`//\` để bỏ qua phần còn lại của dòng và \`/* … */\` cho một đoạn. Khi thấy cảnh báo, kiểm tra tên khóa, đơn vị, ngoặc và giá trị cho phép. Xem [Khối mã](#writing.code).`,
     },
     keywords: ["コメント", "補完", "サジェストの確定キー", "Tab", "Enter", "警告", "色見本", "色分け", "swatch", "色块", "견본", "Ctrl+/", "Ctrl+Space", "comment", "diagnostics", "autocomplete", "注释", "자동완성"],
     related: ["formatting.groups", "formatting.styles", "writing.code", "param.color", "shortcuts", "troubleshooting"],
@@ -360,6 +391,7 @@ Draft 3`,
           en: "The text is blue at 14 pt. Bold and underline are commented out.",
           zh: "文字显示为蓝色，字号为 14 pt。粗体和下划线已注释。",
           ko: "글자가 파란색 14pt로 표시된다. 굵게와 밑줄은 주석 처리된다.",
+          vi: "Văn bản màu xanh lam cỡ 14 pt. Phần đậm và gạch chân nằm trong chú thích.",
         },
       },
       {
@@ -371,6 +403,7 @@ Draft 3`,
           en: "The nested header settings appear as sample code. The document’s header stays unchanged.",
           zh: "嵌套的页眉设置显示为代码示例，文档的页眉保持不变。",
           ko: "중첩된 머리글 설정이 코드 예제로 표시된다. 문서의 머리글은 바뀌지 않는다.",
+          vi: "Thiết lập đầu trang lồng nhau hiện dưới dạng mã mẫu. Đầu trang thực tế không đổi.",
         },
       },
     ],

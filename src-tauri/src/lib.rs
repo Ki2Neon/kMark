@@ -936,6 +936,7 @@ pub fn run() {
             commands::sub_window::request_sub_window_source_line_selection,
             commands::sub_window::take_sub_window_source_line_selection_requests,
             commands::sub_window::unregister_sub_window_source,
+            commands::file_open::preview_library_document,
             commands::file_open::read_markdown_document_at_path,
             commands::file_open::read_watched_markdown_document,
             commands::file_open::watch_markdown_document,

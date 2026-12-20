@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState, useSyncExternalStore, type Key
 import { currentParam, isFormatOn, type KmarkFormatting } from "../../adapters/editor/codeMirrorKmarkFormatting";
 import { t, useUiLanguage } from "../../i18n";
 import { ALIGNMENT_CHOICES, KmarkFormatPanel } from "./KmarkFormatPanel";
+import { stickyPanels } from "./KmarkFormatDetails";
 import { KmarkHistoryPanel } from "./KmarkHistoryPanel";
 import { KmarkInsertPanel, type InsertAsset } from "./KmarkInsertPanel";
 import { MenuExpandedContext, useShortcutCommands, useShortcuts } from "../shortcuts";
@@ -10,7 +11,6 @@ import "./kmarkFormatToolbar.css";
 
 const paths = {
   history: "M3 4v6h6M3.4 10a9 9 0 1 1 .9 6M12 7v5l3 2",
-  templates: "M3 3h18v18H3zM3 9h18M10 9v12M14 13h4M14 17h3",
   insert: "M4 3h12l4 4v14H4ZM15 3v5h5M12 10v8M8 14h8",
   menu: "M3 5h18M3 12h18M3 19h18",
   preview: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
@@ -97,9 +97,8 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
-export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null, mobile = false, onTemplates, onAssetInsert }: {
+export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null, mobile = false, onAssetInsert }: {
   readonly currentDocumentFilePath?: string | null;
-  readonly onTemplates?: () => void;
   readonly onAssetInsert?: InsertAsset;
   readonly formatting: KmarkFormatting;
   readonly mobile?: boolean;
@@ -246,8 +245,6 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
         </div>
         {button("挿入", <Icon name="insert" />,
           { panelName: "insert", className: "kmark-tools__insert" })}
-        {onTemplates && <button type="button" title={t("テンプレート")} aria-label={t("テンプレート")} aria-haspopup="dialog"
-          onMouseDown={event => event.preventDefault()} onClick={() => { setPanel(null); onTemplates(); }}><Icon name="templates" /></button>}
         <div className="kmark-tools__fonts">
           {field("font_family", "フォント")}
           {field("font_size", "サイズ")}
@@ -315,6 +312,7 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
       )}
       {panel && panel.name !== "insert" && panel.name !== "history" && panel.revision === state.revision && (
         <KmarkFormatPanel key={panel.name} anchor={panel.anchor} panel={panel.name}
+          keepPanel={stickyPanels.has(panel.name) ? revision => setPanel({ ...panel, revision }) : undefined}
           state={state} formatting={formatting} mobile={mobile} close={() => setPanel(null)} />
       )}
     </>

@@ -190,19 +190,11 @@ impl FormatDocument {
         if remove.iter().any(|k| param_spec(k).is_none()) {
             return Err("未登録の項目");
         }
-        if let Some(name) = values.get("use") {
-            let earliest = selected
-                .iter()
-                .map(|r| r.start)
-                .min()
-                .ok_or("選択範囲なし")?;
-            if !self
-                .definitions
-                .iter()
-                .any(|(end, key)| *end <= earliest && key == name)
-            {
-                return Err("スタイルが未定義");
-            }
+        if values
+            .get("use")
+            .is_some_and(|name| !inspection.presets.contains(name))
+        {
+            return Err("スタイルが未定義");
         }
         if values.contains_key("define") {
             let mut props = self.styles_at(selected[main].start);

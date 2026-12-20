@@ -119,6 +119,6 @@ export function parameterExample(spec: KmarkParamSpec, grouped: boolean): HelpEx
   const render = !["image", "video", "model", "mermaid", "page"].includes(spec.group)
     && (spec.group !== "dummy" || spec.name.startsWith("dummy_text"))
     && spec.name !== "page_valign";
-  const { zh, ko } = translations[spec.name];
-  return { code: source(spec, field), result: { ...result, zh: zh.result, ko: ko.result }, render };
+  const { zh, ko, vi } = translations[spec.name];
+  return { code: source(spec, field), result: { ...result, zh: zh.result, ko: ko.result, vi: vi.result }, render };
 }

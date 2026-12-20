@@ -197,7 +197,7 @@ test("live language changes preserve the editor, selection, query, replacement, 
   await userEvent.keyboard("amp{Control>}{Shift>}f{/Shift}{/Control}new");
   const field = (name: string) => view.dom.querySelector<HTMLInputElement>(`.cm-search input[name=${name}]`)!;
   field("replace").setSelectionRange(1, 3, "backward");
-  for (const [language, bold, find] of [["en", "Bold", "Find"], ["zh", "粗体", "查找"], ["ko", "굵게", "찾기"]] as const) {
+  for (const [language, bold, find] of [["en", "Bold", "Find"], ["zh", "粗体", "查找"], ["vi", "Đậm", "Tìm"], ["ko", "굵게", "찾기"]] as const) {
     setUiLanguage(language);
     await vi.waitFor(() => expect(field("search").placeholder).toBe(find));
     expect(button(bold).disabled).toBe(false);

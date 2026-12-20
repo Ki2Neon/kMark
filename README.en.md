@@ -36,7 +36,7 @@ Open **Templates** and choose one of the eight slide decks among the 36 samples.
   - The Windows x64 installers (`no-webview2`) require an existing WebView2 Runtime. If missing, install it separately from Microsoft before starting kMark. Microsoft offers an offline installer.
 - **[Try it in your browser](https://ki2neon.github.io/kMark/)** No installation required. Browsers without direct write access download a copy when you save.
 
-These examples cover the current source. Published builds may have fewer features. Screenshots show the Japanese interface. Use **Language** in the sidebar to choose English, Japanese, Simplified Chinese or Korean.
+These examples cover the current source. Published builds may have fewer features. Screenshots show the Japanese interface. Use **Language** in the sidebar to choose English, Japanese, Simplified Chinese, Korean or Vietnamese.
 
 Paste this into the editor. Look for a bold blue line and a table in the preview. Press `Ctrl+S` (`⌘+S` on macOS) to save a `.md` file. Automatic drafts are stored separately.
 
@@ -167,7 +167,7 @@ Check the contents before sealing the box.
 | **Use the keyboard** | **Find an example** |
 | --- | --- |
 | ![Key bindings for saving, printing and exporting HTML](docs/screenshots/shortcuts.png) | ![Getting started in Help with search and four language choices](docs/screenshots/help.png) |
-| Press `Ctrl+Shift+B` for the menu and `Ctrl+B` for bold. Press `F2` then `K` to change shortcuts. On macOS use `⌘` in place of `Ctrl`. | `F1` opens help in a separate window or tab. The same four languages are available. Search with `Ctrl+K` and copy an example. |
+| Press `Ctrl+Shift+B` for the menu and `Ctrl+B` for bold. Press `F2` then `K` to change shortcuts. On macOS use `⌘` in place of `Ctrl`. | `F1` opens help in a separate window or tab. The same five languages are available. Search with `Ctrl+K` and copy an example. |
 
 **Help → About kMark** shows the version and author. **Check for updates** asks GitHub for the latest stable desktop release. Install updates manually.
 

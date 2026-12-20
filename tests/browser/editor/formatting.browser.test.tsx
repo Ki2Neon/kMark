@@ -364,7 +364,7 @@ test("mobile sample inserts only its directive and supports the two Chinese scri
   const { button, handle } = await mount("", true);
   const form = insertCategory(button, "ダミー");
   const language = form.querySelectorAll("select")[1];
-  expect(Array.from(language.options, o => o.value)).toEqual(["","ja","en","ko","zh-Hans","zh-Hant"]);
+  expect(Array.from(language.options, o => o.value)).toEqual(["","ja","en","ko","vi","zh-Hans","zh-Hant"]);
   language.value = "zh-Hant";
   flushSync(() => language.dispatchEvent(new Event("change", { bubbles: true })));
   flushSync(() => form.requestSubmit());
@@ -404,6 +404,126 @@ test("an invalid movie path leaves the editor intact and cancelling a valid file
   expect(form.isConnected).toBe(false);
 });
 
+test("details applies consecutive edits without losing focus or accepting a later remote revision", async () => {
+  const { button, select, handle, transactions } = await mount("word");
+  select([0, 4]);
+  await userEvent.click(button("詳細設定"));
+  const panel = document.querySelector<HTMLElement>(".kmark-format-panel")!;
+  const search = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const apply = async (key: string) => {
+    changeField(search, key);
+    pick('[data-value="true"]');
+    await userEvent.click(panel.querySelector<HTMLButtonElement>(".kmark-field__apply")!);
+    expect(panel.isConnected).toBe(true);
+    expect(panel.contains(document.activeElement)).toBe(true);
+    expect(search.value).toBe(key);
+    expect(panel.querySelector('[aria-selected="true"]')?.getAttribute("data-parameter")).toBe(key);
+  };
+  await apply("underline");
+  const first = handle.getSnapshot();
+  expect(first).toContain("underline:true");
+  await apply("strike");
+  expect(handle.getSnapshot()).toContain("strike:true");
+  expect(transactions).toHaveLength(2);
+  await userEvent.keyboard("{Escape}");
+  expect(panel.isConnected).toBe(false);
+  await userEvent.click(button("元に戻す"));
+  expect(handle.getSnapshot()).toBe(first);
+  await userEvent.click(button("元に戻す"));
+  expect(handle.getSnapshot()).toBe("word");
+  await userEvent.click(button("詳細設定"));
+  pick(".kmark-field__apply");
+  expect(document.querySelector(".kmark-format-panel")).not.toBeNull();
+  handle.applyRemoteContent("updated");
+  await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).toBeNull());
+});
+
+test("image paragraph settings prioritize usable fields without moving the category icons", async () => {
+  const image = "![pic](a.png)";
+  const { button, select, redraw, handle } = await mount(image);
+  select([0, image.length]);
+  await userEvent.click(button("詳細設定"));
+  const panel = document.querySelector<HTMLElement>(".kmark-format-panel")!;
+  const categoryOrder = () => [...panel.querySelectorAll<HTMLElement>("[data-group]")].map(row => row.dataset.group);
+  const before = categoryOrder();
+  selectOption("書式の分類", "paragraph");
+  const rows = [...panel.querySelectorAll<HTMLElement>("[data-parameter]")];
+  const original = KMARK_PARAM_SPECS.filter(spec => spec.group === "paragraph");
+  expect(rows.map(row => row.dataset.parameter)).toEqual([
+    ...original.filter(spec => spec.contexts.includes("image")),
+    ...original.filter(spec => !spec.contexts.includes("image")),
+  ].map(spec => spec.name));
+  expect(rows[0].dataset.parameter).toBe("block_align");
+  expect(rows[0].getAttribute("aria-selected")).toBe("true");
+  expect(getComputedStyle(rows[0]).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  rows[0].focus();
+  await userEvent.keyboard("{End}");
+  expect(document.activeElement).toBe(rows[rows.length - 1]);
+  expect(panel.querySelector<HTMLButtonElement>(".kmark-field__apply")?.disabled).toBe(true);
+  expect(categoryOrder()).toEqual(before);
+  expect(handle.getSnapshot()).toBe(image);
+  redraw("next", false, "new text");
+  await vi.waitFor(() => expect(panel.isConnected).toBe(false));
+});
+
+test("applying a pending typing style stays open until clicking outside", async () => {
+  const { button, view, handle } = await mount("body");
+  await userEvent.click(button("詳細設定"));
+  const panel = document.querySelector<HTMLElement>(".kmark-format-panel")!;
+  selectOption("パラメータ", "underline");
+  pick('[data-value="true"]');
+  await userEvent.click(panel.querySelector<HTMLButtonElement>(".kmark-field__apply")!);
+  expect(panel.isConnected).toBe(true);
+  expect(panel.textContent).toContain("次の入力");
+  expect(handle.getSnapshot()).toBe("body");
+  // The dialog covers the editor's center. Click the visible start of its first line.
+  await userEvent.click(view.contentDOM.querySelector<HTMLElement>(".cm-line")!, { position: { x: 6, y: 6 } });
+  expect(panel.isConnected).toBe(false);
+});
+
+test.each(["vscode-dark", "vscode-light"])("unavailable details remain navigable with a neutral outline (%s)", async theme => {
+  const { button, handle } = await mount("word");
+  const previous = document.documentElement.dataset.appTheme;
+  document.documentElement.dataset.appTheme = theme;
+  try {
+    await userEvent.click(button("詳細設定"));
+    const panel = document.querySelector<HTMLElement>(".kmark-format-panel")!;
+    const groups = [...panel.querySelectorAll<HTMLButtonElement>("[data-group]")];
+    expect(groups.map(b => b.dataset.group)).toEqual(["text", "paragraph", "layout", "heading", "toc",
+      "table", "image", "video", "model", "mermaid", "page", "style", "dummy"]);
+    expect(panel.querySelector('[role="switch"]')).toBeNull();
+    expect(groups[0].hasAttribute("data-unavailable")).toBe(false);
+    await userEvent.click(groups[5]);
+    expect(panel.querySelector('[data-parameter="ratio"]')?.hasAttribute("data-unavailable")).toBe(true);
+    await userEvent.keyboard("{ArrowRight}");
+    expect(groups[6].getAttribute("aria-pressed")).toBe("true");
+    const item = panel.querySelector<HTMLButtonElement>('[data-parameter="object_position"]')!;
+    await userEvent.click(item);
+    for (const control of [groups[6], item]) {
+      expect(control.disabled).toBe(false);
+      expect(control.hasAttribute("data-unavailable")).toBe(true);
+      expect(getComputedStyle(control).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      expect(getComputedStyle(control).borderColor).toBe(theme === "vscode-dark" ? "rgb(255, 255, 255)" : "rgb(68, 68, 68)");
+      expect(getComputedStyle(control).boxShadow).toBe("none");
+    }
+    expect(panel.querySelector<HTMLButtonElement>(".kmark-field__apply")?.disabled).toBe(true);
+    expect(panel.querySelector('button[title="この項目のヘルプ"]')).not.toBeNull();
+    flushSync(() => panel.querySelector("form")!.requestSubmit());
+    expect(handle.getSnapshot()).toBe("word");
+    selectOption("書式の分類", "style");
+    expect(panel.querySelector('[data-parameter="use"]')?.hasAttribute("data-unavailable")).toBe(true);
+    changeField(panel.querySelector<HTMLInputElement>('input[type="search"]')!, "font_size");
+    const rows = [...panel.querySelectorAll<HTMLElement>("[data-parameter]")];
+    const split = rows.findIndex(row => row.hasAttribute("data-unavailable"));
+    expect(split).toBeGreaterThan(0);
+    expect(rows.slice(split).every(row => row.hasAttribute("data-unavailable"))).toBe(true);
+    expect(rows.some(row => row.dataset.parameter === "mermaid_font_size")).toBe(true);
+  } finally {
+    if (previous === undefined) delete document.documentElement.dataset.appTheme;
+    else document.documentElement.dataset.appTheme = previous;
+  }
+});
+
 test("details restores separate drafts, search, list scroll and scope across documents and mobile", async () => {
   const { button, redraw, host, handle } = await mount("first");
   host.id = "root";
@@ -439,7 +559,11 @@ test("details restores separate drafts, search, list scroll and scope across doc
   expect(scope().value).toBe("section");
   expect(value().getBoundingClientRect().top).toBeGreaterThan(list().getBoundingClientRect().bottom);
   pick(".kmark-field__apply");
-  await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).toBeNull());
+  expect(search().value).toBe("page_");
+  expect(list().scrollTop).toBe(110);
+  expect(value().value).toBe("23mm");
+  expect(scope().value).toBe("section");
+  close();
   redraw("third", false, "third");
   await vi.waitFor(() => expect(host.querySelector(".kmark-tools:not(.kmark-tools--mobile)")).not.toBeNull());
   open();
@@ -732,9 +856,9 @@ test("table and enclosing grid keep independent ratios, including equal size and
   expect(field.value).toBe("1:1:1");
   panel.querySelector<HTMLButtonElement>(".kmark-field__apply")!.click();
   expect(handle.getSnapshot()).toContain("ratio:1:1:1");
-  await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).toBeNull());
-  const next = await open();
-  [...next.querySelectorAll("button")].find(b => b.textContent === "指定を削除")!.click();
+  await vi.waitFor(() => expect(button("元に戻す").disabled).toBe(false));
+  expect(panel.isConnected).toBe(true);
+  [...panel.querySelectorAll("button")].find(b => b.textContent === "指定を削除")!.click();
   expect(handle.getSnapshot()).toContain("layout:row ratio:1,2");
   expect(handle.getSnapshot()).not.toContain("ratio:1:1:1");
 });

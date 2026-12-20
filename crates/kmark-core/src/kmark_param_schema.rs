@@ -299,7 +299,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         effects: &["preview", "print"],
         constraints: "dummy_text と組み合わせて指定",
         default_value: None,
-        values: &["ja", "en", "zh-Hans", "zh-Hant", "ko"],
+        values: &["ja", "en", "zh-Hans", "zh-Hant", "ko", "vi"],
         insert_text: "dummy_text_lang:",
         description: "ダミーテキストの言語を指定する",
         examples: &["<!-- kmark dummy_text:400(lang:en) -->"],

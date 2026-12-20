@@ -116,6 +116,48 @@ pub struct FormatInspection {
     pub protected: bool,
 }
 
+/// Availability depends on the target, never on a partly entered value.
+/// Each partition retains schema order, including for cross-category search.
+#[derive(Debug, Default)]
+pub struct FormatDetails {
+    pub available: Vec<&'static str>,
+    pub unavailable: Vec<&'static str>,
+    pub available_groups: BTreeSet<&'static str>,
+    pub table_ratio: bool,
+}
+
+impl FormatInspection {
+    pub fn details(&self) -> FormatDetails {
+        // The extra ratio row in Table must never enable Table for a layout.
+        let table_ratio = !self.protected
+            && self.targets.len() == 1
+            && self.targets.contains("table")
+            && self.ratio_table.as_ref().is_some_and(|t| t.count > 0);
+        let mut details = FormatDetails {
+            table_ratio,
+            ..Default::default()
+        };
+        if table_ratio {
+            details.available_groups.insert("table");
+        }
+        for spec in KMARK_PARAM_SPECS {
+            let available = self.params[spec.name].applicable
+                && match spec.name {
+                    "use" => !self.presets.is_empty(),
+                    "ratio" => self.ratio_layout.count > 0 || table_ratio,
+                    _ => true,
+                };
+            if available {
+                details.available_groups.insert(spec.group);
+                details.available.push(spec.name);
+            } else {
+                details.unavailable.push(spec.name);
+            }
+        }
+        details
+    }
+}
+
 #[derive(Debug)]
 struct Line {
     start: usize,
@@ -1233,10 +1275,12 @@ impl FormatDocument {
                 )
             })
             .collect();
+        // A style must already exist at every cursor, including those before the main one.
+        let earliest = selected.iter().map(|r| r.start).min().unwrap_or(primary);
         let presets = self
             .definitions
             .iter()
-            .take_while(|(end, _)| *end <= primary)
+            .take_while(|(end, _)| *end <= earliest)
             .map(|(_, name)| name.clone())
             .collect::<BTreeSet<_>>()
             .into_iter()

@@ -301,7 +301,7 @@ impl From<io::Error> for MemoSaveError {
     }
 }
 
-fn configured_directory(state: &AppState) -> Result<PathBuf, CommandErrorPayload> {
+pub(super) fn configured_directory(state: &AppState) -> Result<PathBuf, CommandErrorPayload> {
     let preferences = state
         .editor_preferences
         .lock()

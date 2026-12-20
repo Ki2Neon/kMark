@@ -17,7 +17,7 @@ test("ratio syntax and track count warnings preserve UTF-16 ranges and locale", 
     const { range, message } = warnings[0];
     assert.equal(source.slice(range.start, range.end), "ratio:1:1:1");
     assert.equal(message, "Ratio count mismatch. Expected 2, found 3.");
-    for (const language of ["ja", "en", "zh", "ko"]) {
+    for (const language of ["ja", "en", "zh", "ko", "vi"]) {
       assert.match(warningText(message, language), /2.*3/u);
       if (language !== "en") assert.notEqual(warningText(message, language), message);
     }

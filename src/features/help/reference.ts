@@ -6,9 +6,9 @@ import { parameterLocale } from "./parameterLocale";
 import { parameterBody } from "./referenceRules";
 import type { HelpLanguage, HelpTopic, LocalText } from "./types";
 
-const pair = (ja: string, en: string, zh: string, ko: string): LocalText => ({ ja, en, zh, ko });
+const pair = (ja: string, en: string, zh: string, ko: string, vi: string): LocalText => ({ ja, en, zh, ko, vi });
 const all = (format: (lang: HelpLanguage) => string): LocalText =>
-  pair(format("ja"), format("en"), format("zh"), format("ko"));
+  pair(format("ja"), format("en"), format("zh"), format("ko"), format("vi"));
 const tick = (s: string) => "\x60" + s + "\x60";
 const groupId = (key: string) => "group." + key;
 const paramId = (key: string) => "param." + key;
@@ -17,89 +17,93 @@ const params = new Map(KMARK_PARAM_SPECS.map(spec => [spec.name, spec]));
 
 /** A syntax family can span several toolbar categories, e.g. text_align and text_background. */
 const groups: Readonly<Record<string, LocalText>> = {
-  dummy: pair("ダミー", "Samples", "示例素材", "예시 자료"),
-  dummy_text: pair("ダミーテキスト", "Sample text", "示例文本", "예시 텍스트"),
-  "3d": pair("3D モデル", "3D models", "3D 模型", "3D 모델"),
-  "3d_auto": pair("カメラの自動操作", "Automatic camera motion", "自动相机运动", "카메라 자동 동작"),
-  "3d_auto_rotate": pair("カメラの自動回転", "Camera orbit", "相机环绕", "카메라 자동 회전"),
-  "3d_camera": pair("カメラと視点", "Camera and viewpoint", "相机与视角", "카메라와 시점"),
-  "3d_convert": pair("モデル変換", "Model conversion", "模型转换", "모델 변환"),
-  "3d_light": pair("照明", "Lighting", "光照", "조명"),
-  "3d_turn": pair("モデルの回転", "Model rotation", "模型旋转", "모델 회전"),
-  "3d_turn_table": pair("ターンテーブル", "Turntable", "转台", "회전대"),
-  block: pair("ブロック", "Blocks", "块", "블록"),
-  border: pair("枠線", "Borders", "边框", "테두리"),
-  font: pair("フォント", "Typography", "字体", "글꼴"),
-  heading: pair("見出し", "Headings", "标题", "제목"),
-  heading_number: pair("見出し番号", "Heading numbering", "标题编号", "제목 번호"),
-  layout: pair("子要素の配置", "Layout alignment", "子项对齐", "하위 요소 정렬"),
-  letter: pair("文字間隔", "Letter spacing", "字间距", "자간"),
-  line: pair("行の高さ", "Line height", "行高", "줄 높이"),
-  mermaid: pair("Mermaid 図", "Mermaid diagrams", "Mermaid 图表", "Mermaid 도표"),
-  mermaid_font: pair("図の文字", "Diagram type", "图表文字", "도표 글자"),
-  mermaid_gantt: pair("ガントチャート", "Gantt charts", "甘特图", "간트 차트"),
-  mermaid_gantt_auto: pair("自動調整", "Automatic sizing", "自动调整", "자동 맞춤"),
-  mermaid_gantt_auto_bar: pair("バーの自動調整", "Automatic bar sizing", "任务条自动调整", "막대 자동 맞춤"),
-  mermaid_gantt_bar: pair("タスクのバー", "Task bars", "任务条", "작업 막대"),
-  mermaid_gantt_bar_padding: pair("バーの内側余白", "Bar padding", "任务条内边距", "막대 안쪽 여백"),
-  mermaid_gantt_font: pair("タスク名と軸の文字", "Task and axis labels", "任务和坐标轴标签", "작업과 축 이름"),
-  mermaid_gantt_max: pair("高さの上限", "Height limits", "高度上限", "높이 상한"),
-  mermaid_gantt_max_bar: pair("バーの最大高さ", "Maximum bar height", "任务条最大高度", "막대 최대 높이"),
-  mermaid_gantt_min: pair("高さの下限", "Minimum height", "高度下限", "높이 하한"),
-  mermaid_gantt_min_bar: pair("バーの最小高さ", "Minimum bar height", "任务条最小高度", "막대 최소 높이"),
-  mermaid_gantt_section: pair("区分", "Sections", "任务分组", "구역"),
-  mermaid_gantt_section_font: pair("区分名の文字", "Section labels", "分组名称", "구역 이름"),
-  mermaid_gantt_text: pair("バー内の文字", "Text in bars", "任务条内文字", "막대 안의 글자"),
-  mermaid_gantt_text_line: pair("バー内の行高", "Line height in bars", "任务条内行高", "막대 안의 줄 높이"),
-  mermaid_init: pair("初期設定", "Initialization", "初始设置", "초기 설정"),
-  object: pair("画像と動画の枠内配置", "Media in a frame", "图片和视频的框内位置", "이미지와 동영상의 프레임 안 위치"),
-  page: pair("用紙", "Paper", "纸张", "용지"),
-  page_font: pair("用紙の本文書式", "Body type on paper", "纸张正文字体", "용지 본문 글꼴"),
-  page_footer: pair("フッター", "Footer", "页脚", "바닥글"),
-  page_footer_border: pair("フッターの罫線", "Footer rule", "页脚分隔线", "바닥글 구분선"),
-  page_footer_font: pair("フッターの文字", "Footer type", "页脚文字", "바닥글 글자"),
-  page_header: pair("ヘッダー", "Header", "页眉", "머리글"),
-  page_header_border: pair("ヘッダーの罫線", "Header rule", "页眉分隔线", "머리글 구분선"),
-  page_header_font: pair("ヘッダーの文字", "Header type", "页眉文字", "머리글 글자"),
-  page_heading: pair("用紙の見出し", "Headings on paper", "纸张标题", "용지 제목"),
-  page_heading_font: pair("用紙の見出し書体", "Heading type on paper", "纸张标题字体", "용지 제목 글꼴"),
-  page_margin: pair("用紙の余白", "Paper margins", "页边距", "용지 여백"),
-  page_number: pair("ページ番号", "Page numbering", "页码", "쪽 번호"),
-  page_number_font: pair("ページ番号の文字", "Page numeral type", "页码文字", "쪽 번호 글자"),
-  page_number_margin: pair("ページ番号の位置", "Page number offsets", "页码位置", "쪽 번호 위치"),
-  table: pair("表", "Tables", "表格", "표"),
-  table_cell: pair("表のセル", "Table cells", "表格单元格", "표 셀"),
-  table_cell_padding: pair("セルの内側余白", "Cell padding", "单元格内边距", "셀 안쪽 여백"),
-  text: pair("文字揃えと背景", "Text alignment and highlight", "文字对齐和背景", "텍스트 정렬과 배경"),
-  toc: pair("目次", "Table of contents", "目录", "목차"),
-  toc_min: pair("目次の開始レベル", "First contents level", "目录起始级别", "목차 시작 단계"),
-  video: pair("動画", "Video", "视频", "동영상"),
-  video_poster: pair("動画のポスター", "Video poster", "视频封面", "동영상 표지"),
+  dummy: pair("ダミー", "Samples", "示例素材", "예시 자료", "Mẫu"),
+  dummy_text: pair("ダミーテキスト", "Sample text", "示例文本", "예시 텍스트", "Văn bản mẫu"),
+  "3d": pair("3D モデル", "3D models", "3D 模型", "3D 모델", "Mô hình 3D"),
+  "3d_auto": pair("カメラの自動操作", "Automatic camera motion", "自动相机运动", "카메라 자동 동작", "Chuyển động camera tự động"),
+  "3d_auto_rotate": pair("カメラの自動回転", "Camera orbit", "相机环绕", "카메라 자동 회전", "Quỹ đạo camera"),
+  "3d_camera": pair("カメラと視点", "Camera and viewpoint", "相机与视角", "카메라와 시점", "Camera và góc nhìn"),
+  "3d_convert": pair("モデル変換", "Model conversion", "模型转换", "모델 변환", "Chuyển đổi mô hình"),
+  "3d_light": pair("照明", "Lighting", "光照", "조명", "Chiếu sáng"),
+  "3d_turn": pair("モデルの回転", "Model rotation", "模型旋转", "모델 회전", "Xoay mô hình"),
+  "3d_turn_table": pair("ターンテーブル", "Turntable", "转台", "회전대", "Bàn xoay"),
+  block: pair("ブロック", "Blocks", "块", "블록", "Khối"),
+  border: pair("枠線", "Borders", "边框", "테두리", "Đường viền"),
+  font: pair("フォント", "Typography", "字体", "글꼴", "Phông chữ"),
+  heading: pair("見出し", "Headings", "标题", "제목", "Tiêu đề"),
+  heading_number: pair("見出し番号", "Heading numbering", "标题编号", "제목 번호", "Đánh số tiêu đề"),
+  layout: pair("子要素の配置", "Layout alignment", "子项对齐", "하위 요소 정렬", "Căn chỉnh bố cục"),
+  letter: pair("文字間隔", "Letter spacing", "字间距", "자간", "Giãn ký tự"),
+  line: pair("行の高さ", "Line height", "行高", "줄 높이", "Chiều cao dòng"),
+  mermaid: pair("Mermaid 図", "Mermaid diagrams", "Mermaid 图表", "Mermaid 도표", "Sơ đồ Mermaid"),
+  mermaid_font: pair("図の文字", "Diagram type", "图表文字", "도표 글자", "Chữ trong sơ đồ"),
+  mermaid_gantt: pair("ガントチャート", "Gantt charts", "甘特图", "간트 차트", "Biểu đồ Gantt"),
+  mermaid_gantt_auto: pair("自動調整", "Automatic sizing", "自动调整", "자동 맞춤", "Tự động chỉnh kích thước"),
+  mermaid_gantt_auto_bar: pair("バーの自動調整", "Automatic bar sizing", "任务条自动调整", "막대 자동 맞춤", "Tự động chỉnh thanh"),
+  mermaid_gantt_bar: pair("タスクのバー", "Task bars", "任务条", "작업 막대", "Thanh công việc"),
+  mermaid_gantt_bar_padding: pair("バーの内側余白", "Bar padding", "任务条内边距", "막대 안쪽 여백", "Khoảng đệm thanh"),
+  mermaid_gantt_font: pair("タスク名と軸の文字", "Task and axis labels", "任务和坐标轴标签", "작업과 축 이름", "Nhãn công việc và trục"),
+  mermaid_gantt_max: pair("高さの上限", "Height limits", "高度上限", "높이 상한", "Giới hạn chiều cao"),
+  mermaid_gantt_max_bar: pair("バーの最大高さ", "Maximum bar height", "任务条最大高度", "막대 최대 높이", "Chiều cao thanh tối đa"),
+  mermaid_gantt_min: pair("高さの下限", "Minimum height", "高度下限", "높이 하한", "Chiều cao tối thiểu"),
+  mermaid_gantt_min_bar: pair("バーの最小高さ", "Minimum bar height", "任务条最小高度", "막대 최소 높이", "Chiều cao thanh tối thiểu"),
+  mermaid_gantt_section: pair("区分", "Sections", "任务分组", "구역", "Phần"),
+  mermaid_gantt_section_font: pair("区分名の文字", "Section labels", "分组名称", "구역 이름", "Nhãn phần"),
+  mermaid_gantt_text: pair("バー内の文字", "Text in bars", "任务条内文字", "막대 안의 글자", "Chữ trong thanh"),
+  mermaid_gantt_text_line: pair("バー内の行高", "Line height in bars", "任务条内行高", "막대 안의 줄 높이", "Chiều cao dòng trong thanh"),
+  mermaid_init: pair("初期設定", "Initialization", "初始设置", "초기 설정", "Khởi tạo"),
+  object: pair("画像と動画の枠内配置", "Media in a frame", "图片和视频的框内位置", "이미지와 동영상의 프레임 안 위치", "Phương tiện trong khung"),
+  page: pair("用紙", "Paper", "纸张", "용지", "Giấy"),
+  page_font: pair("用紙の本文書式", "Body type on paper", "纸张正文字体", "용지 본문 글꼴", "Phông chữ nội dung trên giấy"),
+  page_footer: pair("フッター", "Footer", "页脚", "바닥글", "Chân trang"),
+  page_footer_border: pair("フッターの罫線", "Footer rule", "页脚分隔线", "바닥글 구분선", "Đường kẻ chân trang"),
+  page_footer_font: pair("フッターの文字", "Footer type", "页脚文字", "바닥글 글자", "Phông chữ chân trang"),
+  page_header: pair("ヘッダー", "Header", "页眉", "머리글", "Đầu trang"),
+  page_header_border: pair("ヘッダーの罫線", "Header rule", "页眉分隔线", "머리글 구분선", "Đường kẻ đầu trang"),
+  page_header_font: pair("ヘッダーの文字", "Header type", "页眉文字", "머리글 글자", "Phông chữ đầu trang"),
+  page_heading: pair("用紙の見出し", "Headings on paper", "纸张标题", "용지 제목", "Tiêu đề trên giấy"),
+  page_heading_font: pair("用紙の見出し書体", "Heading type on paper", "纸张标题字体", "용지 제목 글꼴", "Phông chữ tiêu đề trên giấy"),
+  page_margin: pair("用紙の余白", "Paper margins", "页边距", "용지 여백", "Lề trang"),
+  page_number: pair("ページ番号", "Page numbering", "页码", "쪽 번호", "Đánh số trang"),
+  page_number_font: pair("ページ番号の文字", "Page numeral type", "页码文字", "쪽 번호 글자", "Phông chữ số trang"),
+  page_number_margin: pair("ページ番号の位置", "Page number offsets", "页码位置", "쪽 번호 위치", "Vị trí số trang"),
+  table: pair("表", "Tables", "表格", "표", "Bảng"),
+  table_cell: pair("表のセル", "Table cells", "表格单元格", "표 셀", "Ô trong bảng"),
+  table_cell_padding: pair("セルの内側余白", "Cell padding", "单元格内边距", "셀 안쪽 여백", "Khoảng đệm ô"),
+  text: pair("文字揃えと背景", "Text alignment and highlight", "文字对齐和背景", "텍스트 정렬과 배경", "Căn chỉnh và tô sáng văn bản"),
+  toc: pair("目次", "Table of contents", "目录", "목차", "Mục lục"),
+  toc_min: pair("目次の開始レベル", "First contents level", "目录起始级别", "목차 시작 단계", "Cấp đầu tiên trong mục lục"),
+  video: pair("動画", "Video", "视频", "동영상", "Video"),
+  video_poster: pair("動画のポスター", "Video poster", "视频封面", "동영상 표지", "Ảnh đại diện video"),
 };
 
 const categories: readonly HelpTopic[] = [
   {
-    id: "category.text", parent: "reference", title: pair("文字とスタイル", "Text and styles", "文字与样式", "글자와 스타일"),
+    id: "category.text", parent: "reference", title: pair("文字とスタイル", "Text and styles", "文字与样式", "글자와 스타일", "Văn bản và kiểu"),
     body: pair("文字範囲を囲んで書式を指定する。繰り返し使う書式は define で定義し、後ろで use により参照する。",
-      "Enclose a text run to format it. Use define to name a reusable style and use to apply it later.", "为一段文字添加格式。用 define 定义可复用的样式，然后用 use 引用。", "글자 범위를 정해 서식을 적용한다. define으로 재사용할 스타일을 정의하고 이후에 use로 적용한다."),
+      "Enclose a text run to format it. Use define to name a reusable style and use to apply it later.", "为一段文字添加格式。用 define 定义可复用的样式，然后用 use 引用。", "글자 범위를 정해 서식을 적용한다. define으로 재사용할 스타일을 정의하고 이후에 use로 적용한다.",
+      "Bao quanh đoạn văn bản cần định dạng. Dùng define để đặt tên kiểu và use để áp dụng về sau."),
     related: ["param.font_size", "param.color", "param.define", "param.use"],
   },
   {
-    id: "category.blocks", parent: "reference", title: pair("段落・表・レイアウト", "Paragraphs, tables and layout", "段落、表格与布局", "문단, 표 및 레이아웃"),
+    id: "category.blocks", parent: "reference", title: pair("段落・表・レイアウト", "Paragraphs, tables and layout", "段落、表格与布局", "문단, 표 및 레이아웃", "Đoạn văn, bảng và bố cục"),
     body: pair("文字の位置は text_align、枠の位置は block_align、並べた子要素の位置は layout_align で指定する。",
-      "Use text_align for text inside a block, block_align for the block itself and layout_align for items in a layout.", "text_align 控制框内文字对齐，block_align 控制块的位置，layout_align 控制布局中的子项。", "text_align은 글자, block_align은 블록, layout_align은 레이아웃 안의 하위 요소를 정렬한다."),
+      "Use text_align for text inside a block, block_align for the block itself and layout_align for items in a layout.", "text_align 控制框内文字对齐，block_align 控制块的位置，layout_align 控制布局中的子项。", "text_align은 글자, block_align은 블록, layout_align은 레이아웃 안의 하위 요소를 정렬한다.",
+      "Dùng text_align cho chữ, block_align cho khối và layout_align cho các phần tử trong bố cục."),
     related: ["param.text_align", "param.block_align", "param.layout_align", "param.layout", "param.ratio", "group.table"],
   },
   {
-    id: "category.paper", parent: "reference", title: pair("用紙・目次・見出し番号", "Paper, contents and numbering", "纸张、目录与编号", "용지, 목차 및 번호"),
+    id: "category.paper", parent: "reference", title: pair("用紙・目次・見出し番号", "Paper, contents and numbering", "纸张、目录与编号", "용지, 목차 및 번호", "Giấy, mục lục và đánh số"),
     body: pair("用紙の範囲は設定変更と明示改ページで確認する。目次のリンクは対応する見出しへ移動する。",
-      "Check page settings across explicit breaks and section boundaries. Contents links point to the corresponding headings.", "在设置边界和手动分页位置检查纸张设置。目录链接指向相应标题。", "설정이 바뀌는 위치와 명시적 쪽 나눔에서 용지 설정을 확인한다. 목차 링크로 해당 제목에 이동한다."),
+      "Check page settings across explicit breaks and section boundaries. Contents links point to the corresponding headings.", "在设置边界和手动分页位置检查纸张设置。目录链接指向相应标题。", "설정이 바뀌는 위치와 명시적 쪽 나눔에서 용지 설정을 확인한다. 목차 링크로 해당 제목에 이동한다.",
+      "Kiểm tra thiết lập trang tại chỗ ngắt trang và ranh giới các phần. Liên kết mục lục dẫn tới tiêu đề tương ứng."),
     related: ["group.page", "group.page_number", "group.toc", "group.heading_number"],
   },
   {
-    id: "category.media", parent: "reference", title: pair("画像・動画・3D・図", "Images, video, 3D and diagrams", "图片、视频、3D 与图表", "이미지, 동영상, 3D 및 도표"),
+    id: "category.media", parent: "reference", title: pair("画像・動画・3D・図", "Images, video, 3D and diagrams", "图片、视频、3D 与图表", "이미지, 동영상, 3D 및 도표", "Hình ảnh, video, 3D và sơ đồ"),
     body: pair("画像・動画・3D は同じ Markdown の画像記法を使い、ファイル形式に応じて設定が適用される。図はコードブロックの直前に指定を置く。",
-      "Images, videos and models share Markdown image syntax. File type determines which settings apply. Place diagram settings just above the code fence.", "图片、视频和模型都使用 Markdown 图片语法。文件类型决定适用的设置。图表设置写在代码块前一行。", "이미지, 동영상, 모델은 모두 Markdown 이미지 문법을 사용한다. 파일 형식에 따라 설정이 적용된다. 도표 설정은 코드 블록 바로 앞에 둔다."),
+      "Images, videos and models share Markdown image syntax. File type determines which settings apply. Place diagram settings just above the code fence.", "图片、视频和模型都使用 Markdown 图片语法。文件类型决定适用的设置。图表设置写在代码块前一行。", "이미지, 동영상, 모델은 모두 Markdown 이미지 문법을 사용한다. 파일 형식에 따라 설정이 적용된다. 도표 설정은 코드 블록 바로 앞에 둔다.",
+      "Ảnh, video và mô hình dùng chung cú pháp ảnh Markdown. Thiết lập áp dụng tùy loại tệp. Đặt thiết lập sơ đồ ngay trước khối mã."),
     related: ["param.width", "param.height", "group.object", "group.video", "group.3d", "group.mermaid"],
   },
 ];
@@ -164,11 +168,12 @@ function groupTopic(key: string): HelpTopic {
       "Group keys starting with " + tick(prefix) + " in parentheses. " + short + " has the same effect as " + flat + ".",
       "可在括号内合并以 " + tick(prefix) + " 开头的设置。" + short + " 与 " + flat + " 等效。",
       tick(prefix) + "로 시작하는 설정을 괄호로 묶는다. " + short + " 표기는 " + flat + " 표기와 같다.",
+      "Nhóm các khóa bắt đầu bằng " + tick(prefix) + " trong ngoặc. " + short + " tương đương với " + flat + ".",
     );
     const own = combined[key]
-      ? pair("親と子を同時に指定できる。例 ", "The parent can also take a value, as in ", "父项和子项可以同时赋值。例如 ", "상위 항목과 하위 항목에 값을 함께 지정할 수 있다. 예 ")[lang] + tick(combined[key])
-      : pair("この名前はグループ専用。値は子項目に指定する。", "This name only groups settings. Assign values to the child fields.", "此名称只用于分组。请给子项赋值。", "이 이름은 그룹 전용이다. 값은 하위 항목에 지정한다.")[lang];
-    return [intro[lang], own, "### " + pair("項目", "Fields", "项目", "항목")[lang], labels.join("\n")].join("\n\n");
+      ? pair("親と子を同時に指定できる。例 ", "The parent can also take a value, as in ", "父项和子项可以同时赋值。例如 ", "상위 항목과 하위 항목에 값을 함께 지정할 수 있다. 예 ", "Có thể gán giá trị cho cả mục cha, ví dụ ")[lang] + tick(combined[key])
+      : pair("この名前はグループ専用。値は子項目に指定する。", "This name only groups settings. Assign values to the child fields.", "此名称只用于分组。请给子项赋值。", "이 이름은 그룹 전용이다. 값은 하위 항목에 지정한다.", "Tên này chỉ dùng để nhóm thiết lập. Hãy gán giá trị cho mục con.")[lang];
+    return [intro[lang], own, "### " + pair("項目", "Fields", "项目", "항목", "Các trường")[lang], labels.join("\n")].join("\n\n");
   };
   return {
     id: groupId(key), parent: parent(key),
@@ -197,7 +202,7 @@ function parameterTopic(spec: KmarkParamSpec): HelpTopic {
 
 const root: HelpTopic = {
   id: "reference",
-  title: pair("パラメータ一覧", "Parameter reference", "参数参考", "매개변수 참조"),
+  title: pair("パラメータ一覧", "Parameter reference", "参数参考", "매개변수 참조", "Tra cứu tham số"),
   keywords: ["kMark", "設定", "記法", "移行", "migration", "parameters", "syntax"],
   body: pair(
     "公開パラメータ " + params.size + " 件とグループ " + groupKeys.size + " 件。名前、用途、旧名から検索できる。\n\n"
@@ -220,10 +225,11 @@ const root: HelpTopic = {
     + "\n\n### 문법과 우선순위\n\n괄호로 같은 접두사의 키를 묶는다. 본문 범위는 \x60{\x60 와 \x60}\x60 로 지정한다. 같은 키를 여러 번 쓰면 마지막 유효 값이 적용된다.\n\n"
     + "여러 줄에 걸쳐 쓸 때는 \x60<!--\x60 와 같은 줄에 \x60kmark\x60 또는 \x60k\x60 를 쓴다. \x60//\x60 부터 줄 끝까지 또는 \x60/* … */\x60 사이는 주석이다.\n\n"
     + "### 이전 문법 변환\n\n세부 설정 패널에서 이전 문법 변환을 실행하고 미리 보기를 확인한 후 저장한다. 한 번에 실행 취소할 수 있다. 스타일 정의의 align처럼 의미가 모호한 항목은 직접 변경한다.",
+    "Có " + params.size + " tham số và " + groupKeys.size + " nhóm. Tìm theo tên, công dụng hoặc tên cũ.\n\n" + categories.map(c => "- [" + c.title.vi + "](#" + c.id + ")").join("\n") + "\n\n### Cú pháp và thứ tự ưu tiên\n\nDùng ngoặc để nhóm các khóa cùng tiền tố. Đặt nội dung giữa \x60{\x60 và \x60}\x60. Giá trị hợp lệ cuối cùng của mỗi khóa được ưu tiên.\n\nVới chỉ thị nhiều dòng, đặt \x60kmark\x60 hoặc \x60k\x60 cùng dòng với \x60<!--\x60. Dùng \x60//\x60 để chú thích đến cuối dòng hoặc \x60/* … */\x60 cho một đoạn.\n\n### Chuyển đổi cú pháp cũ\n\nChọn chuyển đổi trong bảng định dạng, xem trước rồi lưu. Có thể hoàn tác một lần. Tự sửa các trường không rõ nghĩa như align trong định nghĩa kiểu.",
   ),
   examples: [{
     code: "<!-- kmark {\n  font(size:14pt weight:bold)\n  color:#2563eb\n-->\nSample\n<!-- kmark } -->\nBody",
-    result: pair("Sample だけが青い 14 pt の太字になる。", "Only Sample appears in blue, bold 14 pt type.", "只有 Sample 使用 14 pt 蓝色粗体。", "Sample만 14pt 파란색 굵은 글자로 표시된다."),
+    result: pair("Sample だけが青い 14 pt の太字になる。", "Only Sample appears in blue, bold 14 pt type.", "只有 Sample 使用 14 pt 蓝色粗体。", "Sample만 14pt 파란색 굵은 글자로 표시된다.", "Chỉ Sample có chữ đậm màu xanh cỡ 14 pt."),
   }],
   related: ["param.font_size", "group.page", "param.define", "param.use"],
 };

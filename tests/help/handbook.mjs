@@ -36,7 +36,7 @@ try {
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
   await menu.click();
-  for (const [key, name] of [["zh", "简体中文"], ["ko", "한국어"], ["ja", "日本語"], ["en", "English"]]) {
+  for (const [key, name] of [["zh", "简体中文"], ["ko", "한국어"], ["vi", "Tiếng Việt"], ["ja", "日本語"], ["en", "English"]]) {
     await sidebar.locator(".menu-language select").selectOption(key);
     await page.locator("html[lang|=" + key + "]").waitFor();
     assert.equal(await sidebar.locator("option:checked").first().textContent(), name);
@@ -62,7 +62,7 @@ try {
   await guide.bringToFront();
   await guide.locator("[data-help-search]").fill("font_size");
   await guide.locator('.help-results [data-help-link="param.font_size"]').click();
-  for (const key of ["ja", "zh", "ko", "en"]) {
+  for (const key of ["ja", "zh", "ko", "vi", "en"]) {
     await guide.locator('[data-help-language="' + key + '"]').click();
     await guide.locator('.help-screen[lang="' + key + '"] [data-help-topic="param.font_size"]').waitFor();
   }
@@ -97,7 +97,7 @@ try {
   await activeGuide.locator('[data-help-insert="start:0"]:disabled').waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
-  console.log("PASS: 4 UI languages, independent help, local-only assets, insertion, undo, saved shortcut, stale document isolation");
+  console.log("PASS: 5 UI languages, independent help, local-only assets, insertion, undo, saved shortcut, stale document isolation");
 } finally {
   await browser.close();
   await server.close();

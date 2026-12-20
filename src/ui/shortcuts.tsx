@@ -161,7 +161,7 @@ export function ShortcutProvider({
         timer = window.setTimeout(cancel, 3000);
       }
     };
-    // Bubble Escape after CodeMirror, overlays and the recent-file panel.
+    // Bubble Escape after CodeMirror, overlays and the active menu panel.
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing && !composing
           && !document.querySelector("[aria-modal=true]:not(.editor-shell__sidebar), dialog[open]")) run("view.dismiss");

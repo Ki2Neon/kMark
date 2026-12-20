@@ -314,7 +314,7 @@
 | 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `dummy_text`<br>`dummy(text:値)` | ダミーテキスト | 整数 1〜100000 | — | 単発・文字 → 本文 | 表示・印刷 | 1～100000文字。言語省略時は表示言語に従う |
-| `dummy_text_lang`<br>`dummy(text(lang:値))` | ダミーテキストの言語 | `ja` `en` `zh-Hans` `zh-Hant` `ko` | — | 単発・文字 → 本文 | 表示・印刷 | dummy_text と組み合わせて指定 |
+| `dummy_text_lang`<br>`dummy(text(lang:値))` | ダミーテキストの言語 | `ja` `en` `zh-Hans` `zh-Hant` `ko` `vi` | — | 単発・文字 → 本文 | 表示・印刷 | dummy_text と組み合わせて指定 |
 | `dummy_image`<br>`dummy(image:値)` | ダミー画像 | `true` / `false` | — | 単発・文字 → 画像 | 表示・印刷 | — |
 | `dummy_movie`<br>`dummy(movie:値)` | ダミー動画 | `true` / `false` | — | 単発・文字 → 動画 | 表示・印刷 | — |
 | `dummy_3d`<br>`dummy(3d:値)` | ダミー3Dモデル | `true` / `false` | — | 単発・文字 → 3D | 表示・印刷 | — |

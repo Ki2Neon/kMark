@@ -29,6 +29,7 @@ fn resolve_syntax(
         UiLanguage::En => "en",
         UiLanguage::Zh => "zh",
         UiLanguage::Ko => "ko",
+        UiLanguage::Vi => "vi",
     })
 }
 

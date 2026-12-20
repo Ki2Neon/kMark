@@ -25,7 +25,7 @@ import {
   normalizePlantUmlHttpsHostsText,
   type PreviewDisplayMode,
 } from "../../domain/preview";
-import { type RecentFile } from "../../domain/recentFiles";
+import type { LibraryTab } from "../../domain/library";
 import { APP_THEME_OPTIONS, isAppThemeId, type AppThemeId } from "../../domain/theme";
 import {
   MAX_SUB_WINDOW_BROWSER_FADE_MS,
@@ -34,7 +34,6 @@ import {
   MIN_SUB_WINDOW_PAGE_TRANSITION_FADE_MS,
 } from "../../application/subWindow/subWindowPorts";
 import { MenuIcon } from "./MenuIcon";
-import { SavedMemosPanel } from "./SavedMemosPanel";
 import { CodeSettingsPanel } from "./CodeSettingsPanel";
 import { LicenseDialog } from "./LicenseDialog";
 import { ReleaseActions } from "./ReleaseActions";
@@ -45,7 +44,6 @@ import {
 } from "../../application/externalApi/externalApiPorts";
 
 type MenuSectionProps = {
-  readonly requestedPanel?: MenuPanel;
   readonly onHelp?: () => void;
   readonly onShortcuts?: () => void;
   readonly externalApiAvailable: boolean;
@@ -62,8 +60,6 @@ type MenuSectionProps = {
   readonly previewDisplayMode: PreviewDisplayMode;
   readonly plantumlHttpsHosts: readonly string[];
   readonly previewUsesAppThemeColors: boolean;
-  readonly recentFiles: readonly RecentFile[];
-  readonly savedMemosRevision?: number;
   readonly isPreviewVisible: boolean;
   readonly layoutMode: LayoutMode;
   readonly lineWrappingEnabled: boolean;
@@ -90,11 +86,10 @@ type MenuSectionProps = {
   readonly onMarkdownSyntaxChange: (key: MarkdownSyntaxSetting, enabled: boolean) => void;
   readonly onCompletionAcceptKeyChange: (key: "tab" | "enter") => void;
   readonly onMultiCursorModifierChange: (multiCursorModifier: MultiCursorModifier) => void;
-  readonly onTemplates: () => void;
+  readonly onLibrary: (tab?: LibraryTab) => void;
   readonly onNewDocument: () => void;
   readonly onOpenCurrentDocumentFolder: () => void;
   readonly onOpenDocument: () => void;
-  readonly onOpenRecentFile: (recentFile: RecentFile) => void;
   readonly onOpenSubWindow: () => void;
   readonly onOverwriteSaveDocument: () => void;
   readonly onPortableExport?: () => void;
@@ -120,7 +115,7 @@ type NumberDraftField =
   | "subwindow-browser-fade"
   | "subwindow-page-transition-fade"
   | "system-font-size";
-type MenuPanel = "root" | "recent-files" | "saved-memos" | "code";
+type MenuPanel = "root" | "code";
 
 function normalizeMenuSearchValue(value: string): string {
   return value.trim().toLocaleLowerCase("ja-JP");
@@ -141,7 +136,6 @@ function clampInteger(value: number, minimum: number, maximum: number): number {
 }
 
 function MenuSectionComponent({
-  requestedPanel = "root",
   onHelp,
   onShortcuts,
   appFontId,
@@ -158,8 +152,6 @@ function MenuSectionComponent({
   previewDisplayMode,
   plantumlHttpsHosts,
   previewUsesAppThemeColors,
-  recentFiles,
-  savedMemosRevision,
   isPreviewVisible,
   layoutMode,
   lineWrappingEnabled,
@@ -186,11 +178,10 @@ function MenuSectionComponent({
   onMarkdownSyntaxChange,
   onCompletionAcceptKeyChange,
   onMultiCursorModifierChange,
-  onTemplates,
+  onLibrary,
   onNewDocument,
   onOpenCurrentDocumentFolder,
   onOpenDocument,
-  onOpenRecentFile,
   onOpenSubWindow,
   onOverwriteSaveDocument,
   onPortableExport,
@@ -209,9 +200,8 @@ function MenuSectionComponent({
 }: MenuSectionProps) {
   const language = useUiLanguage();
   const { label } = useShortcuts();
-  const [menuPanel, setMenuPanel] = useState<MenuPanel>(requestedPanel);
+  const [menuPanel, setMenuPanel] = useState<MenuPanel>("root");
   const [licensesOpen, setLicensesOpen] = useState(false);
-  useEffect(() => { setMenuPanel(requestedPanel); }, [requestedPanel]);
   const hint = (id: string) => label(id) ? <kbd aria-hidden="true">{label(id)}</kbd> : null;
   const [menuSearchText, setMenuSearchText] = useState("");
   const [appFontDraft, setAppFontDraft] = useState(appFontId);
@@ -242,16 +232,16 @@ function MenuSectionComponent({
     "印刷",
     ...(onPortableExport ? ["ポータブルHTMLを書き出す", "portable HTML", "エクスポート"] : []),
     "開く",
-    "最近開いたファイル",
-    ...(savedMemosRevision === undefined ? [] : ["保存したメモ", "memo"]),
-    "recent files",
     ".md",
     "フォルダー",
     "Explorer",
     "上書き保存",
     "名前を付けて保存",
     "新規作成",
-    "テンプレート", "template", "zip",
+  );
+  const libraryGroupVisible = matchesMenuSearch(
+    "ライブラリ", "library", "テンプレート", "template", "zip",
+    ...(memoSettings ? ["メモ", "保存したメモ", "memo", "最近開いた項目", "最近開いたファイル", "recent files"] : []),
   );
   const previewGroupMatched = matchesMenuSearch(
     "プレビュー",
@@ -338,6 +328,7 @@ function MenuSectionComponent({
   );
   const hasVisibleMenuItems =
     fileGroupVisible ||
+    libraryGroupVisible ||
     previewGroupVisible ||
     editGroupVisible ||
     markdownSyntaxVisible ||
@@ -406,7 +397,7 @@ function MenuSectionComponent({
       return;
     }
 
-    const handleRecentFilesEscape = (event: globalThis.KeyboardEvent) => {
+    const handlePanelEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") {
         return;
       }
@@ -416,10 +407,10 @@ function MenuSectionComponent({
       setMenuPanel("root");
     };
 
-    window.addEventListener("keydown", handleRecentFilesEscape, { capture: true });
+    window.addEventListener("keydown", handlePanelEscape, { capture: true });
 
     return () => {
-      window.removeEventListener("keydown", handleRecentFilesEscape, { capture: true });
+      window.removeEventListener("keydown", handlePanelEscape, { capture: true });
     };
   }, [menuPanel]);
 
@@ -757,66 +748,12 @@ function MenuSectionComponent({
     onWindowsStartupTrayResidentChange(event.currentTarget.checked);
   };
 
-  const handleRecentFilesOpen = () => {
-    setMenuPanel("recent-files");
-  };
-
   const handleRootPanelReturn = () => {
     setMenuPanel("root");
   };
 
   if (menuPanel === "code") {
     return <CodeSettingsPanel onBack={handleRootPanelReturn} />;
-  }
-
-  if (menuPanel === "saved-memos" && savedMemosRevision !== undefined) {
-    return (
-      <SavedMemosPanel
-        directory={memoSettings?.memoDirectory ?? null}
-        revision={savedMemosRevision}
-        onBack={handleRootPanelReturn}
-        onOpen={onOpenRecentFile}
-      />
-    );
-  }
-
-  if (menuPanel === "recent-files") {
-    return (
-      <section className="section section--menu menu-section" aria-label={t("最近開いたファイル")}>
-        <div className="menu-section__stack-header">
-          <button type="button" className="menu-section__back-button" onClick={handleRootPanelReturn}>
-            <MenuIcon name="arrow-left" />
-            <span>{t("戻る")}</span>
-          </button>
-          <div className="menu-section__stack-title-block">
-            <h2 className="menu-section__stack-title">{t("最近開いたファイル")}</h2>
-          </div>
-        </div>
-
-        {recentFiles.length === 0 ? (
-          <p className="menu-section__empty">{t("履歴なし")}</p>
-        ) : (
-          <ul className="menu-section__recent-list" aria-label={t("最近開いたファイル一覧")}>
-            {recentFiles.map((recentFile) => (
-              <li key={recentFile.filePath}>
-                <button
-                  type="button"
-                  className="menu-section__recent-item"
-                  title={recentFile.filePath}
-                  onClick={() => onOpenRecentFile(recentFile)}
-                >
-                  <MenuIcon name="document" />
-                  <span className="menu-section__recent-item-text">
-                    <span className="menu-section__recent-file-name">{recentFile.fileName}</span>
-                    <span className="menu-section__recent-file-path">{recentFile.filePath}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    );
   }
 
   return (
@@ -876,10 +813,6 @@ function MenuSectionComponent({
               <MenuIcon name="new-file" />
               <span>{t("新規作成")}</span>{hint("file.new")}
             </button>
-            <button type="button" onClick={onTemplates}>
-              <MenuIcon name="document" />
-              <span>{t("テンプレート")}</span>
-            </button>
             <button type="button" onClick={onPrintDocument}>
               <MenuIcon name="print" />
               <span>{t("印刷")}</span>{hint("file.print")}
@@ -888,20 +821,6 @@ function MenuSectionComponent({
               <button type="button" onClick={onPortableExport} title={t("ポータブルHTMLを書き出す")}>
                 <MenuIcon name="source" />
                 <span>{t("ポータブルHTMLを書き出す")}</span>{hint("file.exportHtml")}
-              </button>
-            ) : null}
-            <button type="button" className="menu-section__action-spaced" onClick={handleRecentFilesOpen}>
-              <MenuIcon name="history" />
-              <span>{t("最近開いたファイル")}</span>{hint("file.recent")}
-            </button>
-            {savedMemosRevision !== undefined ? (
-              <button
-                type="button"
-                className="menu-section__action-spaced"
-                onClick={() => setMenuPanel("saved-memos")}
-              >
-                <MenuIcon name="document" />
-                <span>{t("保存したメモ")}</span>{hint("file.memos")}
               </button>
             ) : null}
             <button
@@ -915,6 +834,31 @@ function MenuSectionComponent({
           </div>
         </div>
       ) : null}
+
+      {libraryGroupVisible && (
+        <div className="menu-section__group menu-library">
+          <div className="menu-section__group-header">
+            <h2 className="menu-section__group-title">
+              <button type="button" aria-haspopup="dialog" onClick={() => onLibrary()}
+                title={t("前回のタブを開く")}>{t("ライブラリ")}<span aria-hidden="true">›</span></button>
+            </h2>
+          </div>
+          <div className="menu-section__actions" role="group" aria-label={t("ライブラリ")}>
+            {memoSettings && <button type="button" aria-haspopup="dialog" onClick={() => onLibrary("memos")}>
+              <MenuIcon name="document" />
+              <span>{t("メモ")}</span>{hint("file.memos")}
+            </button>}
+            <button type="button" aria-haspopup="dialog" onClick={() => onLibrary("templates")}>
+              <MenuIcon name="templates" />
+              <span>{t("テンプレート")}</span>
+            </button>
+            {memoSettings && <button type="button" aria-haspopup="dialog" onClick={() => onLibrary("recent")}>
+              <MenuIcon name="history" />
+              <span>{t("最近開いた項目")}</span>{hint("file.recent")}
+            </button>}
+          </div>
+        </div>
+      )}
 
       {previewGroupVisible ? (
         <div className="menu-section__group">

@@ -548,13 +548,26 @@
   white-space: normal;
 }
 
-.kmark-details__list button[data-unavailable]:not([aria-selected="true"]) {
-  color: var(--text-soft);
-}
-
 .kmark-details__list button[aria-selected="true"] {
   background: var(--selection);
   box-shadow: inset 3px 0 var(--focus);
+}
+
+/* Unavailable entries can still be selected to read their descriptions. */
+.kmark-format-panel[data-details] button[data-unavailable] {
+  --detail-outline: light-dark(#444, #fff);
+  color: var(--text-soft);
+}
+
+.kmark-format-panel[data-details] button[data-unavailable]:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: transparent;
+  border-color: var(--detail-outline);
+  box-shadow: none;
+}
+
+.kmark-format-panel[data-details] button[data-unavailable]:focus-visible {
+  outline: 2px solid var(--detail-outline);
+  outline-offset: -2px;
 }
 
 .kmark-details__list:empty { display: none; }

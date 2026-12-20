@@ -94,7 +94,7 @@ export function LicenseDialog({ onClose }: { readonly onClose: () => void }) {
   const text = active?.notice.text;
   // The visible search result takes precedence. This choice is local to this dialog.
   const kind = active?.notice.kind;
-  const language = active?.notice.lang ?? preferredLanguage ?? (uiLanguage === "zh" ? "zh-CN" : uiLanguage);
+  const language = active?.notice.lang ?? preferredLanguage ?? (uiLanguage === "zh" ? "zh-CN" : uiLanguage === "vi" ? "en" : uiLanguage);
   const policyIndex = (policy: Policy, lang: DocumentLanguage) =>
     notices?.findIndex(item => item.kind === policy && item.lang === lang) ?? -1;
   const showPolicy = (policy: Policy, lang: DocumentLanguage) => {

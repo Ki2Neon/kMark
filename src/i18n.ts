@@ -5,18 +5,18 @@ import { menuLabels } from "./i18n/menu";
 import { infraLabels } from "./i18n/infra";
 import { codeLabels } from "./i18n/code";
 
-export const LANGUAGES = { ja: "日本語", en: "English", zh: "简体中文", ko: "한국어" } as const;
+export const LANGUAGES = { ja: "日本語", en: "English", zh: "简体中文", ko: "한국어", vi: "Tiếng Việt" } as const;
 export type UiLanguage = keyof typeof LANGUAGES;
 const STORAGE_KEY = "kmark:ui:language:v1";
-const labels: Readonly<Record<string, readonly [string, string, string]>> = {
+const labels: Readonly<Record<string, readonly [string, string, string, string]>> = {
   ...infraLabels, ...editorLabels, ...dialogLabels, ...menuLabels, ...codeLabels,
 };
-const columns = { en: 0, zh: 1, ko: 2 } as const;
+const columns = { en: 0, zh: 1, ko: 2, vi: 3 } as const;
 
 function storedLanguage(): UiLanguage {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
-    if (value === "en" || value === "zh" || value === "ko") return value;
+    if (value === "en" || value === "zh" || value === "ko" || value === "vi") return value;
   } catch { /* A private or restricted context may not provide storage. */ }
   return "ja";
 }

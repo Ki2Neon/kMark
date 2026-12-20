@@ -1,6 +1,6 @@
 # 見本テンプレートの使い方と参照資料
 
-12分野に各3種類。スライド8組と印刷物28種類を日本語・英語・簡体字中国語・韓国語で収録。各言語で標準設定時に計71ページになる。すべて編集可能な Markdown で、見本を選んでも外部への通信は発生しない。
+12分野に各3種類。スライド8組と印刷物28種類を日本語・英語・簡体字中国語・韓国語・ベトナム語で収録。各言語で標準設定時に計71ページになる。すべて編集可能な Markdown で、見本を選んでも外部への通信は発生しない。
 
 ## 用途と用紙で選ぶ
 
@@ -42,4 +42,4 @@
 | 工程会議資料 | [Caltrans Construction Manual](https://dot.ca.gov/programs/construction/construction-manual/section-5-0-conduct-of-the-work) | 現場の作業状況、関係者の確認事項 |
 | 入出荷フロー | [GS1 EANCOM RECADV](https://www.gs1.org/sites/default/files/docs/eancom/s4/recadv.pdf) | 注文・出荷との対応、受領数量と差異 |
 
-[見本一覧](../src/features/templates/samples.ts)の識別子は4言語共通。[ブラウザ試験](../tests/browser/editor/sample-templates.browser.test.ts)で件数・寸法・改ページ・素材の描画を確認する。
+[見本一覧](../src/features/templates/samples.ts)の識別子は5言語共通。[ブラウザ試験](../tests/browser/editor/sample-templates.browser.test.ts)で件数・寸法・改ページ・素材の描画を確認する。

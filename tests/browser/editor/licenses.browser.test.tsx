@@ -49,7 +49,7 @@ test("the sidebar opens the real bundled notices in all UI languages and restore
     expect(dialog.querySelector("[role=alert]"), option.value).toBeNull();
     expect(dialog.querySelector("pre")?.textContent?.trim().length, option.value).toBeGreaterThan(0);
   }
-  for (const language of ["en", "zh", "ko", "ja"] as const) {
+  for (const language of ["en", "zh", "ko", "vi", "ja"] as const) {
     flushSync(() => setUiLanguage(language));
     expect(dialog.querySelector("h2")?.textContent).toBe(t("著作権とライセンス"));
     expect(open.textContent).toBe(t("著作権とライセンス"));
@@ -65,6 +65,17 @@ test("the sidebar opens the real bundled notices in all UI languages and restore
   await vi.waitFor(() => expect(host.querySelector(".license-dialog")).toBeNull());
   expect(document.activeElement).toBe(open);
   expect(menuSearch.value).toBe("MIT");
+});
+
+test("Vietnamese UI opens the bundled English policies without changing the display language", async () => {
+  setUiLanguage("vi");
+  const host = mount();
+  await vi.waitFor(() => expect(host.querySelector("pre")?.textContent).toContain("MIT License"), { timeout: 10000 });
+  for (const kind of ["terms", "privacy"]) {
+    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-kind="' + kind + '"]')!);
+    expect(host.querySelector<HTMLSelectElement>(".license-dialog__documents")?.value).toBe(kind + "-en.txt");
+    expect(getUiLanguage()).toBe("vi");
+  }
 });
 
 test("the two shortcuts switch between all ten local translations without changing the app language", async () => {
@@ -102,7 +113,7 @@ test("the two shortcuts switch between all ten local translations without changi
   try {
     await page.viewport(320, 640);
     const dialog = host.querySelector("dialog")!;
-    for (const lang of ["ja", "en", "zh", "ko"] as const) {
+    for (const lang of ["ja", "en", "zh", "ko", "vi"] as const) {
       flushSync(() => setUiLanguage(lang));
       expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
       expect(languages.value).toBe("zh-TW");

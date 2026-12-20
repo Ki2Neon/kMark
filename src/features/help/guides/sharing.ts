@@ -4,7 +4,7 @@ export const sharingTopics: readonly HelpTopic[] = [
   {
     id: "paper.portable",
     parent: "paper",
-    title: { ja: "ポータブルHTMLをオフライン配布する", en: "Share a portable HTML file offline", zh: "离线分享便携 HTML 文件", ko: "휴대용 HTML 파일 오프라인 배포" },
+    title: { ja: "ポータブルHTMLをオフライン配布する", en: "Share a portable HTML file offline", zh: "离线分享便携 HTML 文件", ko: "휴대용 HTML 파일 오프라인 배포", vi: "Chia sẻ HTML độc lập ngoại tuyến" },
     body: {
       ja: `1. デスクトップ版で **ファイル → ポータブルHTMLを書き出す** または \`F2\` に続けて \`X\`。未保存文書に相対パスがあれば基準フォルダーを選ぶ。
 2. **同梱一覧でファイル名・取得元・容量を確認する。** 本文から直接リンクしたローカルファイルは、親フォルダーや別の Markdown でも添付になる。配布できないリンクは原文から外して再実行する。見出しとWebへのリンクは移動先を保つ。
@@ -26,6 +26,11 @@ Open the finished \`.html\` in a desktop browser. The document is continuous. Us
 3. 같은 내용은 한 번만 계산한다. 자료가 100MB를 넘으면 계속할지 확인한다. 가져오지 못한 참조를 고치거나 **대체 표시와 함께 저장**을 선택한다. 로컬 자료, 인증 없이 바로 접근 가능한 HTTPS 자료, 렌더링된 그림을 한 파일로 묶는다.
 
 PC 브라우저에서 \`.html\`을 열어 연속 보기를 확인한다. 달과 해 버튼으로 색상을 바꾸고 3D 시점을 초기화할 수 있다. 글꼴과 동영상 재생은 열람 환경에 따라 달라진다.`,
+      vi: `1. Trên máy tính chọn **Tệp → Xuất HTML độc lập** hoặc nhấn \`F2\` rồi \`X\`. Nếu tài liệu chưa lưu có đường dẫn tương đối, chọn thư mục cơ sở.
+2. **Kiểm tra tên tệp, nguồn và dung lượng trước khi lưu.** Liên kết trực tiếp đến tệp cục bộ trở thành tệp đính kèm, kể cả tệp ở thư mục cha và tài liệu Markdown khác. Xóa liên kết riêng tư khỏi nguồn trước khi xuất.
+3. Nội dung trùng chỉ tính một lần. Xác nhận nếu tài nguyên vượt quá 100 MB. Sửa đường dẫn lỗi hoặc chọn **Lưu với phần giữ chỗ**.
+
+Mở tệp \`.html\` bằng trình duyệt máy tính. Tệp chứa tài nguyên cục bộ, phương tiện HTTPS truy cập trực tiếp và sơ đồ đã kết xuất. Phông chữ và khả năng phát video tùy thiết bị.`,
     },
     keywords: ["HTML", "export", "portable", "オフライン", "書き出し", "添付", "offline", "attachment", "导出", "내보내기"],
     related: ["media", "media.conversion", "media.diagrams", "writing.code", "paper.print"],
@@ -41,6 +46,7 @@ PC 브라우저에서 \`.html\`을 열어 연속 보기를 확인한다. 달과 
           en: "The image is embedded. The link offers spec.pdf from the parent folder as a downloadable attachment.",
           zh: "图片嵌入正文。父目录的 spec.pdf 变成可通过链接下载的附件。",
           ko: "이미지는 본문에 포함되고 상위 폴더의 spec.pdf는 링크로 내려받을 수 있는 첨부 파일이 된다.",
+          vi: "Ảnh được nhúng. Liên kết cho phép tải tệp đính kèm spec.pdf từ thư mục cha.",
         },
         render: false,
       },
@@ -48,7 +54,7 @@ PC 브라우저에서 \`.html\`을 열어 연속 보기를 확인한다. 달과 
   },
   {
     id: "integration",
-    title: { ja: "外部APIを有効にして変更案を確認する", en: "Enable the external API and review proposals", zh: "启用外部 API 并审查更改建议", ko: "외부 API 켜기와 변경 제안 검토" },
+    title: { ja: "外部APIを有効にして変更案を確認する", en: "Enable the external API and review proposals", zh: "启用外部 API 并审查更改建议", ko: "외부 API 켜기와 변경 제안 검토", vi: "Bật API bên ngoài và xem đề xuất" },
     body: {
       ja: `1. デスクトップ版の **外部API** は既定で停止。**公開Rootを追加** で共有するフォルダーを選び、**Server** を起動する。公開不要になったフォルダーは一覧から外す。
 2. 同じPCのクライアントから対象のインスタンスと文書を選び、変更を提案する。開いている文書を更新するときは \`instance_id\` と \`session_id\` を明示する。\`current\` は読み取り専用。
@@ -62,6 +68,11 @@ PC 브라우저에서 \`.html\`을 열어 연속 보기를 확인한다. 달과 
       ko: `1. 데스크톱의 **외부 API**는 기본적으로 꺼져 있다. **공유 루트 추가**로 공유 폴더를 선택하고 **Server**를 시작한다. 공유를 마친 폴더는 목록에서 뺀다.
 2. 같은 PC의 클라이언트에서 인스턴스와 문서를 선택해 변경을 제안한다. 열린 문서를 수정할 때는 \`instance_id\`와 \`session_id\`를 지정한다. \`current\`는 읽기 전용이다.
 3. **외부 변경 제안**에서 대상과 차이를 확인하고 **적용**하거나 **거부**한다. 문서가 변경됐다면 다시 읽고 새로 제안한다. 새 문서 생성 제안을 수락하면 미저장 문서가 열리므로 앱에서 저장 위치를 정한다. 이름 변경과 삭제도 앱에서 확정한다.`,
+      vi: `**API bên ngoài** mặc định tắt. Chọn **Thêm thư mục gốc dùng chung**, chọn thư mục rồi bật máy chủ. Xóa thư mục khỏi danh sách khi không dùng nữa.
+
+Trong ứng dụng khách trên cùng máy, chọn phiên bản đang chạy và tài liệu. Với tài liệu đang mở, chỉ định \`instance_id\` và \`session_id\`. \`current\` chỉ cho phép đọc.
+
+Kiểm tra đích và nội dung trong **Đề xuất thay đổi từ bên ngoài**, rồi chọn **Áp dụng** hoặc **Từ chối**. Nếu tài liệu đã đổi, đọc lại và gửi đề xuất mới.`,
     },
     keywords: ["外部API", "提案", "変更案", "公開", "root", "localhost", "server", "review", "外部", "제안"],
     related: ["integration.rest", "integration.mcp", "start.files"],
@@ -69,7 +80,7 @@ PC 브라우저에서 \`.html\`을 열어 연속 보기를 확인한다. 달과 
   {
     id: "integration.rest",
     parent: "integration",
-    title: { ja: "RESTの接続先とリビジョン", en: "REST discovery and revisions", zh: "REST 连接与修订版本", ko: "REST 연결과 리비전" },
+    title: { ja: "RESTの接続先とリビジョン", en: "REST discovery and revisions", zh: "REST 连接与修订版本", ko: "REST 연결과 리비전", vi: "Tìm dịch vụ REST và kiểm tra phiên bản" },
     body: {
       ja: `ユーザー設定フォルダーの \`external-api/instances\` に起動中のインスタンス別JSONがある。ローカルクライアントで対象レコードの \`127.0.0.1\` と動的ポートを使い、Host を一致させる。起動ごとのトークンを Authorization の Bearer 値として送る。トークンを共有文書やログに残さない。ブラウザの Origin 付き要求は拒否される。
 
@@ -83,6 +94,9 @@ Read \`GET /openapi.json\` for the active contract. Fetch the document, then pro
       ko: `사용자 설정 폴더의 \`external-api/instances\`에서 실행 중인 인스턴스의 JSON을 찾는다. 로컬 클라이언트의 Host는 기록된 \`127.0.0.1\` 및 동적 포트와 일치해야 한다. 실행할 때마다 발급되는 토큰을 Bearer 인증에 쓴다. 공유 문서나 로그에 토큰을 남기지 않는다. 브라우저 Origin이 있는 요청은 거부된다.
 
 \`GET /openapi.json\`으로 현재 명세를 확인한다. 문서를 읽은 후 UTF-8 바이트 위치와 \`expectedRevision\`을 지정해 변경을 제안한다. 요청 본문과 UTF-8 파일 읽기는 각각 8MiB까지다. \`409 revision_conflict\` 또는 \`stale_proposal\`이면 최신 문서로 변경 내용과 위치를 다시 계산한다.`,
+      vi: `Tìm bản ghi JSON trong \`external-api/instances\` thuộc thư mục cấu hình người dùng. Dùng đúng địa chỉ \`127.0.0.1\` và cổng động làm Host. Gửi mã truy cập của lần khởi động hiện tại dưới dạng Bearer. Không ghi mã vào nhật ký hoặc tệp chia sẻ.
+
+Đọc \`GET /openapi.json\` để biết giao diện hiện hành. Lấy tài liệu rồi đề xuất sửa bằng vị trí byte UTF-8 và \`expectedRevision\`. Giới hạn nội dung yêu cầu và mỗi lần đọc tệp UTF-8 là 8 MiB. Khi gặp lỗi 409 do phiên bản thay đổi, đọc lại tài liệu.`,
     },
     keywords: ["REST", "OpenAPI", "HTTP", "revision", "409", "conflict", "API", "接続", "连接", "연결"],
     related: ["integration", "integration.mcp"],
@@ -90,7 +104,7 @@ Read \`GET /openapi.json\` for the active contract. Fetch the document, then pro
   {
     id: "integration.mcp",
     parent: "integration",
-    title: { ja: "MCPで文書と図を検証する", en: "Review documents and diagrams with MCP", zh: "通过 MCP 检查文档和图表", ko: "MCP로 문서 및 다이어그램 검사" },
+    title: { ja: "MCPで文書と図を検証する", en: "Review documents and diagrams with MCP", zh: "通过 MCP 检查文档和图表", ko: "MCP로 문서 및 다이어그램 검사", vi: "Kiểm tra tài liệu và sơ đồ bằng MCP" },
     body: {
       ja: `Windowsでは \`kmark.exe\` と同じフォルダーの \`kmark-mcp.exe\` の絶対パスを、Model Context Protocol (MCP) ホストの stdio コマンドに指定する。引数は不要。APIを起動後、次の順で操作する。
 
@@ -112,6 +126,11 @@ Read \`GET /openapi.json\` for the active contract. Fetch the document, then pro
 1. \`list_instances\`로 대상을 고른다. \`list_roots\`와 \`list_documents\`로 폴더와 문서를 확인하고 \`list_files\` 또는 \`search_files\`로 파일을 찾는다. \`read_file\`은 세션 없이 읽고 \`open_document\`는 세션을 만든다.
 2. \`get_document\`로 읽고 \`validate_document\`, \`list_diagrams\`, \`validate_diagram\`으로 검사한다. \`kmark-preview://\` 리소스로 HTML을 볼 수 있고 Windows에서는 PNG도 지원한다.
 3. 정확히 일치하는 텍스트나 1부터 세는 줄 범위로 \`replace_text\`, \`replace_lines\`, \`insert_text\`를 사용한다. 생성, 이름 변경, 삭제는 \`propose_create_document\`, \`propose_rename_document\`, \`propose_delete_document\`로 제안하고 앱에서 확정한다.`,
+      vi: `Trên Windows, đặt lệnh stdio của ứng dụng Model Context Protocol (MCP) thành đường dẫn tuyệt đối đến \`kmark-mcp.exe\` cạnh \`kmark.exe\`, không thêm đối số. Bật API.
+
+1. Dùng \`list_instances\`, \`list_roots\` và \`list_documents\` để chọn đích. Tìm tệp bằng \`list_files\` hoặc \`search_files\`. \`read_file\` đọc trực tiếp, \`open_document\` mở phiên.
+2. Đọc bằng \`get_document\`. Kiểm tra bằng \`validate_document\`, \`list_diagrams\` và \`validate_diagram\`.
+3. Xem lại nội dung thay đổi trong kMark trước khi áp dụng.`,
     },
     keywords: ["MCP", "Model", "Context", "Protocol", "stdio", "validation", "preview", "外部AI", "检查", "검증"],
     related: ["integration", "integration.rest", "media.diagrams"],

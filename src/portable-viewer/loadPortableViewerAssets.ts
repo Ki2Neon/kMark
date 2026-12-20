@@ -14,6 +14,6 @@ export async function loadPortableViewerAssets(
     throw new Error(t("ポータブルHTMLの表示コードを読み込めませんでした", language));
   }
   // Only an allowlisted language tag may be embedded as executable source.
-  const lang = language === "en" || language === "ko" ? language : language === "zh" ? "zh-CN" : "ja";
+  const lang = language === "en" || language === "ko" || language === "vi" ? language : language === "zh" ? "zh-CN" : "ja";
   return { css, script: `document.documentElement.lang="${lang}";\n${await response.text()}` };
 }

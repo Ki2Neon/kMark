@@ -24,7 +24,7 @@ test("each language offers 36 distinct designs in the same 12 fields", () => {
   expect(new Set(japanese.map(s => s.size))).toEqual(new Set(Object.keys(formats)));
   expect(japanese.reduce((total, s) => total + s.pageCount, 0)).toBe(71);
   const bodies = new Set<string>();
-  for (const language of ["ja", "en", "zh", "ko"]) {
+  for (const language of ["ja", "en", "zh", "ko", "vi"]) {
     const samples = getSampleTemplates(language);
     expect(samples.map(s => s.id)).toEqual(japanese.map(s => s.id));
     expect(new Set(samples.map(s => s.name)).size).toBe(36);
@@ -43,7 +43,7 @@ test("each language offers 36 distinct designs in the same 12 fields", () => {
       bodies.add(sample.content);
     }
   }
-  expect(bodies.size).toBe(144);
+  expect(bodies.size).toBe(180);
 });
 
 test("size, kind and field are searchable in the active language", () => {
@@ -52,11 +52,12 @@ test("size, kind and field are searchable in the active language", () => {
   expect(find("ja", "１６：９ 営業").map(s => s.id)).toEqual(["proposal"]);
   expect(find("en", "slides 4:3")).toHaveLength(2);
   expect(find("zh", "A3 横向")).toHaveLength(4);
+  expect(find("vi", "16:9 Kinh doanh").map(s => s.id)).toEqual(["proposal"]);
   expect(find("ko", "91x55")).toHaveLength(1);
   expect(find("ja", "正方形")).toHaveLength(1);
 });
 
-for (const language of ["ja", "en", "zh", "ko"]) {
+for (const language of ["ja", "en", "zh", "ko", "vi"]) {
   test(`each ${language} sample renders at the listed paper size without overflow`, async () => {
     await document.fonts.ready;
     for (const sample of getSampleTemplates(language)) {

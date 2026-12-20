@@ -547,7 +547,6 @@ type DesktopMarkdownInputProps = {
   readonly completionAcceptKey?: "tab" | "enter";
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
-  readonly onTemplates?: () => void;
   readonly onAssetInsert?: (file: string, valid: () => boolean) => Promise<string | null>;
   readonly onAssetDrop?: (droppedFilePaths: readonly string[]) => Promise<string | null>;
   readonly onAssetPaste?: (files: readonly PastedMarkdownAssetFile[]) => Promise<string | null>;
@@ -585,7 +584,6 @@ function DesktopMarkdownInputComponent({
   completionAcceptKey,
   multiCursorModifier,
   showLineNumbers,
-  onTemplates,
   onAssetInsert,
   onAssetDrop,
   onAssetPaste,
@@ -1144,11 +1142,11 @@ function DesktopMarkdownInputComponent({
 
   return (
     <div className="kmark-editor-column">
-      {!mobile && !showMobileInputHelperBar ? <KmarkFormatToolbar currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onTemplates={onTemplates} onAssetInsert={onAssetInsert} /> : null}
+      {!mobile && !showMobileInputHelperBar ? <KmarkFormatToolbar currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onAssetInsert={onAssetInsert} /> : null}
       <div ref={editorHostRef} className="kmark-editor-host" />
       {showMobileInputHelperBar ? (
         <MobileInputHelperBar insertAdapter={mobileInsertAdapter}>
-          <KmarkFormatToolbar currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onTemplates={onTemplates} onAssetInsert={onAssetInsert} mobile />
+          <KmarkFormatToolbar currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onAssetInsert={onAssetInsert} mobile />
         </MobileInputHelperBar>
       ) : null}
     </div>

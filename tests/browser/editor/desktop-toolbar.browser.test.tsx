@@ -72,7 +72,7 @@ test("all desktop controls stay visible in four languages and remain keyboard ac
   const panel = host.querySelector<HTMLElement>(".workspace-grid__panel--edit")!;
   const all = [...toolbar.querySelectorAll("button")];
   const original = states();
-  for (const language of ["ja", "en", "zh", "ko"] as const) {
+  for (const language of ["ja", "en", "zh", "ko", "vi"] as const) {
     setUiLanguage(language);
     await vi.waitFor(() => expect(switches[0].getAttribute("aria-label")).toBe(t("プレビューの表示を切り替え", language)));
     expect(switches.map(b => b.textContent)).toEqual([

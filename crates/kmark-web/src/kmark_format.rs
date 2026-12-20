@@ -79,10 +79,13 @@ impl WebKmarkFormat {
         let action = match req.action.as_deref() {
             None => {
                 let result = self.0.inspect(&ranges, main)?;
+                let details = result.details();
                 let params: BTreeMap<_,_>=result.params.iter().map(|(key,p)| (*key,json!({
                     "value":p.value,"source":p.source,"mixed":p.mixed,"applicable":p.applicable
                 }))).collect();
                 return Ok(json!({"target":result.target,"targets":result.targets,"params":params,
+                    "details":{"available":details.available,"unavailable":details.unavailable,
+                        "availableGroups":details.available_groups,"tableRatio":details.table_ratio},
                     "ratioTable":result.ratio_table.as_ref().map(ratio_target),
                     "ratioLayout":ratio_target(&result.ratio_layout),
                     "presets":result.presets,"hasPageScope":result.has_page_scope,"protected":result.protected,
@@ -165,6 +168,11 @@ mod tests {
         let state = index.query_json(&input.to_string()).unwrap();
         let state: serde_json::Value = serde_json::from_str(&state).unwrap();
         assert_eq!(state["params"]["font_weight"]["value"], "bold");
+        assert_eq!(state["details"]["tableRatio"], false);
+        assert!(state["details"]["availableGroups"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("text")));
         let mut edit = input;
         edit["action"] = json!("toggle");
         edit["keys"] = json!(["font_weight"]);

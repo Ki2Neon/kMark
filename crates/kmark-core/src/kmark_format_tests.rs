@@ -20,6 +20,60 @@ fn selected(s: &str, fragment: &str) -> FormatRange {
     }
 }
 
+#[test]
+fn details_only_offer_styles_defined_before_every_selection() {
+    let s = "before\n\n<!-- k define:accent color:red -->\nbody";
+    let doc = FormatDocument::new(s.into());
+    let ranges = [selected(s, "before"), selected(s, "body")];
+    let state = doc.inspect(&ranges, 1).unwrap();
+    assert!(state.presets.is_empty());
+    assert!(state.details().unavailable.contains(&"use"));
+}
+
+#[test]
+fn details_partition_by_target_in_schema_order() {
+    let inspect = |s: &str, fragment: &str| {
+        FormatDocument::new(s.into())
+            .inspect(&[selected(s, fragment)], 0)
+            .unwrap()
+            .details()
+    };
+    let text = inspect("body", "body");
+    assert!(!text.available_groups.contains("table"));
+    assert!(text.available.contains(&"ratio"));
+    assert!(!text.table_ratio);
+    assert!(text.unavailable.contains(&"use"));
+    assert!(inspect("<!-- k define:demo color:red -->\nbody", "body")
+        .available
+        .contains(&"use"));
+    let table = inspect("| A | B |\n| - | - |", "A");
+    assert!(table.available_groups.contains("table"));
+    assert!(table.table_ratio);
+    let image = inspect("![pic](a.png)", "![pic](a.png)");
+    assert!(image.available_groups.contains("image"));
+    assert!(image.available.contains(&"block_align"));
+    assert!(image.unavailable.contains(&"text_align"));
+    let mixed = inspect("body\n\n![pic](a.png)", "body\n\n![pic](a.png)");
+    assert!(!mixed.available_groups.contains("image"));
+    assert!(mixed.available.contains(&"width"));
+    let protected = inspect("`code`", "od");
+    assert!(protected.available_groups.is_empty());
+    for details in [text, table, image, mixed, protected] {
+        assert_eq!(
+            details.available.len() + details.unavailable.len(),
+            KMARK_PARAM_SPECS.len()
+        );
+        for partition in [details.available, details.unavailable] {
+            let schema_order: Vec<_> = KMARK_PARAM_SPECS
+                .iter()
+                .map(|spec| spec.name)
+                .filter(|key| partition.contains(key))
+                .collect();
+            assert_eq!(partition, schema_order);
+        }
+    }
+}
+
 fn apply(s: &str, edit: &FormatEdit) -> String {
     let doc = FormatDocument::new(s.to_owned());
     let mut result = s.to_owned();

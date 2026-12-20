@@ -55,9 +55,10 @@ import {
   DEFAULT_SUB_WINDOW_BROWSER_FADE_MS,
   DEFAULT_SUB_WINDOW_PAGE_TRANSITION_FADE_MS,
 } from "../../application/subWindow/subWindowPorts";
-import { type RecentFile } from "../../domain/recentFiles";
+import { resolveLibraryTab, type LibraryTab } from "../../domain/library";
+import { readLibraryTab } from "../../adapters/browser/browserLibrary";
 
-const TemplateDialog = lazy(() => import("../components/TemplateDialog"));
+const LibraryDialog = lazy(() => import("../components/TemplateDialog"));
 
 const ACCEPTED_MARKDOWN_FILES = ".md,.markdown,.mdown,.mkd,.txt,text/markdown,text/plain";
 const DESKTOP_MENU_TRANSITION_MS = 60;
@@ -248,7 +249,6 @@ export function MarkdownEditorScreen({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { openSettings } = useShortcuts();
-  const [requestedPanel, setRequestedPanel] = useState<"root" | "recent-files" | "saved-memos">("root");
   const editSelectionRequestIdRef = useRef(0);
   const lastPreviewCursorFollowAtRef = useRef(0);
   const pendingPreviewCursorLineRef = useRef<number | null>(null);
@@ -454,19 +454,6 @@ export function MarkdownEditorScreen({
     closeDesktopMenu();
     void handleOpenCurrentDocumentFolder();
   }, [closeDesktopMenu, handleOpenCurrentDocumentFolder]);
-
-  const handleRequestOpenRecentFile = useCallback((recentFile: RecentFile) => {
-    if (!confirmDiscard()) {
-      return;
-    }
-
-    closeDesktopMenu();
-    void handleOpenRecentFile(recentFile);
-
-    if (layoutMode === "mobile") {
-      requestMobileSection("edit");
-    }
-  }, [closeDesktopMenu, confirmDiscard, handleOpenRecentFile, layoutMode, requestMobileSection]);
 
   const handleRequestOverwriteSave = useCallback(() => {
     closeDesktopMenu();
@@ -759,7 +746,6 @@ export function MarkdownEditorScreen({
   });
 
   const handleShortcutMenuToggle = useCallback(() => {
-    setRequestedPanel("root");
     if (layoutMode === "desktop") {
       toggleDesktopMenu();
       return;
@@ -794,12 +780,12 @@ export function MarkdownEditorScreen({
     openEditorSearch(mode);
   }, [closeDesktopMenu, layoutMode, openEditorSearch, requestMobileSection]);
 
-  const [templatesOpen, setTemplatesOpen] = useState(false);
-  const showTemplates = useCallback(() => {
-    closeDesktopMenu();
+  const [libraryTab, setLibraryTab] = useState<LibraryTab | null>(null);
+  const showLibrary = useCallback((requested?: LibraryTab) => {
+    closeDesktopMenuImmediately();
     if (layoutMode === "mobile") requestMobileSection("edit");
-    setTemplatesOpen(true);
-  }, [closeDesktopMenu, layoutMode, requestMobileSection]);
+    setLibraryTab(resolveLibraryTab(requested ?? readLibraryTab(), memoSettings != null));
+  }, [closeDesktopMenuImmediately, layoutMode, memoSettings, requestMobileSection]);
 
   const help = useHelpWindow(editorDocument.key, insertHelpExample, handleErrorRaise);
   const showHelp = () => {
@@ -818,16 +804,8 @@ export function MarkdownEditorScreen({
     "file.saveAs": handleRequestSaveAs,
     "file.folder": handleRequestOpenCurrentDocumentFolder,
     "file.exportHtml": handleRequestPortableExport,
-    "file.recent": () => {
-      setRequestedPanel("recent-files");
-      if (layoutMode === "mobile") requestMobileSection("menu");
-      else if (!isDesktopMenuVisible) toggleDesktopMenu();
-    },
-    "file.memos": () => {
-      setRequestedPanel("saved-memos");
-      if (layoutMode === "mobile") requestMobileSection("menu");
-      else if (!isDesktopMenuVisible) toggleDesktopMenu();
-    },
+    "file.recent": () => showLibrary("recent"),
+    "file.memos": () => showLibrary("memos"),
     "view.preview": () => handlePreviewVisibilityChange(!isPreviewVisible),
     "view.paper": () => onPreviewDisplayModeChange(previewDisplayMode === "a4" ? "standard" : "a4"),
     "view.lineNumbers": () => onShowLineNumbersChange(!showLineNumbers),
@@ -840,7 +818,7 @@ export function MarkdownEditorScreen({
     "preview.regenerate": handleReloadPlantUml,
     "help.manual": showHelp,
   }, isEditorReady && !confirmSaveOnExit.isOpen && exportDialog === null, id => {
-    if (id === "file.memos") return memoSettings != null;
+    if (id === "file.memos" || id === "file.recent") return memoSettings != null;
     if (id === "file.exportHtml" || id === "file.folder") return isDesktopRuntime;
     if (id === "preview.fitAll") return isPreviewVisible && previewDisplayMode === "a4";
     return id !== "preview.fit" || isPreviewVisible;
@@ -851,7 +829,6 @@ export function MarkdownEditorScreen({
   }
 
   const menuSectionProps = {
-    requestedPanel,
     onHelp: showHelp,
     onShortcuts: () => {
       closeDesktopMenuImmediately();
@@ -890,11 +867,10 @@ export function MarkdownEditorScreen({
     onCompletionAcceptKeyChange,
     onMultiCursorModifierChange,
     onNewDocument: handleRequestNew,
-    onTemplates: showTemplates,
+    onLibrary: showLibrary,
     onOpenCurrentDocumentFolder: handleRequestOpenCurrentDocumentFolder,
     onOpenDocument: handleRequestOpen,
     onOpenSubWindow: handleRequestOpenSubWindow,
-    onOpenRecentFile: handleRequestOpenRecentFile,
     onOverwriteSaveDocument: handleRequestOverwriteSave,
     onPortableExport: isDesktopRuntime ? handleRequestPortableExport : undefined,
     onPlantUmlHttpsHostsChange,
@@ -911,8 +887,6 @@ export function MarkdownEditorScreen({
     onWindowsStartupTrayResidentChange,
     previewDisplayMode,
     plantumlHttpsHosts,
-    recentFiles,
-    savedMemosRevision: memoSettings == null ? undefined : savedMemosRevision,
     previewUsesAppThemeColors,
     showLineNumbers,
     startupEditMode,
@@ -969,7 +943,6 @@ export function MarkdownEditorScreen({
                   completionAcceptKey={completionAcceptKey}
                   multiCursorModifier={multiCursorModifier}
                   showLineNumbers={showLineNumbers}
-                  onTemplates={showTemplates}
                   onAssetInsert={handleInsertAsset}
                   onAssetDrop={handleImportDroppedAssets}
                   onAssetPaste={handleImportPastedAssets}
@@ -1068,7 +1041,6 @@ export function MarkdownEditorScreen({
                         completionAcceptKey={completionAcceptKey}
                         multiCursorModifier={multiCursorModifier}
                         showLineNumbers={showLineNumbers}
-                        onTemplates={showTemplates}
                         onAssetInsert={handleInsertAsset}
                         onAssetDrop={handleImportDroppedAssets}
                         onAssetPaste={handleImportPastedAssets}
@@ -1136,8 +1108,11 @@ export function MarkdownEditorScreen({
           />
         ) : null}
 
-        {templatesOpen && <Suspense fallback={null}>
-          <TemplateDialog initialName={documentFileStem} onClose={() => setTemplatesOpen(false)}
+        {libraryTab && <Suspense fallback={null}>
+          <LibraryDialog initialName={documentFileStem} onClose={() => setLibraryTab(null)}
+            tab={libraryTab} onTabChange={setLibraryTab} onOpen={handleOpenRecentFile} openError={errorMessage}
+            recentFiles={recentFiles} memoDirectory={memoSettings?.memoDirectory ?? null}
+            savedMemosRevision={memoSettings == null ? undefined : savedMemosRevision}
             confirmDiscard={confirmDiscard} prepare={prepareTemplate} apply={applyTemplate} />
         </Suspense>}
         {exportDialog !== null && !confirmSaveOnExit.isOpen && (

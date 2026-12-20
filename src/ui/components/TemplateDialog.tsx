@@ -1,110 +1,50 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { TemplateActionPayload, TemplateEntryPayload, TemplateResultPayload } from "../../contracts/generated";
+import type { TemplateActionPayload, TemplateResultPayload } from "../../contracts/generated";
 import { templateAction, type TemplateDocument, type TemplateSource } from "../../adapters/browser/browserTemplates";
-import { renderHelpContent } from "../../adapters/browser/browserHelpContent";
-import { renderMarkdownPreview } from "../../adapters/browser/browserMarkdownPreviewRenderer";
 import { isTauri } from "../../runtime/runtime";
-import type { RenderedPreviewPage } from "../../domain/preview";
-import { MarkdownPreview, type PreviewNavigationRequest } from "./MarkdownPreview";
-import { getSampleTemplates, matchesSample, type SampleTemplate } from "../../features/templates/samples";
+import type { LibraryTab } from "../../domain/library";
+import type { RecentFile } from "../../domain/recentFiles";
+import { rememberLibraryTab } from "../../adapters/browser/browserLibrary";
+import { openMarkdownDocumentFolder } from "../../adapters/tauri/tauriLibrary";
+import { getSampleTemplates, matchesSample } from "../../features/templates/samples";
+import { formatLabel, LibraryPreview } from "./LibraryPreview";
+import { LibraryFiles } from "./LibraryFiles";
+import { MenuIcon } from "./MenuIcon";
 import { t, useUiLanguage } from "../../i18n";
 import "./TemplateDialog.css";
 
 type Props = {
+  tab: LibraryTab;
+  onTabChange: (tab: LibraryTab) => void;
+  onOpen: (file: RecentFile) => Promise<boolean>;
+  openError?: string | null;
+  recentFiles: readonly RecentFile[];
+  memoDirectory: string | null;
+  savedMemosRevision?: number;
   initialName: string;
   onClose: () => void;
   confirmDiscard: () => boolean;
   prepare: (kind: "new" | "insert" | "capture", assets: boolean) => Promise<TemplateSource | null>;
   apply: (source: TemplateSource, insert: boolean, doc: TemplateDocument) => Promise<void>;
 };
-type Entry = SampleTemplate | TemplateEntryPayload;
 type Edit = "add" | "duplicate" | "rename" | "overwrite" | "delete";
 const labels = {
   add: "現在の文書から追加", duplicate: "複製", rename: "名称変更", overwrite: "現在の文書で上書き", delete: "削除",
 };
 
-function pageCount(count: number) {
-  return count === 1 ? t("1枚") : t("{count}枚").replace("{count}", String(count));
-}
+const tabs = [
+  { id: "memos", icon: "document", label: "メモ" },
+  { id: "recent", icon: "history", label: "最近開いた項目" },
+  { id: "templates", icon: "templates", label: "テンプレート" },
+] as const;
 
-function formatLabel(sample: SampleTemplate) {
-  return [sample.size, sample.direction, pageCount(sample.pageCount)].join(" · ");
-}
-
-/** Only bundled documents enter the full renderer. The list never loads
- * media or renders offscreen samples just to determine their paper sizes. */
-function SamplePaper({ entry }: { entry: SampleTemplate }) {
-  const [pages, setPages] = useState<readonly RenderedPreviewPage[]>();
-  const [failed, setFailed] = useState(false);
-  const [fullPage, setFullPage] = useState(true);
-  const [position, setPosition] = useState({ index: 0, count: entry.pageCount });
-  const [navigation, setNavigation] = useState<PreviewNavigationRequest | null>(null);
-  useEffect(() => {
-    let active = true;
-    void renderMarkdownPreview(entry.content, null, "a4").then(result => {
-      if (!active) return;
-      if (result.mode === "a4" && result.pages.length) setPages(result.pages);
-      else setFailed(true);
-    }, () => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [entry]);
-  function move(direction: -1 | 1) {
-    setNavigation(previous => ({ direction, requestId: (previous?.requestId ?? 0) + 1 }));
-  }
-  if (failed) return <div className="template-sheet"><pre>{entry.content}</pre></div>;
-  if (!pages) return <span role="status">…</span>;
-  const label = t(fullPage ? "幅に合わせる" : "用紙全体");
-  return <>
-    <div className="template-paper" data-fit={fullPage ? "page" : "width"}>
-      <MarkdownPreview displayMode="a4" html="" pages={pages} previewFitMode={fullPage ? "page" : "width"}
-        minimumPaperScale={0.01} previewNavigationRequest={navigation} onPagePositionChange={setPosition} />
-    </div>
-    <div className="template-page-controls">
-      <button type="button" onClick={() => setFullPage(!fullPage)}>{label}</button>
-      {position.count > 1 && <>
-        <button type="button" disabled={!position.index} aria-label={t("前の用紙")} title={t("前の用紙")}
-          onClick={() => move(-1)}>‹</button>
-        <span aria-live="polite">{position.index + 1} / {position.count}</span>
-        <button type="button" disabled={position.index + 1 >= position.count} aria-label={t("次の用紙")} title={t("次の用紙")}
-          onClick={() => move(1)}>›</button>
-      </>}
-    </div>
-  </>;
-}
-
-function Preview({ entry }: { entry: Entry }) {
-  const [html, setHtml] = useState<string>();
-  const [raw, setRaw] = useState(false);
-  useEffect(() => {
-    if ("category" in entry) return;
-    let disposed = false;
-    // User archives are untrusted. Use the offline help allowlist so selecting
-    // a template cannot trigger remote requests or activate embedded HTML.
-    void renderHelpContent(entry.content).then(value => { if (!disposed) setHtml(value); },
-      () => { if (!disposed) setRaw(true); });
-    return () => { disposed = true; };
-  }, [entry]);
-  return <>
-    <div className="template-preview-title">
-      <div>
-        <strong>{entry.name}</strong>
-        {"category" in entry && <small>{entry.purpose} · {formatLabel(entry)}</small>}
-      </div>
-      <button type="button" onClick={() => setRaw(!raw)} aria-pressed={raw}>{raw ? t("プレビュー") : "Markdown"}</button>
-    </div>
-    {!raw && "category" in entry ? <SamplePaper entry={entry} /> :
-      <div className="template-sheet" tabIndex={0} onClick={e => { if ((e.target as Element).closest("a")) e.preventDefault(); }}>
-        {raw ? <pre>{entry.content}</pre> : html === undefined ? <span>…</span> :
-          <article className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />}
-      </div>}
-    {"assets" in entry && entry.assets.length > 0 &&
-      <small className="template-files" title={entry.assets.join("\n")}>{t("素材")} · {entry.assets.join(" / ")}</small>}
-  </>;
-}
-
-export default function TemplateDialog({ initialName, onClose, prepare, apply, confirmDiscard }: Props) {
+export default function LibraryDialog({
+  tab, onTabChange, onOpen, openError, recentFiles, memoDirectory, savedMemosRevision,
+  initialName, onClose, prepare, apply, confirmDiscard,
+}: Props) {
   const language = useUiLanguage();
-  const samples = useMemo(() => getSampleTemplates(language), [language]);
+  const templates = tab === "templates";
+  const samples = useMemo(() => templates ? getSampleTemplates(language) : [], [language, templates]);
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [library, setLibrary] = useState<TemplateResultPayload>();
@@ -120,12 +60,20 @@ export default function TemplateDialog({ initialName, onClose, prepare, apply, c
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
+    const target = window.matchMedia("(pointer: fine)").matches
+      ? 'input[type="search"]' : '[data-library-tab][aria-pressed="true"]';
+    el.querySelector<HTMLElement>(target)?.focus();
+    return () => el.close();
+  }, []);
+  useEffect(() => { rememberLibraryTab(tab); }, [tab]);
+  useEffect(() => {
+    if (!templates || library) return;
     let disposed = false;
     void templateAction({ kind: "list" }, "").then(result => {
       if (!disposed && result) setLibrary(result);
     }, reason => { if (!disposed) setError(String(reason)); });
-    return () => { disposed = true; el.close(); };
-  }, []);
+    return () => { disposed = true; };
+  }, [templates, library]);
   const visible = user
     ? (library?.entries ?? []).filter(entry => [entry.name, entry.content]
       .some(value => value.toLowerCase().includes(query.trim().toLowerCase())))
@@ -192,74 +140,107 @@ export default function TemplateDialog({ initialName, onClose, prepare, apply, c
     });
     onClose();
   }
-  return <dialog ref={dialog} className="template-dialog" aria-label={t("テンプレート")}
+  function openFile(file: RecentFile) {
+    if (locked || !confirmDiscard()) return;
+    void perform(async () => {
+      if (await onOpen(file)) onClose();
+    });
+  }
+  function selectTab(next: LibraryTab) {
+    if (locked || next === tab) return;
+    setError("");
+    onTabChange(next);
+  }
+  return <dialog ref={dialog} className="template-dialog" aria-label={t("ライブラリ")}
     onCancel={e => { e.preventDefault(); if (!busy) { if (edit) setEdit(undefined); else onClose(); } }}>
     <header>
-      <h2>{t("テンプレート")}</h2>
-      <button type="button" aria-label={t("閉じる")} onClick={onClose} disabled={busy}>×</button>
+      <div className="library-tabs" role="toolbar" aria-label={t("ライブラリ")} onKeyDown={event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const buttons = [...event.currentTarget.querySelectorAll("button")];
+        const offset = event.key === "ArrowLeft" ? -1 : 1;
+        const next = buttons[(buttons.indexOf(event.target as HTMLButtonElement) + offset + buttons.length) % buttons.length];
+        next.focus();
+        next.click();
+      }}>
+        {tabs.map(item => (savedMemosRevision !== undefined || item.id === "templates") &&
+          <button type="button" key={item.id} data-library-tab={item.id}
+            aria-pressed={tab === item.id} disabled={locked} tabIndex={item.id === tab ? 0 : -1}
+            onClick={() => selectTab(item.id)}>
+            <MenuIcon name={item.icon} /><span>{t(item.label)}</span>
+          </button>)}
+      </div>
+      <button type="button" className="library-close" aria-label={t("閉じる")} onClick={onClose} disabled={busy}>×</button>
     </header>
-    <nav>
-      <button type="button" aria-pressed={!user} disabled={locked} onClick={() => switchTab(false)}>{t("見本")} · {samples.length}</button>
-      <button type="button" aria-pressed={user} disabled={locked} onClick={() => switchTab(true)}>{t("ユーザーテンプレート")} · {library?.entries.length ?? "…"}</button>
-    </nav>
-    <div className="template-layout">
-      <aside>
-        <input type="search" placeholder={t(user ? "テンプレートを検索" : "用途・サイズ・名前で検索")} aria-label={t("テンプレートを検索")} value={query}
-          disabled={locked} onChange={e => setQuery(e.currentTarget.value)} />
-        {!user && <select aria-label={t("分野")} value={category} onChange={e => setCategory(e.currentTarget.value)} disabled={locked}>
-          <option value="">{t("すべての分野")}</option>
-          {[...new Set(samples.map(e => e.category))].map(group => <option key={group}>{group}</option>)}
-        </select>}
-        <div className="template-list">
-          {visible.map(entry => <div key={entry.id}>
-            {"assets" in entry && <input type="checkbox" aria-label={t("書き出し対象") + " " + entry.name}
-              checked={checked.includes(entry.id)} disabled={locked} onChange={event =>
-                setChecked(event.target.checked ? [...checked, entry.id] : checked.filter(key => key !== entry.id))} />}
-            <button type="button" data-template={entry.id} aria-pressed={entry.id === selected?.id} disabled={locked} onClick={() => setId(entry.id)}>
-              {"category" in entry ? <>
-                <span className="template-name">{entry.name}</span>
-                <small>{entry.category} · {formatLabel(entry)}</small>
-              </> : entry.name}
-            </button>
-          </div>)}
-          {!visible.length && <p>{t("該当するテンプレートがありません。")}</p>}
-        </div>
-      </aside>
-      <section className="template-preview">
-        {selected ? <Preview key={selected.id + language + library?.version} entry={selected} /> :
-          <p>{t("現在の文書を追加するか、ZIPから読み込めます。")}</p>}
-      </section>
-    </div>
-    {error && <div role="alert">{error}</div>}
-    {edit ? <form onSubmit={e => { e.preventDefault(); void perform(submit); }}>
-      <strong>{t(labels[edit])}</strong>
-      {changingName ? <input aria-label={t("テンプレート名")} value={name} required autoFocus
-        onChange={e => setName(e.target.value)} disabled={busy} /> : <span>「{selected?.name}」</span>}
-      <button type="button" disabled={busy} onClick={() => { setEdit(undefined); setError(""); }}>{t("取消")}</button>
-      <button className="primary" disabled={busy || (changingName && !name.trim())}>{t("確定")}</button>
-    </form> : <>
-      {user && <div className="template-actions">
-        <button type="button" disabled={!canManage} onClick={() => begin("add")}>＋ {t(labels.add)}</button>
-        <button type="button" disabled={!canManage} onClick={() => isTauri() ? void perform(() => update({ kind: "import" })) : file.current?.click()}>{t("ZIPを読み込む")}</button>
-        <input hidden type="file" accept=".zip,application/zip" ref={file} onChange={event => {
-          const zip = event.target.files?.[0]; event.target.value = "";
-          if (zip) void perform(() => update({ kind: "import" }, undefined, zip));
-        }} />
-        <button type="button" disabled={!canManage || !library?.entries.length} onClick={() => void perform(() => update({ kind: "export", ids: checked }))}>
-          {checked.length ? t("選択をZIPに書き出す") + " (" + checked.length + ")" : t("すべてをZIPに書き出す")}
-        </button>
-      </div>}
-      <footer>
-        {user && <button type="button" disabled={!canManage || !selected} onClick={() => begin("rename")}>{t(labels.rename)}</button>}
-        <button type="button" disabled={!canManage || !selected} onClick={() => begin("duplicate")}>{t(labels.duplicate)}</button>
-        {user && <>
-          <button type="button" disabled={!canManage || !selected} onClick={() => begin("overwrite")}>{t(labels.overwrite)}</button>
-          <button type="button" disabled={!canManage || !selected} onClick={() => begin("delete")}>{t(labels.delete)}</button>
-        </>}
-        <span className="template-spacer" />
-        <button type="button" disabled={busy || !selected} onClick={() => void perform(() => applyEntry(true))}>{t("挿入")}</button>
-        <button type="button" className="primary" disabled={busy || !selected} onClick={() => void perform(() => applyEntry(false))}>{t("新規作成")}</button>
-      </footer>
+    {!templates ? <>
+      {(error || openError) && <div role="alert">{error || t(openError ?? "")}</div>}
+      <LibraryFiles key={tab} tab={tab} recentFiles={recentFiles} directory={memoDirectory}
+        revision={savedMemosRevision} busy={busy} onOpen={openFile}
+        onFolder={path => void perform(() => openMarkdownDocumentFolder(path))} />
+    </> : <>
+      <nav aria-label={t("テンプレート")}>
+        <button type="button" aria-pressed={!user} disabled={locked} onClick={() => switchTab(false)}>{t("見本")} · {samples.length}</button>
+        <button type="button" aria-pressed={user} disabled={locked} onClick={() => switchTab(true)}>{t("ユーザーテンプレート")} · {library?.entries.length ?? "…"}</button>
+      </nav>
+      <div className="template-layout">
+        <aside>
+          <input type="search" placeholder={t(user ? "テンプレートを検索" : "用途・サイズ・名前で検索")} aria-label={t("テンプレートを検索")} value={query}
+            disabled={locked} onChange={e => setQuery(e.currentTarget.value)} />
+          {!user && <select aria-label={t("分野")} value={category} onChange={e => setCategory(e.currentTarget.value)} disabled={locked}>
+            <option value="">{t("すべての分野")}</option>
+            {[...new Set(samples.map(e => e.category))].map(group => <option key={group}>{group}</option>)}
+          </select>}
+          <div className="template-list">
+            {visible.map(entry => <div key={entry.id}>
+              {"assets" in entry && <input type="checkbox" aria-label={t("書き出し対象") + " " + entry.name}
+                checked={checked.includes(entry.id)} disabled={locked} onChange={event =>
+                  setChecked(event.target.checked ? [...checked, entry.id] : checked.filter(key => key !== entry.id))} />}
+              <button type="button" data-template={entry.id} aria-pressed={entry.id === selected?.id} disabled={locked} onClick={() => setId(entry.id)}>
+                {"category" in entry ? <>
+                  <span className="template-name">{entry.name}</span>
+                  <small>{entry.category} · {formatLabel(entry)}</small>
+                </> : entry.name}
+              </button>
+            </div>)}
+            {!visible.length && <p>{t("該当するテンプレートがありません。")}</p>}
+          </div>
+        </aside>
+        <section className="template-preview">
+          {selected ? <LibraryPreview key={selected.id + language + library?.version} entry={selected} /> :
+            <p>{t("現在の文書を追加するか、ZIPから読み込めます。")}</p>}
+        </section>
+      </div>
+      {error && <div role="alert">{error}</div>}
+      {edit ? <form onSubmit={e => { e.preventDefault(); void perform(submit); }}>
+        <strong>{t(labels[edit])}</strong>
+        {changingName ? <input aria-label={t("テンプレート名")} value={name} required autoFocus
+          onChange={e => setName(e.target.value)} disabled={busy} /> : <span>「{selected?.name}」</span>}
+        <button type="button" disabled={busy} onClick={() => { setEdit(undefined); setError(""); }}>{t("取消")}</button>
+        <button className="primary" disabled={busy || (changingName && !name.trim())}>{t("確定")}</button>
+      </form> : <>
+        {user && <div className="template-actions">
+          <button type="button" disabled={!canManage} onClick={() => begin("add")}>＋ {t(labels.add)}</button>
+          <button type="button" disabled={!canManage} onClick={() => isTauri() ? void perform(() => update({ kind: "import" })) : file.current?.click()}>{t("ZIPを読み込む")}</button>
+          <input hidden type="file" accept=".zip,application/zip" ref={file} onChange={event => {
+            const zip = event.target.files?.[0]; event.target.value = "";
+            if (zip) void perform(() => update({ kind: "import" }, undefined, zip));
+          }} />
+          <button type="button" disabled={!canManage || !library?.entries.length} onClick={() => void perform(() => update({ kind: "export", ids: checked }))}>
+            {checked.length ? t("選択をZIPに書き出す") + " (" + checked.length + ")" : t("すべてをZIPに書き出す")}
+          </button>
+        </div>}
+        <footer>
+          {user && <button type="button" disabled={!canManage || !selected} onClick={() => begin("rename")}>{t(labels.rename)}</button>}
+          <button type="button" disabled={!canManage || !selected} onClick={() => begin("duplicate")}>{t(labels.duplicate)}</button>
+          {user && <>
+            <button type="button" disabled={!canManage || !selected} onClick={() => begin("overwrite")}>{t(labels.overwrite)}</button>
+            <button type="button" disabled={!canManage || !selected} onClick={() => begin("delete")}>{t(labels.delete)}</button>
+          </>}
+          <span className="template-spacer" />
+          <button type="button" disabled={busy || !selected} onClick={() => void perform(() => applyEntry(true))}>{t("挿入")}</button>
+          <button type="button" className="primary" disabled={busy || !selected} onClick={() => void perform(() => applyEntry(false))}>{t("新規作成")}</button>
+        </footer>
+      </>}
     </>}
   </dialog>;
 }

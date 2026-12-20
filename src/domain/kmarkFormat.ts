@@ -39,6 +39,13 @@ export type RatioTarget = {
   readonly wrap: boolean;
 };
 export type KmarkFormatInspection = {
+  /** Stable schema partitions. The table copy of ratio has a separate target. */
+  readonly details: {
+    readonly available: readonly string[];
+    readonly unavailable: readonly string[];
+    readonly availableGroups: readonly string[];
+    readonly tableRatio: boolean;
+  };
   readonly ratioTable?: RatioTarget | null;
   readonly ratioLayout?: RatioTarget;
   readonly target: string;

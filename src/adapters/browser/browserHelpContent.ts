@@ -8,7 +8,7 @@ export function readHelpLanguage(): HelpLanguage {
   try {
     for (const key of [languageKey, "kmark:ui:language:v1"]) {
       const value = localStorage.getItem(key);
-      if (value === "ja" || value === "en" || value === "zh" || value === "ko") return value;
+      if (value === "ja" || value === "en" || value === "zh" || value === "ko" || value === "vi") return value;
     }
     return "ja";
   } catch {

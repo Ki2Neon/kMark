@@ -16,7 +16,7 @@ const SCOPE_MAX_VISIBLE_DEPTH_INDEX = 15;
 const SCOPE_BAR_EDGE_INSET_PX = 6;
 const SCOPE_BAR_MIN_HEIGHT_PX = 2;
 const refreshKmarkScopeDisplay = StateEffect.define<void>();
-const unnamedScope = { ja: "範囲", en: "Scope", zh: "范围", ko: "범위" };
+const unnamedScope = { ja: "範囲", en: "Scope", zh: "范围", ko: "범위", vi: "Phạm vi" };
 
 type KmarkScopeBarMeasure = {
   readonly className: string;

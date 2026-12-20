@@ -34,7 +34,7 @@ Entre las 36 plantillas hay 8 presentaciones. Elige una, adapta el contenido y p
   - Los instaladores para Windows x64 (`no-webview2`) no incluyen WebView2 Runtime. Si falta, obténlo de Microsoft e instálalo antes de abrir kMark. Microsoft también ofrece un instalador sin conexión.
 - **[Probar en el navegador](https://ki2neon.github.io/kMark/)** No requiere instalación. Si el navegador no puede sobrescribir el original, descarga una copia al guardar.
 
-Esta guía describe el código actual. Las versiones publicadas pueden tener menos funciones. Las capturas muestran la interfaz en japonés. En la barra lateral, abre **Language** (言語) y elige inglés, japonés, chino simplificado o coreano.
+Esta guía describe el código actual. Las versiones publicadas pueden tener menos funciones. Las capturas muestran la interfaz en japonés. En la barra lateral, abre **Language** (言語) y elige inglés, japonés, chino simplificado, coreano o vietnamita.
 
 Pega el ejemplo en el editor y busca una línea azul en negrita y una tabla en la vista previa. Guarda el archivo `.md` con `Ctrl+S` (`⌘+S` en macOS). El borrador automático se guarda por separado.
 
@@ -165,7 +165,7 @@ Comprueba el contenido antes de cerrar la caja.
 | **Usar el teclado** | **Buscar un ejemplo** |
 | --- | --- |
 | ![Atajos para guardar, imprimir y exportar HTML](docs/screenshots/shortcuts.png) | ![Primeros pasos en la ayuda con buscador y selector de cuatro idiomas](docs/screenshots/help.png) |
-| `Ctrl+Shift+B` abre el menú y `Ctrl+B` activa la negrita. Pulsa `F2` y después `K` para cambiar los atajos. En macOS utiliza `⌘` en lugar de `Ctrl`. | `F1` abre la ayuda en otra ventana o pestaña con los mismos cuatro idiomas. Busca con `Ctrl+K` y copia un ejemplo. |
+| `Ctrl+Shift+B` abre el menú y `Ctrl+B` activa la negrita. Pulsa `F2` y después `K` para cambiar los atajos. En macOS utiliza `⌘` en lugar de `Ctrl`. | `F1` abre la ayuda en otra ventana o pestaña con los mismos cinco idiomas. Busca con `Ctrl+K` y copia un ejemplo. |
 
 **Help → About kMark** muestra la versión y el autor. **Check for updates** consulta la última versión estable de escritorio en GitHub. Las actualizaciones se instalan a mano.
 

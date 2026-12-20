@@ -455,9 +455,10 @@ async function verifyHierarchicalCompletion(before, original) {
 
 async function verifyTemplateCapture(before) {
   let checkedSamples = false;
-  const button = '.kmark-tools [aria-label="テンプレート"]';
   const open = async () => {
-    await browser.execute(selector => document.querySelector(selector).click(), button);
+    await browser.keys([Key.Ctrl, Key.Shift, 'b']);
+    await $('.menu-library .menu-section__actions').waitForDisplayed();
+    await $('.menu-library').$('span=テンプレート').click();
     await $('.template-dialog[open]').waitForDisplayed();
     if (!checkedSamples) {
       await $('.template-list [data-template="proposal"]').click();
@@ -480,7 +481,7 @@ async function verifyTemplateCapture(before) {
     await $('.template-actions button').waitForEnabled();
   };
   const close = async () => {
-    await $('.template-dialog header button').click();
+    await $('.template-dialog .library-close').click();
     await $('.template-dialog').waitForExist({ reverse: true });
   };
   await open();
@@ -539,7 +540,7 @@ async function verifyHandbook(before) {
     { timeout: 5000, timeoutMsg: 'Missing offline notice ' + file });
   }
   await $('.license-dialog header button').click({ button: 0 });
-  for (const [value, lang] of [['en', 'en'], ['zh', 'zh-CN'], ['ko', 'ko'], ['ja', 'ja']]) {
+  for (const [value, lang] of [['en', 'en'], ['zh', 'zh-CN'], ['ko', 'ko'], ['vi', 'vi'], ['ja', 'ja']]) {
     await browser.execute((language) => {
       const select = document.querySelector('.menu-language select');
       select.value = language;
@@ -748,16 +749,19 @@ describe('real Tauri critical path', () => {
     await browser.keys([Key.Ctrl, Key.Shift, 'b']);
     const menu = await $('[role="dialog"][aria-label="メニュー"]');
     await menu.waitForDisplayed();
-    await menu.$('span=最近開いたファイル').click();
-    const recentFiles = await menu.$$('.menu-section__recent-item');
-    const savedFile = await (async () => {
-      for (const file of recentFiles) {
-        if (await file.getAttribute('title') === documentPath) return file;
-      }
-      return null;
-    })();
-    assert.ok(savedFile, `Recent files menu did not contain saved path ${documentPath}`);
+    await menu.$('span=最近開いた項目').click();
+    await $('.template-dialog [data-library-tab="recent"][aria-pressed="true"]').waitForDisplayed();
+    const search = await $('.library-files input[type="search"]');
+    await search.setValue('DOCUMENT.MD');
+    await waitForDom('Recent search did not match the saved file', () =>
+      document.querySelector('.library-files .template-list button')?.title.endsWith('document.md'));
+    const savedFile = await $('.library-files .template-list button');
+    assert.equal(await savedFile.getAttribute('title'), documentPath);
     await savedFile.click();
+    await waitForDom('Recent document did not render', () =>
+      document.querySelector('.library-files .template-sheet')?.textContent.includes('OVERWRITE-'));
+    assert.equal((await waitForState('Preview changed the editor', state => state.sessionId === closed.sessionId)).activeDocument, null);
+    await $('.library-file-actions button.primary').click();
     const reopened = await waitForState('Reopened Tauri session did not reopen saved file', (state) => state.activeDocument === documentPath && state.dirty === false);
     assert.notEqual(reopened.sessionId, closed.sessionId, 'Reopen did not create a Rust document session');
     assert.match(await editorText(), /first!/u);

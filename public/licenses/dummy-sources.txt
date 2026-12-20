@@ -23,6 +23,9 @@ en.txt · 4,010 · Lewis Carroll (1832–1898), Alice’s Adventures in Wonderla
 Original English text (1865), Chapter I. Public-domain text of eBook 11.
 https://www.gutenberg.org/ebooks/11
 
+vi.txt · 585 · A morning at the village library, written in Vietnamese for kMark.
+Distributed under the project's MIT license.
+
 Media · original kMark artwork under the project's MIT license
 coast.svg · coastal illustration from tools/fixtures/coast.svg
 sea.webm · silent sailboat animation of the same illustration

@@ -34,7 +34,7 @@ Parmi les 36 modèles, choisissez l’un des 8 diaporamas et adaptez son contenu
   - Les programmes d’installation Windows x64 (`no-webview2`) ne contiennent pas WebView2 Runtime. S’il manque, installez-le séparément depuis Microsoft avant de lancer kMark. Microsoft propose aussi un programme d’installation hors ligne.
 - **[Essayer dans le navigateur](https://ki2neon.github.io/kMark/)** Aucune installation. Si le navigateur ne peut pas modifier le fichier d’origine, il télécharge une copie à l’enregistrement.
 
-Ce guide décrit le code actuel. Les versions publiées peuvent proposer moins de fonctions. Les captures montrent l’interface en japonais. Dans la barre latérale, ouvrez **Language** (言語) et sélectionnez l’anglais, le japonais, le chinois simplifié ou le coréen.
+Ce guide décrit le code actuel. Les versions publiées peuvent proposer moins de fonctions. Les captures montrent l’interface en japonais. Dans la barre latérale, ouvrez **Language** (言語) et sélectionnez l’anglais, le japonais, le chinois simplifié, le coréen ou le vietnamien.
 
 Collez cet exemple dans l’éditeur. L’aperçu affiche une ligne bleue en gras et un tableau. Enregistrez le fichier `.md` avec `Ctrl+S` (`⌘+S` sous macOS). Le brouillon automatique est conservé séparément.
 
@@ -165,7 +165,7 @@ Vérifier le contenu avant de fermer le colis.
 | **Utiliser le clavier** | **Trouver un exemple** |
 | --- | --- |
 | ![Raccourcis pour enregistrer, imprimer et exporter en HTML](docs/screenshots/shortcuts.png) | ![Premiers pas dans l’aide avec recherche et sélection de quatre langues](docs/screenshots/help.png) |
-| `Ctrl+Shift+B` ouvre le menu et `Ctrl+B` active le gras. Appuyez sur `F2` puis `K` pour modifier les raccourcis. Sous macOS, remplacez `Ctrl` par `⌘`. | `F1` ouvre l’aide dans une autre fenêtre ou un nouvel onglet. Les quatre mêmes langues sont disponibles. Recherchez avec `Ctrl+K` et copiez un exemple. |
+| `Ctrl+Shift+B` ouvre le menu et `Ctrl+B` active le gras. Appuyez sur `F2` puis `K` pour modifier les raccourcis. Sous macOS, remplacez `Ctrl` par `⌘`. | `F1` ouvre l’aide dans une autre fenêtre ou un nouvel onglet. Les cinq mêmes langues sont disponibles. Recherchez avec `Ctrl+K` et copiez un exemple. |
 
 **Help → About kMark** affiche la version et l’auteur. **Check for updates** interroge GitHub pour connaître la dernière version stable de l’application de bureau. Les mises à jour sont manuelles.
 

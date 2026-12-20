@@ -80,6 +80,16 @@ impl RecentFiles {
         &self.files
     }
 
+    /// Retain history order and match both the displayed name and location.
+    pub fn search(&self, query: &str) -> impl Iterator<Item = &RecentFile> {
+        let query = query.trim().to_lowercase();
+        self.files.iter().filter(move |file| {
+            query.is_empty()
+                || file.file_name().to_lowercase().contains(&query)
+                || file.file_path().to_lowercase().contains(&query)
+        })
+    }
+
     pub fn replace_path(&self, previous_path: &str, replacement: RecentFile) -> Option<Self> {
         if !self
             .files
@@ -166,6 +176,18 @@ mod tests {
             .record(renamed_first.clone());
 
         assert_eq!(recent_files.files(), &[renamed_first, second]);
+    }
+
+    #[test]
+    fn searches_names_and_locations_without_changing_history() {
+        let files = RecentFiles::new([
+            RecentFile::new("Memo", r"C:\Work\a.md").unwrap(),
+            RecentFile::new("Notes", r"C:\Work\b.md").unwrap(),
+        ]);
+        assert_eq!(files.search("  MeMO ").next(), files.files().first());
+        assert!(files.search("work").eq(files.files().iter()));
+        assert_eq!(files.search("absent").count(), 0);
+        assert_eq!(files.search("").count(), 2);
     }
 
     #[test]

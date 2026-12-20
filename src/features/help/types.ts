@@ -1,4 +1,4 @@
-export type HelpLanguage = "ja" | "en" | "zh" | "ko";
+export type HelpLanguage = "ja" | "en" | "zh" | "ko" | "vi";
 export type LocalText = Readonly<Record<HelpLanguage, string>>;
 export type HelpExample = {
   readonly code: string;

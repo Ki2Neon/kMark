@@ -6,6 +6,7 @@ const examples = [
   ["ja", "ja", "ライト表示", "ダーク表示", "画像を取得できませんでした", "視点リセット", "3Dモデルを読み込めませんでした"],
   ["en", "en", "Switch to light mode", "Switch to dark mode", "Could not load the image.", "Reset view", "Could not load the 3D model"],
   ["zh", "zh-CN", "切换到浅色模式", "切换到深色模式", "无法加载图像。", "重置视角", "无法加载 3D 模型"],
+  ["vi", "vi", "Chuyển sang chế độ sáng", "Chuyển sang chế độ tối", "Không thể tải hình ảnh.", "Đặt lại góc nhìn", "Không thể tải mô hình 3D"],
   ["ko", "ko", "라이트 모드로 전환", "다크 모드로 전환", "이미지를 불러오지 못했습니다.", "시점 초기화", "3D 모델을 불러올 수 없습니다"],
 ] as const;
 

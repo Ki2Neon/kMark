@@ -7,6 +7,7 @@ export type CommandSpec = {
   readonly labelEn: string;
   readonly labelZh: string;
   readonly labelKo: string;
+  readonly labelVi: string;
   readonly group: string;
   readonly scope: ShortcutScope;
   readonly defaults: readonly string[];
@@ -15,9 +16,9 @@ export type CommandSpec = {
 /** Absent means inherit. An explicit empty list unbinds the command. */
 export type ShortcutOverrides = Readonly<Record<string, readonly string[]>>;
 export const COMMANDS = catalogue as readonly CommandSpec[];
-export type ShortcutLanguage = "ja" | "en" | "zh" | "ko";
+export type ShortcutLanguage = "ja" | "en" | "zh" | "ko" | "vi";
 export function commandLabel(command: CommandSpec, language: ShortcutLanguage): string {
-  return { ja: command.label, en: command.labelEn, zh: command.labelZh, ko: command.labelKo }[language];
+  return { ja: command.label, en: command.labelEn, zh: command.labelZh, ko: command.labelKo, vi: command.labelVi }[language];
 }
 const commandsById = new Map(COMMANDS.map(command => [command.id, command]));
 const modifiers = ["Mod", "Ctrl", "Meta", "Alt", "Shift"] as const;
@@ -130,14 +131,14 @@ export function validateShortcut(
   id: string, sequence: string, overrides: ShortcutOverrides, mac = false,
   language: ShortcutLanguage = "ja",
 ): ShortcutValidation {
-  const message = (ja: string, en: string, zh: string, ko: string) => ({ ja, en, zh, ko })[language];
+  const message = (ja: string, en: string, zh: string, ko: string, vi: string) => ({ ja, en, zh, ko, vi })[language];
   const command = commandsById.get(id);
   const matched = shortcutMatch(sequence, mac);
   const fail = (error: string): ShortcutValidation => ({ conflicts: [], error });
-  if (!command) return fail(message("不明なコマンド", "Unknown command", "未知命令", "알 수 없는 명령"));
+  if (!command) return fail(message("不明なコマンド", "Unknown command", "未知命令", "알 수 없는 명령", "Lệnh không xác định"));
   if (!matched) return fail(message(
     "キーの組み合わせを1つまたは2つ指定", "Enter one or two key combinations.",
-    "请输入一到两个按键组合。", "키 조합을 한 개 또는 두 개 입력하세요.",
+    "请输入一到两个按键组合。", "키 조합을 한 개 또는 두 개 입력하세요.", "Nhập một hoặc hai tổ hợp phím.",
   ));
   const [first, second] = matched.split(" ");
   const key = first.slice(first.lastIndexOf("+") + 1);
@@ -145,14 +146,14 @@ export function validateShortcut(
   if (!allowBare && !functionKey.test(key) && !/^(?:Mod|Ctrl|Meta|Alt)\+/u.test(first)) {
     return fail(message(
       "文字入力や移動に使うキーには修飾キーが必要", "Typing and navigation keys require a modifier.",
-      "输入和导航键需要搭配修饰键。", "입력 및 이동 키에는 보조 키가 필요합니다.",
+      "输入和导航键需要搭配修饰键。", "입력 및 이동 키에는 보조 키가 필요합니다.", "Phím nhập văn bản và điều hướng cần có phím bổ trợ.",
     ));
   }
   for (const stroke of [first, second].filter(Boolean)) {
     if (stroke.endsWith("Escape") || /^(?:Mod\+[ACVX]|Alt\+(?:Tab|F4)|Ctrl\+Alt\+Delete|Mod\+Alt\+Delete)$/u.test(stroke)
       || (mac && ["Mod+Q", "Mod+Tab"].includes(stroke))) return fail(message(
       "OS や基本編集で使用するキーは割り当て不可", "This key is reserved for the system or basic editing.",
-      "此按键由系统或基本编辑操作保留。", "시스템 또는 기본 편집에 예약된 키입니다.",
+      "此按键由系统或基本编辑操作保留。", "시스템 또는 기본 편집에 예약된 키입니다.", "Phím này dành riêng cho hệ thống hoặc thao tác chỉnh sửa cơ bản.",
     ));
   }
   const conflicts = COMMANDS.filter(other => other.id !== id && shortcutScopesOverlap(command.scope, other.scope)
@@ -166,7 +167,7 @@ export function validateShortcut(
     ? message(
       "OS、ブラウザ、入力方式の設定が優先される場合あり",
       "The system, browser, or input method may take precedence.",
-      "系统、浏览器或输入法的设置可能优先。", "시스템, 브라우저 또는 입력기 설정이 우선할 수 있습니다.",
+      "系统、浏览器或输入法的设置可能优先。", "시스템, 브라우저 또는 입력기 설정이 우선할 수 있습니다.", "Hệ thống, trình duyệt hoặc bộ gõ có thể được ưu tiên.",
     ) : undefined;
   return warning ? { conflicts, warning } : { conflicts };
 }

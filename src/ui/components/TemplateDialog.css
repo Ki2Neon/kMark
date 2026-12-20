@@ -23,9 +23,20 @@
   padding: 10px 16px;
 }
 .template-dialog :is(header, .template-preview-title) { justify-content: space-between; }
-.template-dialog > header { padding-bottom: 0; }
-.template-dialog > header h2 { margin: 0; font-size: 1.2em; }
-.template-dialog > header button { font-size: 1.35em; border: none; }
+.template-dialog[open] > header {
+  flex-wrap: nowrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+.library-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
 .template-dialog :is(button, input:not([type=checkbox]), select):where(:not(.template-paper *)) {
   font: inherit;
   line-height: 1.4;
@@ -41,6 +52,36 @@
 .template-dialog button:where(:not(.template-paper *)):enabled:hover { background: var(--surface-muted); border-color: var(--focus); }
 .template-dialog button:where(:not(.template-paper *))[aria-pressed=true],
 .template-dialog button:where(:not(.template-paper *)).primary { background: var(--selection); border-color: var(--focus); }
+.template-dialog .library-tabs button, .template-dialog .library-file-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+}
+.template-dialog .library-tabs button {
+  flex-shrink: 0;
+  background: transparent;
+  border-color: transparent;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.template-dialog .library-tabs button[aria-pressed=true] {
+  background: var(--selection);
+  border-color: var(--focus);
+  font-weight: 650;
+}
+.template-dialog .library-tabs button:focus-visible { outline-offset: -3px; }
+.template-dialog > header .library-close {
+  font-size: 1.45em;
+  width: 32px;
+  height: 32px;
+  line-height: 1;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  flex-shrink: 0;
+}
 .template-dialog .template-layout {
   display: grid;
   grid-template-columns: minmax(244px, 30%) minmax(0, 1fr);
@@ -55,6 +96,22 @@
 .template-list button { text-align: left; flex: 1; border-color: transparent; overflow-wrap: anywhere; }
 .template-list small { display: block; color: var(--text-soft); font-size: .82em; }
 .template-list input { flex-shrink: 0; }
+.library-files ul { margin: 0; padding: 0; list-style: none; }
+.library-files li + li { margin-top: 4px; }
+.library-files li button { width: 100%; }
+.library-files .template-name, .library-files li small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-files li small { margin-top: 2px; }
+.library-files aside p:not([role=alert]), .library-files .template-preview > p:not([role=alert]) {
+  font-size: .94em;
+  color: var(--text-soft);
+  margin: 12px 4px;
+}
+.template-dialog .library-file-actions .primary { min-width: 6em; }
 .template-preview { background: var(--surface-muted); padding: 0 16px 14px; }
 .template-dialog .template-preview-title { padding: 10px 0; flex-wrap: nowrap; }
 .template-preview-title strong, .template-preview-title small, .template-files { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
@@ -115,6 +172,12 @@
 .template-page-controls button:not(:first-child) { font-size: 20px; padding: 0; width: 32px; }
 .template-page-controls span { min-width: 3.5em; text-align: center; }
 @media (width < 660px) {
+  .template-dialog[open] > header, .library-tabs { gap: 2px; }
+  .template-dialog .library-tabs button { font-size: .92em; padding-inline: 5px; }
+  .library-tabs .menu-icon { display: none; }
+  .library-files aside > :is(input, p) { grid-column: 1 / -1; }
+  .template-layout.library-files aside { border-bottom: 1px solid var(--border); }
+  .template-dialog .library-file-actions .primary { min-width: 4em; }
   .template-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
   .template-dialog .template-layout { grid-template-columns: 1fr; grid-template-rows: minmax(130px, 38%) minmax(100px, 1fr); }
   .template-layout aside { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0, 1fr); padding: 8px; border: none; }
