@@ -32,28 +32,37 @@ static RUNTIME_PROCESS_ID: OnceLock<String> = OnceLock::new();
 
 #[tauri::command]
 pub async fn open_sub_window(app: AppHandle) -> Result<(), CommandErrorPayload> {
-    let label = next_sub_window_label(&app);
-
-    let window =
-        WebviewWindowBuilder::new(&app, label.clone(), WebviewUrl::App(SUB_WINDOW_URL.into()))
-            .initialization_script(SUB_WINDOW_INIT_SCRIPT)
-            .title("untitled")
-            .inner_size(1280.0, 860.0)
-            .min_inner_size(50.0, 50.0)
-            .visible(true)
-            .focused(true)
-            .build()
-            .map_err(|source| {
-                CommandErrorPayload::with_detail(
-                    "subwindow_open_failed",
-                    "failed to open subwindow",
-                    source.to_string(),
-                )
-            })?;
-
-    let _ = window.set_focus();
-
+    let label = next_sub_window_label(&app, false);
+    let visible = !crate::keep_e2e_window_hidden();
+    let window = build_sub_window(&app, &label, SUB_WINDOW_URL, visible)?;
+    if visible {
+        let _ = window.set_focus();
+    }
     Ok(())
+}
+
+/// Presentation windows use the same subwindow host, initially hidden until positioned.
+pub(super) fn build_sub_window(
+    app: &AppHandle,
+    label: &str,
+    url: &str,
+    visible: bool,
+) -> Result<WebviewWindow, CommandErrorPayload> {
+    WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
+        .initialization_script(SUB_WINDOW_INIT_SCRIPT)
+        .title("untitled")
+        .inner_size(1280.0, 860.0)
+        .min_inner_size(50.0, 50.0)
+        .visible(visible)
+        .focused(false)
+        .build()
+        .map_err(|source| {
+            CommandErrorPayload::with_detail(
+                "subwindow_open_failed",
+                "failed to open subwindow",
+                source.to_string(),
+            )
+        })
 }
 
 #[tauri::command]
@@ -200,7 +209,7 @@ pub fn request_sub_window_source_line_selection(
 ) -> Result<(), CommandErrorPayload> {
     let label = window.label();
 
-    if !label.starts_with(SUB_WINDOW_LABEL_PREFIX) {
+    if !is_normal_subwindow(label) {
         return Err(CommandErrorPayload::with_detail(
             "not_subwindow",
             "current window is not a subwindow",
@@ -312,7 +321,8 @@ fn editor_source_id(window: &WebviewWindow) -> Result<String, CommandErrorPayloa
 }
 
 fn editor_source_id_from_label(label: &str) -> Result<String, CommandErrorPayload> {
-    if label.starts_with(SUB_WINDOW_LABEL_PREFIX) {
+    if label.starts_with(SUB_WINDOW_LABEL_PREFIX) || label.starts_with(super::presentation::PREFIX)
+    {
         return Err(CommandErrorPayload::with_detail(
             "not_editor_window",
             "current window is not an editor window",
@@ -323,14 +333,24 @@ fn editor_source_id_from_label(label: &str) -> Result<String, CommandErrorPayloa
     Ok(format!("{}-{label}", runtime_process_id()))
 }
 
-fn next_sub_window_label<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> String {
+fn is_normal_subwindow(label: &str) -> bool {
+    label
+        .strip_prefix(SUB_WINDOW_LABEL_PREFIX)
+        .is_some_and(|id| !id.is_empty() && id.bytes().all(|c| c.is_ascii_digit()))
+}
+
+pub(super) fn next_sub_window_label<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    projection: bool,
+) -> String {
     let state = app.state::<AppState>();
     let next_sequence = state
         .next_sub_window_sequence
         .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
         + 1;
 
-    format!("{SUB_WINDOW_LABEL_PREFIX}{next_sequence}")
+    let kind = if projection { "projection-" } else { "" };
+    format!("{SUB_WINDOW_LABEL_PREFIX}{kind}{next_sequence}")
 }
 
 fn emit_sources_snapshot<R: tauri::Runtime>(
@@ -338,12 +358,12 @@ fn emit_sources_snapshot<R: tauri::Runtime>(
 ) -> Result<(), CommandErrorPayload> {
     let snapshot = get_sub_window_registry_sources(app)?;
 
-    for (label, window) in app.webview_windows() {
-        if !label.starts_with(SUB_WINDOW_LABEL_PREFIX) {
+    for (label, window) in app.windows() {
+        if !is_normal_subwindow(&label) {
             continue;
         }
 
-        if let Err(error) = window.emit(SUB_WINDOW_SOURCES_UPDATED_EVENT, &snapshot) {
+        if let Err(error) = window.emit_to(&label, SUB_WINDOW_SOURCES_UPDATED_EVENT, &snapshot) {
             eprintln!("failed to dispatch subwindow sources update: {error}");
         }
     }
@@ -374,13 +394,31 @@ fn emit_source_state_changed<R: tauri::Runtime>(
         state: state.clone(),
     };
 
-    for (label, window) in app.webview_windows() {
-        if !label.starts_with(SUB_WINDOW_LABEL_PREFIX) {
+    for (label, window) in app.windows() {
+        if !is_normal_subwindow(&label) {
             continue;
         }
 
-        if let Err(error) = window.emit(SUB_WINDOW_SOURCE_STATE_UPDATED_EVENT, &change) {
+        if let Err(error) = window.emit_to(&label, SUB_WINDOW_SOURCE_STATE_UPDATED_EVENT, &change) {
             eprintln!("failed to dispatch subwindow source state update: {error}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ordinary_subwindow_updates_never_target_projection_windows_or_link_children() {
+        assert!(is_normal_subwindow("subwindow-42"));
+        for label in [
+            "subwindow-projection-42",
+            "subwindow-browser-42",
+            "presenter-42",
+        ] {
+            assert!(!is_normal_subwindow(label));
+            assert!(editor_source_id_from_label(label).is_err());
         }
     }
 }

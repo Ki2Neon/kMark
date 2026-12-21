@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import App from "../../../src/App";
-import { getUiLanguage, setUiLanguage } from "../../../src/i18n";
+import { getUiLanguage, setUiLanguage, t } from "../../../src/i18n";
 
 // Include desktop-only rows without invoking the OS, filesystem or API server.
 vi.mock("../../../src/ui/components/MenuSection", async original => {
@@ -53,7 +53,8 @@ test("the main commands and library fit a short desktop sidebar, with keyboard a
   expect(tab(menu, "actions").getAttribute("aria-selected")).toBe("true");
   expect([...panel.querySelectorAll(".menu-library .menu-section__actions span")].map(node => node.textContent))
     .toEqual(["最近開いた項目", "メモ", "テンプレート"]);
-  expect(panel.querySelectorAll(".menu-section__actions:not(.menu-quick) button")).toHaveLength(12);
+  expect(panel.querySelectorAll(".menu-section__actions:not(.menu-quick) button")).toHaveLength(13);
+  expect(panel.querySelector('[data-testid="open-presenter"]')?.textContent).toBe("プレゼンター画面を開く");
   expect(panel.scrollHeight).toBe(panel.clientHeight);
   tab(menu, "actions").focus();
   await userEvent.keyboard("{ArrowRight}");
@@ -111,6 +112,7 @@ test("search spans all tabs, supports narrowing and returns to the previous tab 
 test("the sidebar fits narrow screens and large text across all five languages", async () => {
   const menu = await mount();
   const panel = menu.querySelector<HTMLElement>('[role="tabpanel"]')!;
+  const search = menu.querySelector<HTMLInputElement>('[type="search"]')!;
   await page.viewport(320, 600);
   menu.style.fontSize = "20px";
   for (const lang of ["ja", "en", "zh", "ko", "vi"] as const) {
@@ -122,6 +124,12 @@ test("the sidebar fits narrow screens and large text across all five languages",
       expect(menu.scrollWidth, lang + name).toBe(menu.clientWidth);
       expect(panel.scrollWidth, lang + name).toBe(panel.clientWidth);
     }
+    const openPresenter = t("プレゼンター画面を開く");
+    await userEvent.fill(search, openPresenter);
+    const action = panel.querySelector('[data-testid="open-presenter"]');
+    expect(action?.textContent).toBe(openPresenter);
+    expect(action?.parentElement?.getAttribute("aria-label")).toBe(t("プレビュー操作"));
+    await userEvent.fill(search, "");
   }
 });
 

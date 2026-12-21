@@ -4,6 +4,10 @@ mod format_history;
 mod help;
 mod kmark_format;
 mod kmark_syntax;
+pub mod presentation;
+pub mod presenter_comments;
+pub mod presenter_dock;
+pub mod presenter_preferences;
 mod templates;
 
 use kmark_contract::{

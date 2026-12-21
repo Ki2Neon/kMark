@@ -9,6 +9,10 @@ use kmark_ratio_render::RatioGrid;
 mod underline;
 use underline::UnderlinePairs;
 
+#[path = "presenter_comments.rs"]
+mod presenter_comments;
+pub use presenter_comments::presenter_comments;
+
 #[path = "kmark_values.rs"]
 mod kmark_values;
 pub(crate) use kmark_values::accepts_kmark_value;
@@ -2018,6 +2022,15 @@ fn markdown_literal_ranges(content: &str) -> Vec<Range<usize>> {
 }
 
 fn markdown_comment_index(content: &str) -> MarkdownCommentIndex {
+    scan_markdown_comments(content, |_| {})
+}
+
+/// Visit complete, unescaped tokens in raw source order. The renderer only
+/// needs the index, so private presentation notes never enter preview HTML.
+fn scan_markdown_comments(
+    content: &str,
+    mut visit: impl FnMut(Range<usize>),
+) -> MarkdownCommentIndex {
     let mut index = MarkdownCommentIndex {
         protected: markdown_literal_ranges(content),
         standalone: Vec::new(),
@@ -2051,6 +2064,9 @@ fn markdown_comment_index(content: &str) -> MarkdownCommentIndex {
             cursor = body;
             comments.push(start..body);
             continue;
+        }
+        if !escaped && end.is_some() {
+            visit(start..cursor);
         }
         let multiline = content[start..cursor].contains('\n');
         let after = content[cursor..].trim_start_matches([' ', '\t', '\r']);

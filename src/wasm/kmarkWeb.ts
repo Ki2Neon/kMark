@@ -147,7 +147,7 @@ export async function createTemplateLibrary() {
   return new (loadKmarkWebModuleSync().WebTemplates)();
 }
 
-function loadKmarkWebModuleSync(): KmarkWebModule {
+export function loadKmarkWebModuleSync(): KmarkWebModule {
   if (loadedModule === null) {
     throw new Error("kmark wasm module is not initialized");
   }

@@ -135,7 +135,7 @@ function toRenderedPreviewPayload(preview: SubWindowState["preview"]): RenderedP
   };
 }
 
-function toPageChromeRegionPayload(
+export function toPageChromeRegionPayload(
   region: PageChromeRegionConfig,
 ): PageChromeRegionConfigPayload {
   return {

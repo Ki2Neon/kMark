@@ -1,0 +1,58 @@
+.presenter-screen,
+.presenter-surface,
+.presenter-projection {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.presenter-screen {
+  position: relative;
+  background: var(--app-bg);
+}
+
+.subwindow-shell--projection {
+  background: #000;
+}
+
+.presenter-projection {
+  pointer-events: none;
+}
+
+.subwindow-shell--projection .presenter-surface {
+  cursor: none;
+}
+
+.subwindow-shell--projection .subwindow-browser-overlay {
+  cursor: auto;
+}
+
+.presenter-alert {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 18px #0003;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.presenter-alert button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1.2em;
+  cursor: pointer;
+}

@@ -7,6 +7,7 @@ import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import type { ModelViewpoint } from "../../domain/modelViewpoint";
+import type { PresenterMediaStatePayload } from "../../contracts/generated";
 
 type ModelViewerCleanup = () => void;
 type ModelEdgeOverlay = {
@@ -64,7 +65,7 @@ export type ModelViewerScope = {
   sync: () => void;
 };
 
-const MODEL_VIEWER_SELECTOR = ".kmark-model-viewer[data-kmark-model-display-src]";
+export const MODEL_VIEWER_SELECTOR = ".kmark-model-viewer[data-kmark-model-display-src]";
 const DEFAULT_MODEL_HEIGHT_PX = 360;
 const MODEL_FIT_PADDING = 1.04;
 const MODEL_MIN_FOV_DEGREES = 25;
@@ -114,6 +115,66 @@ const CAMERA_VIEW_ANGLES: Record<string, readonly [number, number]> = {
 };
 const mountedModelStates = new WeakMap<HTMLElement, ModelRenderState>();
 const modelCameraSnapshots = new Map<string, ModelCameraSnapshot>();
+
+type ProjectedModelFrame = Extract<PresenterMediaStatePayload, { kind: "model" }>;
+type ModelFollower = {
+  pending: ProjectedModelFrame | null;
+};
+const modelFollowers = new WeakMap<HTMLElement, ModelFollower>();
+
+/** Camera motion and model rotation are independent. Send both in the same frame. */
+export function readPresenterModel(viewer: HTMLElement): ProjectedModelFrame | null {
+  const state = mountedModelStates.get(viewer);
+  if (!state?.camera || !state.controls || !state.model || state.disposed) return null;
+  const { camera, controls, model } = state;
+  return {
+    kind: "model",
+    orthographic: camera instanceof THREE.OrthographicCamera,
+    position: vectorToTuple(camera.position),
+    target: vectorToTuple(controls.target),
+    up: vectorToTuple(camera.up),
+    zoom: camera.zoom,
+    fov: camera instanceof THREE.PerspectiveCamera ? camera.fov : null,
+    rotation: model.quaternion.toArray(),
+    paused: state.turnTablePausedByUser,
+  };
+}
+
+/** The model can still be lazily loading. The first draw consumes the newest
+ * received pose, then holds it until another frame arrives. */
+export function followPresenterModel(viewer: HTMLElement) {
+  const follower: ModelFollower = { pending: null };
+  const { inert } = viewer;
+  viewer.inert = true;
+  modelFollowers.set(viewer, follower);
+  const controls = mountedModelStates.get(viewer)?.controls;
+  if (controls) controls.enabled = false;
+  return {
+    receive(frame: ProjectedModelFrame) {
+      follower.pending = frame;
+    },
+    dispose() {
+      if (modelFollowers.get(viewer) !== follower) return;
+      modelFollowers.delete(viewer);
+      viewer.inert = inert;
+      const state = mountedModelStates.get(viewer);
+      state?.keyboardMovement?.pressedKeys.clear();
+      if (state?.controls) state.controls.enabled = getBooleanDataset(viewer.dataset.kmarkModelControls, true);
+    },
+  };
+}
+
+/** OrbitControls reads mouseButtons during pointerdown. The presenter already
+ * consumed the two tool bindings, so the remaining button should orbit just
+ * like left drag. Shift+right is reserved for interaction while zoomed and
+ * OrbitControls itself swaps PAN/ROTATE when Shift is held. */
+export function preparePresenterModelButton(canvas: HTMLCanvasElement, event: PointerEvent) {
+  const viewer = canvas.closest<HTMLElement>(MODEL_VIEWER_SELECTOR);
+  const controls = viewer && mountedModelStates.get(viewer)?.controls;
+  if (!controls) return;
+  if (event.button === 1) controls.mouseButtons.MIDDLE = THREE.MOUSE.ROTATE;
+  if (event.button === 2) controls.mouseButtons.RIGHT = event.shiftKey ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+}
 
 export function prepareKmarkModelViewers(root: HTMLElement, options: ModelViewerScopeOptions = {}): ModelViewerCleanup {
   const scope = createKmarkModelViewerScope(root, options);
@@ -481,7 +542,8 @@ function createModelCameraSnapshot(state: ModelRenderState, viewer: HTMLElement)
 
 function restoreModelCameraSnapshot(
   state: ModelRenderState,
-  snapshot: ModelCameraSnapshot | undefined,
+  snapshot: Omit<ModelCameraSnapshot, "attributeKey"> | undefined,
+  updateControls = true,
 ): void {
   if (snapshot === undefined || state.camera === null) {
     return;
@@ -506,10 +568,10 @@ function restoreModelCameraSnapshot(
   state.controls?.target.copy(target);
   state.camera.lookAt(target);
   state.camera.updateProjectionMatrix();
-  state.controls?.update();
+  if (updateControls) state.controls?.update();
 }
 
-function vectorToTuple(vector: THREE.Vector3): readonly [number, number, number] {
+function vectorToTuple(vector: THREE.Vector3): [number, number, number] {
   return [vector.x, vector.y, vector.z];
 }
 
@@ -723,11 +785,27 @@ function drawModelFrame(
     return;
   }
 
-  applyModelTurnTable(viewer, state, deltaSeconds);
   resizeRenderer(viewer, renderer, camera, state);
-  applyKeyboardMovement(state, deltaSeconds);
+  const follower = modelFollowers.get(viewer);
+  if (follower) {
+    // Disabling controls alone still runs OrbitControls.autoRotate each frame.
+    if (state.controls) state.controls.enabled = false;
+    const frame = follower.pending;
+    if (frame && state.model) {
+      restoreModelCameraSnapshot(state, {
+        ...frame,
+        projection: frame.orthographic ? "orthographic" : "perspective",
+      }, false);
+      state.model.quaternion.fromArray(frame.rotation);
+      state.turnTablePausedByUser = frame.paused;
+      follower.pending = null;
+    }
+  } else {
+    applyModelTurnTable(viewer, state, deltaSeconds);
+    applyKeyboardMovement(state, deltaSeconds);
+    state.controls?.update(deltaSeconds);
+  }
   updateModelEdgeOverlay(viewer, state);
-  state.controls?.update(deltaSeconds);
   if (state.composer !== null) {
     state.composer.render(deltaSeconds);
   } else {

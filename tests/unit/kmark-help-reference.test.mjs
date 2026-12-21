@@ -5,6 +5,7 @@ import { codeLabels } from "../../src/i18n/code.ts";
 import { parse_custom_grammar_json } from "../../src/wasm/pkg/kmark_web.js";
 import { editorLabels } from "../../src/i18n/editor.ts";
 import { menuLabels } from "../../src/i18n/menu.ts";
+import { presenterLabels } from "../../src/i18n/presenter.ts";
 import { referenceTopics } from "../../src/features/help/reference.ts";
 import { referenceCopy } from "../../src/features/help/referenceContent.ts";
 import { parameterLocale } from "../../src/features/help/parameterLocale.ts";
@@ -25,6 +26,11 @@ test.each([
   ["formatting.ratio", ["詳細", "適用範囲", "表の列幅", "横に分割", "縦に分割", "均等分割", "適用", "指定を削除"]],
   ["formatting.underline", ["下線", "Markdown記法", "アンダースコアを下線に使う", "二重アンダースコアも下線にする", "詳細", "旧斜体記法を変換"]],
   ["start.workspace", ["表示", "非表示", "表示形式", "通常", "用紙", "配色", "固定色", "アプリテーマ色"]],
+  ["paper.presenter", [
+    "プレビュー操作", "プレゼンター画面を開く", "スライド一覧", "現在スライド", "カウンター", "コメント",
+    "プレゼン開始", "プレゼン終了", "投影先", "配置を初期化", "ズーム・ハイライト設定…",
+    "レーザーポインター設定…", "マウス操作設定…",
+  ]],
   ["writing.code", ["コードブロック", "自動インデント", "括弧の自動補完", "コードの入力候補"]],
   ["writing.code.languages", [
     "言語を検索", "色分け", "コードの入力支援", "この言語のインデント", "自動判定に戻す",
@@ -33,7 +39,7 @@ test.each([
 ])("%s matches the localized controls and has valid example syntax", (id, keys) => {
   const guide = guideTopics.find(topic => topic.id === id);
   for (const key of keys) {
-    const labels = [key, ...(editorLabels[key] ?? menuLabels[key] ?? codeLabels[key])];
+    const labels = [key, ...(editorLabels[key] ?? menuLabels[key] ?? codeLabels[key] ?? presenterLabels[key])];
     for (const [index, lang] of languages.entries()) {
       assert.ok(guide.body[lang].includes("**" + labels[index] + "**"), lang + " " + labels[index]);
     }

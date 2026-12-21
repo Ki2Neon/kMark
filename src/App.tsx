@@ -1,5 +1,6 @@
 import "./App.css";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import { presentationTarget } from "./adapters/browser/presenterWindow";
 import { t, useUiLanguage } from "./i18n";
 import { syncNativeLanguage } from "./adapters/tauri/nativeLanguage";
 import { ShortcutProvider } from "./ui/shortcuts";
@@ -34,11 +35,15 @@ function detectSubWindowTarget(): { readonly stateKey: string | null } | null {
   return resolveBrowserSubWindowTarget();
 }
 
+const PresenterScreen = lazy(() => import("./ui/screens/PresenterScreen"));
+
 function App() {
   const language = useUiLanguage();
+  const target = presentationTarget(typeof window === "undefined" ? "" : window.location.search);
+  const isPresentation = target !== null;
   useEffect(() => {
-    if (detectSubWindowTarget() === null) void syncNativeLanguage(language).catch(console.error);
-  }, [language]);
+    if (!isPresentation && detectSubWindowTarget() === null) void syncNativeLanguage(language).catch(console.error);
+  }, [language, isPresentation]);
   const fatalStateStorageError = useStateStorageIssues();
 
   const {
@@ -104,6 +109,10 @@ function App() {
   }
 
   const subWindowTarget = detectSubWindowTarget();
+
+  if (target) {
+    return <Suspense fallback={null}><PresenterScreen {...target} /></Suspense>;
+  }
 
   if (subWindowTarget !== null) {
     return <ShortcutProvider overrides={shortcutOverrides} subwindow>

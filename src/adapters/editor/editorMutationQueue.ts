@@ -12,7 +12,7 @@ type PendingBatch = {
 
 type EditorMutationQueueOptions = {
   readonly clientId?: string;
-  readonly onAcknowledged?: (ack: EditorMutationAck) => void;
+  readonly onAcknowledged?: (ack: EditorMutationAck, batch: EditorMutationBatch) => void;
   readonly onFailed?: (error: unknown) => void;
 };
 
@@ -20,7 +20,7 @@ export class EditorMutationQueue {
   readonly #gateway: EditorDocumentGateway;
   readonly #sessionId: string;
   readonly #clientId: string;
-  readonly #onAcknowledged: ((ack: EditorMutationAck) => void) | undefined;
+  readonly #onAcknowledged: EditorMutationQueueOptions["onAcknowledged"];
   readonly #onFailed: ((error: unknown) => void) | undefined;
   #revision: number;
   #optimisticLengthUtf16: number;
@@ -130,7 +130,7 @@ export class EditorMutationQueue {
           this.#failure = null;
           this.#revision = ack.revision;
           this.#nextBatchId += 1;
-          this.#onAcknowledged?.(ack);
+          this.#onAcknowledged?.(ack, pending.payload);
         } catch (error) {
           this.#failedBatch = pending;
           this.#failure = error;

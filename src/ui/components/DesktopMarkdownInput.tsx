@@ -4,7 +4,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import { Annotation, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, drawSelection, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, placeholder, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react";
-import { type EditorTransaction } from "../../application/editorSession/editorDocumentPort";
+import type { EditorTransactionListener, LineChanges } from "../../application/editorSession/presenterSource";
 import { resolveEditFontFamily } from "../../adapters/browser/browserRustCore";
 import { createCodeMirrorEditorTheme, resolveCodeMirrorSyntaxHighlighting } from "../../adapters/editor/codeMirrorAppearance";
 import { CODE_MIRROR_SEARCH_EXTENSION, editorPhrases, openCodeMirrorReplace, openCodeMirrorSearch, preserveSearchPanel } from "../../adapters/editor/codeMirrorSearch";
@@ -552,7 +552,7 @@ type DesktopMarkdownInputProps = {
   readonly onAssetDrop?: (droppedFilePaths: readonly string[]) => Promise<string | null>;
   readonly onAssetPaste?: (files: readonly PastedMarkdownAssetFile[]) => Promise<string | null>;
   readonly onEditorHandleChange?: (handle: MarkdownEditorHandle | null) => void;
-  readonly onTransaction: (transaction: EditorTransaction) => void;
+  readonly onTransaction: EditorTransactionListener;
   readonly onCursorLineChange?: (lineNumber: number) => void;
   readonly onFocusChange?: (isFocused: boolean) => void;
   readonly requestedLineSelection?: {
@@ -564,7 +564,7 @@ type DesktopMarkdownInputProps = {
 
 export type MarkdownEditorHandle = {
   applyFormatChanges(changes: readonly { from: number; to: number; insert: string }[]): void;
-  applyRemoteContent(content: string): void;
+  applyRemoteContent(content: string, onChange?: (changes: LineChanges) => void): void;
   getSnapshot(): string;
   insertHelpExample(text: string, standalone?: boolean): boolean;
   openSearch(): void;
@@ -801,7 +801,7 @@ function DesktopMarkdownInputComponent({
       onTransactionRef.current({
         beforeLengthUtf16: transaction.startState.doc.length,
         changes,
-      });
+      }, () => presenterLineChanges(transaction));
     }
 
     if (viewUpdate.focusChanged) {
@@ -1047,13 +1047,13 @@ function DesktopMarkdownInputComponent({
       applyFormatChanges: (changes) => {
         if (changes.length) view.dispatch({ changes, annotations: isolateHistory.of("full") });
       },
-      applyRemoteContent: (content) => {
+      applyRemoteContent: (content, onChange) => {
         const current = view.state.doc.toString();
         if (current === content) {
           return;
         }
         const change = findSingleReplacement(current, content);
-        view.dispatch({
+        const transaction = view.state.update({
           annotations: [
             remoteEditorMutation.of(true),
             Transaction.remote.of(true),
@@ -1061,6 +1061,8 @@ function DesktopMarkdownInputComponent({
           ],
           changes: change,
         });
+        view.dispatch(transaction);
+        onChange?.(presenterLineChanges(transaction));
       },
       getSnapshot: () => view.state.doc.toString(),
       insertHelpExample(text, standalone = false) {
@@ -1158,6 +1160,21 @@ function DesktopMarkdownInputComponent({
 export const DesktopMarkdownInput = memo(function DesktopMarkdownInput(props: DesktopMarkdownInputProps) {
   return <EditorShortcutBoundary><DesktopMarkdownInputComponent {...props} /></EditorShortcutBoundary>;
 });
+
+/** All ranges in one CodeMirror ChangeSet refer to its original document. */
+function presenterLineChanges(transaction: Transaction): LineChanges {
+  const changes: LineChanges = [];
+  const before = transaction.startState.doc;
+  transaction.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+    const line = before.lineAt(from);
+    const end = before.lineAt(to).number;
+    if (line.number === end && inserted.lines === 1) return;
+    // Inserting a newline inside a line leaves that line's first character in place.
+    const offset = line.number === end && from > line.from ? 1 : 0;
+    changes.push({ start: line.number + offset, end: end + offset, inserted: inserted.lines - 1 });
+  });
+  return changes.reverse();
+}
 
 function findSingleReplacement(current: string, next: string): {
   readonly from: number;

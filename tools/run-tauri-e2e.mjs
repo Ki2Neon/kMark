@@ -7,6 +7,9 @@ const smoke = process.argv.includes("--smoke");
 const perf = process.argv.includes("--perf");
 const memoOnly = process.argv.includes("--memo");
 const portableOnly = process.argv.includes("--portable");
+const presenterOnly = process.argv.includes("--presenter");
+const runStandard = !memoOnly && !portableOnly && !presenterOnly;
+const runAll = runStandard && !smoke && !perf;
 const targetDir = resolve("target", "e2e");
 const binary = resolve(targetDir, "debug", process.platform === "win32" ? "kmark.exe" : "kmark");
 const environment = { ...process.env, VITE_KMARK_E2E: "1", CARGO_TARGET_DIR: targetDir };
@@ -61,18 +64,23 @@ function runMemoWorkflow() {
 
 let status = 1;
 try {
-  const standardStatus = memoOnly || portableOnly ? 0 : run([
+  const standardStatus = runStandard ? run([
     "exec", "wdio", "run",
     perf ? "tests/perf/wdio.perf.conf.mjs" : "wdio.conf.mjs",
     ...(smoke ? ["--suite", "smoke"] : []),
-  ], testEnvironment);
-  const memoStatus = !smoke && !perf && !portableOnly ? runMemoWorkflow() : 0;
-  const portableStatus = !smoke && !perf && !memoOnly
+  ], testEnvironment) : 0;
+  const memoStatus = runAll || memoOnly ? runMemoWorkflow() : 0;
+  const portableStatus = runAll || portableOnly
     ? run(["exec", "wdio", "run", "wdio.conf.mjs"], {
         ...testEnvironment, KMARK_E2E_PORTABLE_EXPORT: "1",
       })
     : 0;
-  status = standardStatus || memoStatus || portableStatus;
+  const presenterStatus = runAll || presenterOnly
+    ? run(["exec", "wdio", "run", "wdio.conf.mjs"], {
+        ...testEnvironment, KMARK_E2E_PRESENTER: "1",
+      })
+    : 0;
+  status = standardStatus || memoStatus || portableStatus || presenterStatus;
 } finally {
   const realTmp = realpathSync(tmpdir());
   const realRunRoot = realpathSync(runRoot);

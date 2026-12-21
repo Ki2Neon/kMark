@@ -1,5 +1,13 @@
 // Japanese UI key → English, Simplified Chinese, Korean, Vietnamese.
 export const menuLabels: Readonly<Record<string, readonly [string, string, string, string]>> = {
+  "プレゼンター画面": ["Presenter view", "演讲者视图", "발표자 보기", "Chế độ xem của diễn giả"],
+  "プレゼンター画面を開く": ["Open Presenter view", "打开演讲者视图", "발표자 보기 열기", "Mở chế độ xem của diễn giả"],
+  "プレゼンター画面を開けませんでした。": ["Unable to open presenter view.", "无法打开演讲者视图。", "발표자 보기를 열 수 없습니다.", "Không thể mở chế độ xem của diễn giả."],
+  "ウィンドウを開くにはポップアップを許可してください。": ["Allow pop-ups to open the window.", "请允许弹出窗口。", "창을 열려면 팝업을 허용하세요.", "Cho phép cửa sổ bật lên để mở cửa sổ."],
+  "プレゼンの更新に失敗しました。": ["Unable to update the presentation.", "更新演示失败。", "프레젠테이션을 업데이트할 수 없습니다.", "Không thể cập nhật bản trình chiếu."],
+  "投影先をクリックして動画の再生を許可してください。": ["Click the projection window to allow video playback.", "请点击投影窗口以允许播放视频。", "영상 재생을 허용하려면 투사 창을 클릭하세요.", "Nhấp vào cửa sổ trình chiếu để cho phép phát video."],
+  "投影先で F キーを押して全画面を切り替えてください。": ["Press F in the projection window to toggle fullscreen.", "请在投影窗口中按 F 切换全屏。", "투사 창에서 F 키로 전체 화면을 전환하세요.", "Nhấn F ở cửa sổ trình chiếu để bật hoặc tắt toàn màn hình."],
+  "投影用サブウィンドウ": ["Projection window", "投影窗口", "투사 창", "Cửa sổ trình chiếu"],
   "ツールバー": ["Toolbar", "工具栏", "도구 모음", "Thanh công cụ"],
   "Markdownの装飾を表示": ["Show Markdown formatting", "显示 Markdown 格式工具", "Markdown 서식 표시", "Hiển thị định dạng Markdown"],
   "素材": ["Assets", "素材", "미디어", "Tài nguyên"],

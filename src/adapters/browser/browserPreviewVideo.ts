@@ -3,9 +3,9 @@ type Player = {
   readonly attributes: ReadonlyMap<string, string>;
 };
 
-function sourceKey(video: HTMLVideoElement): string {
+function sourceKey(video: HTMLVideoElement, authoredSrc = video.getAttribute("src")): string {
   return JSON.stringify([
-    video.getAttribute("src"), video.dataset.kmarkVideoSource,
+    authoredSrc, video.dataset.kmarkVideoSource,
     ...Array.from(video.querySelectorAll("source"), source => source.getAttribute("src")),
   ]);
 }
@@ -67,7 +67,8 @@ export class PreviewVideoSession {
     const detached = new Map<string, Player[]>();
     for (const player of this.players) {
       if (viewport.contains(player.video)) continue;
-      const key = sourceKey(player.video);
+      // A WebView-local blob URL is a playback detail, not a change of source.
+      const key = sourceKey(player.video, player.attributes.get("src"));
       const group = detached.get(key) ?? [];
       group.push(player);
       detached.set(key, group);

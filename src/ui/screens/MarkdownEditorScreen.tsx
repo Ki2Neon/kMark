@@ -40,6 +40,7 @@ import { type EditorSearchMode, type InitialEditorDocumentMode, useMarkdownEdito
 import { MenuExpandedContext, useShortcutCommands, useShortcuts } from "../shortcuts";
 import { ToolbarPreviewContext } from "../toolbarPreview";
 import { useHelpWindow } from "../hooks/useHelpWindow";
+import { usePresenterPublisher } from "../hooks/usePresenterPublisher";
 import { usePortableExport } from "../hooks/usePortableExport";
 import { type MobileSectionId, useMobileSectionNavigation } from "../hooks/useMobileSectionNavigation";
 import { MAX_PREVIEW_ZOOM_SCALE, MIN_PREVIEW_ZOOM_SCALE, usePreviewInteraction } from "../hooks/usePreviewInteraction";
@@ -188,6 +189,7 @@ export function MarkdownEditorScreen({
   const {
     canOpenDocumentWithNativePicker,
     document: editorDocument,
+    presenterSource,
     currentDocumentFilePath,
     errorMessage,
     externalFileConflict,
@@ -388,6 +390,13 @@ export function MarkdownEditorScreen({
   }, [errorMessage, handleErrorClear]);
 
   const normalizedFileName = fileName.trim().length > 0 ? fileName.trim() : "untitled.md";
+  const presenter = usePresenterPublisher({
+    source: presenterSource,
+    title: normalizedFileName,
+    fade: subWindowPageTransitionFadeMs,
+    browserFade: subWindowBrowserFadeMs,
+    report: handleErrorRaise,
+  });
   const documentFileStem = resolveDocumentFileStem(normalizedFileName);
   const subWindowStateRequest = useMemo(() => ({
     activeSourceLine: previewHighlightSourceLine,
@@ -879,6 +888,10 @@ export function MarkdownEditorScreen({
     onOpenCurrentDocumentFolder: handleRequestOpenCurrentDocumentFolder,
     onOpenDocument: handleRequestOpen,
     onOpenSubWindow: handleRequestOpenSubWindow,
+    onOpenPresenter: () => {
+      closeDesktopMenu();
+      presenter.open();
+    },
     onOverwriteSaveDocument: handleRequestOverwriteSave,
     onPortableExport: isDesktopRuntime ? handleRequestPortableExport : undefined,
     onPlantUmlHttpsHostsChange,
@@ -905,6 +918,7 @@ export function MarkdownEditorScreen({
 
   return (
     <MenuExpandedContext.Provider value={layoutMode === "desktop" ? isDesktopMenuVisible : mobileSection === "menu"}>
+      {presenter.measurement}
       <main
         className={`editor-shell editor-shell--${layoutMode}`}
         data-resizing={isDesktopResizing ? "true" : "false"}

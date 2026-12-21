@@ -236,12 +236,13 @@ pub(crate) fn open_external_session_window<R: tauri::Runtime>(
 ) -> tauri::Result<()> {
     let label = next_untitled_window_label(app);
     let url = format!("index.html?kmarkSessionId={session_id}");
+    let visible = !keep_e2e_window_hidden();
     WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title("untitled")
         .inner_size(1280.0, 860.0)
         .min_inner_size(50.0, 50.0)
-        .visible(true)
-        .focused(true)
+        .visible(visible)
+        .focused(visible)
         .build()?;
     Ok(())
 }
@@ -504,6 +505,7 @@ pub fn run() {
 
     let builder = builder
         .manage(portable_export::ExportJobs::default())
+        .manage(commands::presentation::Presentations::default())
         .manage(commands::ui_language::NativeLanguage::default())
         .plugin(tauri_plugin_dialog::init());
 
@@ -524,7 +526,9 @@ pub fn run() {
                 }
             }
             tauri::WindowEvent::Focused(true) => {
-                if window.label().starts_with(SUB_WINDOW_LABEL_PREFIX) {
+                if window.label().starts_with(SUB_WINDOW_LABEL_PREFIX)
+                    || window.label().starts_with(commands::presentation::PREFIX)
+                {
                     return;
                 }
 
@@ -557,7 +561,13 @@ pub fn run() {
                     return;
                 }
 
-                if window.label().starts_with(SUB_WINDOW_LABEL_PREFIX) {
+                if window.label().starts_with(SUB_WINDOW_LABEL_PREFIX)
+                    || window.label().starts_with(commands::presentation::PREFIX)
+                {
+                    commands::external_link::close_sub_window_external_browsers_for_window_label(
+                        window.app_handle(),
+                        window.label(),
+                    );
                     commands::sub_window::remove_sub_window_state(
                         window.app_handle(),
                         window.label(),
@@ -586,6 +596,16 @@ pub fn run() {
                 }
             }
             tauri::WindowEvent::Destroyed => {
+                commands::presentation::window_destroyed(window.app_handle(), window.label());
+                if window.label().starts_with(SUB_WINDOW_LABEL_PREFIX)
+                    || window.label().starts_with(commands::presentation::PREFIX)
+                {
+                    commands::external_link::close_sub_window_external_browsers_for_window_label(
+                        window.app_handle(),
+                        window.label(),
+                    );
+                    return;
+                }
                 window
                     .state::<portable_export::ExportJobs>()
                     .remove_window(window.label());
@@ -608,14 +628,6 @@ pub fn run() {
                     .starts_with(commands::external_link::SANDBOX_BROWSER_LABEL_PREFIX)
                 {
                     commands::external_link::remove_sandbox_browser_data_directory(
-                        window.app_handle(),
-                        window.label(),
-                    );
-                    return;
-                }
-
-                if window.label().starts_with(SUB_WINDOW_LABEL_PREFIX) {
-                    commands::external_link::close_sub_window_external_browsers_for_window_label(
                         window.app_handle(),
                         window.label(),
                     );
@@ -914,6 +926,19 @@ pub fn run() {
             commands::memo::is_managed_memo_path,
             commands::memo::save_memo_document,
             commands::memo::search_saved_memos,
+            commands::presentation::open_presenter_window,
+            commands::presentation::close_presenter_window,
+            commands::presentation::get_presenter_state,
+            commands::presentation::dispatch_presenter_action,
+            commands::presentation::list_projection_monitors,
+            commands::presentation::start_projection,
+            commands::presentation::stop_projection,
+            commands::presentation::toggle_projection_fullscreen,
+            commands::presentation::send_presenter_message,
+            commands::presentation::subscribe_presentation_media,
+            commands::presentation::dispatch_presentation_media,
+            commands::presenter_preferences::get_presenter_preferences,
+            commands::presenter_preferences::update_presenter_preferences,
             commands::preview_preferences::get_preview_preferences,
             commands::preview_preferences::set_preview_preferences,
             commands::print::show_print_dialog,

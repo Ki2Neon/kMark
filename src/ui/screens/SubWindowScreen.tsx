@@ -47,6 +47,7 @@ const SUB_WINDOW_BROWSER_DEFAULT_BACKGROUND_COLOR = "rgb(255, 255, 255)";
 
 type SubWindowScreenProps = {
   readonly stateKey: string | null;
+  readonly projection?: React.ReactNode;
 };
 
 type SubWindowSourceLoadState = SubWindowResolvedSourceState & {
@@ -129,7 +130,7 @@ function resolveSubWindowExternalBrowserBounds(element: HTMLElement): SubWindowE
   };
 }
 
-function SubWindowBrowserOverlay({ fadeMs, onCloseComplete, url }: SubWindowBrowserOverlayProps) {
+export function SubWindowBrowserOverlay({ fadeMs, onCloseComplete, url }: SubWindowBrowserOverlayProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const browserIdRef = useRef<string | null>(null);
   const closeTimeoutRef = useRef<number | null>(null);
@@ -453,7 +454,15 @@ function SubWindowBrowserOverlay({ fadeMs, onCloseComplete, url }: SubWindowBrow
   );
 }
 
-export function SubWindowScreen({ stateKey: _stateKey }: SubWindowScreenProps) {
+export function SubWindowScreen({projection}: SubWindowScreenProps) {
+  // Projection uses a private session. Never subscribe it to AUTO or editor highlights.
+  if (projection !== undefined) {
+    return <main className="subwindow-shell subwindow-shell--projection">{projection}</main>;
+  }
+  return <PreviewSubWindow />;
+}
+
+function PreviewSubWindow() {
   useUiLanguage();
   const controllerRef = useRef<SubWindowController | null>(null);
   const fullscreenCursorHideTimeoutRef = useRef<number | null>(null);

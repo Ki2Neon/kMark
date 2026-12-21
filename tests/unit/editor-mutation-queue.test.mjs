@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { EditorMutationQueue } from "../../src/adapters/editor/editorMutationQueue.ts";
+import { EditorPresenterSource } from "../../src/application/editorSession/presenterSource.ts";
 
 const desktopMarkdownInputSource = readFileSync(
   new URL("../../src/ui/components/DesktopMarkdownInput.tsx", import.meta.url),
@@ -100,6 +101,42 @@ test("retries the exact failed batch without advancing revision or batch id", as
 
   assert.deepEqual(calls[1], calls[0]);
   assert.equal(queue.revision, 9);
+});
+
+test("presenter receives acknowledged shifts once across retry and coalesced edits", async () => {
+  const source = new EditorPresenterSource("session", () => {});
+  const events = [];
+  const stop = source.subscribe(event => events.push(event));
+  let first = true;
+  const queue = new EditorMutationQueue({
+    async applyMutation(_, batch) {
+      if (first) {
+        first = false;
+        throw new Error("ack lost");
+      }
+      return {
+        clientId: batch.clientId, batchId: batch.batchId, revision: batch.expectedRevision + 1,
+        documentLengthUtf16: batch.batchId === 1 ? 1 : 3, isDirty: true, replayed: batch.batchId === 1,
+      };
+    },
+  }, source.sessionId, 7, 0, {
+    onAcknowledged: (ack, batch) => source.acknowledge(ack.revision, batch.transactions),
+  });
+  const shift = line => ({ start: line, end: line, inserted: 1 });
+  for (let line = 1; line <= 3; line++) {
+    const transaction = insert(line - 1, line - 1, "\n");
+    source.track(transaction, () => [shift(line)]);
+    queue.enqueue(transaction);
+  }
+  await assert.rejects(queue.flush(), /ack lost/u);
+  assert.deepEqual(events, []);
+  await queue.retryFailed();
+  assert.deepEqual(events, [
+    { type: "shift", revision: 8, changes: [shift(1)] },
+    { type: "shift", revision: 9, changes: [shift(2), shift(3)] },
+  ]);
+  stop();
+  source.track(insert(3, 3, "\n"), () => assert.fail("idle source must skip line lookup"));
 });
 
 test("rejects frontend ordering drift before IPC", () => {

@@ -9,17 +9,25 @@ const runRoot = process.env.KMARK_E2E_RUN_ROOT ?? mkdtempSync(join(tmpdir(), 'km
 process.env.KMARK_E2E_RUN_ROOT = runRoot;
 const memoPhase = process.env.KMARK_E2E_MEMO_PHASE;
 const portable = process.env.KMARK_E2E_PORTABLE_EXPORT === '1';
-const phase = portable ? 'portable' : memoPhase;
+const presenter = process.env.KMARK_E2E_PRESENTER === '1';
+const phase = presenter ? 'presenter' : portable ? 'portable' : memoPhase;
 const outputDir = join(artifactRoot, '_service', basename(runRoot), ...(phase ? [phase] : []));
-const workspaceDir = join(runRoot, portable ? 'portable-workspace' : 'workspace');
+const profilePrefix = presenter ? 'presenter-' : portable ? 'portable-' : memoPhase ? 'memo-' : '';
+const workspaceDir = join(runRoot, memoPhase ? 'workspace' : profilePrefix + 'workspace');
 mkdirSync(workspaceDir, { recursive: true });
-const profilePrefix = portable ? 'portable-' : memoPhase ? 'memo-' : '';
 const appConfigDir = join(runRoot, profilePrefix + 'app-config');
 const webviewDataDir = join(runRoot, profilePrefix + 'webview2');
 mkdirSync(appConfigDir, { recursive: true });
 mkdirSync(webviewDataDir, { recursive: true });
 const documentPath = join(workspaceDir, 'document.md');
-if (portable && !existsSync(documentPath)) {
+if (presenter && !existsSync(documentPath)) {
+  writeFileSync(documentPath, [
+    '<!-- kmark page(size:16:9 margin:14mm) -->', '<!-- Private cue A -->', '# Opening',
+    '<!-- --- -->', '# Detail', '<!-- Private cue B -->',
+    '<!-- --- -->', '# Conclusion',
+    '<!-- kmark dummy_movie:true width:60mm -->',
+  ].join('\n\n'));
+} else if (portable && !existsSync(documentPath)) {
   writeFileSync(join(runRoot, '別紙.txt'), 'export attachment content');
   writeFileSync(join(workspaceDir, 'sample.png'), Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64',
@@ -105,8 +113,8 @@ async function writeFailureArtifact(test, error) {
 
 export const config = {
   runner: 'local',
-  specs: phase ? [portable ? './tests/tauri/portable.e2e.mjs' : './tests/tauri/memo.e2e.mjs'] : ['./tests/tauri/*.e2e.mjs'],
-  exclude: phase ? [] : ['./tests/tauri/memo.e2e.mjs', './tests/tauri/portable.e2e.mjs'],
+  specs: phase ? [`./tests/tauri/${memoPhase ? 'memo' : phase}.e2e.mjs`] : ['./tests/tauri/*.e2e.mjs'],
+  exclude: phase ? [] : ['./tests/tauri/memo.e2e.mjs', './tests/tauri/portable.e2e.mjs', './tests/tauri/presenter.e2e.mjs'],
   suites: { smoke: ['./tests/tauri/critical-path.e2e.mjs'] },
   maxInstances: 1,
   logLevel: 'info',

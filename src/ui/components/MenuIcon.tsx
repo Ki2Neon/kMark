@@ -27,6 +27,7 @@ export type MenuIconName =
   | "save-as"
   | "source"
   | "subwindow"
+  | "presenter"
   | "templates";
 
 type MenuIconProps = {
@@ -128,6 +129,8 @@ function renderMenuIconPath(name: MenuIconName): ReactNode {
       return <path d="M3 3.5h14v13H3zM3 8h14M8 8v8.5M11 11h3M11 13.5h2" />;
     case "subwindow":
       return <path d="M3.5 5.5h9v7h-9zM7.5 9.5h9v7h-9z" />;
+    case "presenter":
+      return <path d="M2 3.5h16M3.5 3.5v9h13v-9M10 12.5v2m-4 2.5 4-2.5 4 2.5M8 6v4l4-2z" />;
     default:
       return null;
   }

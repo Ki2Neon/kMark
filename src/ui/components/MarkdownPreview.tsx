@@ -75,6 +75,8 @@ type MarkdownPreviewProps = {
   readonly defaultTextStyle?: PreviewTextStyle;
   readonly displayMode: PreviewDisplayMode;
   readonly enableInteractiveViewportNavigation?: boolean;
+  /** A physical sheet already split and numbered by the presenter source. */
+  readonly fixedPage?: NumberedRenderedPreviewPage;
   readonly html: string;
   readonly maximumZoomScale?: number;
   readonly minimumZoomScale?: number;
@@ -1194,6 +1196,253 @@ function syncKmarkVideoIntrinsicSize(video: HTMLVideoElement): void {
   video.style.height = "auto";
 }
 
+type PaperPaginationOptions = Pick<MarkdownPreviewProps,
+  "defaultPageStyle" | "defaultTextStyle" | "displayMode" | "fixedPage" | "html" | "pages"
+> & {
+  readonly measureOnly?: boolean;
+  readonly onError?: (message: string) => void;
+};
+
+/** Measure logical pages once, then resolve numbering and TOC against the physical sheets.
+ * A presenter can publish the result even while its editor tab is in the background. */
+export function usePaperPagination(
+  {
+    defaultPageStyle = DEFAULT_PAGE_STYLE,
+    defaultTextStyle = DEFAULT_PREVIEW_TEXT_STYLE,
+    displayMode,
+    fixedPage,
+    html,
+    pages,
+    measureOnly = false,
+    onError,
+  }: PaperPaginationOptions,
+  previewViewportRef: { readonly current: HTMLElement | null },
+) {
+  const headingKeysByHtmlRef = useRef(new Map<string, readonly string[]>());
+  const tocHtmlBySourceRef = useRef(new Map<string, A4TocHtmlCacheEntry>());
+  const a4PaginationCacheRef = useRef(new Map<RenderedPreviewPage, readonly RenderedPreviewPage[]>());
+  const previousSourcePagesRef = useRef<readonly RenderedPreviewPage[]>([]);
+  const a4SourceIdsRef = useRef(new WeakMap<RenderedPreviewPage, number>());
+  const nextA4SourceIdRef = useRef(0);
+  const [a4PaginationEpoch, setA4PaginationEpoch] = useState(0);
+
+  const normalizedPages = useMemo(() => {
+    if (fixedPage) return [fixedPage];
+    if (pages !== undefined && (measureOnly || pages.length > 0)) {
+      // IPC/subwindow updates deserialize every page. Reuse unchanged source objects
+      // so only the modified page loses its physical-layout cache and DOM identity.
+      return pages.map((page, index) => {
+        const previous = previousSourcePagesRef.current[index];
+        return previous !== undefined && sameRenderedPageContent(page, previous) ? previous : page;
+      });
+    }
+
+    return [{
+      html,
+      pageStyle: defaultPageStyle,
+      textStyle: defaultTextStyle,
+      pageNumberConfig: DEFAULT_PAGE_NUMBER_CONFIG,
+      pageChromeConfig: DEFAULT_PAGE_CHROME_CONFIG,
+    }];
+  }, [defaultPageStyle, defaultTextStyle, fixedPage, html, measureOnly, pages]);
+  useLayoutEffect(() => {
+    previousSourcePagesRef.current = normalizedPages;
+  }, [normalizedPages]);
+  const { a4DisplayEntries, ready } = useMemo(() => {
+    // The epoch invalidates this projection after the mutable measurement cache changes.
+    void a4PaginationEpoch;
+    if (fixedPage) {
+      return { a4DisplayEntries: [{ page: fixedPage, sourceIndex: 0, key: "presenter" }], ready: true };
+    }
+    let complete = true;
+    const entries: readonly A4PhysicalPageEntry[] = normalizedPages.flatMap((page, sourceIndex) => {
+      let sourceId = a4SourceIdsRef.current.get(page);
+      if (sourceId === undefined) {
+        sourceId = ++nextA4SourceIdRef.current;
+        a4SourceIdsRef.current.set(page, sourceId);
+      }
+      const measured = a4PaginationCacheRef.current.get(page);
+      if (measured === undefined) complete = false;
+      return (measured ?? [page]).map((physicalPage, physicalIndex) => ({
+        page: physicalPage,
+        sourceIndex,
+        key: `${sourceId}:${physicalIndex}`,
+      }));
+    });
+    return { a4DisplayEntries: entries, ready: complete };
+  }, [a4PaginationEpoch, fixedPage, normalizedPages]);
+  const a4DisplayPages = useMemo(() => a4DisplayEntries.map((entry) => entry.page), [a4DisplayEntries]);
+  const numberedA4DisplayPages = useMemo(
+    () => fixedPage ? [fixedPage] : resolveA4TocPageNumbers(
+      resolveNumberedPreviewPages(a4DisplayPages),
+      headingKeysByHtmlRef.current,
+      tocHtmlBySourceRef.current,
+    ),
+    [a4DisplayPages, fixedPage],
+  );
+
+  // Media and font events invalidate readiness immediately. Publish it again
+  // after committing the measured DOM, even if page HTML stayed identical.
+  useLayoutEffect(() => {
+    const viewport = previewViewportRef.current;
+    if (displayMode === "a4" && viewport) {
+      viewport.dataset.kmarkA4PaginationReady = String(ready);
+    }
+  }, [a4PaginationEpoch, displayMode, normalizedPages, previewViewportRef, ready]);
+
+  useLayoutEffect(() => {
+    if (fixedPage || displayMode !== "a4") {
+      a4PaginationCacheRef.current.clear();
+      return;
+    }
+
+    const viewport = previewViewportRef.current;
+    const cache = a4PaginationCacheRef.current;
+    const activeSources = new Set(normalizedPages);
+    for (const cachedSource of cache.keys()) {
+      if (!activeSources.has(cachedSource)) {
+        cache.delete(cachedSource);
+      }
+    }
+
+    let timerId: number | null = null;
+    let frameId: number | null = null;
+    let disposed = false;
+    let pending: Generator<void, void> | null = null;
+    // The source can be hidden throughout a presentation. Hidden WebViews
+    // suspend animation frames and throttle nested timers to one per second.
+    const slices = measureOnly ? new MessageChannel() : null;
+    function* paginateChangedPages(): Generator<void, void> {
+      let changed = false;
+      for (const page of normalizedPages) {
+        if (cache.has(page)) continue;
+        const result = yield* measureA4RenderedPage(page, viewport);
+        cache.set(page, result);
+        changed = true;
+      }
+      if (changed) setA4PaginationEpoch(epoch => epoch + 1);
+    }
+    const scheduleSlice = () => {
+      if (slices) slices.port2.postMessage(null);
+      else frameId = window.requestAnimationFrame(runSlice);
+    };
+    const runSlice = () => {
+      frameId = null;
+      if (disposed || !pending) return;
+      const deadline = performance.now() + 8;
+      try {
+        do {
+          if (pending.next().done) {
+            pending = null;
+            return;
+          }
+        } while (performance.now() < deadline);
+      } catch (error) {
+        pending = null;
+        if (!onError) throw error;
+        onError(error instanceof Error ? error.message : String(error));
+        return;
+      }
+      scheduleSlice();
+    };
+    if (slices) slices.port1.onmessage = runSlice;
+    const cancelPagination = () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      // Generator.return closes the measurement root in finally, including
+      // updates superseded by new editor revisions or late font/media sizes.
+      pending?.return();
+      pending = null;
+      frameId = null;
+      timerId = null;
+    };
+    const schedulePagination = () => {
+      cancelPagination();
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        pending = paginateChangedPages();
+        scheduleSlice();
+      }, 40);
+    };
+    const invalidateMediaPage = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const scale = target.closest<HTMLElement>("[data-kmark-source-page-index]");
+      if (scale === null) return;
+      const sourceIndex = Number(scale.dataset.kmarkSourcePageIndex);
+      const source = normalizedPages[sourceIndex];
+      if (source === undefined) return;
+      cache.delete(source);
+      if (viewport) viewport.dataset.kmarkA4PaginationReady = "false";
+      schedulePagination();
+    };
+    const invalidateFonts = () => {
+      if (disposed) return;
+      cache.clear();
+      if (viewport) viewport.dataset.kmarkA4PaginationReady = "false";
+      schedulePagination();
+    };
+
+    schedulePagination();
+    viewport?.addEventListener("load", invalidateMediaPage, true);
+    viewport?.addEventListener("error", invalidateMediaPage, true);
+    viewport?.addEventListener("loadedmetadata", invalidateMediaPage, true);
+    document.fonts.addEventListener?.("loadingdone", invalidateFonts);
+    const themeObserver = new MutationObserver(invalidateFonts);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-app-theme", "data-preview-colors"],
+    });
+    if (document.fonts.status !== "loaded") {
+      void document.fonts.ready.then(invalidateFonts);
+    }
+
+    return () => {
+      disposed = true;
+      cancelPagination();
+      slices?.port1.close();
+      slices?.port2.close();
+      viewport?.removeEventListener("load", invalidateMediaPage, true);
+      viewport?.removeEventListener("error", invalidateMediaPage, true);
+      viewport?.removeEventListener("loadedmetadata", invalidateMediaPage, true);
+      document.fonts.removeEventListener?.("loadingdone", invalidateFonts);
+      themeObserver.disconnect();
+    };
+  }, [displayMode, fixedPage, measureOnly, normalizedPages, onError, previewViewportRef]);
+
+  return { normalizedPages, a4DisplayEntries, a4DisplayPages, numberedA4DisplayPages, ready };
+}
+
+/** The preview, audience and inert slide list share the same physical paper and chrome. */
+export function PaperSheet({ page, sourceIndex, scale, children }: {
+  readonly page: NumberedRenderedPreviewPage;
+  readonly sourceIndex?: number;
+  readonly scale: number;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div
+      className="preview-section__page-scale"
+      data-kmark-source-page-index={sourceIndex}
+      style={getPreviewPageScaleStyle(page, scale)}
+    >
+      <div className="preview-section__page-frame" style={getPreviewPageStyle(getPreviewPageConfig(page))}>
+        {renderPageChromeRegion("header", page.pageChromeConfig.header)}
+        {children}
+        {renderPageChromeRegion("footer", page.pageChromeConfig.footer)}
+        {page.pageNumberText === null ? null : (
+          <div
+            className={getPageNumberClassName(page.pageNumberConfig.position)}
+            style={getPageNumberStyle(page.pageNumberConfig)}
+          >
+            {page.pageNumberText}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function MarkdownPreviewComponent({
   activeSourceLine = null,
   activeSourceLineScrollMode,
@@ -1201,6 +1450,7 @@ function MarkdownPreviewComponent({
   defaultTextStyle = DEFAULT_PREVIEW_TEXT_STYLE,
   displayMode,
   enableInteractiveViewportNavigation = false,
+  fixedPage,
   html,
   maximumZoomScale = DEFAULT_MAX_PREVIEW_ZOOM_SCALE,
   minimumZoomScale = MIN_A4_SCALE,
@@ -1256,59 +1506,9 @@ function MarkdownPreviewComponent({
   const [a4FitScale, setA4FitScale] = useState(1);
   const [activeA4PageIndex, setActiveA4PageIndex] = useState(0);
   const [isViewportPanning, setIsViewportPanning] = useState(false);
-  const headingKeysByHtmlRef = useRef(new Map<string, readonly string[]>());
-  const tocHtmlBySourceRef = useRef(new Map<string, A4TocHtmlCacheEntry>());
-  const a4PaginationCacheRef = useRef(new Map<RenderedPreviewPage, readonly RenderedPreviewPage[]>());
-  const previousSourcePagesRef = useRef<readonly RenderedPreviewPage[]>([]);
-  const a4SourceIdsRef = useRef(new WeakMap<RenderedPreviewPage, number>());
-  const nextA4SourceIdRef = useRef(0);
-  const [a4PaginationEpoch, setA4PaginationEpoch] = useState(0);
-
-  const normalizedPages = useMemo(() => {
-    if (pages !== undefined && pages.length > 0) {
-      // IPC/subwindow updates deserialize every page. Reuse unchanged source objects
-      // so only the modified page loses its physical-layout cache and DOM identity.
-      return pages.map((page, index) => {
-        const previous = previousSourcePagesRef.current[index];
-        return previous !== undefined && sameRenderedPageContent(page, previous) ? previous : page;
-      });
-    }
-
-    return [{
-      html,
-      pageStyle: defaultPageStyle,
-      textStyle: defaultTextStyle,
-      pageNumberConfig: DEFAULT_PAGE_NUMBER_CONFIG,
-      pageChromeConfig: DEFAULT_PAGE_CHROME_CONFIG,
-    }];
-  }, [defaultPageStyle, defaultTextStyle, html, pages]);
-  useLayoutEffect(() => {
-    previousSourcePagesRef.current = normalizedPages;
-  }, [normalizedPages]);
-  const a4DisplayEntries = useMemo((): readonly A4PhysicalPageEntry[] => {
-    // The epoch invalidates this projection after the mutable measurement cache changes.
-    void a4PaginationEpoch;
-    return normalizedPages.flatMap((page, sourceIndex) => {
-      let sourceId = a4SourceIdsRef.current.get(page);
-      if (sourceId === undefined) {
-        sourceId = ++nextA4SourceIdRef.current;
-        a4SourceIdsRef.current.set(page, sourceId);
-      }
-      return (a4PaginationCacheRef.current.get(page) ?? [page]).map((physicalPage, physicalIndex) => ({
-        page: physicalPage,
-        sourceIndex,
-        key: `${sourceId}:${physicalIndex}`,
-      }));
-    });
-  }, [a4PaginationEpoch, normalizedPages]);
-  const a4DisplayPages = useMemo(() => a4DisplayEntries.map((entry) => entry.page), [a4DisplayEntries]);
-  const numberedA4DisplayPages = useMemo(
-    () => resolveA4TocPageNumbers(
-      resolveNumberedPreviewPages(a4DisplayPages),
-      headingKeysByHtmlRef.current,
-      tocHtmlBySourceRef.current,
-    ),
-    [a4DisplayPages],
+  const { normalizedPages, a4DisplayEntries, a4DisplayPages, numberedA4DisplayPages } = usePaperPagination(
+    { defaultPageStyle, defaultTextStyle, displayMode, fixedPage, html, pages },
+    previewViewportRef,
   );
   useEffect(() => {
     if (displayMode === "a4" && onPagePositionChange) {
@@ -1321,120 +1521,6 @@ function MarkdownPreviewComponent({
     () => currentPreviewPages.map((page) => page.html),
     [currentPreviewPages],
   );
-
-  // Media and font events invalidate readiness immediately. Publish it again
-  // after committing the measured DOM, even if page HTML stayed identical.
-  useLayoutEffect(() => {
-    const viewport = previewViewportRef.current;
-    if (displayMode === "a4" && viewport) {
-      viewport.dataset.kmarkA4PaginationReady = String(
-        normalizedPages.every(page => a4PaginationCacheRef.current.has(page)),
-      );
-    }
-  }, [a4PaginationEpoch, displayMode, normalizedPages]);
-
-  useLayoutEffect(() => {
-    if (displayMode !== "a4") {
-      a4PaginationCacheRef.current.clear();
-      return;
-    }
-
-    const viewport = previewViewportRef.current;
-    const cache = a4PaginationCacheRef.current;
-    const activeSources = new Set(normalizedPages);
-    for (const cachedSource of cache.keys()) {
-      if (!activeSources.has(cachedSource)) {
-        cache.delete(cachedSource);
-      }
-    }
-
-    let timerId: number | null = null;
-    let frameId: number | null = null;
-    let disposed = false;
-    let pending: Generator<void, void> | null = null;
-    function* paginateChangedPages(): Generator<void, void> {
-      let changed = false;
-      for (const page of normalizedPages) {
-        if (cache.has(page)) continue;
-        const result = yield* measureA4RenderedPage(page, viewport);
-        cache.set(page, result);
-        changed = true;
-      }
-      if (changed) setA4PaginationEpoch(epoch => epoch + 1);
-    }
-    const runSlice = () => {
-      frameId = null;
-      if (disposed || !pending) return;
-      const deadline = performance.now() + 8;
-      do {
-        if (pending.next().done) {
-          pending = null;
-          return;
-        }
-      } while (performance.now() < deadline);
-      frameId = window.requestAnimationFrame(runSlice);
-    };
-    const cancelPagination = () => {
-      if (timerId !== null) window.clearTimeout(timerId);
-      if (frameId !== null) window.cancelAnimationFrame(frameId);
-      // Generator.return closes the measurement root in finally, including
-      // updates superseded by new editor revisions or late font/media sizes.
-      pending?.return();
-      pending = null;
-      frameId = null;
-      timerId = null;
-    };
-    const schedulePagination = () => {
-      cancelPagination();
-      timerId = window.setTimeout(() => {
-        timerId = null;
-        pending = paginateChangedPages();
-        frameId = window.requestAnimationFrame(runSlice);
-      }, 40);
-    };
-    const invalidateMediaPage = (event: Event) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const scale = target.closest<HTMLElement>(".preview-section__page-scale[data-kmark-source-page-index]");
-      if (scale === null) return;
-      const sourceIndex = Number(scale.dataset.kmarkSourcePageIndex);
-      const source = normalizedPages[sourceIndex];
-      if (source === undefined) return;
-      cache.delete(source);
-      if (viewport) viewport.dataset.kmarkA4PaginationReady = "false";
-      schedulePagination();
-    };
-    const invalidateFonts = () => {
-      if (disposed) return;
-      cache.clear();
-      if (viewport) viewport.dataset.kmarkA4PaginationReady = "false";
-      schedulePagination();
-    };
-
-    schedulePagination();
-    viewport?.addEventListener("load", invalidateMediaPage, true);
-    viewport?.addEventListener("error", invalidateMediaPage, true);
-    viewport?.addEventListener("loadedmetadata", invalidateMediaPage, true);
-    document.fonts.addEventListener?.("loadingdone", invalidateFonts);
-    const themeObserver = new MutationObserver(invalidateFonts);
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-app-theme", "data-preview-colors"],
-    });
-    if (document.fonts.status !== "loaded") {
-      void document.fonts.ready.then(invalidateFonts);
-    }
-
-    return () => {
-      disposed = true;
-      cancelPagination();
-      viewport?.removeEventListener("load", invalidateMediaPage, true);
-      viewport?.removeEventListener("error", invalidateMediaPage, true);
-      viewport?.removeEventListener("loadedmetadata", invalidateMediaPage, true);
-      document.fonts.removeEventListener?.("loadingdone", invalidateFonts);
-      themeObserver.disconnect();
-    };
-  }, [displayMode, normalizedPages]);
   const resolvedActiveSourceLineScrollMode = activeSourceLineScrollMode
     ?? (followActiveSourceLine ? "center" : "none");
 
@@ -2337,31 +2423,19 @@ function MarkdownPreviewComponent({
         >
           <div className="preview-section__page-stack">
             {numberedA4DisplayPages.map((page, index) => (
-              <div
+              <PaperSheet
                 key={a4DisplayEntries[index]?.key ?? index}
-                className="preview-section__page-scale"
-                data-kmark-source-page-index={a4DisplayEntries[index]?.sourceIndex}
-                style={getPreviewPageScaleStyle(page, effectiveA4Scale)}
+                page={page}
+                sourceIndex={a4DisplayEntries[index]?.sourceIndex}
+                scale={effectiveA4Scale}
               >
-                <div className="preview-section__page-frame" style={getPreviewPageStyle(getPreviewPageConfig(page))}>
-                  {renderPageChromeRegion("header", page.pageChromeConfig.header)}
-                  <PreviewHtmlSurface
-                    videoSession={videoSession}
-                    className="preview-section__page kmark-page-body markdown-body markdown-body--a4"
-                    element="main"
-                    html={page.html}
-                  />
-                  {renderPageChromeRegion("footer", page.pageChromeConfig.footer)}
-                  {page.pageNumberText === null ? null : (
-                    <div
-                      className={getPageNumberClassName(page.pageNumberConfig.position)}
-                      style={getPageNumberStyle(page.pageNumberConfig)}
-                    >
-                      {page.pageNumberText}
-                    </div>
-                  )}
-                </div>
-              </div>
+                <PreviewHtmlSurface
+                  videoSession={videoSession}
+                  className="preview-section__page kmark-page-body markdown-body markdown-body--a4"
+                  element="main"
+                  html={page.html}
+                />
+              </PaperSheet>
             ))}
           </div>
         </div>

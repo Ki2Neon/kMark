@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <script>
+      // Vitest transforms dynamic imports in the served app, but only installs
+      // its loader in the test iframe. Popups load the actual application.
+      globalThis.__vitest_browser_runner__ = { wrapDynamicImport: load => load() };
+      // The handle must belong to this realm for DOMException checks to work.
+      navigator.storage.getDirectory = async () => structuredClone(await window.opener.navigator.storage.getDirectory());
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { createElement, StrictMode } from "react";
+      import { createRoot } from "react-dom/client";
+      import App from "/src/App.tsx";
+      import { initializeKmarkWeb } from "/src/wasm/kmarkWeb.ts";
+      await initializeKmarkWeb();
+      createRoot(document.getElementById("root")).render(createElement(StrictMode, null, createElement(App)));
+    </script>
+  </body>
+</html>

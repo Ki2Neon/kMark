@@ -1,4 +1,9 @@
 mod format_history;
+pub mod presentation;
+pub mod presenter_dock;
+pub mod presenter_link;
+pub mod presenter_media;
+pub mod presenter_preferences;
 pub use format_history::*;
 
 use kmark_core::{

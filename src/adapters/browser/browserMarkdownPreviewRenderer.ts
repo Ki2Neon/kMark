@@ -44,11 +44,12 @@ import {
 
 const RENDER_MARKDOWN_PREVIEW_COMMAND = "render_markdown_preview";
 const sessionPreviewStates = new Map<string, SessionPreviewState>();
+const pendingSessionPreviews = new Map<string, Promise<SessionPreviewState>>();
 type NormalizedSessionSections =
   | { readonly mode: "standard"; readonly sections: readonly string[] }
   | { readonly mode: "a4"; readonly sections: readonly (readonly RenderedPreviewPage[])[] };
 const normalizedSessionStates = new Map<string, {
-  readonly revision: number;
+  readonly source: SessionPreviewState;
   readonly renderKey: string;
   readonly value: NormalizedSessionSections;
 }>();
@@ -399,8 +400,6 @@ async function normalizeRenderedMarkdownPreview(
 }
 
 async function normalizeSessionPreview(
-  cacheKey: string,
-  renderKey: string,
   state: SessionPreviewState,
   displayMode: import("../../domain/preview").PreviewDisplayMode,
   options: PreviewRenderOptions,
@@ -433,13 +432,6 @@ async function normalizeSessionPreview(
         onUpdate: (update) => {
           if (update.mode !== "standard" || options.signal?.aborted) return;
           sections = sections.map((section, sectionIndex) => sectionIndex === index ? update.html : section);
-          const cached = normalizedSessionStates.get(cacheKey);
-          if (cached?.revision === state.revision && cached.renderKey === renderKey) {
-            normalizedSessionStates.set(cacheKey, {
-              ...cached,
-              value: { mode: "standard", sections },
-            });
-          }
           options.onUpdate?.(build());
         },
       });
@@ -477,13 +469,6 @@ async function normalizeSessionPreview(
       onUpdate: (update) => {
         if (update.mode !== "a4" || options.signal?.aborted) return;
         sections = sections.map((section, sectionIndex) => sectionIndex === index ? update.pages : section);
-        const cached = normalizedSessionStates.get(cacheKey);
-        if (cached?.revision === state.revision && cached.renderKey === renderKey) {
-          normalizedSessionStates.set(cacheKey, {
-            ...cached,
-            value: { mode: "a4", sections },
-          });
-        }
         options.onUpdate?.(build());
       },
     });
@@ -626,6 +611,28 @@ async function renderMarkdownPreviewWithWorker(
   return response.renderedPreview;
 }
 
+// Rust produces a single mode-independent set of sections. Share the in-flight
+// request, but let each consumer cancel its own surface-specific hydration.
+function requestSessionSections(
+  key: string,
+  current: SessionPreviewState | null,
+  revision: number,
+  request: (baseRevision: number | null) => Promise<SessionPreviewPayload>,
+): Promise<SessionPreviewState> {
+  const pending = pendingSessionPreviews.get(key);
+  if (pending) return pending;
+  const task = (async () => {
+    let next = applySessionPreviewResponse(current, await request(current?.revision ?? null));
+    if (next === null) next = applySessionPreviewResponse(null, await request(null));
+    if (next === null || next.revision !== revision) {
+      throw new Error(t("Preview Sectionのrevisionが一致しません。"));
+    }
+    return next;
+  })().finally(() => pendingSessionPreviews.delete(key));
+  pendingSessionPreviews.set(key, task);
+  return task;
+}
+
 export async function renderMarkdownPreview(
   content: string | null,
   filePath: string | null,
@@ -657,23 +664,30 @@ export async function renderMarkdownPreview(
         displayMode,
         options.syntax,
       );
-    let response = await request(current?.revision ?? null);
-    let next = applySessionPreviewResponse(current, response);
-    if (next === null) {
-      response = await request(null);
-      next = applySessionPreviewResponse(null, response);
-    }
-    if (next === null || next.revision !== documentRevision) {
-      throw new Error(t("Preview Sectionのrevisionが一致しません。"));
-    }
+    const next = await requestSessionSections(
+      JSON.stringify([key, documentRevision, filePath, options.syntax]), current, documentRevision, request,
+    );
     if (options.signal?.aborted) {
       throw new DOMException("Preview request aborted", "AbortError");
     }
-    for (let index = next.sections.length; index < (current?.sections.length ?? 0); index += 1) {
-      discardGeneratedSvgPreviewSectionCache(options.documentKey, options.plantumlRenderEpoch, String(index), "standard");
-      discardGeneratedSvgPreviewSectionCache(options.documentKey, options.plantumlRenderEpoch, String(index), "paper");
+    const latest = sessionPreviewStates.get(key);
+    if (latest !== next && (latest?.revision ?? -1) <= next.revision) {
+      for (let index = next.sections.length; index < (latest?.sections.length ?? 0); index += 1) {
+        discardGeneratedSvgPreviewSectionCache(options.documentKey, options.plantumlRenderEpoch, String(index), "standard");
+        discardGeneratedSvgPreviewSectionCache(options.documentKey, options.plantumlRenderEpoch, String(index), "paper");
+      }
+      sessionPreviewStates.set(key, next);
+      if (sessionPreviewStates.size > MAX_PREVIEW_SESSION_CACHE_ENTRIES) {
+        const oldest = sessionPreviewStates.keys().next().value;
+        if (oldest !== undefined) {
+          sessionPreviewStates.delete(oldest);
+          normalizedSessionStates.delete(`${oldest}:standard`);
+          normalizedSessionStates.delete(`${oldest}:a4`);
+        }
+      }
     }
-    const previousNormalized = normalizedSessionStates.get(key);
+    const surfaceKey = `${key}:${displayMode}`;
+    const previousNormalized = normalizedSessionStates.get(surfaceKey);
     const renderKey = JSON.stringify([
       displayMode,
       options.syntax,
@@ -684,32 +698,21 @@ export async function renderMarkdownPreview(
       resolveMermaidPreviewTheme(displayMode === "a4" ? "paper" : "standard"),
     ]);
     const canReuseNormalized = previousNormalized !== undefined
-      && previousNormalized.revision === current?.revision
       && previousNormalized.renderKey === renderKey
       && previousNormalized.value.mode === displayMode
       && previousNormalized.value.sections.length === next.sections.length;
     const changedIndices = canReuseNormalized
-      ? changedSessionPreviewSectionIndices(current, next)
+      ? changedSessionPreviewSectionIndices(previousNormalized.source, next)
       : next.sections.map((_, index) => index);
     const normalized = await normalizeSessionPreview(
-      key,
-      renderKey,
       next,
       displayMode,
       options,
       canReuseNormalized ? previousNormalized.value : null,
       changedIndices,
     );
-    if (!options.signal?.aborted && (sessionPreviewStates.get(key)?.revision ?? -1) <= next.revision) {
-      sessionPreviewStates.set(key, next);
-      normalizedSessionStates.set(key, { revision: next.revision, renderKey, value: normalized.sections });
-      if (sessionPreviewStates.size > MAX_PREVIEW_SESSION_CACHE_ENTRIES) {
-        const oldest = sessionPreviewStates.keys().next().value;
-        if (oldest !== undefined) {
-          sessionPreviewStates.delete(oldest);
-          normalizedSessionStates.delete(oldest);
-        }
-      }
+    if (!options.signal?.aborted && sessionPreviewStates.get(key) === next) {
+      normalizedSessionStates.set(surfaceKey, { source: next, renderKey, value: normalized.sections });
     }
     return normalized.preview;
   }

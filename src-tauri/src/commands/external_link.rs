@@ -717,13 +717,14 @@ pub async fn open_external_link(
         )
     })?;
 
+    let visible = !crate::keep_e2e_window_hidden();
     let sandbox_window =
         WebviewWindowBuilder::new(&app, label, WebviewUrl::External(parsed_url.clone()))
             .title(sandbox_browser_title(parsed_url.as_str()))
             .inner_size(1180.0, 820.0)
             .min_inner_size(480.0, 320.0)
-            .visible(true)
-            .focused(true)
+            .visible(visible)
+            .focused(visible)
             .incognito(true)
             .additional_browser_args(SANDBOX_BROWSER_ADDITIONAL_BROWSER_ARGS)
             .initialization_script(SANDBOX_BROWSER_SMOOTH_SCROLL_SCRIPT)
@@ -749,7 +750,9 @@ pub async fn open_external_link(
                 )
             })?;
 
-    let _ = sandbox_window.set_focus();
+    if visible {
+        let _ = sandbox_window.set_focus();
+    }
 
     Ok(())
 }
@@ -1090,7 +1093,11 @@ pub(crate) fn close_sub_window_external_browsers_for_window_label<R: Runtime>(
     app: &AppHandle<R>,
     window_label: &str,
 ) {
-    if !window_label.starts_with(SUB_WINDOW_LABEL_PREFIX) {
+    // The session may already be removed by the Destroyed handler. Cleanup is
+    // scoped to child WebViews whose native owner is this exact window.
+    if !window_label.starts_with(SUB_WINDOW_LABEL_PREFIX)
+        && !window_label.starts_with(super::presentation::PREFIX)
+    {
         return;
     }
 
@@ -1366,7 +1373,9 @@ fn ensure_sub_window_browser_host<R: Runtime>(
     window: &Window<R>,
     webview: &Webview<R>,
 ) -> Result<(), CommandErrorPayload> {
-    if !window.label().starts_with(SUB_WINDOW_LABEL_PREFIX) {
+    if !window.label().starts_with(SUB_WINDOW_LABEL_PREFIX)
+        && !super::presentation::is_registered_presenter(window.app_handle(), window.label())
+    {
         return Err(CommandErrorPayload::with_detail(
             "not_subwindow",
             "current window is not a subwindow",
@@ -1398,10 +1407,9 @@ fn ensure_sub_window_browser_event_source<R: Runtime>(
         ));
     }
 
-    if !webview
-        .window()
-        .label()
-        .starts_with(SUB_WINDOW_LABEL_PREFIX)
+    let owner = webview.window();
+    if !owner.label().starts_with(SUB_WINDOW_LABEL_PREFIX)
+        && !super::presentation::is_registered_presenter(app, owner.label())
     {
         return Err(CommandErrorPayload::with_detail(
             "subwindow_browser_event_forbidden",

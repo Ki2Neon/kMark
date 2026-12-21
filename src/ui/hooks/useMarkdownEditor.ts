@@ -1,12 +1,12 @@
 import { t } from "../../i18n";
-import { startTransition, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { startTransition, useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { TemplateDocument } from "../../adapters/browser/browserTemplates";
 import { createBrowserDraftStore } from "../../adapters/browser/browserDraftStore";
 import { createBrowserEditorStateRules } from "../../adapters/browser/browserEditorStateRules";
 import { createBrowserMarkdownAssetImporter } from "../../adapters/browser/browserMarkdownAssetImporter";
 import { createBrowserMarkdownDocumentGateway } from "../../adapters/browser/browserMarkdownDocumentGateway";
 import { createBrowserMarkdownDocumentPrinter } from "../../adapters/browser/browserMarkdownDocumentPrinter";
-import { createBrowserMarkdownRenderer, getCodeGrammarRevision, subscribeCodePreferences } from "../../adapters/browser/browserMarkdownRenderer";
+import { createBrowserMarkdownRenderer, getCodeGrammarRevision, paperDiagramError, subscribeCodePreferences } from "../../adapters/browser/browserMarkdownRenderer";
 import { createBrowserRecentFileStore } from "../../adapters/browser/browserRecentFileStore";
 import { createEditorDocumentGateway } from "../../adapters/editor/createEditorDocumentGateway";
 import { EditorMutationQueue } from "../../adapters/editor/editorMutationQueue";
@@ -14,10 +14,8 @@ import { createTauriExternalDocumentSessionGateway } from "../../adapters/tauri/
 import type { PortableExportSource } from "../../adapters/tauri/portableExport";
 import { createTauriMarkdownDocumentPrinter } from "../../adapters/tauri/tauriMarkdownDocumentPrinter";
 import { getStartupMemo, isManagedMemoPath } from "../../adapters/tauri/tauriMemoGateway";
-import {
-  type EditorDocumentSessionSnapshot,
-  type EditorTransaction,
-} from "../../application/editorSession/editorDocumentPort";
+import type { EditorDocumentSessionSnapshot } from "../../application/editorSession/editorDocumentPort";
+import { EditorPresenterSource, type EditorTransactionListener } from "../../application/editorSession/presenterSource";
 import {
   EditorSessionController,
   toEditorSessionErrorMessage,
@@ -32,6 +30,7 @@ import {
 import { createEditorSessionReducer } from "../../application/editorSession/editorSessionReducer";
 import { type ExternalMarkdownDocument } from "../../domain/externalMarkdownDocument";
 import { type StartupEditMode } from "../../domain/editorPreferences";
+import type { PresenterSource } from "../../domain/presenter";
 import {
   DEFAULT_PAGE_STYLE,
   DEFAULT_PREVIEW_TEXT_STYLE,
@@ -90,6 +89,8 @@ export function useMarkdownEditor(
   const externalSessionRef = useRef<ExternalDocumentSession | null>(null);
   const editorDocumentGatewayRef = useRef<ReturnType<typeof createEditorDocumentGateway> | null>(null);
   const mutationQueueRef = useRef<EditorMutationQueue | null>(null);
+  const presenterSourceRef = useRef<EditorPresenterSource | null>(null);
+  const [presenterEpoch, refreshPresenter] = useReducer((epoch: number) => epoch + 1, 0);
   const activeDocumentSessionRef = useRef<EditorDocumentSessionSnapshot | null>(null);
   const managedMemoSessionIdRef = useRef<string | null>(null);
   const saveTaskRef = useRef<Promise<boolean>>(Promise.resolve(true));
@@ -182,13 +183,17 @@ export function useMarkdownEditor(
   }, [state]);
 
   const createMutationQueue = useCallback((session: EditorDocumentSessionSnapshot) => {
+    if (presenterSourceRef.current?.sessionId !== session.sessionId) {
+      presenterSourceRef.current = new EditorPresenterSource(session.sessionId, refreshPresenter);
+    }
+    const source = presenterSourceRef.current;
     const queue = new EditorMutationQueue(
       editorDocumentGatewayRef.current!,
       session.sessionId,
       session.revision,
       session.documentLengthUtf16,
       {
-        onAcknowledged: (ack) => {
+        onAcknowledged: (ack, batch) => {
           if (mutationQueueRef.current !== queue) {
             return;
           }
@@ -202,6 +207,7 @@ export function useMarkdownEditor(
               isDirty,
             };
             dispatch({ type: "editor/documentDirtyResolved", isDirty });
+            source.acknowledge(ack.revision, batch.transactions);
           }
           const current = externalSessionRef.current;
           if (current !== null && current.sessionId === session.sessionId) {
@@ -216,6 +222,7 @@ export function useMarkdownEditor(
         },
         onFailed: (error) => {
           if (mutationQueueRef.current === queue) {
+            source.publish({ type: "error", message: toEditorSessionErrorMessage(error) });
             fatalRecoveryRef.current?.(session.sessionId, error);
           }
         },
@@ -255,7 +262,15 @@ export function useMarkdownEditor(
 
   const applyRemoteSession = useCallback((session: ExternalDocumentSession) => {
     const snapshot = toEditorDocumentSessionSnapshot(session);
-    editorHandleRef.current?.applyRemoteContent(session.content);
+    const source = presenterSourceRef.current;
+    editorHandleRef.current?.applyRemoteContent(
+      session.content,
+      source?.active && source.sessionId === session.sessionId
+        ? changes => {
+          if (changes.length) source.publish({ type: "shift", revision: session.revision, changes });
+        }
+        : undefined,
+    );
     documentBindingRef.current = {
       key: documentBindingRef.current?.key ?? session.sessionId,
       content: session.content,
@@ -469,6 +484,11 @@ export function useMarkdownEditor(
     return () => window.clearTimeout(timeoutId);
   }, [contentEpoch, controller, isManagedMemo, isReady, state.fileName, state.filePath, state.lastSavedAt, store]);
 
+  const presenterSource: PresenterSource | null = presenterSourceRef.current;
+  const presenting = presenterSourceRef.current?.active ? presenterSourceRef.current : null;
+  // Cursor movement only affects diagram priority. It must not starve paper rendering.
+  const previewPriorityLine = presenting ? null : activeSourceLine;
+  const latestCursorLine = useEffectEvent(() => activeSourceLine);
   useEffect(() => {
     if (!isReady) {
       return;
@@ -498,7 +518,7 @@ export function useMarkdownEditor(
         const content = active === null
           ? getCurrentEditorContent(editorHandleRef.current, documentBindingRef.current)
           : null;
-        return controller.renderPreview(content, state.filePath, previewDisplayMode, {
+        const renderOptions = {
           syntax,
           revision: requestId,
           documentKey: plantUmlDocumentKey,
@@ -506,10 +526,37 @@ export function useMarkdownEditor(
           documentRevision: active?.revision,
           plantumlRenderEpoch,
           plantumlHttpsHosts,
-          activeSourceLine,
+          activeSourceLine: presenting ? latestCursorLine() : previewPriorityLine,
           signal: abortController.signal,
+        };
+        const editorPreview = controller.renderPreview(content, state.filePath, previewDisplayMode, {
+          ...renderOptions,
           onUpdate: applyRenderedPreview,
         });
+        if (presenting && active?.sessionId === presenting.sessionId) {
+          // Capture the same revision as the render request, before async assets finish.
+          const source = getCurrentEditorContent(editorHandleRef.current, documentBindingRef.current);
+          // Publish only the completed result. Progressive updates remain editor-only.
+          const paper = previewDisplayMode === "a4" ? editorPreview
+            : controller.renderPreview(null, state.filePath, "a4", renderOptions);
+          const isCurrent = () => !disposed && renderRequestIdRef.current === requestId
+            && presenterSourceRef.current === presenting && presenting.active
+            && activeDocumentSessionRef.current?.revision === active.revision;
+          void paper.then(result => {
+            if (!isCurrent() || result.mode !== "a4") return;
+            const message = paperDiagramError(result.pages);
+            if (message !== null) {
+              presenting.publish({ type: "error", message });
+              return;
+            }
+            presenting.publish({ type: "paper", revision: active.revision, content: source, pages: result.pages });
+          }).catch(error => {
+            if (isCurrent() && !(error instanceof DOMException && error.name === "AbortError")) {
+              presenting.publish({ type: "error", message: toEditorSessionErrorMessage(error) });
+            }
+          });
+        }
+        return editorPreview;
       })()
         .then((nextRenderedPreview) => {
           applyRenderedPreview(nextRenderedPreview);
@@ -531,7 +578,7 @@ export function useMarkdownEditor(
       window.clearTimeout(timeoutId);
       abortController.abort();
     };
-  }, [activeSourceLine, contentEpoch, controller, currentDocumentFilePath, grammarRevision, isReady, plantUmlDocumentKey, plantumlHttpsHosts, plantumlRenderEpoch, previewColorKey, previewDisplayMode, state.fileName, state.filePath, store, syntax]);
+  }, [contentEpoch, controller, currentDocumentFilePath, grammarRevision, isReady, plantUmlDocumentKey, plantumlHttpsHosts, plantumlRenderEpoch, presenterEpoch, presenting, previewPriorityLine, previewColorKey, previewDisplayMode, state.fileName, state.filePath, store, syntax]);
 
   const executeWithErrorHandling = useCallback(
     async (operation: () => Promise<void>) => {
@@ -544,8 +591,9 @@ export function useMarkdownEditor(
     [controller, store],
   );
 
-  const handleEditorTransaction = useCallback((transaction: EditorTransaction) => {
+  const handleEditorTransaction = useCallback<EditorTransactionListener>((transaction, readLineChanges) => {
     try {
+      presenterSourceRef.current?.track(transaction, readLineChanges);
       mutationQueueRef.current?.enqueue(transaction);
       dispatch({ type: "editor/documentMutated" });
       markContentChanged();
@@ -1316,6 +1364,7 @@ export function useMarkdownEditor(
     isReady,
     recentFiles,
     savedMemosRevision,
+    presenterSource,
     previewHtml: renderedPreview.mode === "standard" ? renderedPreview.html : "",
     previewSectionHtmls: renderedPreview.mode === "standard" ? renderedPreview.sectionHtmls : undefined,
     previewPages: renderedPreview.mode === "a4" ? renderedPreview.pages : [],

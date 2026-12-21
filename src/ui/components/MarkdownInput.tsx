@@ -2,7 +2,7 @@ import { lazy, memo, Suspense } from "react";
 import { type LayoutMode } from "../../domain/editor";
 import { type EditFontId, type MultiCursorModifier } from "../../domain/editorPreferences";
 import { type AppThemeId } from "../../domain/theme";
-import { type EditorTransaction } from "../../application/editorSession/editorDocumentPort";
+import type { EditorTransactionListener } from "../../application/editorSession/presenterSource";
 import { type MarkdownEditorHandle } from "./DesktopMarkdownInput";
 import type { MarkdownSyntax } from "../../domain/markdownSyntax";
 
@@ -33,7 +33,7 @@ type MarkdownInputProps = {
   readonly onAssetDrop?: (droppedFilePaths: readonly string[]) => Promise<string | null>;
   readonly onAssetPaste?: (files: readonly PastedMarkdownAssetFile[]) => Promise<string | null>;
   readonly onEditorHandleChange?: (handle: MarkdownEditorHandle | null) => void;
-  readonly onTransaction: (transaction: EditorTransaction) => void;
+  readonly onTransaction: EditorTransactionListener;
   readonly onCursorLineChange?: (lineNumber: number) => void;
   readonly onFocusChange?: (isFocused: boolean) => void;
   readonly requestedLineSelection?: {

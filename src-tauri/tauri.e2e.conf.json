@@ -11,10 +11,11 @@
         "default",
         "preview-capture",
         "help",
+        "presenter",
         {
           "identifier": "e2e",
           "description": "WebDriver access in dedicated e2e builds only",
-          "webviews": ["main", "help-*"],
+          "webviews": ["main", "help-*", "presenter-*", "subwindow-*"],
           "permissions": ["wdio:default", "wdio-webdriver:default"]
         }
       ]

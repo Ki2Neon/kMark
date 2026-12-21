@@ -16,6 +16,8 @@ pub mod format_history;
 pub mod generated_svg;
 pub mod markdown_render;
 pub mod memo;
+pub mod presentation;
+pub mod presenter_preferences;
 pub mod preview_preferences;
 pub mod print;
 pub mod recent_files;

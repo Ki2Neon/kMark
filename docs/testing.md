@@ -31,6 +31,7 @@ No real Tauri E2E test may mock IPC, desktop Rust, or filesystem. Browser tests 
 | `pnpm test:tauri` | E2E-feature Tauri build, then real desktop critical path |
 | `pnpm test:tauri --memo` | Real WebView2 memo setup and restart with the native window hidden |
 | `pnpm test:tauri --portable` | Hidden WebView2 export through the file menu, cancel, confirm missing assets and save to an isolated destination |
+| `pnpm test:tauri --presenter` | Hidden WebView2 presentation, private comments, zoom, laser, video, navigation, timer, live edits, saved layout and independent preview window lifecycle |
 | `pnpm test:portable` | Render and save with the Rust exporter, move the HTML, then check offline media, diagrams, 3D controls and attachment bytes in a new browser context |
 | `pnpm check:licenses` | Verify the reviewed package versions, grammar data, diagram assets and local notices. Use `node tools/check-licenses.mjs --dist dist` to check a built distribution. |
 | `node tests/production/offline-syntax.mjs` | Load the 308 languages from the built worker and kMark parser with all non-local requests blocked. Run after a web build. |

@@ -1,0 +1,99 @@
+.presenter-effects {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+}
+
+.presenter-effects .preview-section__page-scale {
+  transform-origin: 0 0;
+}
+
+.presenter-surface[data-panning="true"] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.presenter-effects[data-phase]:not([data-phase="idle"]) {
+  background: #000;
+}
+
+/* Preserve the pre-zoom width-fit geometry when hiding the vertical scrollbar. */
+.presenter-effects[data-phase]:not([data-phase="idle"]) .preview-section__body--a4 {
+  overflow: hidden;
+  overflow-anchor: none;
+  overscroll-behavior: none;
+  scroll-behavior: auto;
+  padding-inline-end: var(--presenter-gutter, 0px);
+}
+
+.presenter-highlight-mask,
+.presenter-laser,
+.presenter-zoom-hint {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  z-index: 2;
+}
+
+.presenter-highlight-mask {
+  inset: 0;
+  overflow: hidden;
+}
+
+.presenter-selection {
+  stroke: rgb(255 255 255 / 42%);
+  stroke-width: 1px;
+  fill: none;
+}
+
+.presenter-effects[data-phase="idle"][data-selecting="false"] .presenter-highlight-mask,
+.presenter-effects[data-phase="idle"] .presenter-dimmer {
+  display: none;
+}
+
+.presenter-effects[data-phase="idle"] .presenter-selection {
+  fill: color-mix(in srgb, var(--focus, #2285df) 18%, transparent);
+  stroke: var(--focus, #2285df);
+  stroke-width: 1.5px;
+}
+
+.presenter-zoom-hint {
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 16px);
+  width: max-content;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: rgb(12 14 18 / 65%);
+  color: rgb(255 255 255 / 90%);
+  font-size: .75rem;
+  text-align: center;
+  visibility: hidden;
+}
+
+.presenter-effects[data-phase="zoomed"] .presenter-zoom-hint {
+  visibility: visible;
+}
+
+.presenter-laser-dot {
+  display: block;
+  flex: none;
+  width: var(--laser-size);
+  height: var(--laser-size);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 12%, var(--laser-color) 50%, transparent 73%);
+  box-shadow:
+    0 0 3px var(--laser-color),
+    0 0 calc(var(--laser-size) * .75) color-mix(in srgb, var(--laser-color) 72%, transparent);
+}
+
+.presenter-laser {
+  top: 0;
+  left: 0;
+  z-index: 3;
+}

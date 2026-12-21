@@ -96,6 +96,7 @@ type MenuSectionProps = {
   readonly onOpenCurrentDocumentFolder: () => void;
   readonly onOpenDocument: () => void;
   readonly onOpenSubWindow: () => void;
+  readonly onOpenPresenter?: () => void;
   readonly onOverwriteSaveDocument: () => void;
   readonly onPortableExport?: () => void;
   readonly onPrintDocument: () => void;
@@ -211,6 +212,7 @@ function MenuSectionComponent({
   onOpenCurrentDocumentFolder,
   onOpenDocument,
   onOpenSubWindow,
+  onOpenPresenter,
   onOverwriteSaveDocument,
   onPortableExport,
   onPrintDocument,
@@ -277,8 +279,9 @@ function MenuSectionComponent({
   const previewGroup = matches("プレビュー", "preview");
   const previewActions = previewGroup || matches("プレビュー操作");
   const subWindowVisible = previewActions || matches("サブウィンドウを開く", "subwindow", label("view.subwindow"));
+  const presenterVisible = !!onOpenPresenter && (previewActions || matches("プレゼンター画面を開く", "presenter", "発表", "投影", "スライド"));
   const regenerateVisible = previewActions || matches("PlantUMLを再生成", "再生成", label("preview.regenerate"));
-  const hasActions = fileActions.length > 0 || libraryItems.length > 0 || subWindowVisible || regenerateVisible;
+  const hasActions = fileActions.length > 0 || libraryItems.length > 0 || subWindowVisible || presenterVisible || regenerateVisible;
 
   const previewVisibilityVisible = previewGroup || matches("表示", "非表示", "visible", "プレビューの表示を切り替え");
   const previewDisplayModeVisible = previewGroup || matches("表示形式", "表示方法", "通常", "用紙", "paper", "display format", "display mode");
@@ -765,13 +768,17 @@ function MenuSectionComponent({
           </div>
         )}
 
-        {showActions && (subWindowVisible || regenerateVisible) && (
+        {showActions && (subWindowVisible || presenterVisible || regenerateVisible) && (
           <div className="menu-section__group">
             <h2 className="menu-section__group-title">{t("プレビュー操作")}</h2>
             <div className="menu-section__actions" role="group" aria-label={t("プレビュー操作")}>
               {subWindowVisible && <button type="button" onClick={onOpenSubWindow}>
                 <MenuIcon name="subwindow" />
                 <span>{t("サブウィンドウを開く")}</span>{hint("view.subwindow")}
+              </button>}
+              {presenterVisible && <button type="button" data-testid="open-presenter" onClick={onOpenPresenter}>
+                <MenuIcon name="presenter" />
+                <span>{t("プレゼンター画面を開く")}</span>
               </button>}
               {regenerateVisible && <button type="button" onClick={onReloadPlantUml}>
                 <MenuIcon name="reload" />

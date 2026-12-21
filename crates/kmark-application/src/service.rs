@@ -478,6 +478,14 @@ impl ApplicationService {
             .map(|session| session.snapshot(&self.instance_id))
     }
 
+    /// Check one document binding without copying the document or relying on keyboard focus.
+    pub fn is_attached_to_window(&self, window_label: &str, session_id: &str) -> bool {
+        self.lock_state()
+            .sessions
+            .get(session_id)
+            .is_some_and(|session| session.attached_window_label.as_deref() == Some(window_label))
+    }
+
     /// Returns the session attached to a window, including an unsaved startup document.
     /// The active session wins when multiple sessions remain attached to the same window;
     /// without an active match, an ambiguous window has no single diagnostic snapshot.
@@ -2037,6 +2045,9 @@ mod tests {
         );
         service.activate_window("other");
         assert!(service.session_for_window("main").is_none());
+        assert!(service.is_attached_to_window("main", &newer.session_id));
+        assert!(!service.is_attached_to_window("other", &newer.session_id));
+        assert!(!service.is_attached_to_window("main", "unknown"));
         service
             .attach_session(&startup.session_id, "main".to_owned())
             .unwrap();
@@ -2046,6 +2057,7 @@ mod tests {
         );
         service.detach_window("main");
         assert!(service.session_for_window("main").is_none());
+        assert!(!service.is_attached_to_window("main", &newer.session_id));
     }
 
     #[test]

@@ -18,6 +18,8 @@ mod markdown_syntax;
 mod math_render;
 mod memo;
 mod plantuml;
+pub mod presentation;
+pub mod presenter_dock;
 mod preview_preferences;
 mod recent_files;
 pub mod release;
@@ -76,7 +78,7 @@ pub use render_markdown_preview::kmark_format::{
     RatioWarning,
 };
 pub use render_markdown_preview::{
-    index_explicit_source_sections, render_markdown_preview,
+    index_explicit_source_sections, presenter_comments, render_markdown_preview,
     render_markdown_preview_with_file_path,
     render_markdown_preview_with_file_path_and_model_assets,
     render_markdown_preview_with_file_path_and_model_assets_and_syntax,
