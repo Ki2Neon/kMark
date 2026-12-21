@@ -80,7 +80,7 @@ Markdownで文章の構造を示し、仕上がりは隣で確認する。kMark�
 
 ![入力済みのパラメータで候補を開き、一覧から値を選んで確定する様子](docs/screenshots/completion.gif)
 
-入力済みの値にカーソルを戻したら、`Ctrl+Space` で候補を開く。上下キーで選び、`Tab` で確定する。**Edit → サジェストの確定キー** で `Enter` に変更できる。`font(size:14pt)` と `font_size:14pt` は同じ指定。
+入力済みの値にカーソルを戻したら、`Ctrl+Space` で候補を開く。上下キーで選び、`Enter` で確定する。**Edit → サジェストの確定キー** で `Tab` に変更できる。`font(size:14pt)` と `font_size:14pt` は同じ指定。
 
 **下線は `Ctrl+U`。** 初期設定では `_語_` が下線、`__語__` が太字。前後に文字が続くときは `前<u>重要</u>後` と書ける。標準Markdownの斜体に戻すには、設定の **Markdown記法** で **アンダースコアを下線に使う** をオフにする。
 
@@ -90,7 +90,7 @@ Markdownで文章の構造を示し、仕上がりは隣で確認する。kMark�
 
 ![TypeScript の色分けと kMark の色指定の横に表示された色見本](docs/screenshots/code.png)
 
-開始行の `typescript` が言語の指定。`Ctrl+Space` で言語名やコードの候補を開き、`Tab` で確定する。kMark の設定はキー・値・括弧の深さで色分けされ、色の値には見本が付く。
+開始行の `typescript` が言語の指定。`Ctrl+Space` で言語名やコードの候補を開き、`Enter` で確定する。kMark の設定はキー・値・括弧の深さで色分けされ、色の値には見本が付く。
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->

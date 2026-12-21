@@ -96,6 +96,30 @@ test("opening a narrow window preserves a wider saved preference until the user 
   expect(widths()).toEqual([1000, 200]);
 });
 
+test("the shared toolbar stays above both panes and the live separator at every split", async () => {
+  const { host, grid, divider, edit, resize, widths } = await mount(1108);
+  await wait(() => expect(host.querySelector(".kmark-tools")).toBeTruthy());
+  const toolbar = host.querySelector<HTMLElement>(".kmark-tools")!;
+  for (const width of [1108, 768, 408]) {
+    resize(width);
+    divider().focus();
+    for (const key of ["Home", "End", "ArrowLeft"]) {
+      await userEvent.keyboard(`{${key}}`);
+      const bar = toolbar.getBoundingClientRect();
+      const split = divider().getBoundingClientRect();
+      const preview = host.querySelector(".workspace-grid__panel--preview")!.getBoundingClientRect();
+      expect(bar.width).toBe(grid().clientWidth);
+      expect(bar.bottom).toBeLessThanOrEqual(split.top);
+      expect(edit().getBoundingClientRect().top).toBe(split.top);
+      expect(preview.top).toBe(split.top);
+      expect(document.elementFromPoint(split.left + 4, bar.bottom - 2)?.closest(".kmark-tools")).toBe(toolbar);
+      expect(document.elementFromPoint(split.left + 4, split.top + 4)).toBe(divider());
+    }
+    // Wait for the last queued keyboard save before resizing or removing the test directory.
+    await wait(async () => expect(await savedWidth()).toBe(widths()[1]));
+  }
+});
+
 test("only separator gestures save pixels and new windows inherit them", async () => {
   const { divider, edit, resize, widths } = await mount(1008);
   expect(widths()).toEqual([500, 500]);

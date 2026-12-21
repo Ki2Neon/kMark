@@ -105,6 +105,7 @@ pub struct EditorPreferences {
     system_font_size_px: u32,
     edit_font_size_px: u32,
     completion_accept_key: &'static str,
+    show_markdown_toolbar: bool,
     multi_cursor_modifier: MultiCursorModifier,
     line_wrapping_enabled: bool,
     underscore_underline: bool,
@@ -125,7 +126,8 @@ impl Default for EditorPreferences {
             edit_font_id: DEFAULT_EDIT_FONT_ID.to_owned(),
             system_font_size_px: DEFAULT_SYSTEM_FONT_SIZE_PX,
             edit_font_size_px: DEFAULT_EDIT_FONT_SIZE_PX,
-            completion_accept_key: "tab",
+            completion_accept_key: "enter",
+            show_markdown_toolbar: true,
             multi_cursor_modifier: MultiCursorModifier::Alt,
             line_wrapping_enabled: DEFAULT_LINE_WRAPPING_ENABLED,
             underscore_underline: syntax.underscore_underline,
@@ -186,6 +188,7 @@ impl EditorPreferences {
                 edit_font_size_px.unwrap_or(defaults.edit_font_size_px),
             ),
             completion_accept_key: defaults.completion_accept_key,
+            show_markdown_toolbar: defaults.show_markdown_toolbar,
             multi_cursor_modifier: multi_cursor_modifier
                 .and_then(MultiCursorModifier::from_str)
                 .unwrap_or(defaults.multi_cursor_modifier),
@@ -221,8 +224,23 @@ impl EditorPreferences {
     }
 
     pub fn with_completion_accept_key(mut self, key: Option<&str>) -> Self {
-        self.completion_accept_key = if key == Some("enter") { "enter" } else { "tab" };
+        self.completion_accept_key = match key {
+            Some("tab") => "tab",
+            Some("enter") => "enter",
+            _ => self.completion_accept_key,
+        };
         self
+    }
+
+    pub fn with_markdown_toolbar(mut self, visible: Option<bool>) -> Self {
+        if let Some(visible) = visible {
+            self.show_markdown_toolbar = visible;
+        }
+        self
+    }
+
+    pub fn show_markdown_toolbar(&self) -> bool {
+        self.show_markdown_toolbar
     }
 
     pub fn completion_accept_key(&self) -> &'static str {

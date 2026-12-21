@@ -7,7 +7,7 @@ export const documentsTopics: readonly HelpTopic[] = [
     title: { ja: "テンプレートで文書を作る", en: "Create documents from templates", zh: "使用模板创建文档", ko: "템플릿으로 문서 만들기", vi: "Tạo tài liệu từ mẫu" },
     body: {
       ja: `1. サイドメニューの **ライブラリ** から **テンプレート** を開く。
-2. **見本** のスライド8種・印刷物28種を「A3 横」「16:9 営業」「ポスター」などで検索する。一覧に用紙のサイズ・向き・枚数が表示される。プレビュー下の矢印でページを移動し、**幅に合わせる** で細部を確認する。自分で登録した文書は **ユーザーテンプレート** から選ぶ。
+2. **見本** のスライド8種・印刷物28種を「A3 横」「16:9 営業」「ポスター」などで検索する。一覧に用紙のサイズ・向き・枚数が表示される。プレビューは編集画面の表示形式で始まる。**通常** と **用紙** の切替はライブラリを閉じるまで全タブで共通。**Markdown** で原文を確認できる。用紙表示では下の矢印でページを移動し、**幅に合わせる** で細部を確認する。自分で登録した文書は **ユーザーテンプレート** から選ぶ。
 3. 別の文書として開くには **新規作成**、編集中の文書に追加するには **挿入** を選ぶ。
 
 ## 自分のテンプレートを作る
@@ -18,7 +18,7 @@ export const documentsTopics: readonly HelpTopic[] = [
 
 文書のフォルダー以下にある素材は \`images/logo.png\` のような相対パスで参照すると一緒に保存される。素材の保存先を求められたら文書と同じフォルダーを選ぶ。素材を用意せずに配置を確認するには [ダミー](#media.samples) を使う。`,
       en: `1. Open **Templates** under **Library** in the side menu.
-2. Search **Samples** for “A3 landscape”, “16:9 Sales” or “poster”. The list shows size, orientation and page count for eight slide decks and 28 print designs. Use the arrows below the preview to turn pages and **Fit width** to see details. Look under **My templates** for templates you saved.
+2. Search **Samples** for “A3 landscape”, “16:9 Sales” or “poster”. The list shows size, orientation and page count for eight slide decks and 28 print designs. The library starts in the editor’s preview mode. Switch between **Standard** and **Paper** across library tabs until you close the library. Choose **Markdown** to see the source. In Paper mode, use the arrows below the preview to turn pages and **Fit width** to see details. Look under **My templates** for templates you saved.
 3. Choose **New document** to start a separate file or **Insert** to add the content to your current document.
 
 ## Create a template
@@ -29,7 +29,7 @@ Check the entries you want and choose **Export selected to ZIP**. Leave all boxe
 
 Use a relative path such as \`images/logo.png\` to include media stored under the document folder. When asked where to put the media, choose the document folder. Use [built-in samples](#media.samples) to try a layout without external files.`,
       zh: `1. 在侧边菜单的 **资料库** 中打开 **模板**。
-2. 在 **示例** 中搜索“A3 横向”“16:9 销售”或“海报”。列表显示 8 套幻灯片和 28 种印刷品的尺寸、方向和页数。用预览下方的箭头翻页，选择 **适合宽度** 查看细节。自己保存的模板在 **我的模板** 中。
+2. 在 **示例** 中搜索“A3 横向”“16:9 销售”或“海报”。列表显示 8 套幻灯片和 28 种印刷品的尺寸、方向和页数。资料库初始使用编辑器的预览模式。可在**普通**和**纸张**间切换，选择在关闭资料库前对所有选项卡有效。选择 **Markdown** 查看源码。在纸张模式下用预览下方的箭头翻页，选择 **适合宽度** 查看细节。自己保存的模板在 **我的模板** 中。
 3. 选择 **新建文档** 打开独立文档，或选择 **插入** 将内容添加到当前文档。
 
 ## 创建自己的模板
@@ -40,7 +40,7 @@ Use a relative path such as \`images/logo.png\` to include media stored under th
 
 用 \`images/logo.png\` 等相对路径引用文档目录下的素材时，素材也会一起保存。提示选择素材保存位置时，请选择文档所在的文件夹。还可以用[示例素材](#media.samples)在没有外部文件的情况下检查布局。`,
       ko: `1. 사이드 메뉴의 **라이브러리**에서 **템플릿**을 연다.
-2. **예시**에서 ‘A3 가로’, ‘16:9 영업’, ‘포스터’ 등으로 검색한다. 목록에 슬라이드 8종과 인쇄물 28종의 크기, 방향, 쪽수가 표시된다. 미리보기 아래의 화살표로 페이지를 넘기고 **너비에 맞춤**으로 자세히 살펴본다. 직접 저장한 템플릿은 **내 템플릿**에서 찾는다.
+2. **예시**에서 ‘A3 가로’, ‘16:9 영업’, ‘포스터’ 등으로 검색한다. 목록에 슬라이드 8종과 인쇄물 28종의 크기, 방향, 쪽수가 표시된다. 라이브러리는 편집기의 미리보기 모드로 열린다. **일반**과 **용지** 설정은 라이브러리를 닫을 때까지 모든 탭에 적용된다. **Markdown**으로 원문을 확인한다. 용지 모드에서 미리보기 아래의 화살표로 페이지를 넘기고 **너비에 맞춤**으로 자세히 살펴본다. 직접 저장한 템플릿은 **내 템플릿**에서 찾는다.
 3. 별도 문서로 열려면 **새 문서**를, 현재 문서에 추가하려면 **삽입**을 선택한다.
 
 ## 내 템플릿 만들기
@@ -51,7 +51,7 @@ Use a relative path such as \`images/logo.png\` to include media stored under th
 
 문서 폴더 아래의 미디어를 \`images/logo.png\` 같은 상대 경로로 참조하면 함께 저장된다. 미디어 저장 위치를 물으면 문서가 있는 폴더를 선택한다. 외부 파일 없이 배치를 확인하려면 [예시 자료](#media.samples)를 사용한다.`,
       vi: `1. Mở **Mẫu tài liệu** trong **Thư viện** trên menu bên.
-2. Trong **Mẫu có sẵn**, tìm theo tên, khổ giấy hoặc mục đích. Chọn mẫu và xem từng trang.
+2. Trong **Mẫu có sẵn**, tìm theo tên, khổ giấy hoặc mục đích. Thư viện mở theo chế độ xem trước của trình soạn thảo. Chuyển giữa **Tiêu chuẩn** và **Giấy** cho tất cả các thẻ đến khi đóng thư viện. Chọn **Markdown** để xem mã nguồn.
 3. Chọn **Tài liệu mới** để tạo tài liệu riêng hoặc **Chèn** để đưa vào tài liệu hiện tại.
 
 ## Tạo mẫu riêng
@@ -102,23 +102,23 @@ Dùng **Xuất mục đã chọn ra ZIP** hoặc **Xuất tất cả ra ZIP**. T
 2. **メモ保存先** に書き込み可能なフォルダーを指定する。既定は実行ファイルと同じ階層の \`memo\`。
 3. 次の通常起動で日時ごとのフォルダーに Markdown ファイルが作られる。入力を止めると自動保存され、ファイル名に最初の見出しが加わる。見出しを変えてもフォルダー名と取り込んだ素材の場所は変わらない。以前のメモは元の場所で編集できる。
 
-**ライブラリ → メモ** でファイル名と本文を検索する。**最近開いた項目** はファイル名とパスで検索できる。一覧で選択して内容を確認し、ダブルクリック、Enter または **開く** で開く。**保存先フォルダーを開く** で選択した文書の場所を表示する。**ライブラリ** の見出しを押すと前回のタブに戻る。空の新規文書から始めるには **untitled** に戻す。`,
+サイドメニューとライブラリのタブは **最近開いた項目**、**メモ**、**テンプレート** の順に並ぶ。最近開いた項目はファイル名とパス、メモはファイル名と本文で検索できる。一覧で選択して内容を確認し、ダブルクリック、Enter または **開く** で開く。**保存先フォルダーを開く** で選択した文書の場所を表示する。**ライブラリ** の見出しを押すと前回のタブに戻る。空の新規文書から始めるには **untitled** に戻す。`,
       en: `1. In the desktop menu choose **Edit → Startup document → Memo**. **Startup content** is a separate setting.
 2. Choose a writable memo folder. The default is \`memo\` beside the executable.
 3. The next normal launch creates a Markdown file in its own timestamped folder. When you pause typing, kMark saves the memo and adds the first heading to the filename. Changing that heading leaves the folder and imported media in place. You can edit older memos where they are.
 
-Search names and contents under **Library → Memo**, or names and paths under **Recent items**. Select to preview, then double-click, press Enter or choose **Open**. Use **Open containing folder** to locate the file. The **Library** heading reopens the last tab. Select **untitled** as the startup document to start with an unnamed draft.`,
+The sidebar and Library tabs list **Recent items**, **Memo** and **Templates** in that order. Search recent items by filename or path and memos by filename or content. Select to preview, then double-click, press Enter or choose **Open**. Use **Open containing folder** to locate the file. The **Library** heading reopens the last tab. Select **untitled** as the startup document to start with an unnamed draft.`,
       zh: `1. 在桌面版菜单中选择 **编辑 → 启动文档 → 备忘录**。启动内容可以单独设置。
 2. 选择有写入权限的备忘录文件夹。默认为可执行文件旁的 \`memo\`。
 3. 下次正常启动时会在单独的日期时间文件夹中创建 Markdown 文件。暂停输入后会自动保存，文件名会追加第一个标题。修改标题不会改变文件夹名称和导入素材的位置。旧备忘录仍可在原位置编辑。
 
-在 **资料库 → 备忘录** 中搜索文件名或正文。在 **最近打开的项目** 中搜索文件名或路径。选择文件进行预览，双击、按 Enter 或选择 **打开**。选择 **打开所在文件夹** 可查看文件位置。点击 **资料库** 标题可返回上次的标签页。若要从未命名的草稿开始，将启动文档改回 **untitled**。`,
+侧边栏和资料库中的顺序均为 **最近打开的项目**、**备忘录**、**模板**。最近打开的项目可按文件名或路径搜索，备忘录可按文件名或正文搜索。选择文件进行预览，双击、按 Enter 或选择 **打开**。选择 **打开所在文件夹** 可查看文件位置。点击 **资料库** 标题可返回上次的标签页。若要从未命名的草稿开始，将启动文档改回 **untitled**。`,
       ko: `1. 데스크톱 메뉴에서 **편집 → 시작 문서 → 메모**를 선택한다. 시작 화면은 별도로 설정할 수 있다.
 2. 쓰기 가능한 메모 폴더를 지정한다. 기본 위치는 실행 파일 옆의 \`memo\` 폴더다.
 3. 다음에 앱을 일반 실행하면 날짜와 시간으로 이름을 지은 개별 폴더에 Markdown 파일이 만들어진다. 입력을 멈추면 자동 저장되고 첫 제목이 파일 이름에 추가된다. 제목을 바꿔도 폴더 이름과 가져온 미디어의 위치는 그대로다. 이전 메모도 원래 위치에서 편집할 수 있다.
 
-**라이브러리 → 메모**에서 파일 이름이나 본문을 검색하고 **최근 항목**에서 파일 이름이나 경로를 검색한다. 파일을 선택하여 미리 보고 두 번 클릭하거나 Enter 또는 **열기**를 누른다. **저장 폴더 열기**로 파일의 위치를 확인한다. **라이브러리** 제목을 누르면 마지막 탭으로 돌아간다. 이름 없는 초안으로 시작하려면 시작 문서를 **untitled**로 되돌린다.`,
-      vi: `Trên máy tính, mở **Chỉnh sửa → Tài liệu khi khởi động → Ghi chú**. Chọn **Thư mục ghi chú** để đặt nơi lưu. Tìm theo tên hoặc nội dung trong **Thư viện → Ghi chú**, hoặc theo tên và đường dẫn trong **Mục gần đây**. Chọn để xem trước, rồi nhấp đúp, nhấn Enter hoặc chọn **Mở**. Chọn **Mở thư mục chứa tệp** để xem vị trí tệp. Nhấn tiêu đề **Thư viện** để trở lại thẻ trước.`,
+사이드바와 라이브러리 탭은 **최근 항목**, **메모**, **템플릿** 순이다. 최근 항목은 파일 이름이나 경로로, 메모는 파일 이름이나 본문으로 검색한다. 파일을 선택하여 미리 보고 두 번 클릭하거나 Enter 또는 **열기**를 누른다. **저장 폴더 열기**로 파일의 위치를 확인한다. **라이브러리** 제목을 누르면 마지막 탭으로 돌아간다. 이름 없는 초안으로 시작하려면 시작 문서를 **untitled**로 되돌린다.`,
+      vi: `Trên máy tính, mở **Chỉnh sửa → Tài liệu khi khởi động → Ghi chú**. Chọn **Thư mục ghi chú** để đặt nơi lưu. Thanh bên và các thẻ trong thư viện đều xếp theo thứ tự **Mục gần đây**, **Ghi chú**, **Mẫu tài liệu**. Tìm mục gần đây theo tên tệp hoặc đường dẫn, ghi chú theo tên tệp hoặc nội dung. Chọn để xem trước, rồi nhấp đúp, nhấn Enter hoặc chọn **Mở**. Chọn **Mở thư mục chứa tệp** để xem vị trí tệp. Nhấn tiêu đề **Thư viện** để trở lại thẻ trước.`,
     },
     keywords: ["メモ", "ライブラリ", "最近開いた項目", "library", "recent", "保存先", "startup", "memo", "untitled", "笔记", "메모"],
     related: ["start.files", "writing.search"],

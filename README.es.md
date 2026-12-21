@@ -74,13 +74,13 @@ Si en un documento antiguo usabas `_texto_` para la cursiva, **More → Convert 
 
 ![Apertura de las sugerencias, selección de un valor e inserción en el texto](docs/screenshots/completion.gif)
 
-Pulsa `Ctrl+Space` dentro de un valor, elige una sugerencia con las flechas y confirma con `Tab`. En los ajustes puedes elegir `Enter` para confirmar. `font(size:14pt)` equivale a `font_size:14pt`.
+Pulsa `Ctrl+Space` dentro de un valor, elige una sugerencia con las flechas y confirma con `Enter`. En los ajustes puedes elegir `Tab` para confirmar. `font(size:14pt)` equivale a `font_size:14pt`.
 
 ## Resaltado de código
 
 ![Código TypeScript resaltado y una muestra junto a un valor de color de kMark](docs/screenshots/code.png)
 
-La primera línea indica el lenguaje, aquí `typescript`. Usa `Ctrl+Space` para ver sugerencias de lenguaje o código. La tecla predeterminada para aceptarlas es `Tab`. En kMark, los colores distinguen claves, valores y niveles de paréntesis. Junto a cada color aparece una muestra.
+La primera línea indica el lenguaje, aquí `typescript`. Usa `Ctrl+Space` para ver sugerencias de lenguaje o código. La tecla predeterminada para aceptarlas es `Enter`. En kMark, los colores distinguen claves, valores y niveles de paréntesis. Junto a cada color aparece una muestra.
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->

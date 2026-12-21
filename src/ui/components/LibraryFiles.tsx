@@ -3,10 +3,10 @@ import { searchSavedMemos } from "../../adapters/tauri/tauriMemoGateway";
 import { previewLibraryDocument, searchRecentFiles } from "../../adapters/tauri/tauriLibrary";
 import type { RecentFile } from "../../domain/recentFiles";
 import { t } from "../../i18n";
-import { LibraryPreview } from "./LibraryPreview";
+import { LibraryPreview, type LibraryPreviewControls } from "./LibraryPreview";
 import { MenuIcon } from "./MenuIcon";
 
-type Props = {
+type Props = LibraryPreviewControls & {
   tab: "recent" | "memos";
   directory: string | null;
   revision?: number;
@@ -17,7 +17,7 @@ type Props = {
 };
 
 /** Remount for a new path or memo revision so a stale read cannot replace the selection. */
-function FilePreview({ file }: { file: RecentFile }) {
+function FilePreview({ file, ...controls }: LibraryPreviewControls & { file: RecentFile }) {
   const [content, setContent] = useState<string | null>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -31,7 +31,7 @@ function FilePreview({ file }: { file: RecentFile }) {
   if (failed) return <p role="alert">{t("プレビューを表示できません。")}</p>;
   if (content === undefined) return <p role="status">…</p>;
   if (content === null) return <p role="status">{t("大きなファイルのため、開いて内容を確認してください。")}</p>;
-  return <LibraryPreview entry={{ name: file.fileName, content }} />;
+  return <LibraryPreview entry={{ name: file.fileName, content }} {...controls} />;
 }
 
 function useFiles({ tab, directory, revision, recentFiles }: Props, query: string) {
@@ -110,7 +110,8 @@ export function LibraryFiles(props: Props) {
           </ul>}
       </aside>
       <section className="template-preview" aria-label={t("プレビュー")}>
-        {selected && <FilePreview key={JSON.stringify([selected.filePath, revision])} file={selected} />}
+        {selected && <FilePreview key={JSON.stringify([selected.filePath, revision])} file={selected}
+          mode={props.mode} onModeChange={props.onModeChange} />}
       </section>
     </div>
     <footer className="library-file-actions">

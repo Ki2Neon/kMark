@@ -178,6 +178,10 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     return commitChange(current => controller.changeShortcutOverrides(current, shortcutOverrides));
   }, [controller, commitChange]);
 
+  const handleShowMarkdownToolbarChange = useCallback((visible: boolean) => {
+    scheduleChange(current => controller.changeShowMarkdownToolbar(current, visible));
+  }, [controller, scheduleChange]);
+
   const handleCompletionAcceptKeyChange = useCallback((key: EditorPreferences["completionAcceptKey"]) => {
     scheduleChange(current => controller.changeCompletionAcceptKey(current, key));
   }, [controller, scheduleChange]);
@@ -289,6 +293,8 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     doubleUnderscoreUnderline: editorPreferences.doubleUnderscoreUnderline,
     memoSettings,
     completionAcceptKey: editorPreferences.completionAcceptKey,
+    showMarkdownToolbar: editorPreferences.showMarkdownToolbar,
+    onShowMarkdownToolbarChange: handleShowMarkdownToolbarChange,
     onCompletionAcceptKeyChange: handleCompletionAcceptKeyChange,
     multiCursorModifier: editorPreferences.multiCursorModifier,
     showLineNumbers: editorPreferences.showLineNumbers,

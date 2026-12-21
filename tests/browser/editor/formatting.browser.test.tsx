@@ -6,6 +6,9 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import "../../../src/App.css";
+import { renderMarkdownPreview } from "../../../src/adapters/browser/browserMarkdownPreviewRenderer";
+import { createBrowserMarkdownDocumentPrinter } from "../../../src/adapters/browser/browserMarkdownDocumentPrinter";
+import { prepareA4PrintPreview } from "../../../src/ui/components/prepareA4PrintPreview";
 import { DesktopMarkdownInput, type MarkdownEditorHandle } from "../../../src/ui/components/DesktopMarkdownInput";
 import { useBrowserShortcutGuard } from "../../../src/ui/hooks/useBrowserShortcutGuard";
 import type { ComponentProps } from "react";
@@ -493,6 +496,15 @@ test.each(["vscode-dark", "vscode-light"])("unavailable details remain navigable
       "table", "image", "video", "model", "mermaid", "page", "style", "dummy"]);
     expect(panel.querySelector('[role="switch"]')).toBeNull();
     expect(groups[0].hasAttribute("data-unavailable")).toBe(false);
+    await userEvent.click(groups[0]);
+    const active = panel.querySelector<HTMLButtonElement>('[data-parameter][aria-selected="true"]')!;
+    for (const control of [groups[0], active]) {
+      await userEvent.hover(panel.querySelector("header")!);
+      const selectedColor = getComputedStyle(control).backgroundColor;
+      expect(selectedColor).not.toBe("rgba(0, 0, 0, 0)");
+      await userEvent.hover(control);
+      expect(getComputedStyle(control).backgroundColor).toBe(selectedColor);
+    }
     await userEvent.click(groups[5]);
     expect(panel.querySelector('[data-parameter="ratio"]')?.hasAttribute("data-unavailable")).toBe(true);
     await userEvent.keyboard("{ArrowRight}");
@@ -518,10 +530,80 @@ test.each(["vscode-dark", "vscode-light"])("unavailable details remain navigable
     expect(split).toBeGreaterThan(0);
     expect(rows.slice(split).every(row => row.hasAttribute("data-unavailable"))).toBe(true);
     expect(rows.some(row => row.dataset.parameter === "mermaid_font_size")).toBe(true);
+    selectOption("パラメータ", "mermaid_font_size");
+    const mermaid = panel.querySelector<HTMLButtonElement>('[data-group="mermaid"]')!;
+    expect(mermaid.getAttribute("aria-current")).toBe("true");
+    expect(getComputedStyle(mermaid).borderColor).toBe(theme === "vscode-dark" ? "rgb(255, 255, 255)" : "rgb(68, 68, 68)");
   } finally {
     if (previous === undefined) delete document.documentElement.dataset.appTheme;
     else document.documentElement.dataset.appTheme = previous;
   }
+});
+
+test.each([false, true])("one search above the details categories filters every group (mobile %s)", async mobile => {
+  const { button } = await mount("text", mobile);
+  await userEvent.click(button("詳細設定"));
+  const panel = document.querySelector<HTMLElement>(".kmark-format-panel[data-details]")!;
+  const search = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const groups = panel.querySelector<HTMLElement>(".kmark-details__groups")!;
+  expect(panel.querySelectorAll('input[type="search"]')).toHaveLength(1);
+  expect(panel.querySelector(".kmark-details__picker input")).toBeNull();
+  expect(search.getBoundingClientRect().bottom).toBeLessThanOrEqual(groups.getBoundingClientRect().top);
+  selectOption("書式の分類", "image");
+  changeField(search, "FONT_SIZE");
+  const has = (key: string) => !!panel.querySelector(`[data-parameter="${key}"]`);
+  expect(has("font_size")).toBe(true);
+  expect(has("page_header_font_size")).toBe(true);
+  expect(has("mermaid_font_size")).toBe(true);
+  const currentGroups = () => [...groups.querySelectorAll<HTMLElement>('[aria-current="true"]')].map(b => b.dataset.group);
+  await userEvent.click(panel.querySelector<HTMLElement>('[data-parameter="page_header_font_size"]')!);
+  expect(currentGroups()).toEqual(["page"]);
+  const pageGroup = groups.querySelector<HTMLButtonElement>('[data-group="page"]')!;
+  const highlight = getComputedStyle(pageGroup).backgroundColor;
+  expect(highlight).not.toBe("rgba(0, 0, 0, 0)");
+  await userEvent.hover(pageGroup);
+  expect(getComputedStyle(pageGroup).backgroundColor).toBe(highlight);
+  expect(has("font_size")).toBe(true);
+  expect(has("mermaid_font_size")).toBe(true);
+  await userEvent.keyboard("{Home}");
+  expect(document.activeElement?.getAttribute("data-parameter")).toBe("font_size");
+  expect(currentGroups()).toEqual(["text"]);
+  selectOption("パラメータ", "page_header_font_size");
+  const selectedKey = () => panel.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.dataset.parameter;
+  const value = () => panel.querySelector<HTMLInputElement>('.kmark-field__value input[type="text"]')!;
+  changeField(value(), "13pt");
+  expect(groups.querySelector('[aria-pressed="true"]')).toBeNull();
+  await userEvent.click(pageGroup);
+  expect(selectedKey()).toBe("page_header_font_size");
+  expect(value().value).toBe("13pt");
+  expect(currentGroups()).toEqual([]);
+  expect(pageGroup.getAttribute("aria-pressed")).toBe("true");
+  expect(search.value).toBe("FONT_SIZE");
+  expect(has("font_size")).toBe(false);
+  expect(has("page_header_font_size")).toBe(true);
+  expect(has("mermaid_font_size")).toBe(false);
+  await userEvent.click(pageGroup);
+  expect(has("font_size")).toBe(true);
+  expect(selectedKey()).toBe("page_header_font_size");
+  expect(currentGroups()).toEqual(["page"]);
+  expect(value().value).toBe("13pt");
+  selectOption("書式の分類", "mermaid");
+  expect(selectedKey()).toBe("mermaid_font_size");
+  expect(has("page_header_font_size")).toBe(false);
+  selectOption("書式の分類", "mermaid");
+  expect(search.value).toBe("FONT_SIZE");
+  expect(has("font_size")).toBe(true);
+  expect(has("page_header_font_size")).toBe(true);
+  changeField(search, "no_matching_key");
+  expect(currentGroups()).toEqual([]);
+  expect(panel.querySelector(".kmark-details__empty")).toBeTruthy();
+  expect(panel.querySelector(".kmark-field")).toBeNull();
+  changeField(search, "本文フォント");
+  expect(has("page_font_family")).toBe(true);
+  search.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(document.activeElement?.getAttribute("data-parameter")).toBe("page_font_family");
+  expect(currentGroups()).toEqual(["page"]);
 });
 
 test("details restores separate drafts, search, list scroll and scope across documents and mobile", async () => {
@@ -569,6 +651,7 @@ test("details restores separate drafts, search, list scroll and scope across doc
   open();
   expect(value().value).toBe("23mm");
   expect(scope().value).toBe("section");
+  changeField(search(), "");
   selectOption("書式の分類", "text");
   selectOption("パラメータ", "font_size");
   expect(value().value).toBe("12p");
@@ -623,6 +706,125 @@ test("details has keyboard category and option navigation, and fits a narrow vie
   } finally {
     await page.viewport(innerWidth, innerHeight);
   }
+});
+
+test.each([
+  ["フォント", "document", "page_font_family", "Georgia", "Arial"],
+  ["サイズ", "document", "page_font_size", "16pt", "9pt"],
+  ["フォント", "header", "page_header_font_family", "Georgia", "Arial"],
+  ["サイズ", "header", "page_header_font_size", "16pt", "9pt"],
+  ["フォント", "heading", "page_heading_font_family", "Georgia", "Arial"],
+] as const)("%s applies %s across page breaks and nested settings", async (label, scope, key, value, old) => {
+  const input = `前\n<!-- --- -->\n<!-- kmark { ${key}:${old} page_margin:9mm -->\n対象\n<!-- kmark } -->\n<!-- --- -->\n後`;
+  const { handle, button, select, transactions, view } = await mount(input);
+  select([input.indexOf("対象"), input.indexOf("対象") + 2]);
+  await userEvent.click(button(label));
+  const field = () => document.querySelector<HTMLInputElement>('.kmark-field__value input[type="text"]')!;
+  const selectScope = () => {
+    const options = document.querySelector<HTMLSelectElement>('select[aria-label="適用範囲"]')!.options;
+    const labels = [...options].map(o => o.text);
+    expect(labels).toContain("文書全体");
+    expect(labels).toContain("ヘッダー");
+    expect(labels.includes("見出し")).toBe(label === "フォント");
+    selectOption("適用範囲", scope);
+    expect(document.querySelector(".kmark-field__key code")?.textContent).toBe(key);
+  };
+  selectScope();
+  expect(field().value).toBe(old);
+  changeField(field(), value);
+  pick(".kmark-field__apply");
+  const result = handle.getSnapshot();
+  expect(transactions).toHaveLength(1);
+  expect(result.slice(0, result.indexOf("前"))).toContain(key + ":");
+  expect(result).toContain(value);
+  expect(result).not.toContain(key + ":" + old);
+  expect(result).toContain("page_margin:9mm");
+  expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe("対象");
+  await userEvent.click(button(label));
+  selectScope();
+  expect(field().value).toBe(value);
+  pick(".kmark-field__buttons button[type=button]");
+  expect(handle.getSnapshot()).not.toContain(key + ":");
+  await userEvent.keyboard("{Control>}zz{/Control}");
+  expect(handle.getSnapshot()).toBe(input);
+});
+
+test("font targets keep edited values, validate units and work without a selection in details", async () => {
+  const { button, handle } = await mount("本文");
+  await userEvent.click(button("詳細設定"));
+  selectOption("書式の分類", "text");
+  const field = () => document.querySelector<HTMLInputElement>('.kmark-field__value input[type="text"]')!;
+  const submit = () => document.querySelector<HTMLButtonElement>(".kmark-field__apply")!;
+  selectOption("パラメータ", "font_size");
+  changeField(field(), "1em");
+  selectOption("適用範囲", "document");
+  expect(field().value).toBe("1em");
+  expect(submit().disabled).toBe(true);
+  changeField(field(), "16pt");
+  await userEvent.click(submit());
+  expect(handle.getSnapshot()).toContain("page_font_size:16pt");
+  selectOption("パラメータ", "font_family");
+  changeField(field(), "Noto Serif JP");
+  selectOption("適用範囲", "heading");
+  await userEvent.click(submit());
+  expect(handle.getSnapshot()).toContain('page_heading_font_family:"Noto Serif JP"');
+  expect(handle.getSnapshot()).not.toContain("page_heading_font_size");
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(button("詳細設定"));
+  expect(document.querySelector<HTMLSelectElement>('select[aria-label="適用範囲"]')?.value).toBe("heading");
+  expect(field().value).toBe("Noto Serif JP");
+  const help = vi.fn();
+  window.addEventListener("kmark-context-help", help, { once: true });
+  try {
+    pick('button[title="この項目のヘルプ"]');
+    expect(help).toHaveBeenCalledWith(expect.objectContaining({ detail: "param.page_heading_font_family" }));
+  } finally {
+    window.removeEventListener("kmark-context-help", help);
+  }
+});
+
+test("document font targets reach every printed sheet and leave standard preview unchanged", async () => {
+  const input = '<!-- kmark page_header_left:"Header" -->\n# First\n\nA\n<!-- --- -->\n## Second\n\nB';
+  const { button, handle, select } = await mount(input);
+  select([input.length, input.length]);
+  const before = await renderMarkdownPreview(input, null, "standard");
+  for (const [label, scope, value] of [
+    ["フォント", "document", "Georgia"], ["サイズ", "document", "16pt"],
+    ["フォント", "heading", "Arial"], ["フォント", "header", "Verdana"], ["サイズ", "header", "9pt"],
+  ]) {
+    await userEvent.click(button(label));
+    selectOption("適用範囲", scope);
+    changeField(document.querySelector<HTMLInputElement>('.kmark-field__value input[type="text"]')!, value);
+    pick(".kmark-field__apply");
+  }
+  const source = handle.getSnapshot();
+  const standard = await renderMarkdownPreview(source, null, "standard");
+  expect(standard.defaultTextStyle).toEqual(before.defaultTextStyle);
+  if (standard.mode !== "standard") throw new Error("Expected standard preview");
+  expect(standard.html).not.toMatch(/Georgia|Arial|Verdana|16pt|9pt/);
+  const paper = await renderMarkdownPreview(source, null, "a4");
+  if (paper.mode !== "a4") throw new Error("Expected paper preview");
+  expect(paper.pages).toHaveLength(2);
+  for (const sheet of paper.pages) {
+    expect(sheet.textStyle).toMatchObject({ fontFamily: "Georgia", fontSize: "16pt", headingFontFamily: "Arial" });
+    expect(sheet.pageChromeConfig.header).toMatchObject({ enabled: true, left: "Header", fontFamily: "Verdana", fontSize: "9pt" });
+  }
+  const printer = createBrowserMarkdownDocumentPrinter({
+    prepareA4Preview: prepareA4PrintPreview,
+    async printWindow(win) {
+      const frames = win.document.querySelectorAll<HTMLElement>(".kmark-print-page");
+      expect(frames).toHaveLength(2);
+      for (const frame of frames) {
+        expect(frame.style.getPropertyValue("--kmark-font-family")).toBe("Georgia");
+        expect(frame.style.getPropertyValue("--kmark-heading-font-family")).toBe("Arial");
+        expect(frame.style.getPropertyValue("--kmark-font-size")).toBe("16pt");
+        const header = frame.querySelector<HTMLElement>(".kmark-page-header")!;
+        expect(header.style.fontSize).toBe("9pt");
+        expect(header.style.fontFamily).toBe("Verdana");
+      }
+    },
+  });
+  await printer.print({ displayMode: "a4", sourceFileName: "type.md", pages: paper.pages });
 });
 
 test("all published fields are reachable, page changes respect scope and undo", async () => {
@@ -729,6 +931,49 @@ test("no accidental formatting in code, with a broken offset or while a selectio
   expect(handle.getSnapshot()).toBe(input);
   select([0, 2]);
   await vi.waitFor(() => expect(button("太字").disabled).toBe(false));
+});
+
+test.each([false, true])("Markdown tools edit selected source in one undo step (mobile %s)", async mobile => {
+  const { handle, button, select, view } = await mount("一😀\n二", mobile);
+  select([5, 0]);
+  await userEvent.click(button("見出し"));
+  expect(document.querySelectorAll(".kmark-heading-panel button")).toHaveLength(6);
+  await userEvent.click(button("見出し 3"));
+  expect(handle.getSnapshot()).toBe("### 一😀\n### 二");
+  expect(view.state.selection.main.anchor).toBeGreaterThan(view.state.selection.main.head);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  expect(handle.getSnapshot()).toBe("一😀\n二");
+  for (const [label, expected] of [
+    ["箇条書き", "- 一😀\n- 二"], ["番号付きリスト", "1. 一😀\n2. 二"], ["タスクリスト", "- [ ] 一😀\n- [ ] 二"],
+    ["引用", "> 一😀\n> 二"], ["コードブロック", "```\n一😀\n二\n```"], ["水平線", "一😀\n二\n\n---\n\n"],
+    ["リンク", "[一😀]()\n二"], ["インラインコード", "`一😀`\n二"],
+  ]) {
+    select([0, label === "リンク" || label === "インラインコード" ? 3 : 5]);
+    await userEvent.click(button(label));
+    expect(handle.getSnapshot(), label).toBe(expected);
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(handle.getSnapshot(), label).toBe("一😀\n二");
+  }
+  for (const name of ["表", "画像", "動画", "3D モデル"]) {
+    await userEvent.click(button(name));
+    expect(document.querySelector(`.kmark-insert-panel[aria-label="${name}"] form`)).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+  }
+});
+
+test("toolbar media buttons switch directly between insertion forms and insert the selected media", async () => {
+  const { button, handle } = await mount("");
+  await userEvent.click(button("画像"));
+  for (const [label, path, field] of [["動画", "clip.mp4", "video_loop"], ["3D モデル", "part.glb", "3d_view"]]) {
+    await userEvent.click(button(label));
+    const form = document.querySelector<HTMLFormElement>(`.kmark-insert-panel[aria-label="${label}"] form`)!;
+    expect(form.querySelector(`[name="${field}"]`)).toBeTruthy();
+    changeField(form.querySelector<HTMLInputElement>(".kmark-insert__file input")!, path);
+    flushSync(() => form.requestSubmit());
+    expect(handle.getSnapshot()).toContain(path);
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(handle.getSnapshot()).toBe("");
+  }
 });
 
 test("desktop tools wrap as groups and keep every control across split positions", async () => {

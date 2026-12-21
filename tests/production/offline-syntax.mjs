@@ -55,6 +55,7 @@ try {
   const editor = await context.newPage();
   await editor.goto(url);
   await editor.locator(".kmark-tools__menu").click();
+  await editor.locator('[data-menu-tab="help"]').click();
   await editor.locator(".menu-licenses").click();
   const dialog = editor.locator("dialog.license-dialog[open]");
   const select = dialog.locator(".license-dialog__documents");

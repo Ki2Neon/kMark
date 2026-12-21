@@ -71,6 +71,11 @@ export class EditorPreferencesController {
     return this.#preferencesGateway.normalize({ ...currentPreferences, shortcutOverrides });
   }
 
+  changeShowMarkdownToolbar(current: EditorPreferences, showMarkdownToolbar: boolean): EditorPreferences {
+    return current.showMarkdownToolbar === showMarkdownToolbar
+      ? current : this.#preferencesGateway.normalize({ ...current, showMarkdownToolbar });
+  }
+
   changeCompletionAcceptKey(current: EditorPreferences, completionAcceptKey: EditorPreferences["completionAcceptKey"]): EditorPreferences {
     return current.completionAcceptKey === completionAcceptKey ? current : this.#preferencesGateway.normalize({ ...current, completionAcceptKey });
   }

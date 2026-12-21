@@ -1,6 +1,12 @@
 import { memo, type ReactNode } from "react";
 
 export type MenuIconName =
+  | "actions"
+  | "close"
+  | "help"
+  | "keyboard"
+  | "search"
+  | "settings"
   | "arrow-left"
   | "check"
   | "copyright"
@@ -30,6 +36,18 @@ type MenuIconProps = {
 
 function renderMenuIconPath(name: MenuIconName): ReactNode {
   switch (name) {
+    case "actions":
+      return <path d="m4 3 12.6 6-5.2 1.7 3.7 5-2.3 1.7-3.7-5-2.8 4.3z" />;
+    case "close":
+      return <path d="m5 5 10 10M15 5 5 15" />;
+    case "help":
+      return <><circle cx="10" cy="10" r="7.6" /><path d="M7.7 7.8a2.3 2.3 0 1 1 3.4 2C10.3 10.2 10 10.7 10 11.4M10 14h.01" /></>;
+    case "keyboard":
+      return <path d="M2 5h16v10H2zM5 8h.1M8.3 8h.1M11.6 8h.1M15 8h.1M5 10.5h.1M8.3 10.5h.1M11.6 10.5h.1M15 10.5h.1M7 13h6" />;
+    case "search":
+      return <><circle cx="8.5" cy="8.5" r="5.6" /><path d="m13 13 4.2 4.2" /></>;
+    case "settings":
+      return <path d="M3 6h3m4 0h7M3 14h7m4 0h3M6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m4 8a2 2 0 1 0 4 0 2 2 0 1 0-4 0" />;
     case "arrow-left":
       return <path d="M10.5 4.5 5 10l5.5 5.5M5.75 10H16" />;
     case "check":

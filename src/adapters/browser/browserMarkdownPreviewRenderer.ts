@@ -1,5 +1,6 @@
 import { getUiLanguage, t } from "../../i18n";
 import { resolveSampleMedia } from "./browserSampleMedia";
+import { offlinePreviewHtml } from "./browserHelpContent";
 import { highlightCodeHtml } from "../../features/code/highlight";
 import { getCodeGrammarRevision } from "../../features/code/preferences";
 import { invokeTauriCommand } from "../../infra/tauriCommand";
@@ -22,6 +23,8 @@ import {
   type PageChromeConfig,
   type PageChromeRegionConfig,
   type PageStyle,
+  type PreviewDisplayMode,
+  type RenderedPreview,
   type PageNumberConfig,
   type PreviewTextStyle,
   type RenderedPreviewPage,
@@ -252,6 +255,21 @@ function normalizeRawPage(page: RenderedPagePayload): RenderedPreviewPage {
     pageNumberConfig: page.pageNumberConfig as PageNumberConfig,
     pageChromeConfig: normalizePageChromeConfig(page.pageChromeConfig),
   };
+}
+
+/** Never resolve media or run diagram renderers for local documents or imported archives. */
+export async function renderLibraryPreview(
+  content: string, displayMode: PreviewDisplayMode, bundledSample: boolean,
+): Promise<RenderedPreview> {
+  if (bundledSample) return renderMarkdownPreview(content, null, displayMode);
+  const result = await renderMarkdownPreviewWithWasm(content, null, displayMode, {
+    underscoreUnderline: true, doubleUnderscoreUnderline: false, dummyLanguage: getUiLanguage(),
+  });
+  if (result.mode === "standard") return { ...result, html: await offlinePreviewHtml(result.html) };
+  const pages = await Promise.all(result.pages.map(async page => ({
+    ...normalizeRawPage(page), html: await offlinePreviewHtml(page.html),
+  })));
+  return { ...result, pages };
 }
 
 async function normalizeRenderedMarkdownPreview(

@@ -28,6 +28,8 @@ const entries = {
   row: "横並び", column: "縦並び", sample: "ダミー",
 } as const;
 type Entry = keyof typeof entries;
+export const toolbarInsertEntries = (["table", "image", "video", "model"] as const)
+  .map(name => ({ name, label: entries[name] }));
 const sampleTargets = { dummy_text: "text", dummy_image: "image", dummy_movie: "video", dummy_3d: "model" } as const;
 type Sample = keyof typeof sampleTargets;
 const mediaOptions = ["width", "height", "block_align"];
@@ -249,10 +251,10 @@ function InsertForm({ entry, state, formatting, close, onAssetInsert }: PanelPro
   </form>;
 }
 
-export function KmarkInsertPanel(props: PanelProps) {
+export function KmarkInsertPanel(props: PanelProps & { initialEntry?: Entry }) {
   const { anchor, mobile, close, formatting } = props;
   const panel = useToolbarPanel(anchor, mobile);
-  const [entry, setEntry] = useState<Entry | null>(null);
+  const [entry, setEntry] = useState<Entry | null>(props.initialEntry ?? null);
   const title = t(entry ? entries[entry] : "挿入");
   return createPortal(
     <div className="kmark-format-panel kmark-insert-panel" ref={panel} role="dialog" tabIndex={-1} aria-label={title}>

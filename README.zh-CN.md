@@ -72,7 +72,7 @@
 
 ![打开参数的候选列表，选择并确认一个值](docs/screenshots/completion.gif)
 
-将光标移回已有的值，按 `Ctrl+Space` 打开候选列表。用上下键选择，按 `Tab` 确认。也可在 **Edit → 确认补全的按键** 中改用 `Enter`。`font(size:14pt)` 和 `font_size:14pt` 含义相同。
+将光标移回已有的值，按 `Ctrl+Space` 打开候选列表。用上下键选择，按 `Enter` 确认。也可在 **Edit → 确认补全的按键** 中改用 `Tab`。`font(size:14pt)` 和 `font_size:14pt` 含义相同。
 
 **按 `Ctrl+U` 添加下划线。** 默认情况下，`_文字_` 表示下划线，`__文字__` 表示粗体。前后紧挨其他文字时可写成 `前<u>重点</u>后`。要恢复标准 Markdown 的斜体写法，请在 **Markdown 语法** 设置中关闭 **使用下划线字符标记下划线**。
 
@@ -82,7 +82,7 @@
 
 ![高亮显示的 TypeScript 代码和 kMark 颜色值旁边的色块](docs/screenshots/code.png)
 
-首行的 `typescript` 指定代码语言。按 `Ctrl+Space` 查看语言或代码候选项，按 `Tab` 确认。kMark 参数的键、值和括号层级以不同颜色显示，颜色值旁还有色块。
+首行的 `typescript` 指定代码语言。按 `Ctrl+Space` 查看语言或代码候选项，按 `Enter` 确认。kMark 参数的键、值和括号层级以不同颜色显示，颜色值旁还有色块。
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->

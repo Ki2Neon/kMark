@@ -25,16 +25,23 @@ export function canReopenCode(state: EditorState, pos: number, editing: boolean)
     && (editing || word.test(state.sliceDoc(pos, pos + 1)));
 }
 
-function completeLabel(context: CompletionContext, { block }: Context, explicit: boolean): CompletionResult | null {
+function completeLabel(context: CompletionContext, { block }: Context): CompletionResult | null {
   const { state, pos } = context;
   if (pos < block.infoFrom || pos > block.infoTo) return null;
   const prefix = state.sliceDoc(block.infoFrom, pos).toLowerCase();
-  // Let Enter finish an already valid fence such as "js".
-  if (!explicit && pos === block.infoTo && findCodeLanguage(prefix)) return null;
+  const exact = findCodeLanguage(prefix);
   const options = codeLanguages()
     .filter(language => [language.id, language.name, ...language.aliases].some(name => name.toLowerCase().startsWith(prefix)))
+    .sort((a, b) => Number(b === exact) - Number(a === exact))
     .map(({ id, name, aliases }) => ({ label: id, type: "type", detail: name + (aliases.length ? " · " + aliases.join(", ") : "") }));
-  return { from: block.infoFrom, to: block.infoTo, options, filter: false };
+  return {
+    from: block.infoFrom, to: block.infoTo, options, filter: false,
+    // Refilter the open list synchronously, including aliases and backspace.
+    update(_result, _from, _to, next) {
+      const region = codeContext(next.state, next.pos);
+      return region?.part === "info" ? completeLabel(next, region) : null;
+    },
+  };
 }
 
 type Local = NonNullable<ReturnType<typeof localCode>>;
@@ -84,7 +91,7 @@ export async function completeCode(context: CompletionContext, region: Context, 
   if (!explicit && !prefs.autoComplete) return null;
   const { pos, state } = context;
   const { block, part } = region;
-  if (part === "info") return completeLabel(context, region, explicit);
+  if (part === "info") return completeLabel(context, region);
   if (part !== "body") return null;
   const language = findCodeLanguage(block.language) ?? plain;
   const { start, line, prefix } = codeLine(state, block, pos);

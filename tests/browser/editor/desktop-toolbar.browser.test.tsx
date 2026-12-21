@@ -25,6 +25,26 @@ async function mount() {
   return { host, toolbar, switches, states, view };
 }
 
+test("the toolbar setting hides only Markdown actions without replacing the editor", async () => {
+  setUiLanguage("ja");
+  const { host, toolbar, view } = await mount();
+  const buttons = () => toolbar.querySelectorAll(".kmark-tools__markdown button");
+  expect(buttons()).toHaveLength(13);
+  expect([...buttons()].slice(-4).map(button => button.getAttribute("aria-label")))
+    .toEqual(["表", "画像", "動画", "3D モデル"]);
+  await userEvent.click(toolbar.querySelector<HTMLButtonElement>(".kmark-tools__menu")!);
+  await userEvent.click(host.querySelector<HTMLButtonElement>('[data-menu-tab="settings"]')!);
+  const toggle = () => host.querySelector<HTMLInputElement>('input[aria-label="Markdownの装飾を表示"]')!;
+  await vi.waitFor(() => expect(toggle().checked).toBe(true));
+  await userEvent.click(toggle().closest("label")!);
+  await vi.waitFor(() => expect(buttons()).toHaveLength(0));
+  expect(toolbar.querySelector('button[aria-label="太字"]')).toBeTruthy();
+  expect(toolbar.querySelector('button[aria-label="挿入"]')).toBeTruthy();
+  await userEvent.click(toggle().closest("label")!);
+  await vi.waitFor(() => expect(buttons()).toHaveLength(13));
+  expect(EditorView.findFromDOM(host.querySelector(".cm-content")!)).toBe(view);
+});
+
 test("preview switches share settings with the sidebar and keyboard even while preview is hidden", async () => {
   const { host, toolbar, switches, states, view } = await mount();
   const [visible, paper, colors] = switches;
@@ -48,6 +68,7 @@ test("preview switches share settings with the sidebar and keyboard even while p
   });
   await userEvent.click(toolbar.querySelector<HTMLButtonElement>(".kmark-tools__menu")!);
   await vi.waitFor(() => expect(host.querySelector('.editor-shell__sidebar[aria-modal="true"]')).not.toBeNull());
+  await userEvent.click(host.querySelector<HTMLButtonElement>('[data-menu-tab="settings"]')!);
   const inputs = switches.map(button =>
     host.querySelector<HTMLInputElement>(`.editor-shell__sidebar input[aria-label="${button.getAttribute("aria-label")}"]`)!);
   expect(inputs.map(input => input.checked)).toEqual(states());
@@ -67,9 +88,10 @@ test("preview switches share settings with the sidebar and keyboard even while p
   expect(view.state.selection.eq(selection)).toBe(true);
 });
 
-test("all desktop controls stay visible in four languages and remain keyboard accessible in a short pane", async () => {
+test("all desktop controls stay visible in five languages and remain keyboard accessible in a short pane", async () => {
   const { host, toolbar, switches, states, view } = await mount();
-  const panel = host.querySelector<HTMLElement>(".workspace-grid__panel--edit")!;
+  const shell = host.querySelector<HTMLElement>(".editor-shell")!;
+  const grid = host.querySelector<HTMLElement>(".workspace-grid")!;
   const all = [...toolbar.querySelectorAll("button")];
   const original = states();
   for (const language of ["ja", "en", "zh", "ko", "vi"] as const) {
@@ -78,16 +100,19 @@ test("all desktop controls stay visible in four languages and remain keyboard ac
     expect(switches.map(b => b.textContent)).toEqual([
       t(original[0] ? "表示" : "非表示"), t(original[1] ? "用紙" : "通常"), t(original[2] ? "アプリテーマ色" : "固定色"),
     ]);
-    for (const width of [180, 210, 300, 440, 640, 780, 960, 1440]) {
-      panel.style.width = width + "px";
+    for (const width of [180, 210, 300, 440, 640, 780, 960, 1280, 1440]) {
+      host.style.width = width + "px";
+      expect(toolbar.offsetWidth).toBe(grid.clientWidth);
+      expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(grid.getBoundingClientRect().top);
       expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
       expect(toolbar.scrollHeight).toBeLessThanOrEqual(toolbar.clientHeight);
       expect(all.every(button => button.offsetWidth && button.offsetHeight)).toBe(true);
-      if (width === 1440) expect(all[0].offsetTop).toBe(switches[2].offsetTop);
+      if (width >= 1280) expect(all[0].offsetTop, language).toBe(switches[2].offsetTop);
       if (width >= 440) expect(new Set(switches.map(button => button.offsetTop)).size).toBe(1);
     }
   }
-  panel.style.cssText = "width:180px;height:160px";
+  host.style.width = "180px";
+  shell.style.cssText = "height:160px;min-height:0";
   expect(toolbar.scrollHeight).toBeGreaterThan(toolbar.clientHeight);
   expect(host.querySelector<HTMLElement>(".kmark-editor-host")!.clientHeight).toBeGreaterThan(30);
   all[0].focus();

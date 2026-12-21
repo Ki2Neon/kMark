@@ -15,7 +15,7 @@ import { findCodeLanguage } from "../../../src/features/code/registry";
 let cleanup = () => {};
 afterEach(() => cleanup());
 
-function mount(source: string) {
+function mount(source: string, completionAcceptKey?: "tab" | "enter") {
   const host = document.createElement("div");
   host.style.cssText = "height:420px;width:980px";
   document.body.append(host);
@@ -24,7 +24,7 @@ function mount(source: string) {
   flushSync(() => root.render(<ShortcutProvider>
     <DesktopMarkdownInput document={{ key: "code", content: source.replace("¦", "") }}
       appThemeId="vscode-dark" editFontId="Consolas" onTransaction={() => {}}
-      lineWrappingEnabled showLineNumbers multiCursorModifier="alt" />
+      lineWrappingEnabled showLineNumbers multiCursorModifier="alt" completionAcceptKey={completionAcceptKey} />
   </ShortcutProvider>));
   const view = EditorView.findFromDOM(host.querySelector(".cm-content")!)!;
   view.focus();
@@ -39,6 +39,55 @@ function mount(source: string) {
   };
   return { view, text, labels, waitFor, accept };
 }
+
+test("typing an opening fence and a language alias accepts the filtered suggestion with Enter", async () => {
+  const { labels, text, waitFor } = mount("¦");
+  await userEvent.keyboard("```");
+  await waitFor("python");
+  await userEvent.keyboard("js");
+  await vi.waitFor(() => {
+    expect(labels()).not.toContain("python");
+    expect(labels()[0]).toBe("javascript");
+  });
+  await userEvent.keyboard("{Enter}");
+  expect(text()).toBe("```javascript");
+});
+
+test("typing narrows the visible language list through valid ids and aliases", async () => {
+  const { labels, waitFor } = mount("~~~¦");
+  await userEvent.keyboard("{Control>} {/Control}");
+  await waitFor("python");
+  await userEvent.keyboard("c");
+  await vi.waitFor(() => {
+    expect(labels()).not.toContain("python");
+    expect(labels()).toContain("cpp");
+  });
+  await userEvent.keyboard("{Backspace}p");
+  await waitFor("php");
+  await userEvent.keyboard("y");
+  await vi.waitFor(() => {
+    expect(labels()).not.toContain("php");
+    expect(labels()).toContain("python");
+  });
+  await userEvent.keyboard("th");
+  await waitFor("python");
+  await userEvent.keyboard("x");
+  await vi.waitFor(() => expect(labels()).toEqual([]));
+  await userEvent.keyboard("{Backspace}");
+  await waitFor("python");
+});
+
+test.each(["enter", "tab"] as const)("a code fence snippet accepts the language with %s before advancing", async key => {
+  const { view, text, accept, waitFor } = mount("¦", key);
+  await userEvent.keyboard("{Control>} {/Control}");
+  await accept("code fence");
+  await userEvent.keyboard("ts");
+  await waitFor("typescript");
+  await userEvent.keyboard(key === "enter" ? "{Enter}" : "{Tab}");
+  expect(text()).toBe("```typescript\n\n```");
+  await userEvent.keyboard("{Tab}");
+  expect(view.state.selection.main.head).toBe(text().indexOf("\n") + 1);
+});
 
 test("the generic fence snippet has real tab stops for language and body", async () => {
   const { view, text, accept } = mount("¦");
@@ -139,11 +188,11 @@ test("automatic input and indentation settings apply live without replacing the 
   }
 });
 
-test("deleting an unmatched suffix restarts code suggestions and Tab replaces the entire token", async () => {
+test("deleting an unmatched suffix restarts code suggestions and Enter replaces the entire token", async () => {
   const { waitFor, text } = mount("~~~js\nfunxx¦tion\n~~~");
   await userEvent.keyboard("{Backspace}{Backspace}");
   await waitFor("function");
-  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("{Enter}");
   expect(text()).toContain("function name(");
   expect(text()).not.toContain("}tion");
 });

@@ -511,7 +511,7 @@ async function verifyHandbook(before) {
   const original = await editorText();
   const main = await browser.getWindowHandle();
   await $('.kmark-tools button:first-child.kmark-tools__menu').click({ button: 0 });
-  await $('.menu-language select').waitForDisplayed();
+  await $('[data-menu-tab="help"]').click({ button: 0 });
   await $('.menu-about').click({ button: 0 });
   await waitForDom('The development build did not show its local identity', () => {
     const about = document.querySelector('.menu-about + .menu-release-details');
@@ -540,15 +540,18 @@ async function verifyHandbook(before) {
     { timeout: 5000, timeoutMsg: 'Missing offline notice ' + file });
   }
   await $('.license-dialog header button').click({ button: 0 });
+  await $('[data-menu-tab="settings"]').click({ button: 0 });
+  await $('.menu-language select').waitForDisplayed();
   for (const [value, lang] of [['en', 'en'], ['zh', 'zh-CN'], ['ko', 'ko'], ['vi', 'vi'], ['ja', 'ja']]) {
     await browser.execute((language) => {
       const select = document.querySelector('.menu-language select');
       select.value = language;
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }, value);
-    await $(`html[lang="${lang}"] .menu-quick button`).waitForDisplayed();
+    await $(`html[lang="${lang}"] .menu-language select`).waitForDisplayed();
   }
   assert.equal(await editorText(), original, 'Language selection changed the document');
+  await $('[data-menu-tab="help"]').click({ button: 0 });
   await $('.menu-quick button').click({ button: 0 });
   let help;
   await browser.waitUntil(async () => {
@@ -597,6 +600,7 @@ describe('real Tauri critical path', () => {
     await browser.keys([Key.Ctrl, Key.Shift, 'b']);
     const shortcutMenu = await $('[role="dialog"][aria-label="メニュー"]');
     await shortcutMenu.waitForDisplayed();
+    await shortcutMenu.$('[data-menu-tab="settings"]').click({ button: 0 });
     for (const key of ['enter', 'tab']) {
       await browser.execute(value => {
         const select = document.querySelector('select[aria-label="サジェストの確定キー"]');
@@ -655,6 +659,7 @@ describe('real Tauri critical path', () => {
 
     await browser.keys([Key.Ctrl, Key.Shift, 'b']);
     await $('[role="dialog"][aria-label="メニュー"]').waitForDisplayed();
+    await $('[data-menu-tab="settings"]').click({ button: 0 });
     await browser.execute(() => {
       const toggle = document.querySelector('input[aria-label="プレビュー表示形式を切り替え"]');
       if (toggle instanceof HTMLInputElement && !toggle.checked) toggle.click();

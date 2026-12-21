@@ -7,59 +7,81 @@ export const formattingTopics: readonly HelpTopic[] = [
     body: {
       ja: `1. 本文を選ぶ。文字を選ばずに文字書式を押すと次の入力に、段落書式はカーソルのある段落に反映される。
 2. 太字・斜体・下線を切り替える。既定のキーは \`Ctrl+B\`、\`Ctrl+I\`、\`Ctrl+U\`。複数の状態を含む選択は **混在** と表示される。
-3. **詳細** を開き、13個の分類アイコンから1つ選ぶ。一覧から項目を選ぶか、名前やキーで検索する。スタイルは [詳細 → スタイル](#formatting.styles) にある。対象、適用範囲、値を確認して **適用**。対象外なら編集欄でブロックを選び直す。
+3. **詳細** の上部で名前やキーを入力すると、全13分類から検索できる。検索結果を選ぶと、その項目の分類アイコンが強調される。強調されたアイコンを押すとその分類だけに絞り、もう一度押すと全分類に戻る。どちらの操作でも検索語と選択中の項目は変わらない。スタイルは [詳細 → スタイル](#formatting.styles) にある。対象、適用範囲、値を確認して **適用**。対象外なら編集欄でブロックを選び直す。
 
-**適用** 後も詳細は開いたままなので、続けて設定できる。分類の位置は固定で、一覧と検索結果では使える項目が上に並ぶ。グレーの分類や項目を選ぶと枠だけが付き、説明とヘルプを読める。対象外の項目は適用できない。
+**フォント** と **サイズ** の **適用範囲** で **文書全体** を選ぶと、全ページの本文の基準書式を変更できる。**ヘッダー** は全ページの上端の文字に適用する。**見出し** はフォントだけを変更し、H1〜H6のサイズの違いを保つ。この3つの指定は用紙表示とその印刷に反映され、通常表示は変わらない。
+
+**適用** 後も詳細は開いたままなので、続けて設定できる。分類の位置は固定で、一覧と検索結果では使える項目が上に並ぶ。選択中の分類や項目は、ポインターを重ねただけのものより濃く表示される。グレーの分類や項目を選ぶと枠だけが付き、説明とヘルプを読める。対象外の項目は適用できない。
 
 同じウィンドウでは、別の文書に移っても分類、検索語、選んだ項目、項目ごとの入力値と範囲、スクロール位置が残る。**現在値に戻す** でその項目の入力を破棄し、今の選択に合わせる。ウィンドウを閉じるとこれらの一時情報は消える。適用した操作は [履歴](#formatting.history) から再利用できる。
 
 ## Markdown で書式を付ける
+**ツールバー → Markdownの装飾を表示** は初期設定でオン。見出し（H1〜H6）、箇条書き・番号付き・タスクリスト、引用、インラインコード、コードブロック、リンク、水平線を選べる。見出し・リスト・引用は選択行に適用し、同じボタンで解除する。**表**・**画像**・**動画**・**3D モデル** はそれぞれの挿入画面を直接開く。
+
 ボタンは \`**太字**\`、\`*斜体*\`、\`***太字と斜体***\`、\`~~取り消し線~~\` を優先する。手入力した記号も状態に反映する。[下線](#formatting.underline) は既定で \`_語_\`。色や継承の打ち消し、前後の記号で Markdown の解釈が変わる場合は kMark を使う。
 
 ## オフとクリアの違い
 下の例で B を選ぶ。**太字** をオフにすると \`**\` が外れ、下線の打ち消しは残る。**直接書式をクリア** は選択した文字の 太字・斜体・下線・取り消し線の記号や \`<u>\` タグと文字単位の kMark 指定を外す。B は親の下線を継承する。1項目だけ外すには **詳細 → 指定を削除**。操作を戻すには \`Ctrl+Z\`。`,
       en: `1. Select text. With an empty selection, character formatting applies to the next text you type. Paragraph controls affect the current paragraph.
 2. Toggle bold, italic or underline with the buttons or the default keys \`Ctrl+B\`, \`Ctrl+I\` and \`Ctrl+U\`. **Mixed** indicates that the selection contains different styles.
-3. Open **More**. Choose one of the 13 category icons and select a setting from the list, or search by name or key. Find named styles under [More → Styles](#formatting.styles). Check the target, scope and value, then choose **Apply**. If a control is unavailable, select the relevant block in the editor.
+3. Open **More**. Use the search box at the top to find settings by name or key across all 13 categories. Selecting a result highlights its category icon. Select the highlighted icon to filter by category. Select it again to see all matches. Both actions keep your search and the selected setting. Find named styles under [More → Styles](#formatting.styles). Check the target, scope and value, then choose **Apply**. If a control is unavailable, select the relevant block in the editor.
 
-**More** stays open after you choose **Apply**. Categories stay in place. Available settings appear first in lists and search results. Selecting a gray category or setting shows an outline. You can read its description and help, but you cannot apply an unavailable setting.
+For **Fonts** and **Size**, choose **Entire document** under **Apply to** to set the base text style on every page. **Page header** affects the text at the top of every page. **Heading** changes only the typeface, keeping the size differences between H1 and H6. These choices apply to paper view and its printout. Standard view stays unchanged.
+
+**More** stays open after you choose **Apply**. Categories stay in place. Available settings appear first in lists and search results. The selected category or setting has a stronger highlight than one you hover over. Selecting a gray category or setting shows an outline. You can read its description and help, but you cannot apply an unavailable setting.
 
 Switching documents in the same window keeps your category, search, selected setting, values and scopes entered for each setting, and scroll position. **Reset to current** discards your input for that setting and shows the current selection’s values. Closing the window clears these temporary choices. Reuse applied actions from [History](#formatting.history).
 
 ## Format with Markdown
+**Toolbar → Show Markdown formatting** is on by default. Choose a heading (H1–H6), list, task list or quote to format the selected lines. Repeat to remove it. You can also add inline code, code blocks, links and horizontal rules. The **Table**, **Image**, **Video** and **3D model** buttons open their respective insertion forms.
+
 The toolbar prefers \`**bold**\`, \`*italics*\`, \`***both***\` and \`~~strikethrough~~\`. Buttons reflect marks you type by hand. [Underline](#formatting.underline) uses \`_word_\` by default. Colors and overrides of inherited styles use kMark, as do cases where nearby punctuation would change how Markdown is read.
 
 ## Turn off or clear
 Select B below. Turning off **Bold** removes \`**\` and keeps the underline override. **Clear direct formatting** removes bold, italic, underline and strikethrough markers, \`<u>\` tags and inline kMark styles on the selection. B inherits the underline again. For a single kMark field, choose **More → Remove setting**. Undo with \`Ctrl+Z\`.`,
       zh: `1. 选中正文。没有选区时，字符格式从接下来输入的文字开始生效，段落格式作用于当前段落。
 2. 用按钮或默认快捷键 \`Ctrl+B\`、\`Ctrl+I\`、\`Ctrl+U\` 切换粗体、斜体和下划线。选区包含不同样式时显示 **混合**。
-3. 打开 **详细**，从 13 个类别图标中选择一个，再从列表中选择项目，也可以按名称或键名搜索。样式位于 [详细 → 样式](#formatting.styles)。确认对象、范围和值后选择 **应用**。若项目不可用，请在编辑区重新选择相应的块。
+3. 在 **详细** 顶部输入名称或键名，搜索所有 13 个类别。选中搜索结果时，所属类别的图标会高亮显示。点击高亮的图标只显示该类别的匹配项，再次点击即可返回所有匹配项。两次操作都会保留搜索词和所选项目。样式位于 [详细 → 样式](#formatting.styles)。确认对象、范围和值后选择 **应用**。若项目不可用，请在编辑区重新选择相应的块。
 
-选择 **应用** 后，**详细** 保持打开。类别位置固定，列表和搜索结果优先显示可用项目。选中灰色的类别或项目时只显示边框。可以查看说明和帮助，但无法应用不可用的项目。
+在 **字体** 和 **字号** 的 **应用范围** 中选择 **整篇文档** 可设置所有页面的正文基准格式。**页眉** 作用于每页顶部的文字。**标题** 只更改字体，保留 H1 至 H6 的字号差异。以上设置仅用于纸张视图和相应的打印输出，不影响普通视图。
+
+选择 **应用** 后，**详细** 保持打开。类别位置固定，列表和搜索结果优先显示可用项目。选中项的高亮比鼠标悬停时更明显。选中灰色的类别或项目时只显示边框。可以查看说明和帮助，但无法应用不可用的项目。
 
 在同一窗口切换文档时，类别、搜索词、所选项目、每项输入的值和范围以及滚动位置都会保留。选择 **恢复当前值** 可放弃该项的输入，显示当前选区的设置。关闭窗口会清除这些临时状态。已应用的操作可以从[历史记录](#formatting.history)中再次使用。
 
 ## 使用 Markdown 设置格式
+**工具栏 → 显示 Markdown 格式工具** 默认开启。可以为所选行设置标题（H1–H6）、列表、任务列表或引用，再次选择同一格式可取消。还可以添加行内代码、代码块、链接和分隔线。点击 **表格**、**图像**、**视频** 或 **3D 模型** 按钮可直接打开相应的插入面板。
+
 工具栏优先使用 \`**粗体**\`、\`*斜体*\`、\`***粗斜体***\` 和 \`~~删除线~~\`。按钮也会反映手动输入的标记。[下划线](#formatting.underline) 默认写为 \`_文字_\`。颜色、覆盖继承样式以及相邻符号会影响 Markdown 解析的情况使用 kMark。
 
 ## 关闭与清除
 选中下例中的 B。关闭 **粗体** 会移除 \`**\`，保留取消下划线的设置。**清除直接格式** 会移除选区中的粗体、斜体、下划线、删除线标记、\`<u>\` 标签和行内 kMark 样式。B 将重新继承下划线。若只想移除一项 kMark 设置，可在 **详细** 中删除该项。按 \`Ctrl+Z\` 撤销操作。`,
       ko: `1. 본문을 선택한다. 선택 영역이 없으면 문자 서식은 다음 입력부터, 단락 서식은 현재 단락에 적용된다.
 2. 버튼이나 기본 단축키 \`Ctrl+B\`, \`Ctrl+I\`, \`Ctrl+U\`로 굵게, 기울임꼴, 밑줄을 전환한다. 서로 다른 서식이 섞이면 **혼합**으로 표시된다.
-3. **상세**를 열고 13개 분류 아이콘 중 하나를 고른 뒤 목록에서 항목을 선택한다. 이름이나 키로 검색할 수도 있다. 스타일은 [상세 → 스타일](#formatting.styles)에 있다. 대상, 적용 범위, 값을 확인하고 **적용**을 누른다. 항목이 비활성 상태라면 편집 영역에서 해당 블록을 다시 선택한다.
+3. **상세** 상단에서 이름이나 키를 입력하면 13개 분류 전체를 검색한다. 검색 결과를 선택하면 해당 항목의 분류 아이콘이 강조된다. 강조된 아이콘을 누르면 해당 분류의 결과만 표시되고 다시 누르면 전체 결과로 돌아간다. 두 경우 모두 검색어와 선택한 항목이 유지된다. 스타일은 [상세 → 스타일](#formatting.styles)에 있다. 대상, 적용 범위, 값을 확인하고 **적용**을 누른다. 항목이 비활성 상태라면 편집 영역에서 해당 블록을 다시 선택한다.
 
-**적용** 후에도 **상세**는 열린 상태로 유지된다. 분류 위치는 고정되며 목록과 검색 결과에는 사용 가능한 항목이 먼저 나온다. 회색 분류나 항목을 선택하면 테두리만 표시된다. 설명과 도움말은 볼 수 있지만 사용할 수 없는 항목은 적용할 수 없다.
+**글꼴**과 **크기**의 **적용 범위**에서 **문서 전체**를 선택하면 모든 페이지의 본문 기본 서식을 바꾼다. **머리글**은 모든 페이지 상단의 텍스트에 적용된다. **제목**은 글꼴만 바꾸며 H1~H6의 크기 차이는 유지된다. 이 설정은 용지 보기와 해당 인쇄물에만 적용되며 일반 보기는 그대로 유지된다.
+
+**적용** 후에도 **상세**는 열린 상태로 유지된다. 분류 위치는 고정되며 목록과 검색 결과에는 사용 가능한 항목이 먼저 나온다. 선택한 분류나 항목은 마우스를 올린 항목보다 진하게 표시된다. 회색 분류나 항목을 선택하면 테두리만 표시된다. 설명과 도움말은 볼 수 있지만 사용할 수 없는 항목은 적용할 수 없다.
 
 같은 창에서 문서를 바꿔도 분류, 검색어, 선택한 항목, 항목별 입력값과 범위, 스크롤 위치가 유지된다. **현재 값으로 복원**을 누르면 해당 항목의 입력을 버리고 현재 선택 영역의 설정을 표시한다. 창을 닫으면 임시 상태가 사라진다. 적용한 작업은 [기록](#formatting.history)에서 다시 사용할 수 있다.
 
 ## Markdown으로 서식 지정하기
+**도구 모음 → Markdown 서식 표시**는 기본으로 켜져 있다. 선택한 줄에 제목(H1–H6), 목록, 작업 목록 또는 인용을 적용하고 같은 항목을 다시 눌러 해제한다. 인라인 코드, 코드 블록, 링크와 구분선도 넣을 수 있다. **표**, **이미지**, **동영상**, **3D 모델** 버튼으로 각각의 삽입 창을 바로 연다.
+
 도구 모음은 \`**굵게**\`, \`*기울임꼴*\`, \`***굵은 기울임꼴***\`, \`~~취소선~~\`을 우선 사용한다. 직접 입력한 기호도 버튼에 반영된다. [밑줄](#formatting.underline)의 기본 표기는 \`_단어_\`이다. 색상과 상위 서식 무효화에는 kMark를 사용한다. 주변 기호가 Markdown 해석에 영향을 줄 때도 kMark를 사용한다.
 
 ## 끄기와 지우기
 아래 B를 선택한다. **굵게**를 끄면 \`**\`가 사라지고 밑줄 해제 설정은 남는다. **직접 서식 지우기**는 선택한 글자의 굵게, 기울임꼴, 밑줄, 취소선 기호와 \`<u>\` 태그 및 인라인 kMark 서식을 제거한다. B는 상위 밑줄을 다시 상속한다. kMark 설정 한 항목만 지울 때는 **상세**에서 해당 설정을 삭제한다. \`Ctrl+Z\`로 실행을 취소한다.`,
       vi: `Chọn văn bản rồi chọn kiểu trên thanh công cụ. Khi không chọn gì, định dạng ký tự áp dụng cho nội dung nhập tiếp theo.
 
-Sau khi nhấn **Áp dụng**, bảng **Thêm** vẫn mở. Vị trí các nhóm không đổi. Các mục dùng được đứng đầu danh sách và kết quả tìm kiếm. Khi chọn nhóm hoặc mục màu xám, chỉ đường viền hiện lên. Bạn có thể xem mô tả và trợ giúp nhưng không thể áp dụng mục đó.
+Trong **Phông chữ** và **Cỡ chữ**, chọn **Áp dụng cho → Toàn bộ tài liệu** để đặt kiểu chữ cơ sở trên mọi trang. **Đầu trang** áp dụng cho chữ ở đầu mỗi trang. **Tiêu đề** chỉ đổi phông chữ, giữ chênh lệch cỡ chữ giữa H1 và H6. Các thiết lập này áp dụng cho chế độ Giấy và bản in tương ứng. Chế độ Tiêu chuẩn giữ nguyên.
+
+Nhập tên hoặc khóa vào ô tìm kiếm ở đầu bảng **Thêm** để tìm trong cả 13 nhóm. Khi bạn chọn một kết quả, biểu tượng nhóm chứa mục đó sẽ nổi bật. Nhấn biểu tượng nổi bật để lọc theo nhóm. Nhấn lại để xem mọi kết quả. Cả hai thao tác đều giữ nguyên từ khóa và mục đang chọn.
+
+Sau khi nhấn **Áp dụng**, bảng **Thêm** vẫn mở. Vị trí các nhóm không đổi. Các mục dùng được đứng đầu danh sách và kết quả tìm kiếm. Nhóm hoặc mục đang chọn được tô đậm hơn khi chỉ di chuột qua. Khi chọn nhóm hoặc mục màu xám, chỉ đường viền hiện lên. Bạn có thể xem mô tả và trợ giúp nhưng không thể áp dụng mục đó.
+
+**Thanh công cụ → Hiển thị định dạng Markdown** mặc định bật. Chọn tiêu đề (H1–H6), danh sách, danh sách công việc hoặc trích dẫn cho các dòng đã chọn. Chọn lại để bỏ định dạng. Có thể thêm mã nội dòng, khối mã, liên kết và đường kẻ ngang. Các nút **Bảng**, **Hình ảnh**, **Video** và **Mô hình 3D** mở trực tiếp biểu mẫu chèn tương ứng.
 
 ## Bỏ định dạng
 Nhấn lại nút đang bật hoặc chọn **Xóa định dạng trực tiếp** để trở lại kiểu kế thừa. Xem [Kiểu](#formatting.styles), [Lịch sử](#formatting.history) và [Gạch chân](#formatting.underline).`,
@@ -326,7 +348,7 @@ Field notes
     body: {
       ja: `- \`Ctrl+Shift+/\` で単発、\`Ctrl+Shift+[\` で範囲の開始、\`Ctrl+Shift+]\` で終了を挿入する。
 - 新しい設定の入力中は候補が自動で開く。一度離れたキーや値で再び候補を出すには \`Ctrl+Space\` を押す。上下キーで選び、\`Esc\` で閉じる。
-- **Edit** → **サジェストの確定キー** で \`Tab\`（初期値）か \`Enter\` を選ぶ。パラメータ、Markdown、コードの候補はすべて同じキーで確定する。
+- **Edit** → **サジェストの確定キー** で \`Enter\`（初期値）か \`Tab\` を選ぶ。パラメータ、Markdown、コードの候補はすべて同じキーで確定する。
 - 設定内では \`(\` と引用符に閉じ記号が付く。閉じ記号を再入力して先へ進み、空の組は \`Backspace\` で消す。\`()\` 内で改行すると2文字分下がる。モバイルでは入力補助の括弧と補完を使える。
 - 設定内で \`Ctrl+/\` を押すと指定を無効化し、もう一度で戻す。部分選択は設定単位に広げられる。グループを選ぶと子も含む。\`//\` は行末まで、\`/* … */\` は囲んだ部分だけを無効にする。
 
@@ -338,7 +360,7 @@ Field notes
 警告は未知のキー、重複、値不足、単位、対象外の項目、未定義のスタイル、閉じ忘れを順に調べる。`,
       en: `- Insert a directive with \`Ctrl+Shift+/\`, open a range with \`Ctrl+Shift+[\` and close it with \`Ctrl+Shift+]\`.
 - Suggestions open as you type a new setting. When revisiting a key or value, press \`Ctrl+Space\` to reopen them. Use the arrow keys to select an item and \`Esc\` to close the list.
-- In **Edit** → **Accept suggestion with**, choose \`Tab\` (default) or \`Enter\`. The same key accepts parameter, Markdown and code suggestions.
+- In **Edit** → **Accept suggestion with**, choose \`Enter\` (default) or \`Tab\`. The same key accepts parameter, Markdown and code suggestions.
 - Parentheses and quotes close automatically in settings. Type the closing mark to move past it. \`Backspace\` removes an empty pair. A newline inside \`()\` indents by two spaces. On mobile use the helper buttons for parentheses and completion.
 - Press \`Ctrl+/\` inside a setting to disable it and press again to restore it. Partial selections expand to whole settings. Selecting a group includes its children. \`//\` ignores the rest of a line and \`/* … */\` ignores the enclosed text.
 
@@ -350,7 +372,7 @@ A literal color such as \`color:#1769aa\` has a swatch in the editor. Values res
 Check warnings for unknown or duplicate keys, missing values, units, unsupported targets, undefined styles and unclosed ranges.`,
       zh: `- 用 \`Ctrl+Shift+/\` 插入单条指令，用 \`Ctrl+Shift+[\` 开始范围，用 \`Ctrl+Shift+]\` 结束。
 - 输入新设置时自动显示候选项。返回已有的键或值时，按 \`Ctrl+Space\` 重新打开候选列表。用上下键选择，按 \`Esc\` 关闭。
-- 在 **Edit** → **确认补全的按键** 中选择 \`Tab\`（默认）或 \`Enter\`。参数、Markdown 和代码的候选项都用此键确认。
+- 在 **Edit** → **确认补全的按键** 中选择 \`Enter\`（默认）或 \`Tab\`。参数、Markdown 和代码的候选项都用此键确认。
 - 设置中的圆括号和引号会自动配对。再键入闭合符号可跳过它。\`Backspace\` 删除空对。在 \`()\` 内换行会缩进两格。移动端可用辅助栏插入括号或调用补全。
 - 在设置内按 \`Ctrl+/\` 停用，再按恢复。局部选区会扩展到完整设置。选中组时包含子项。\`//\` 忽略到行尾，\`/* … */\` 仅忽略包围部分。
 
@@ -362,7 +384,7 @@ Check warnings for unknown or duplicate keys, missing values, units, unsupported
 警告出现时检查未知或重复的键、缺值、单位、适用对象、未定义的样式及未闭合的范围。`,
       ko: `- \`Ctrl+Shift+/\`로 단독 지시문을 넣고 \`Ctrl+Shift+[\`로 범위를 열고 \`Ctrl+Shift+]\`로 닫는다.
 - 새 설정을 입력하면 후보가 자동으로 열린다. 기존 키나 값으로 돌아오면 \`Ctrl+Space\`로 다시 연다. 위아래 방향키로 선택하고 \`Esc\`로 닫는다.
-- **Edit** → **자동 완성 확정 키**에서 \`Tab\`(기본값) 또는 \`Enter\`를 고른다. 매개변수, Markdown, 코드 후보를 모두 같은 키로 확정한다.
+- **Edit** → **자동 완성 확정 키**에서 \`Enter\`(기본값) 또는 \`Tab\`를 고른다. 매개변수, Markdown, 코드 후보를 모두 같은 키로 확정한다.
 - 설정 안의 괄호와 따옴표는 자동으로 닫힌다. 닫는 기호를 다시 치면 건너뛴다. \`Backspace\`로 빈 쌍을 지운다. \`()\` 안에서 줄을 바꾸면 두 칸 들여쓴다. 모바일 보조 막대에서 괄호와 자동 완성을 사용할 수 있다.
 - 설정 안에서 \`Ctrl+/\`를 누르면 비활성화되고 다시 누르면 복원된다. 일부만 선택하면 온전한 설정으로 확장된다. 그룹을 선택하면 하위 항목도 포함된다. \`//\`는 줄 끝까지, \`/* … */\`는 감싼 부분을 무시한다.
 
@@ -372,7 +394,7 @@ Check warnings for unknown or duplicate keys, missing values, units, unsupported
 \`color:#1769aa\`처럼 직접 지정한 색상은 편집 영역의 값 옆에 견본이 표시된다. \`currentColor\`나 \`var(--name)\`처럼 표시 시점에 결정되는 색상에는 견본이 없다. 문서에 설정을 예제로 싣고 싶다면 [코드 블록](#writing.code)의 언어를 \`kmark\`로 지정한다.
 
 경고가 뜨면 알 수 없는 키, 중복, 값 누락, 단위, 적용 대상, 정의하지 않은 스타일, 닫지 않은 범위를 확인한다.`,
-      vi: `Nhấn \`Ctrl+Shift+/\` để chèn chỉ thị, \`Ctrl+Shift+[\` để mở phạm vi và \`Ctrl+Shift+]\` để đóng. Gõ một phần khóa hoặc tên đã dịch rồi chọn gợi ý. Đổi **Phím chấp nhận gợi ý** trong thiết lập.
+      vi: `Nhấn \`Ctrl+Shift+/\` để chèn chỉ thị, \`Ctrl+Shift+[\` để mở phạm vi và \`Ctrl+Shift+]\` để đóng. Gõ một phần khóa hoặc tên đã dịch rồi chọn gợi ý. Phím mặc định là \`Enter\`. Để dùng \`Tab\`, đổi **Phím chấp nhận gợi ý** trong thiết lập.
 
 Dùng \`//\` để bỏ qua phần còn lại của dòng và \`/* … */\` cho một đoạn. Khi thấy cảnh báo, kiểm tra tên khóa, đơn vị, ngoặc và giá trị cho phép. Xem [Khối mã](#writing.code).`,
     },

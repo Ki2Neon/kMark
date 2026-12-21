@@ -72,7 +72,7 @@
 
 ![開啟參數的建議清單，選取並確認數值](docs/screenshots/completion.gif)
 
-將游標移回現有的值，按 `Ctrl+Space` 開啟建議清單。用上下方向鍵選取，按 `Tab` 確認。也能在 **Edit** 設定中將確認鍵改成 `Enter`。`font(size:14pt)` 與 `font_size:14pt` 的意義相同。
+將游標移回現有的值，按 `Ctrl+Space` 開啟建議清單。用上下方向鍵選取，按 `Enter` 確認。也能在 **Edit** 設定中將確認鍵改成 `Tab`。`font(size:14pt)` 與 `font_size:14pt` 的意義相同。
 
 **按 `Ctrl+U` 加上底線。** 預設以 `_文字_` 加上底線，`__文字__` 表示粗體。前後緊接其他文字時，可以寫成 `前<u>重點</u>後`。如要回復標準 Markdown 的斜體寫法，請到 Markdown 語法設定關閉以底線字元加上底線的選項。
 
@@ -82,7 +82,7 @@
 
 ![以不同色彩標示的 TypeScript 程式碼，以及 kMark 色彩值旁的色票](docs/screenshots/code.png)
 
-第一行的 `typescript` 指定程式語言。按 `Ctrl+Space` 查看語言或程式碼建議，按 `Tab` 確認。kMark 會用顏色區分參數名稱、值和括號層次，並在色彩值旁顯示色票。
+第一行的 `typescript` 指定程式語言。按 `Ctrl+Space` 查看語言或程式碼建議，按 `Enter` 確認。kMark 會用顏色區分參數名稱、值和括號層次，並在色彩值旁顯示色票。
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->

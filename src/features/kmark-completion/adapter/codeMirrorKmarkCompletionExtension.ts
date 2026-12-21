@@ -18,6 +18,13 @@ const EDIT_IDLE_MS = 100;
 // Include that interval in the caret and backspace debounce budgets.
 const EXPLICIT_QUERY_DELAY_MS = 50;
 
+// The language field of a Markdown fence snippet accepts regular completions.
+// Leave other snippet fields in charge of their own keyboard navigation.
+function snippetBlocksCompletion(state: EditorState) {
+  return (hasNextSnippetField(state) || hasPrevSnippetField(state))
+    && codeContext(state, state.selection.main.head)?.part !== "info";
+}
+
 function insideKmark(view: EditorView) {
   const { doc, selection } = view.state;
   return !codeContext(view.state, selection.main.head) && kmarkDirectiveAt(completionMarkdown(doc), selection.main.head) !== null;
@@ -114,7 +121,7 @@ class KmarkCompletionIntent {
       this.timer = null;
       const { view } = this;
       if (this.blocked || !view.hasFocus || completionStatus(view.state) !== null
-          || hasNextSnippetField(view.state) || hasPrevSnippetField(view.state)
+          || snippetBlocksCompletion(view.state)
           || (!(this.kmarkInput && typing && insideKmark(view))
             && !canReopenCode(view.state, view.state.selection.main.head, typing))) return;
       startCompletion(view);
@@ -222,7 +229,7 @@ type CompletionOptions = CodeMirrorKmarkCompletionSourceOptions & {
 };
 
 function completionKeys(options: CompletionOptions) {
-  const accept = options.completionAcceptKey === "enter" ? "Enter" : "Tab";
+  const accept = options.completionAcceptKey === "tab" ? "Tab" : "Enter";
   const other = accept === "Enter" ? "Tab" : "Enter";
   return Prec.highest(keymap.of([
     ...completionKeymap.filter(binding => binding.key !== "Enter"
@@ -263,7 +270,7 @@ export function createCodeMirrorKmarkCompletionExtension(
         const region = codeContext(context.state, context.pos);
         if (!region && intent && !intent.kmarkInput && !context.explicit) return null;
         const explicit = context.explicit && !intent?.typing && (!region || !intent?.automatic);
-        if (region && !explicit && (hasNextSnippetField(context.state) || hasPrevSnippetField(context.state))) return null;
+        if (region && !explicit && snippetBlocksCompletion(context.state)) return null;
         const result = region ? await completeCode(context, region, explicit) : await source(context, explicit);
         // A font or path lookup can finish after focus left this editor.
         return blocked() ? null : result;

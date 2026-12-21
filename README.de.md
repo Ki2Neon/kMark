@@ -74,13 +74,13 @@ Wenn du in älteren Dokumenten `_Wort_` für Kursivschrift verwendet hast, kanns
 
 ![Die Vorschlagsliste öffnet sich im Quelltext, ein Wert wird ausgewählt und eingefügt](docs/screenshots/completion.gif)
 
-Setze den Cursor in einen Wert, drücke `Ctrl+Space`, wähle mit den Pfeiltasten einen Vorschlag und bestätige mit `Tab`. In den Einstellungen kannst du dafür auch `Enter` wählen. `font(size:14pt)` und `font_size:14pt` bedeuten dasselbe.
+Setze den Cursor in einen Wert, drücke `Ctrl+Space`, wähle mit den Pfeiltasten einen Vorschlag und bestätige mit `Enter`. In den Einstellungen kannst du dafür auch `Tab` wählen. `font(size:14pt)` und `font_size:14pt` bedeuten dasselbe.
 
 ## Syntaxhervorhebung
 
 ![Hervorgehobener TypeScript-Code und ein Farbmuster neben einem kMark-Farbwert](docs/screenshots/code.png)
 
-Das Wort `typescript` in der ersten Zeile legt die Sprache fest. `Ctrl+Space` zeigt Vorschläge für die Sprache oder den Code, mit `Tab` übernimmst du standardmäßig die Auswahl. Farben unterscheiden Schlüssel, Werte und Klammerebenen in kMark. Neben Farbwerten erscheint ein Farbmuster.
+Das Wort `typescript` in der ersten Zeile legt die Sprache fest. `Ctrl+Space` zeigt Vorschläge für die Sprache oder den Code, mit `Enter` übernimmst du standardmäßig die Auswahl. Farben unterscheiden Schlüssel, Werte und Klammerebenen in kMark. Neben Farbwerten erscheint ein Farbmuster.
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->

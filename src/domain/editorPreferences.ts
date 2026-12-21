@@ -44,6 +44,7 @@ export type EditorPreferences = {
   readonly systemFontSizePx: SystemFontSizePx;
   readonly editFontSizePx: EditFontSizePx;
   readonly completionAcceptKey: CompletionAcceptKey;
+  readonly showMarkdownToolbar: boolean;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly lineWrappingEnabled: boolean;
   readonly underscoreUnderline: boolean;

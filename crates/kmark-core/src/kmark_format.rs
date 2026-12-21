@@ -3,7 +3,7 @@
 use super::{
     collect_markdown_line_spans, is_model_destination_url, is_page_break_line,
     is_video_destination_url, markdown_comment_index, markdown_options, parse_kmark_comment_body,
-    trim_kmark_quotes,
+    protected_range_at, trim_kmark_quotes,
 };
 use crate::dummy::{Dummy, INLINE_OBJECT};
 use crate::kmark_param_schema::{canonical_name, canonical_value, param_spec, KMARK_PARAM_SPECS};
@@ -72,6 +72,7 @@ impl FormatEdit {
 #[derive(Debug)]
 pub enum FormatAction {
     Set,
+    Markdown(MarkdownCommand),
     /// Internal rewrite while a table's columns are changing. At this point
     /// the old column count still describes the indexed source.
     TableColumns,
@@ -81,6 +82,20 @@ pub enum FormatAction {
     Insert(String),
     Migrate,
     MigrateItalic,
+}
+
+/// Source edits for the Markdown toolbar, independent of kMark directives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkdownCommand {
+    Heading(u8),
+    Bullet,
+    Ordered,
+    Task,
+    Quote,
+    InlineCode,
+    Fence,
+    Link,
+    Rule,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -475,8 +490,7 @@ impl FormatDocument {
     }
 
     fn is_protected(&self, pos: usize) -> bool {
-        let i = self.protected.partition_point(|r| r.end <= pos);
-        self.protected.get(i).is_some_and(|r| r.contains(&pos))
+        protected_range_at(&self.protected, pos).is_some()
     }
 
     /// A sample has its own editable target, even inside a list or table.

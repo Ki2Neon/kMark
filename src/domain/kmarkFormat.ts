@@ -15,8 +15,11 @@ export type BlockInsert =
   | (GridDimensions & { readonly kind: "layout"; readonly vertical: boolean })
   | { readonly kind: "media"; readonly media: "image" | "video" | "model"; readonly path: string; readonly alt: string }
   | { readonly kind: "sample"; readonly key: "dummy_text" | "dummy_image" | "dummy_movie" | "dummy_3d"; readonly value: string; readonly language?: string };
+export type MarkdownDecoration = `h${1 | 2 | 3 | 4 | 5 | 6}` | "bullet" | "ordered" | "task" | "quote"
+  | "inlineCode" | "fence" | "link" | "rule";
 export type KmarkFormatEdit = KmarkFormatInput & {
-  readonly action: "set" | "toggle" | "clear" | "migrate" | "migrateItalic" | "wrap" | "insert" | "tableColumns" | "insertBlock";
+  readonly action: "set" | "toggle" | "clear" | "migrate" | "migrateItalic" | "wrap" | "insert" | "tableColumns" | "insertBlock" | "markdown";
+  readonly decoration?: MarkdownDecoration;
   readonly block?: BlockInsert;
   /** Previous column indices in new order, null for an inserted column. */
   readonly columns?: readonly (number | null)[];

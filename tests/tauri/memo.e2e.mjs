@@ -138,6 +138,16 @@ describe('real Tauri memo workflow', () => {
       assert.deepEqual(memoNames(), []);
 
       const menu = await openMenu();
+      await clickMenuButton('設定');
+      assert.equal(await menu.$('select[aria-label="サジェストの確定キー"]').getValue(), 'enter');
+      assert.equal(await browser.execute(() => {
+        const toggle = document.querySelector('input[aria-label="Markdownの装飾を表示"]');
+        if (!toggle?.checked) return false;
+        toggle.click();
+        return true;
+      }), true);
+      await waitForAppState('get_editor_preferences', 'Toolbar setting was not saved', preferences =>
+        preferences.showMarkdownToolbar === false);
       const startupDocument = await menu.$('select[aria-label="起動時の文書"]');
       assert.equal(await startupDocument.getValue(), 'untitled');
       assert.equal(await menu.$('input[aria-label="メモ保存先"]').getValue(), memoDirectory);
@@ -162,6 +172,8 @@ describe('real Tauri memo workflow', () => {
       );
       assert.equal(startup.windowVisible, false);
       assert.equal(startup.appConfigDir, join(runRoot, 'memo-app-config'));
+      assert.equal((await readAppState('get_editor_preferences')).showMarkdownToolbar, false);
+      assert.equal(await $('.kmark-tools__markdown').isExisting(), false);
       assert.match(basename(startup.activeDocument), /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.md$/u);
       assert.equal(readFileSync(startup.activeDocument, 'utf8'), '');
       const folder = dirname(startup.activeDocument);
@@ -233,10 +245,12 @@ describe('real Tauri memo workflow', () => {
       const legacy = join(memoDirectory, '2001-02-03_04-05-06_Legacy.md');
       writeFileSync(legacy, '# Legacy\n\nold memo');
       await openMenu();
+      assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('.menu-library .menu-section__actions button > span:first-of-type')].map(b => b.textContent)),
+        ['最近開いた項目', 'メモ', 'テンプレート']);
       await clickMenuButton('メモ');
       await $(library).waitForDisplayed();
       assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('[data-library-tab]')].map(b => b.textContent)),
-        ['メモ', '最近開いた項目', 'テンプレート']);
+        ['最近開いた項目', 'メモ', 'テンプレート']);
       await libraryClick('[data-library-tab="templates"]');
       await $('.template-dialog nav').waitForDisplayed();
       await libraryClick('[data-library-tab="recent"]');
@@ -247,6 +261,10 @@ describe('real Tauri memo workflow', () => {
       await $('[data-library-tab="recent"][aria-pressed="true"]').waitForDisplayed();
       await libraryClick('[data-library-tab="memos"]');
       await selectMemo(legacy, 'old memo');
+      await libraryClick('[data-preview-mode="a4"]');
+      await $('.library-files .template-paper .preview-section__page-frame').waitForDisplayed();
+      await libraryClick('[data-preview-mode="standard"]');
+      await $('.library-files .template-sheet').waitForDisplayed();
       assert.equal((await readAppState('get_e2e_debug_snapshot')).activeDocument, null);
       // A document can disappear after previewing it. Only move the test fixture.
       renameSync(legacy, legacy + '.bak');
@@ -282,6 +300,7 @@ describe('real Tauri memo workflow', () => {
       await waitForSavedMemo(updatedPath, updatedContent);
 
       const menu = await openMenu();
+      await clickMenuButton('設定');
       await clickMenuButton('既定に戻す');
       await waitForAppState('get_editor_preferences', 'Memo directory reset was not saved', (preferences) =>
         preferences.memoDirectory === null,

@@ -72,7 +72,7 @@
 
 ![기존 매개변수의 자동 완성 목록을 열어 값을 고르고 확정하는 모습](docs/screenshots/completion.gif)
 
-기존 값에 커서를 놓고 `Ctrl+Space`를 누르세요. 위아래 방향키로 후보를 고르고 `Tab`으로 확정합니다. **Edit → 자동 완성 확정 키**에서 `Enter`로 바꿀 수 있습니다. `font(size:14pt)`와 `font_size:14pt`는 같은 설정입니다.
+기존 값에 커서를 놓고 `Ctrl+Space`를 누르세요. 위아래 방향키로 후보를 고르고 `Enter`으로 확정합니다. **Edit → 자동 완성 확정 키**에서 `Tab`로 바꿀 수 있습니다. `font(size:14pt)`와 `font_size:14pt`는 같은 설정입니다.
 
 **밑줄은 `Ctrl+U`로.** 기본 설정에서 `_단어_`는 밑줄, `__단어__`는 굵게 표시됩니다. 단어 중간에는 `앞<u>강조</u>뒤`처럼 씁니다. 표준 Markdown의 기울임꼴로 돌아가려면 **Markdown 문법** 설정에서 **밑줄 문자로 밑줄 표시**를 끄세요.
 
@@ -82,7 +82,7 @@
 
 ![색상으로 구분한 TypeScript 코드와 kMark 색상 값 옆의 색상 견본](docs/screenshots/code.png)
 
-첫 줄의 `typescript`가 언어를 지정합니다. `Ctrl+Space`로 언어나 코드 후보를 열고 `Tab`으로 확정하세요. kMark 설정에서는 키, 값, 괄호 깊이를 색상으로 구분하며 색상 값 옆에 견본이 표시됩니다.
+첫 줄의 `typescript`가 언어를 지정합니다. `Ctrl+Space`로 언어나 코드 후보를 열고 `Enter`으로 확정하세요. kMark 설정에서는 키, 값, 괄호 깊이를 색상으로 구분하며 색상 값 옆에 견본이 표시됩니다.
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->

@@ -1,10 +1,13 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import type { MarkdownDecoration } from "../../domain/kmarkFormat";
 import { currentParam, isFormatOn, type KmarkFormatting } from "../../adapters/editor/codeMirrorKmarkFormatting";
 import { t, useUiLanguage } from "../../i18n";
-import { ALIGNMENT_CHOICES, KmarkFormatPanel } from "./KmarkFormatPanel";
+import { ALIGNMENT_CHOICES, KmarkFormatPanel, useToolbarPanel } from "./KmarkFormatPanel";
+import { FormatIcon } from "./KmarkFormatIcon";
 import { stickyPanels } from "./KmarkFormatDetails";
 import { KmarkHistoryPanel } from "./KmarkHistoryPanel";
-import { KmarkInsertPanel, type InsertAsset } from "./KmarkInsertPanel";
+import { KmarkInsertPanel, toolbarInsertEntries, type InsertAsset } from "./KmarkInsertPanel";
 import { MenuExpandedContext, useShortcutCommands, useShortcuts } from "../shortcuts";
 import { ToolbarPreviewContext } from "../toolbarPreview";
 import "./kmarkFormatToolbar.css";
@@ -56,6 +59,20 @@ const panelCommands: Record<string, string> = {
 
 type OpenPanel = { name: string; anchor: HTMLElement; revision: number };
 
+function HeadingPanel({ anchor, mobile, apply }: {
+  anchor: HTMLElement; mobile: boolean; apply: (level: MarkdownDecoration) => void;
+}) {
+  const panel = useToolbarPanel(anchor, mobile);
+  return createPortal(
+    <div ref={panel} className="kmark-format-panel kmark-heading-panel" role="dialog" aria-label={t("見出し")}
+      tabIndex={-1} onKeyDown={moveFocus}>
+      {([1, 2, 3, 4, 5, 6] as const).map(level =>
+        <button type="button" key={level} aria-label={t("見出し") + " " + level}
+          onClick={() => apply(`h${level}`)}>H{level}</button>)}
+    </div>, document.body,
+  );
+}
+
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   if (!(event.target instanceof HTMLButtonElement) || event.altKey || event.ctrlKey || event.metaKey
       || event.nativeEvent.isComposing || event.defaultPrevented) return;
@@ -97,7 +114,8 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
-export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null, mobile = false, onAssetInsert }: {
+export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null, mobile = false, onAssetInsert, showMarkdownToolbar = true }: {
+  readonly showMarkdownToolbar?: boolean;
   readonly currentDocumentFilePath?: string | null;
   readonly onAssetInsert?: InsertAsset;
   readonly formatting: KmarkFormatting;
@@ -175,8 +193,14 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
   const blocked = state.blocked;
   const { inspection } = state;
 
+  function decorate(decoration: MarkdownDecoration, revision?: number) {
+    setPanel(null);
+    formatting.run({ action: "markdown", decoration }, revision);
+  }
+
   function button(label: string, content: ReactNode, options: {
     command?: string;
+    decoration?: MarkdownDecoration;
     name?: string;
     panelName?: string;
     pressed?: boolean | "mixed";
@@ -187,7 +211,9 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
   }) {
     const { panelName, pressed, checked, name } = options;
     const param = name && state ? currentParam(state, name) : undefined;
-    const unavailable = param?.applicable === false;
+    const unavailable = param?.applicable === false && !(
+      (name === "font_family" || name === "font_size") && state?.inspection.params["page_" + name]?.applicable
+    );
     const id = options.command ?? (panelName && panelCommands[panelName]);
     const description = unavailable ? t("現在の対象には適用できない") :
       [options.title && t(options.title), id && shortcuts.label(id)].filter(Boolean).join("  ");
@@ -205,7 +231,9 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
         disabled={(blocked && !id?.startsWith("view.")) || options.disabled || unavailable}
         onMouseDown={event => event.preventDefault()}
         onClick={event => {
-          if (panelName && state) {
+          if (options.decoration) {
+            decorate(options.decoration);
+          } else if (panelName && state) {
             togglePanel(panelName, event.currentTarget);
           } else {
             setPanel(null);
@@ -234,7 +262,9 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
   }
 
   const align = state.columnAlignment ?? currentParam(state, "text_align");
-  return (
+  const initialEntry = toolbarInsertEntries.find(entry => entry.name === panel?.name)?.name;
+  const insert = panel?.name === "insert" || initialEntry !== undefined;
+  const controls = (
     <>
       <div className={mobile ? "kmark-tools kmark-tools--mobile" : "kmark-tools"}
         role="toolbar" aria-label={t("書式設定")} ref={toolbarRef} onKeyDown={moveFocus}>
@@ -281,6 +311,23 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
           <Icon name={align?.value === "center" || align?.value === "right" ? align.value : "left"} />, {
           panelName: state.columnAlignment ? "column-align" : "text_align", name: "text_align", className: "kmark-tools__paragraph",
         })}
+        {showMarkdownToolbar && <>
+          <div className="kmark-tools__markdown">
+            {button("見出し", <><FormatIcon name="heading" /><Icon name="down" /></>, { panelName: "heading" })}
+            {button("箇条書き", <FormatIcon name="bullet" />, { decoration: "bullet" })}
+            {button("番号付きリスト", <FormatIcon name="ordered" />, { decoration: "ordered" })}
+            {button("タスクリスト", <FormatIcon name="task" />, { decoration: "task" })}
+            {button("引用", <FormatIcon name="quote" />, { decoration: "quote" })}
+          </div>
+          <div className="kmark-tools__markdown">
+            {button("インラインコード", <FormatIcon name="inlineCode" />, { decoration: "inlineCode" })}
+            {button("コードブロック", <FormatIcon name="fence" />, { decoration: "fence" })}
+            {button("リンク", <FormatIcon name="link" />, { decoration: "link" })}
+            {button("水平線", <FormatIcon name="rule" />, { decoration: "rule" })}
+            {toolbarInsertEntries.map(({ name, label }) =>
+              button(label, <FormatIcon name={name} />, { panelName: name }))}
+          </div>
+        </>}
         <div className="kmark-tools__extras">
           {button("直接書式をクリア", <Icon name="clear" />, {
             disabled: inspection.protected, title: "継承された書式に戻す", command: "format.clear",
@@ -302,19 +349,26 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
           <output className="kmark-tools__notice">{t(state.message)}</output>
         </div>
       )}
-      {panel?.name === "insert" && panel.revision === state.revision && (
-        <KmarkInsertPanel anchor={panel.anchor} state={state} formatting={formatting}
+      {panel?.name === "heading" && panel.revision === state.revision && (
+        <HeadingPanel anchor={panel.anchor} mobile={mobile} apply={level => decorate(level, panel.revision)} />
+      )}
+      {panel && insert && panel.revision === state.revision && (
+        <KmarkInsertPanel key={panel.name} anchor={panel.anchor} state={state} formatting={formatting}
+          initialEntry={initialEntry}
           onAssetInsert={onAssetInsert} mobile={mobile} close={() => setPanel(null)} />
       )}
       {panel?.name === "history" && panel.revision === state.revision && (
         <KmarkHistoryPanel anchor={panel.anchor} state={state} formatting={formatting} mobile={mobile}
           currentDocumentFilePath={currentDocumentFilePath} onAssetInsert={onAssetInsert} close={() => setPanel(null)} />
       )}
-      {panel && panel.name !== "insert" && panel.name !== "history" && panel.revision === state.revision && (
+      {panel && !insert && panel.name !== "heading" && panel.name !== "history" && panel.revision === state.revision && (
         <KmarkFormatPanel key={panel.name} anchor={panel.anchor} panel={panel.name}
           keepPanel={stickyPanels.has(panel.name) ? revision => setPanel({ ...panel, revision }) : undefined}
           state={state} formatting={formatting} mobile={mobile} close={() => setPanel(null)} />
       )}
     </>
   );
+  // Keep CodeMirror selection and shortcut ownership with the editor while
+  // placing desktop controls outside the resizable document panes.
+  return preview && !mobile ? (preview.host && createPortal(controls, preview.host)) : controls;
 }

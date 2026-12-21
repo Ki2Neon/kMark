@@ -34,7 +34,8 @@ test("Markdown switches rerender unchanged text, preserve hidden preferences and
     expect(getComputedStyle(view.contentDOM).fontSize).toBe("15px");
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } });
     await expectPreview("u", "strong");
-    host.querySelector<HTMLButtonElement>(".kmark-tools__menu")!.click();
+    flushSync(() => host.querySelector<HTMLButtonElement>(".kmark-tools__menu")!.click());
+    flushSync(() => host.querySelector<HTMLButtonElement>('[data-menu-tab="settings"]')!.click());
     await vi.waitFor(() => expect(input("アンダースコアを下線に使う")).not.toBeNull());
     const single = input("アンダースコアを下線に使う");
     const double = input("二重アンダースコアも下線にする");

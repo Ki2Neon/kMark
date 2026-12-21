@@ -72,7 +72,7 @@ Apply `**bold**`, `*italics*`, `_underline_` or `~~strikethrough~~` to a selecti
 
 ![Opening suggestions for an existing parameter, choosing a value and accepting it](docs/screenshots/completion.gif)
 
-Place the cursor inside a value and press `Ctrl+Space`. Use the arrow keys to choose an entry and `Tab` to accept it. To use `Enter` instead, change **Edit → Accept suggestion with**. The forms `font(size:14pt)` and `font_size:14pt` are equivalent.
+Place the cursor inside a value and press `Ctrl+Space`. Use the arrow keys to choose an entry and `Enter` to accept it. To use `Tab` instead, change **Edit → Accept suggestion with**. The forms `font(size:14pt)` and `font_size:14pt` are equivalent.
 
 **Underline with `Ctrl+U`.** By default `_word_` underlines and `__word__` makes text bold. Inside a word, use `pre<u>view</u>`. For standard Markdown italics, turn off **Use underscores for underline** in **Markdown syntax** settings.
 
@@ -82,7 +82,7 @@ For older documents that used `_word_` for italics, **More → Convert legacy it
 
 ![Highlighted TypeScript and a color swatch next to a kMark color value](docs/screenshots/code.png)
 
-The opening line names the language, here `typescript`. Use `Ctrl+Space` for language or code suggestions and `Tab` to accept one. In kMark settings, colors distinguish keys, values and nesting levels. Swatches show the actual colors.
+The opening line names the language, here `typescript`. Use `Ctrl+Space` for language or code suggestions and `Enter` to accept one. In kMark settings, colors distinguish keys, values and nesting levels. Swatches show the actual colors.
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->

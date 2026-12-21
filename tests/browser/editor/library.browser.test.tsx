@@ -24,13 +24,13 @@ const files = [
 const original = getUiLanguage();
 let dispose: () => void;
 
-function mount() {
+function mount(initialPreviewMode: "standard" | "a4" = "standard") {
   const open = vi.fn(async () => true);
   const confirm = vi.fn(() => true);
   const close = vi.fn();
   function Host() {
     const [tab, setTab] = useState<LibraryTab>("recent");
-    return <LibraryDialog tab={tab} onTabChange={setTab} onOpen={open} onClose={close}
+    return <LibraryDialog tab={tab} initialPreviewMode={initialPreviewMode} onTabChange={setTab} onOpen={open} onClose={close}
       savedMemosRevision={0} memoDirectory={null} recentFiles={files} initialName="sample"
       confirmDiscard={confirm} prepare={async () => null} apply={async () => {}} />;
   }
@@ -59,7 +59,7 @@ test("selection, folder, preview and open use the same path even with late reads
   expect(readLibraryTab()).toBe("recent");
   expect(document.activeElement).toBe(dialog.querySelector('input[type="search"]'));
   expect([...dialog.querySelectorAll("[data-library-tab]")].map(item => item.textContent))
-    .toEqual(["メモ", "最近開いた項目", "テンプレート"]);
+    .toEqual(["最近開いた項目", "メモ", "テンプレート"]);
   expect(getComputedStyle(dialog.querySelector('[data-library-tab="recent"]')!).backgroundColor)
     .not.toBe(getComputedStyle(dialog.querySelector('[data-library-tab="memos"]')!).backgroundColor);
   expect(dialog.querySelector("nav")).toBeNull();
@@ -81,6 +81,25 @@ test("selection, folder, preview and open use the same path even with late reads
   await userEvent.dblClick(rows[2]);
   expect(open).toHaveBeenCalledExactlyOnceWith(files[2]);
   expect(close).toHaveBeenCalledOnce();
+});
+
+test("paper and standard previews share the offline filter and keep the mode across files and tabs", async () => {
+  vi.mocked(previewLibraryDocument).mockResolvedValue("# 本文\n\n![画像](https://example.invalid/image.png)\n\n<!-- --- -->\n\n次");
+  const { dialog } = mount("a4");
+  const mode = (name: string) => dialog.querySelector<HTMLButtonElement>(`[data-preview-mode="${name}"]`)!;
+  await vi.waitFor(() => expect(dialog.querySelectorAll(".template-paper .preview-section__page-frame")).toHaveLength(2));
+  expect(dialog.querySelector(".template-paper img")).toBeNull();
+  expect(mode("a4").getAttribute("aria-pressed")).toBe("true");
+  await userEvent.click(mode("standard"));
+  await vi.waitFor(() => expect(dialog.querySelector(".template-sheet h1")?.textContent).toBe("本文"));
+  expect(dialog.querySelector(".template-sheet img")).toBeNull();
+  await userEvent.click(dialog.querySelectorAll<HTMLButtonElement>("li button")[1]);
+  await vi.waitFor(() => expect(mode("standard").getAttribute("aria-pressed")).toBe("true"));
+  await userEvent.click(dialog.querySelector<HTMLButtonElement>('[data-library-tab="templates"]')!);
+  expect(mode("standard").getAttribute("aria-pressed")).toBe("true");
+  await userEvent.click(mode("a4"));
+  await userEvent.click(dialog.querySelector<HTMLButtonElement>('[data-library-tab="recent"]')!);
+  await vi.waitFor(() => expect(mode("a4").getAttribute("aria-pressed")).toBe("true"));
 });
 
 test("the file list and preview fit a narrow window in every UI language", async () => {
@@ -108,11 +127,11 @@ test("arrow keys switch the library toolbar and only templates have a second sel
   vi.mocked(previewLibraryDocument).mockResolvedValue("# 定例会");
   const { dialog } = mount();
   await userEvent.click(dialog.querySelector<HTMLButtonElement>('[data-library-tab="recent"]')!);
-  await userEvent.keyboard("{ArrowRight}");
+  await userEvent.keyboard("{ArrowLeft}");
   await vi.waitFor(() => expect(dialog.querySelector("nav")?.textContent).toContain("ユーザーテンプレート"));
   expect(readLibraryTab()).toBe("templates");
   expect(dialog.querySelector(".library-files")).toBeNull();
-  await userEvent.keyboard("{ArrowLeft}");
+  await userEvent.keyboard("{ArrowRight}");
   expect(readLibraryTab()).toBe("recent");
   expect(dialog.querySelector("nav")).toBeNull();
 });

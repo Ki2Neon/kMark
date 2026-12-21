@@ -1,6 +1,6 @@
 import { LANGUAGES, setUiLanguage, t, useUiLanguage, type UiLanguage } from "../../i18n";
 import { useShortcuts } from "../shortcuts";
-import { memo, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { type LayoutMode } from "../../domain/editor";
 import {
   APP_FONT_OPTIONS,
@@ -26,6 +26,7 @@ import {
   type PreviewDisplayMode,
 } from "../../domain/preview";
 import type { LibraryTab } from "../../domain/library";
+import { libraryTabs } from "./libraryTabs";
 import { APP_THEME_OPTIONS, isAppThemeId, type AppThemeId } from "../../domain/theme";
 import {
   MAX_SUB_WINDOW_BROWSER_FADE_MS,
@@ -33,6 +34,7 @@ import {
   MIN_SUB_WINDOW_BROWSER_FADE_MS,
   MIN_SUB_WINDOW_PAGE_TRANSITION_FADE_MS,
 } from "../../application/subWindow/subWindowPorts";
+import { MenuNavigation, type MenuTab } from "./MenuNavigation";
 import { MenuIcon } from "./MenuIcon";
 import { CodeSettingsPanel } from "./CodeSettingsPanel";
 import { LicenseDialog } from "./LicenseDialog";
@@ -44,6 +46,7 @@ import {
 } from "../../application/externalApi/externalApiPorts";
 
 type MenuSectionProps = {
+  readonly onClose: () => void;
   readonly onHelp?: () => void;
   readonly onShortcuts?: () => void;
   readonly externalApiAvailable: boolean;
@@ -67,6 +70,8 @@ type MenuSectionProps = {
   readonly doubleUnderscoreUnderline: boolean;
   readonly memoSettings?: MemoSettings | null;
   readonly completionAcceptKey: "tab" | "enter";
+  readonly showMarkdownToolbar: boolean;
+  readonly onShowMarkdownToolbarChange: (visible: boolean) => void;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
   readonly startupEditMode: StartupEditMode;
@@ -135,7 +140,28 @@ function clampInteger(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
+function MenuSwitch({ title, label = title, choices, checked, disabled, onChange }: {
+  title: string;
+  label?: string;
+  choices?: [string, string];
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return <label className="menu-section__mode-switch">
+    <span className="menu-section__field-label">{t(title)}</span>
+    <span className="menu-section__mode-switch-values">
+      {choices && <span className="menu-section__mode-label">{t(choices[0])}</span>}
+      <input type="checkbox" role={choices ? undefined : "switch"} className="menu-section__switch-input"
+        aria-label={t(label)} checked={checked} disabled={disabled} onChange={event => onChange(event.currentTarget.checked)} />
+      <span className="menu-section__switch" aria-hidden="true" />
+      {choices && <span className="menu-section__mode-label">{t(choices[1])}</span>}
+    </span>
+  </label>;
+}
+
 function MenuSectionComponent({
+  onClose,
   onHelp,
   onShortcuts,
   appFontId,
@@ -159,6 +185,8 @@ function MenuSectionComponent({
   doubleUnderscoreUnderline,
   memoSettings = null,
   completionAcceptKey,
+  showMarkdownToolbar,
+  onShowMarkdownToolbarChange,
   multiCursorModifier,
   showLineNumbers,
   startupEditMode,
@@ -204,6 +232,12 @@ function MenuSectionComponent({
   const [licensesOpen, setLicensesOpen] = useState(false);
   const hint = (id: string) => label(id) ? <kbd aria-hidden="true">{label(id)}</kbd> : null;
   const [menuSearchText, setMenuSearchText] = useState("");
+  const [menuTab, setMenuTab] = useState<MenuTab>("actions");
+  const [searchTab, setSearchTab] = useState<MenuTab>("all");
+  const contentId = useId();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const codeButton = useRef<HTMLButtonElement>(null);
+  const restoreCodeFocus = useRef(false);
   const [appFontDraft, setAppFontDraft] = useState(appFontId);
   const [editFontDraft, setEditFontDraft] = useState(editFontId);
   const [editFontSizeDraft, setEditFontSizeDraft] = useState(() => String(editFontSizePx));
@@ -216,140 +250,109 @@ function MenuSectionComponent({
   const [focusedNumberField, setFocusedNumberField] = useState<NumberDraftField | null>(null);
   const discardNextFontBlurRef = useRef(false);
   const discardNextNumberBlurRef = useRef(false);
-  const normalizedMenuSearchText = normalizeMenuSearchValue(menuSearchText);
-  const matchesMenuSearch = (...values: string[]) => {
-    if (normalizedMenuSearchText.length === 0) {
-      return true;
-    }
+  const query = normalizeMenuSearchValue(menuSearchText);
+  const activeTab = query ? searchTab : menuTab;
+  const showActions = activeTab === "actions" || activeTab === "all";
+  const showSettings = activeTab === "settings" || activeTab === "all";
+  const showHelp = activeTab === "help" || activeTab === "all";
+  const matches = (...values: string[]) => !query || values.some(value =>
+    [value, t(value)].some(text => normalizeMenuSearchValue(text).includes(query)));
 
-    return values.some(value => [value, t(value)].some(key => normalizeMenuSearchValue(key).includes(normalizedMenuSearchText)));
-  };
+  // Search the visible, localized commands and their aliases. A section name
+  // matches the whole section, while a command name only reveals that row.
+  const fileActions = ([
+    ["new-file", "新規作成", "file.new", onNewDocument],
+    ["open-file", "開く", "file.open", onOpenDocument, ".md"],
+    ["save", "上書き保存", "file.save", onOverwriteSaveDocument],
+    ["save-as", "名前を付けて保存", "file.saveAs", onSaveDocumentAs],
+    ["print", "印刷", "file.print", onPrintDocument],
+    ["source", "ポータブルHTMLを書き出す", "file.exportHtml", onPortableExport, "portable HTML", "エクスポート"],
+    ["folder", ".mdのフォルダーを開く", "file.folder", onOpenCurrentDocumentFolder, "Explorer", "フォルダー"],
+  ] as const).filter(([, title, command, run, ...aliases]) =>
+    run && matches("ファイル", title, label(command), ...aliases));
+  const libraryItems = libraryTabs.filter(item => (memoSettings || item.id === "templates")
+    && matches("ライブラリ", "library", item.label, ...(item.id === "templates" ? ["template", "zip"]
+      : item.id === "memos" ? ["保存したメモ", "memo", label("file.memos")]
+      : ["最近開いたファイル", "recent files", label("file.recent")])));
+  const previewGroup = matches("プレビュー", "preview");
+  const previewActions = previewGroup || matches("プレビュー操作");
+  const subWindowVisible = previewActions || matches("サブウィンドウを開く", "subwindow", label("view.subwindow"));
+  const regenerateVisible = previewActions || matches("PlantUMLを再生成", "再生成", label("preview.regenerate"));
+  const hasActions = fileActions.length > 0 || libraryItems.length > 0 || subWindowVisible || regenerateVisible;
 
-  const fileGroupVisible = matchesMenuSearch(
-    "ファイル",
-    "作成",
-    "保存",
-    "印刷",
-    ...(onPortableExport ? ["ポータブルHTMLを書き出す", "portable HTML", "エクスポート"] : []),
-    "開く",
-    ".md",
-    "フォルダー",
-    "Explorer",
-    "上書き保存",
-    "名前を付けて保存",
-    "新規作成",
-  );
-  const libraryGroupVisible = matchesMenuSearch(
-    "ライブラリ", "library", "テンプレート", "template", "zip",
-    ...(memoSettings ? ["メモ", "保存したメモ", "memo", "最近開いた項目", "最近開いたファイル", "recent files"] : []),
-  );
-  const previewGroupMatched = matchesMenuSearch(
-    "プレビュー",
-    "表示形式",
-    "表示方法",
-    "用紙",
-    "paper",
-    "配色",
-    "preview",
-    "サブウィンドウ",
-    "ブラウザ",
-    "subwindow",
-    "browser",
-    "フェード",
-    "fade",
-    "transition",
-    "PlantUML",
-    "再生成",
-    "HTTPS",
-    "Host",
-  );
-  const previewVisibilityVisible = previewGroupMatched || matchesMenuSearch("表示", "非表示", "visible");
-  const previewDisplayModeVisible =
-    previewGroupMatched || matchesMenuSearch("表示形式", "用紙", "paper", "display format", "display mode");
-  const previewColorVisible = previewGroupMatched || matchesMenuSearch("配色", "固定色", "アプリテーマ色", "color");
-  const subWindowPageTransitionFadeVisible =
-    previewGroupMatched || matchesMenuSearch("サブウィンドウ", "フェード", "fade", "transition", "ms");
-  const subWindowBrowserFadeVisible =
-    previewGroupMatched || matchesMenuSearch("サブウィンドウ", "ブラウザ", "browser", "フェード", "fade", "ms");
-  const plantumlHttpsHostsVisible =
-    previewGroupMatched || matchesMenuSearch("PlantUML", "HTTPS", "Host", "外部Resource");
-  const previewGroupVisible =
-    previewVisibilityVisible
-    || previewDisplayModeVisible
-    || previewColorVisible
-    || subWindowPageTransitionFadeVisible
-    || subWindowBrowserFadeVisible
-    || plantumlHttpsHostsVisible;
-  const editGroupMatched = matchesMenuSearch("Edit", "編集", "起動時", "編集表示");
-  const showLineNumbersVisible = editGroupMatched || matchesMenuSearch("行番号", "line number");
-  const lineWrappingVisible =
-    editGroupMatched || matchesMenuSearch("長い行", "折り返し", "横スクロール", "line wrapping", "horizontal scroll");
-  const editFontSizeVisible = editGroupMatched || matchesMenuSearch("エディタフォントサイズ", "font size", "editor");
-  const startupEditModeVisible = editGroupMatched || matchesMenuSearch("起動時の表示", "startup");
-  const startupDocumentModeVisible = memoSettings !== null &&
-    (editGroupMatched || matchesMenuSearch("起動時の文書", "メモ", "untitled", "startup"));
-  const memoDirectoryVisible = memoSettings !== null &&
-    (editGroupMatched || matchesMenuSearch("メモ保存先", "フォルダー", "memo directory"));
-  const windowsStartupTrayResidentVisible =
-    canControlWindowsStartupTrayResident &&
-    (editGroupMatched || matchesMenuSearch("Windows 起動時の常駐", "タスクトレイ", "autostart"));
-  const completionKeyVisible = editGroupMatched || matchesMenuSearch("サジェストの確定キー", "補完", "Tab", "Enter");
-  const editGroupVisible =
-    completionKeyVisible ||
-    showLineNumbersVisible
-    || lineWrappingVisible
-    || editFontSizeVisible
-    || startupEditModeVisible
-    || startupDocumentModeVisible
-    || memoDirectoryVisible
-    || windowsStartupTrayResidentVisible;
-  const markdownSyntaxVisible = matchesMenuSearch(
-    "Markdown記法", "アンダースコアを下線に使う", "二重アンダースコアも下線にする",
-    "太字", "斜体", "下線", "underscore", "__",
-  );
-  const codeVisible = matchesMenuSearch(
+  const previewVisibilityVisible = previewGroup || matches("表示", "非表示", "visible", "プレビューの表示を切り替え");
+  const previewDisplayModeVisible = previewGroup || matches("表示形式", "表示方法", "通常", "用紙", "paper", "display format", "display mode");
+  const previewColorVisible = previewGroup || matches("配色", "固定色", "アプリテーマ色", "color");
+  const subWindowPageTransitionFadeVisible = previewGroup ||
+    matches("サブウィンドウ fade ms", "サブウィンドウのページ遷移フェード時間 ms", "subwindow", "フェード", "transition");
+  const subWindowBrowserFadeVisible = previewGroup ||
+    matches("ブラウザ fade ms", "サブウィンドウ内ブラウザのフェード時間 ms", "subwindow", "browser", "フェード");
+  const plantumlHttpsHostsVisible = previewGroup || matches("PlantUML HTTPS Host", "PlantUML外部Resource許可Host");
+  const previewGroupVisible = previewVisibilityVisible || previewDisplayModeVisible || previewColorVisible
+    || subWindowPageTransitionFadeVisible || subWindowBrowserFadeVisible || plantumlHttpsHostsVisible;
+
+  const editGroup = matches("Edit", "編集", "編集表示");
+  const showLineNumbersVisible = editGroup || matches("行番号", "line number");
+  const lineWrappingVisible = editGroup || matches("長い行", "折り返し", "横スクロール", "line wrapping", "horizontal scroll");
+  const completionKeyVisible = editGroup || matches("サジェストの確定キー", "補完", "Tab", "Enter");
+  const multiCursorGroupVisible = editGroup || matches("マルチカーソル", "追加カーソル", "modifier");
+  const codeVisible = editGroup || matches(
     "コードブロック", "自動インデント", "括弧の自動補完", "コードの入力候補", "言語を検索", "対応言語",
     "色分け", "TextMate 文法を追加", "Shiki", "CodeMirror", "code", "autocomplete", "snippet",
   );
-  const fontGroupMatched = matchesMenuSearch("フォント", "font", "family");
-  const editFontVisible = fontGroupMatched || matchesMenuSearch("Edit フォント", "edit font");
-  const appFontVisible = fontGroupMatched || matchesMenuSearch("アプリフォント", "app font");
-  const systemFontSizeVisible = fontGroupMatched || matchesMenuSearch("システムフォントサイズ", "system font size");
-  const fontGroupVisible = editFontVisible || appFontVisible || systemFontSizeVisible;
-  const appThemeGroupVisible = matchesMenuSearch("アプリテーマ", "配色テーマ", "theme");
-  const layoutModeGroupVisible = matchesMenuSearch("表示モード", "レイアウト", "PC", "Mobile", "layout");
-  const multiCursorGroupVisible = matchesMenuSearch("マルチカーソル", "追加カーソル", "modifier");
-  const externalApiGroupVisible = externalApiAvailable && matchesMenuSearch(
-    "外部API",
-    "AI",
-    "MCP",
-    "REST",
-    "Root",
+  const editGroupVisible = showLineNumbersVisible || lineWrappingVisible || completionKeyVisible || multiCursorGroupVisible || codeVisible;
+  const toolbarVisible = matches("ツールバー", "Markdownの装飾を表示", "toolbar", "Markdown");
+  const markdownSyntaxVisible = matches(
+    "Markdown記法", "アンダースコアを下線に使う", "二重アンダースコアも下線にする",
+    "太字", "斜体", "下線", "underscore", "__",
   );
-  const hasVisibleMenuItems =
-    fileGroupVisible ||
-    libraryGroupVisible ||
-    previewGroupVisible ||
-    editGroupVisible ||
-    markdownSyntaxVisible ||
-    codeVisible ||
-    fontGroupVisible ||
-    appThemeGroupVisible ||
-    layoutModeGroupVisible ||
-    multiCursorGroupVisible;
-    // Keep the empty state aware of the external API group.
-  const languageVisible = matchesMenuSearch("言語", "language", ...Object.values(LANGUAGES));
-  const helpGroup = matchesMenuSearch("ヘルプ", "help");
-  const manualVisible = helpGroup || matchesMenuSearch("説明書", "manual");
-  const shortcutsVisible = helpGroup || matchesMenuSearch("ショートカット", "キーボードショートカット", "shortcuts");
-  const updatesVisible = helpGroup || matchesMenuSearch("更新の確認", "バージョン", "GitHub", "updates", "release");
-  const aboutVisible = helpGroup || matchesMenuSearch("kMarkについて", "バージョン", "作者", "著作権者", "GitHub", "Ki2Neon", "about", "version");
-  const licensesVisible = helpGroup || matchesMenuSearch(
+  const appearanceGroup = query === normalizeMenuSearchValue(t("表示とフォント")) || query === "表示とフォント";
+  const languageVisible = appearanceGroup || matches("表示言語", "言語", "language", ...Object.values(LANGUAGES));
+  const appThemeGroupVisible = appearanceGroup || matches("アプリテーマ", "配色テーマ", "アプリ表示テーマ", "theme");
+  const layoutModeGroupVisible = appearanceGroup || matches("表示モード", "レイアウト", "PC", "Mobile", "layout");
+  const fontGroup = matches("フォント", "font", "family");
+  const editFontVisible = appearanceGroup || fontGroup || matches("Edit フォント", "edit font");
+  const editFontSizeVisible = appearanceGroup || fontGroup || matches("エディタフォントサイズ", "Edit のフォントサイズ", "font size", "editor");
+  const appFontVisible = appearanceGroup || fontGroup || matches("アプリフォント", "app font");
+  const systemFontSizeVisible = appearanceGroup || fontGroup || matches("システムフォントサイズ", "system font size");
+  const appearanceVisible = languageVisible || appThemeGroupVisible || layoutModeGroupVisible
+    || editFontVisible || editFontSizeVisible || appFontVisible || systemFontSizeVisible;
+
+  const startupGroup = matches("起動時", "startup") || query === normalizeMenuSearchValue(t("起動と保存先"));
+  const startupEditModeVisible = startupGroup || matches("起動時の表示");
+  const startupDocumentModeVisible = memoSettings !== null && (startupGroup || matches("起動時の文書", "メモ", "untitled"));
+  const memoDirectoryVisible = memoSettings !== null && (startupGroup ||
+    matches("メモ保存先", "フォルダーを選択", "既定に戻す", "memo directory"));
+  const windowsStartupTrayResidentVisible = canControlWindowsStartupTrayResident &&
+    (startupGroup || matches("Windows 起動時の常駐", "タスクトレイ", "autostart"));
+  const startupVisible = startupEditModeVisible || startupDocumentModeVisible || memoDirectoryVisible || windowsStartupTrayResidentVisible;
+  const externalApiGroupVisible = externalApiAvailable && matches("外部API", "AI", "MCP", "REST", "公開Rootを追加", "Server");
+  const hasSettings = editGroupVisible || toolbarVisible || markdownSyntaxVisible || appearanceVisible
+    || previewGroupVisible || startupVisible || externalApiGroupVisible;
+
+  const helpGroup = matches("ヘルプ", "help");
+  const manualVisible = helpGroup || matches("説明書", "manual", label("help.manual"));
+  const shortcutsVisible = helpGroup || matches("ショートカット", "キーボードショートカット", "shortcuts", label("help.shortcuts"));
+  const infoGroup = helpGroup || matches("アプリ情報");
+  const updatesVisible = infoGroup || matches("更新の確認", "バージョン", "GitHub", "updates", "release");
+  const aboutVisible = infoGroup || matches("kMarkについて", "バージョン", "作者", "著作権者", "GitHub", "Ki2Neon", "about", "version");
+  const licensesVisible = infoGroup || matches(
     "著作権とライセンス", "第三者ライセンス", "license", "copyright", "MIT", "OSS",
     "利用規約と免責事項", "プライバシーポリシー", "個人情報", "terms of use", "disclaimer", "privacy policy",
   );
-  const helpVisible = manualVisible || shortcutsVisible || updatesVisible || aboutVisible || licensesVisible;
-  const hasAnyVisibleMenuItems = hasVisibleMenuItems || externalApiGroupVisible || languageVisible || helpVisible;
+  const hasHelp = manualVisible || shortcutsVisible || updatesVisible || aboutVisible || licensesVisible;
+  const hasResults = (showActions && hasActions) || (showSettings && hasSettings) || (showHelp && hasHelp);
+
+  useLayoutEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [activeTab, query]);
+
+  useLayoutEffect(() => {
+    if (menuPanel === "root" && restoreCodeFocus.current) {
+      restoreCodeFocus.current = false;
+      codeButton.current?.focus();
+    }
+  }, [menuPanel]);
 
   useEffect(() => {
     if (focusedFontField !== "app") {
@@ -414,10 +417,6 @@ function MenuSectionComponent({
     };
   }, [menuPanel]);
 
-  const handleMenuSearchInput = (event: ChangeEvent<HTMLInputElement>) => {
-    setMenuSearchText(event.currentTarget.value);
-  };
-
   const handleAppThemeSelect = (event: ChangeEvent<HTMLSelectElement>) => {
     const nextThemeId = event.currentTarget.value;
 
@@ -428,10 +427,6 @@ function MenuSectionComponent({
     onAppThemeChange(nextThemeId);
   };
 
-  const handleLayoutModeSwitch = (event: ChangeEvent<HTMLInputElement>) => {
-    onLayoutModeChange(event.currentTarget.checked ? "mobile" : "desktop");
-  };
-
   const handleMultiCursorModifierSelect = (event: ChangeEvent<HTMLSelectElement>) => {
     const nextModifier = event.currentTarget.value;
 
@@ -440,18 +435,6 @@ function MenuSectionComponent({
     }
 
     onMultiCursorModifierChange(nextModifier);
-  };
-
-  const handlePreviewVisibilitySwitch = (event: ChangeEvent<HTMLInputElement>) => {
-    onPreviewVisibilityChange(event.currentTarget.checked);
-  };
-
-  const handlePreviewDisplayModeSwitch = (event: ChangeEvent<HTMLInputElement>) => {
-    onPreviewDisplayModeChange(event.currentTarget.checked ? "a4" : "standard");
-  };
-
-  const handlePreviewUsesAppThemeColorsSwitch = (event: ChangeEvent<HTMLInputElement>) => {
-    onPreviewUsesAppThemeColorsChange(event.currentTarget.checked);
   };
 
   const commitPlantUmlHttpsHosts = () => {
@@ -726,14 +709,6 @@ function MenuSectionComponent({
     }
   };
 
-  const handleShowLineNumbersSwitch = (event: ChangeEvent<HTMLInputElement>) => {
-    onShowLineNumbersChange(event.currentTarget.checked);
-  };
-
-  const handleLineWrappingSwitch = (event: ChangeEvent<HTMLInputElement>) => {
-    onLineWrappingEnabledChange(event.currentTarget.checked);
-  };
-
   const handleStartupEditModeSelect = (event: ChangeEvent<HTMLSelectElement>) => {
     const nextStartupEditMode = event.currentTarget.value;
 
@@ -742,10 +717,6 @@ function MenuSectionComponent({
     }
 
     onStartupEditModeChange(nextStartupEditMode);
-  };
-
-  const handleWindowsStartupTrayResidentSwitch = (event: ChangeEvent<HTMLInputElement>) => {
-    onWindowsStartupTrayResidentChange(event.currentTarget.checked);
   };
 
   const handleRootPanelReturn = () => {
@@ -757,716 +728,451 @@ function MenuSectionComponent({
   }
 
   return (
-    <section className="section section--menu menu-section" aria-label={t("メニュー")}>
-      <div className="menu-section__search" role="search">
-        <input
-          type="search"
-          value={menuSearchText}
-          onChange={handleMenuSearchInput}
-          className="menu-section__search-input"
-          aria-label={t("メニュー項目を検索")}
-          placeholder={t("設定を検索")}
-        />
-      </div>
-
-      {languageVisible && <label className="menu-language">
-        <span>{t("言語")}</span>
-        <select aria-label={t("表示言語")} value={language}
-          onChange={event => setUiLanguage(event.currentTarget.value as UiLanguage)}>
-          {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key} lang={key}>{name}</option>)}
-        </select>
-      </label>}
-      {helpVisible && <div className="menu-section__actions menu-quick" role="group" aria-label={t("ヘルプ")}>
-        <h2 className="menu-section__group-title">{t("ヘルプ")}</h2>
-        {manualVisible && <button type="button" onClick={onHelp}><MenuIcon name="document" />
-          <span>{t("説明書")}</span>{hint("help.manual")}</button>}
-        {shortcutsVisible && <button type="button" onClick={onShortcuts}><MenuIcon name="source" />
-          <span>{t("キーボードショートカット")}</span>{hint("help.shortcuts")}</button>}
-        <ReleaseActions updates={updatesVisible} about={aboutVisible} />
-        {licensesVisible && <button type="button" className="menu-licenses" aria-haspopup="dialog"
-          onClick={() => setLicensesOpen(true)}>
-          <MenuIcon name="copyright" /><span>{t("著作権とライセンス")}</span>
-        </button>}
-      </div>}
-      {licensesOpen && <LicenseDialog onClose={() => setLicensesOpen(false)} />}
-
-      {fileGroupVisible ? (
-        <div className="menu-section__group">
-          <div className="menu-section__group-header">
+    <section className="section section--menu menu-section menu-section--root" aria-label={t("メニュー")}>
+      <MenuNavigation panelId={contentId} active={activeTab} search={menuSearchText} onClose={onClose}
+        choose={query ? setSearchTab : setMenuTab}
+        onSearch={text => {
+          setMenuSearchText(text);
+          setSearchTab("all");
+        }} />
+      <div className="menu-section__content" id={contentId} role="tabpanel" aria-labelledby={contentId + "-" + activeTab}
+        ref={contentRef} tabIndex={0}>
+        {showActions && fileActions.length > 0 && (
+          <div className="menu-section__group">
             <h2 className="menu-section__group-title">{t("ファイル")}</h2>
-            <p className="menu-section__group-description">{t("作成・保存・印刷まわり")}</p>
+            <div className="menu-section__actions" role="group" aria-label={t("ファイル操作")}>
+              {fileActions.map(([icon, title, command, run]) =>
+                <button key={command} type="button" onClick={run} title={t(title)}>
+                  <MenuIcon name={icon} /><span>{t(title)}</span>{hint(command)}
+                </button>)}
+            </div>
           </div>
-          <div className="menu-section__actions" role="group" aria-label={t("ファイル操作")}>
-            <button type="button" onClick={onOpenDocument}>
-              <MenuIcon name="open-file" />
-              <span>{t("開く")}</span>{hint("file.open")}
-            </button>
-            <button type="button" onClick={onOverwriteSaveDocument}>
-              <MenuIcon name="save" />
-              <span>{t("上書き保存")}</span>{hint("file.save")}
-            </button>
-            <button type="button" onClick={onSaveDocumentAs}>
-              <MenuIcon name="save-as" />
-              <span>{t("名前を付けて保存")}</span>{hint("file.saveAs")}
-            </button>
-            <button type="button" onClick={onNewDocument}>
-              <MenuIcon name="new-file" />
-              <span>{t("新規作成")}</span>{hint("file.new")}
-            </button>
-            <button type="button" onClick={onPrintDocument}>
-              <MenuIcon name="print" />
-              <span>{t("印刷")}</span>{hint("file.print")}
-            </button>
-            {onPortableExport ? (
-              <button type="button" onClick={onPortableExport} title={t("ポータブルHTMLを書き出す")}>
-                <MenuIcon name="source" />
-                <span>{t("ポータブルHTMLを書き出す")}</span>{hint("file.exportHtml")}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="menu-section__action-spaced"
-              onClick={onOpenCurrentDocumentFolder}
-            >
-              <MenuIcon name="folder" />
-              <span>{t(".mdのフォルダーを開く")}</span>{hint("file.folder")}
-            </button>
-          </div>
-        </div>
-      ) : null}
+        )}
 
-      {libraryGroupVisible && (
-        <div className="menu-section__group menu-library">
-          <div className="menu-section__group-header">
+        {showActions && libraryItems.length > 0 && (
+          <div className="menu-section__group menu-library">
             <h2 className="menu-section__group-title">
               <button type="button" aria-haspopup="dialog" onClick={() => onLibrary()}
                 title={t("前回のタブを開く")}>{t("ライブラリ")}<span aria-hidden="true">›</span></button>
             </h2>
+            <div className="menu-section__actions" role="group" aria-label={t("ライブラリ")}>
+              {libraryItems.map(item =>
+                <button key={item.id} type="button" aria-haspopup="dialog" onClick={() => onLibrary(item.id)}>
+                  <MenuIcon name={item.icon} />
+                  <span>{t(item.label)}</span>{item.id !== "templates" && hint(`file.${item.id}`)}
+                </button>)}
+            </div>
           </div>
-          <div className="menu-section__actions" role="group" aria-label={t("ライブラリ")}>
-            {memoSettings && <button type="button" aria-haspopup="dialog" onClick={() => onLibrary("memos")}>
-              <MenuIcon name="document" />
-              <span>{t("メモ")}</span>{hint("file.memos")}
-            </button>}
-            <button type="button" aria-haspopup="dialog" onClick={() => onLibrary("templates")}>
-              <MenuIcon name="templates" />
-              <span>{t("テンプレート")}</span>
-            </button>
-            {memoSettings && <button type="button" aria-haspopup="dialog" onClick={() => onLibrary("recent")}>
-              <MenuIcon name="history" />
-              <span>{t("最近開いた項目")}</span>{hint("file.recent")}
-            </button>}
+        )}
+
+        {showActions && (subWindowVisible || regenerateVisible) && (
+          <div className="menu-section__group">
+            <h2 className="menu-section__group-title">{t("プレビュー操作")}</h2>
+            <div className="menu-section__actions" role="group" aria-label={t("プレビュー操作")}>
+              {subWindowVisible && <button type="button" onClick={onOpenSubWindow}>
+                <MenuIcon name="subwindow" />
+                <span>{t("サブウィンドウを開く")}</span>{hint("view.subwindow")}
+              </button>}
+              {regenerateVisible && <button type="button" onClick={onReloadPlantUml}>
+                <MenuIcon name="reload" />
+                <span>{t("PlantUMLを再生成")}</span>{hint("preview.regenerate")}
+              </button>}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {previewGroupVisible ? (
-        <div className="menu-section__group">
-          <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">{t("プレビュー")}</h2>
-            <p className="menu-section__group-description">{t("表示形式と配色の設定")}</p>
+        {showSettings && editGroupVisible && (
+          <div className="menu-section__group">
+            <h2 className="menu-section__group-title">{t("編集")}</h2>
+            {showLineNumbersVisible && <MenuSwitch title="行番号" label="行番号の表示を切り替え"
+              choices={["非表示", "表示"]} checked={showLineNumbers} onChange={onShowLineNumbersChange} />}
+            {lineWrappingVisible && <MenuSwitch title="長い行" label="長い行の折り返しを切り替え"
+              choices={["横スクロール", "折り返し"]} checked={lineWrappingEnabled} onChange={onLineWrappingEnabledChange} />}
+            {completionKeyVisible && (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("サジェストの確定キー")}</span>
+                <select className="menu-section__select" aria-label={t("サジェストの確定キー")} value={completionAcceptKey}
+                  onChange={event => onCompletionAcceptKeyChange(event.target.value === "enter" ? "enter" : "tab")}>
+                  <option value="enter">Enter</option><option value="tab">Tab</option>
+                </select>
+              </label>
+            )}
+            {multiCursorGroupVisible && (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("マルチカーソル")}</span>
+                <select
+                  value={multiCursorModifier}
+                  onChange={handleMultiCursorModifierSelect}
+                  aria-label={t("マルチカーソルのクリック修飾キー")}
+                  className="menu-section__select"
+                >
+                  {MULTI_CURSOR_MODIFIER_OPTIONS.map((modifierOption) => (
+                    <option key={modifierOption.id} value={modifierOption.id}>
+                      {modifierOption.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {codeVisible && <div className="menu-section__actions">
+              <button ref={codeButton} type="button" onClick={() => {
+                restoreCodeFocus.current = true;
+                setMenuPanel("code");
+              }}>
+                <MenuIcon name="source" /><span>{t("コードブロック")}</span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>}
           </div>
-          <div className="menu-section__actions" role="group" aria-label={t("プレビュー操作")}>
-            <button type="button" onClick={onOpenSubWindow}>
-              <MenuIcon name="subwindow" />
-              <span>{t("サブウィンドウを開く")}</span>{hint("view.subwindow")}
-            </button>
-            <button type="button" onClick={onReloadPlantUml}>
-              <MenuIcon name="reload" />
-              <span>{t("PlantUMLを再生成")}</span>{hint("preview.regenerate")}
-            </button>
+        )}
+
+        {showSettings && toolbarVisible && (
+          <div className="menu-section__group">
+            <h2 className="menu-section__group-title">{t("ツールバー")}</h2>
+            <MenuSwitch title="Markdownの装飾を表示" checked={showMarkdownToolbar} onChange={onShowMarkdownToolbarChange} />
           </div>
+        )}
 
-          {subWindowPageTransitionFadeVisible ? (
-            <label className="menu-section__label">
-              <span className="menu-section__field-label">{t("サブウィンドウ fade ms")}</span>
-              <input
-                type="number"
-                value={subWindowPageTransitionFadeDraft}
-                min={MIN_SUB_WINDOW_PAGE_TRANSITION_FADE_MS}
-                max={MAX_SUB_WINDOW_PAGE_TRANSITION_FADE_MS}
-                step={1}
-                inputMode="numeric"
-                onChange={handleSubWindowPageTransitionFadeInput}
-                onBlur={handleSubWindowPageTransitionFadeBlur}
-                onFocus={handleSubWindowPageTransitionFadeFocus}
-                onKeyDown={handleSubWindowPageTransitionFadeKeyDown}
-                aria-label={t("サブウィンドウのページ遷移フェード時間 ms")}
-                className="menu-section__select"
-              />
-            </label>
-          ) : null}
-
-          {subWindowBrowserFadeVisible ? (
-            <label className="menu-section__label">
-              <span className="menu-section__field-label">{t("ブラウザ fade ms")}</span>
-              <input
-                type="number"
-                value={subWindowBrowserFadeDraft}
-                min={MIN_SUB_WINDOW_BROWSER_FADE_MS}
-                max={MAX_SUB_WINDOW_BROWSER_FADE_MS}
-                step={1}
-                inputMode="numeric"
-                onChange={handleSubWindowBrowserFadeInput}
-                onBlur={handleSubWindowBrowserFadeBlur}
-                onFocus={handleSubWindowBrowserFadeFocus}
-                onKeyDown={handleSubWindowBrowserFadeKeyDown}
-                aria-label={t("サブウィンドウ内ブラウザのフェード時間 ms")}
-                className="menu-section__select"
-              />
-            </label>
-          ) : null}
-
-          {plantumlHttpsHostsVisible ? (
-            <label className="menu-section__label menu-section__label--multiline">
-              <span className="menu-section__field-label">PlantUML HTTPS Host</span>
-              <span className="menu-section__field-stack">
-                <textarea
-                  value={plantumlHttpsHostsDraft}
-                  rows={3}
-                  spellCheck={false}
-                  placeholder="cdn.example.com"
-                  aria-label={t("PlantUML外部Resource許可Host")}
-                  aria-invalid={plantumlHttpsHostsError !== null}
-                  onChange={handlePlantUmlHttpsHostsInput}
-                  onBlur={() => {
-                    commitPlantUmlHttpsHosts();
-                  }}
-                  onKeyDown={handlePlantUmlHttpsHostsKeyDown}
-                  className="menu-section__select menu-section__textarea"
-                />
-                {plantumlHttpsHostsError !== null ? (
-                  <span className="menu-section__field-error" role="alert">{plantumlHttpsHostsError}</span>
-                ) : null}
-              </span>
-            </label>
-          ) : null}
-
-          {previewVisibilityVisible ? (
-            <label className="menu-section__mode-switch">
-              <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">{t("表示")}</span>
-              </span>
-              <span className="menu-section__mode-switch-values">
-                <span className={!isPreviewVisible ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                  {t("非表示")}</span>
-                <input
-                  type="checkbox"
-                  className="menu-section__switch-input"
-                  checked={isPreviewVisible}
-                  onChange={handlePreviewVisibilitySwitch}
-                  aria-label={t("プレビューの表示を切り替え")}
-                />
-                <span className="menu-section__switch" aria-hidden="true" />
-                <span className={isPreviewVisible ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                  {t("表示")}</span>
-              </span>
-            </label>
-          ) : null}
-
-          {previewDisplayModeVisible ? (
-            <label className="menu-section__mode-switch">
-              <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">{t("表示形式")}</span>
-              </span>
-              <span className="menu-section__mode-switch-values">
-                <span
-                  className={
-                    previewDisplayMode === "standard" ? "menu-section__mode-label is-active" : "menu-section__mode-label"
-                  }
-                >
-                  {t("通常")}</span>
-                <input
-                  type="checkbox"
-                  className="menu-section__switch-input"
-                  checked={previewDisplayMode === "a4"}
-                  onChange={handlePreviewDisplayModeSwitch}
-                  aria-label={t("プレビュー表示形式を切り替え")}
-                />
-                <span className="menu-section__switch" aria-hidden="true" />
-                <span
-                  className={
-                    previewDisplayMode === "a4" ? "menu-section__mode-label is-active" : "menu-section__mode-label"
-                  }
-                >
-                  {t("用紙")}</span>
-              </span>
-            </label>
-          ) : null}
-
-          {previewColorVisible ? (
-            <label className="menu-section__mode-switch">
-              <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">{t("配色")}</span>
-              </span>
-              <span className="menu-section__mode-switch-values">
-                <span
-                  className={
-                    !previewUsesAppThemeColors ? "menu-section__mode-label is-active" : "menu-section__mode-label"
-                  }
-                >
-                  {t("固定色")}</span>
-                <input
-                  type="checkbox"
-                  className="menu-section__switch-input"
-                  checked={previewUsesAppThemeColors}
-                  onChange={handlePreviewUsesAppThemeColorsSwitch}
-                  aria-label={t("プレビューでアプリテーマ色を使うか切り替え")}
-                />
-                <span className="menu-section__switch" aria-hidden="true" />
-                <span
-                  className={
-                    previewUsesAppThemeColors ? "menu-section__mode-label is-active" : "menu-section__mode-label"
-                  }
-                >
-                  {t("アプリテーマ色")}</span>
-              </span>
-            </label>
-          ) : null}
-        </div>
-      ) : null}
-
-      {editGroupVisible ? (
-        <div className="menu-section__group">
-          <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">Edit</h2>
-            <p className="menu-section__group-description">{t("起動時の内容と編集表示")}</p>
+        {showSettings && markdownSyntaxVisible ? (
+          <div className="menu-section__group">
+            <h2 className="menu-section__group-title">{t("Markdown記法")}</h2>
+            <MenuSwitch title="アンダースコアを下線に使う" choices={["斜体", "下線"]} checked={underscoreUnderline}
+              onChange={enabled => onMarkdownSyntaxChange("underscoreUnderline", enabled)} />
+            <MenuSwitch title="二重アンダースコアも下線にする" choices={["太字", "下線"]} disabled={!underscoreUnderline}
+              checked={underscoreUnderline && doubleUnderscoreUnderline}
+              onChange={enabled => onMarkdownSyntaxChange("doubleUnderscoreUnderline", enabled)} />
           </div>
-          {showLineNumbersVisible ? (
-            <label className="menu-section__mode-switch">
-              <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">{t("行番号")}</span>
-              </span>
-              <span className="menu-section__mode-switch-values">
-                <span className={!showLineNumbers ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                  {t("非表示")}</span>
-                <input
-                  type="checkbox"
-                  className="menu-section__switch-input"
-                  checked={showLineNumbers}
-                  onChange={handleShowLineNumbersSwitch}
-                  aria-label={t("行番号の表示を切り替え")}
-                />
-                <span className="menu-section__switch" aria-hidden="true" />
-                <span className={showLineNumbers ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                  {t("表示")}</span>
-              </span>
-            </label>
-          ) : null}
+        ) : null}
 
-          {lineWrappingVisible ? (
-            <label className="menu-section__mode-switch">
-              <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">{t("長い行")}</span>
-              </span>
-              <span className="menu-section__mode-switch-values">
-                <span
-                  className={!lineWrappingEnabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}
-                >
-                  {t("横スクロール")}</span>
-                <input
-                  type="checkbox"
-                  className="menu-section__switch-input"
-                  checked={lineWrappingEnabled}
-                  onChange={handleLineWrappingSwitch}
-                  aria-label={t("長い行の折り返しを切り替え")}
-                />
-                <span className="menu-section__switch" aria-hidden="true" />
-                <span
-                  className={lineWrappingEnabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}
-                >
-                  {t("折り返し")}</span>
-              </span>
-            </label>
-          ) : null}
-
-          {editFontSizeVisible ? (
-            <label className="menu-section__label">
-              <span className="menu-section__field-label">{t("エディタフォントサイズ")}</span>
-              <input
-                type="text"
-                value={editFontSizeDraft}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                onChange={handleEditFontSizeInput}
-                onBlur={handleEditFontSizeBlur}
-                onFocus={handleEditFontSizeFocus}
-                onKeyDown={handleEditFontSizeKeyDown}
-                aria-label={t("Edit のフォントサイズ")}
-                className="menu-section__select"
-              />
-            </label>
-          ) : null}
-
-          {completionKeyVisible && (
-            <label className="menu-section__label">
-              <span className="menu-section__field-label">{t("サジェストの確定キー")}</span>
-              <select className="menu-section__select" aria-label={t("サジェストの確定キー")} value={completionAcceptKey}
-                onChange={event => onCompletionAcceptKeyChange(event.target.value === "enter" ? "enter" : "tab")}>
-                <option value="tab">Tab</option><option value="enter">Enter</option>
+        {showSettings && appearanceVisible && (
+          <div className="menu-section__group">
+            <h2 className="menu-section__group-title">{t("表示とフォント")}</h2>
+            {languageVisible && <label className="menu-section__label menu-language">
+              <span className="menu-section__field-label">{t("言語")}</span>
+              <select className="menu-section__select" aria-label={t("表示言語")} value={language}
+                onChange={event => setUiLanguage(event.currentTarget.value as UiLanguage)}>
+                {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key} lang={key}>{name}</option>)}
               </select>
-            </label>
-          )}
-
-          {startupEditModeVisible ? (
-            <label className="menu-section__label">
-              <span className="menu-section__field-label">{t("起動時の表示")}</span>
-              <select
-                value={startupEditMode}
-                onChange={handleStartupEditModeSelect}
-                aria-label={t("起動時に Edit へ表示する内容")}
-                className="menu-section__select"
-              >
-                {STARTUP_EDIT_MODE_OPTIONS.map((startupEditModeOption) => (
-                  <option key={startupEditModeOption.id} value={startupEditModeOption.id}>
-                    {t(startupEditModeOption.label)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-
-          {startupDocumentModeVisible && memoSettings !== null ? (
-            <label className="menu-section__label">
-              <span className="menu-section__field-label">{t("起動時の文書")}</span>
-              <select
-                value={memoSettings.startupDocumentMode}
-                onChange={(event) => {
-                  const mode = event.currentTarget.value;
-                  if (mode === "untitled" || mode === "memo") {
-                    memoSettings.onStartupDocumentModeChange(mode);
-                  }
-                }}
-                aria-label={t("起動時の文書")}
-                className="menu-section__select"
-              >
-                <option value="untitled">untitled</option>
-                <option value="memo">{t("メモ")}</option>
-              </select>
-            </label>
-          ) : null}
-
-          {memoDirectoryVisible && memoSettings !== null ? (
-            <div className="menu-section__label menu-section__label--multiline">
-              <span className="menu-section__field-label">{t("メモ保存先")}</span>
-              <div className="menu-section__field-stack">
+            </label>}
+            {appThemeGroupVisible && (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("配色テーマ")}</span>
+                <select
+                  value={appThemeId}
+                  onChange={handleAppThemeSelect}
+                  aria-label={t("アプリ表示テーマ")}
+                  className="menu-section__select"
+                >
+                  {APP_THEME_OPTIONS.map((themeOption) => (
+                    <option key={themeOption.id} value={themeOption.id}>
+                      {t(themeOption.label)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {layoutModeGroupVisible && <MenuSwitch title="レイアウト" label="PC モードとモバイルモードを切り替え"
+              choices={["PC", "Mobile"]} checked={layoutMode === "mobile"}
+              onChange={mobile => onLayoutModeChange(mobile ? "mobile" : "desktop")} />}
+            {editFontVisible ? (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("Edit フォント")}</span>
                 <input
                   type="text"
-                  value={memoSettings.memoDirectory ?? memoSettings.defaultMemoDirectory ?? t("実行ファイルと同じ階層の memo")}
-                  readOnly
-                  aria-label={t("メモ保存先")}
+                  value={editFontDraft}
+                  onChange={handleEditFontInput}
+                  onBlur={handleEditFontBlur}
+                  onFocus={handleEditFontFocus}
+                  onKeyDown={handleEditFontKeyDown}
+                  aria-label={t("Edit フォント")}
+                  className="menu-section__select"
+                  list={EDIT_FONT_DATALIST_ID}
+                  placeholder="monospace"
+                  spellCheck={false}
+                />
+                <datalist id={EDIT_FONT_DATALIST_ID}>
+                  {EDIT_FONT_OPTIONS.map((fontOption) => (
+                    <option key={fontOption.value} value={fontOption.value} label={fontOption.label} />
+                  ))}
+                </datalist>
+              </label>
+            ) : null}
+            {editFontSizeVisible ? (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("エディタフォントサイズ")}</span>
+                <input
+                  type="text"
+                  value={editFontSizeDraft}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  onChange={handleEditFontSizeInput}
+                  onBlur={handleEditFontSizeBlur}
+                  onFocus={handleEditFontSizeFocus}
+                  onKeyDown={handleEditFontSizeKeyDown}
+                  aria-label={t("Edit のフォントサイズ")}
                   className="menu-section__select"
                 />
-                <div className="menu-section__actions">
-                  <button
-                    type="button"
-                    disabled={memoSettings.isChoosingDirectory}
-                    onClick={memoSettings.onChooseMemoDirectory}
-                  >
-                    <MenuIcon name="folder" />
-                    <span>{t("フォルダーを選択")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={memoSettings.memoDirectory === null || memoSettings.isChoosingDirectory}
-                    onClick={memoSettings.onResetMemoDirectory}
-                  >
-                    <MenuIcon name="reset" />
-                    <span>{t("既定に戻す")}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-          {(startupDocumentModeVisible || memoDirectoryVisible) && memoSettings?.errorMessage ? (
-            <p className="menu-section__field-error" role="alert">{memoSettings.errorMessage}</p>
-          ) : null}
-
-          {windowsStartupTrayResidentVisible ? (
-            <label className="menu-section__mode-switch">
-              <span className="menu-section__mode-switch-meta">
-                <span className="menu-section__field-label">{t("Windows 起動時の常駐")}</span>
-              </span>
-              <span className="menu-section__mode-switch-values">
-                <span
-                  className={
-                    !windowsStartupTrayResidentEnabled
-                      ? "menu-section__mode-label is-active"
-                      : "menu-section__mode-label"
-                  }
-                >
-                  {t("無効")}</span>
+              </label>
+            ) : null}
+            {appFontVisible ? (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("アプリフォント")}</span>
                 <input
-                  type="checkbox"
-                  className="menu-section__switch-input"
-                  checked={windowsStartupTrayResidentEnabled}
-                  onChange={handleWindowsStartupTrayResidentSwitch}
-                  aria-label={t("Windows 起動時のタスクトレイ常駐を切り替え")}
+                  type="text"
+                  value={appFontDraft}
+                  onChange={handleAppFontInput}
+                  onBlur={handleAppFontBlur}
+                  onFocus={handleAppFontFocus}
+                  onKeyDown={handleAppFontKeyDown}
+                  aria-label={t("アプリフォント")}
+                  className="menu-section__select"
+                  list={APP_FONT_DATALIST_ID}
+                  placeholder='Aptos, "Segoe UI", sans-serif'
+                  spellCheck={false}
                 />
-                <span className="menu-section__switch" aria-hidden="true" />
-                <span
-                  className={
-                    windowsStartupTrayResidentEnabled
-                      ? "menu-section__mode-label is-active"
-                      : "menu-section__mode-label"
-                  }
-                >
-                  {t("常駐")}</span>
-              </span>
-            </label>
-          ) : null}
-        </div>
-      ) : null}
-
-      {markdownSyntaxVisible ? (
-        <div className="menu-section__group">
-          <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">{t("Markdown記法")}</h2>
+                <datalist id={APP_FONT_DATALIST_ID}>
+                  {APP_FONT_OPTIONS.map((fontOption) => (
+                    <option key={fontOption.value} value={fontOption.value} label={fontOption.label} />
+                  ))}
+                </datalist>
+              </label>
+            ) : null}
+            {systemFontSizeVisible ? (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("システムフォントサイズ")}</span>
+                <input
+                  type="text"
+                  value={systemFontSizeDraft}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  onChange={handleSystemFontSizeInput}
+                  onBlur={handleSystemFontSizeBlur}
+                  onFocus={handleSystemFontSizeFocus}
+                  onKeyDown={handleSystemFontSizeKeyDown}
+                  aria-label={t("システムフォントサイズ")}
+                  className="menu-section__select"
+                />
+              </label>
+            ) : null}
           </div>
-          {([
-            ["underscoreUnderline", "アンダースコアを下線に使う", "斜体", underscoreUnderline, false],
-            ["doubleUnderscoreUnderline", "二重アンダースコアも下線にする", "太字", doubleUnderscoreUnderline, !underscoreUnderline],
-          ] as const).map(([key, title, standard, stored, disabled]) => {
-            const checked = stored && !disabled;
-            return (
-              <label key={key} className="menu-section__mode-switch">
-                <span className="menu-section__field-label">{t(title)}</span>
-                <span className="menu-section__mode-switch-values">
-                  <span className={checked ? "menu-section__mode-label" : "menu-section__mode-label is-active"}>
-                    {t(standard)}
-                  </span>
-                  <input
-                    type="checkbox"
-                    className="menu-section__switch-input"
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={event => onMarkdownSyntaxChange(key, event.currentTarget.checked)}
-                    aria-label={t(title)}
+        )}
+
+        {showSettings && previewGroupVisible && (
+          <div className="menu-section__group">
+            <h2 className="menu-section__group-title">{t("プレビュー")}</h2>
+            {previewVisibilityVisible && <MenuSwitch title="表示" label="プレビューの表示を切り替え"
+              choices={["非表示", "表示"]} checked={isPreviewVisible} onChange={onPreviewVisibilityChange} />}
+            {previewDisplayModeVisible && <MenuSwitch title="表示形式" label="プレビュー表示形式を切り替え"
+              choices={["通常", "用紙"]} checked={previewDisplayMode === "a4"}
+              onChange={paper => onPreviewDisplayModeChange(paper ? "a4" : "standard")} />}
+            {previewColorVisible && <MenuSwitch title="配色" label="プレビューでアプリテーマ色を使うか切り替え"
+              choices={["固定色", "アプリテーマ色"]} checked={previewUsesAppThemeColors}
+              onChange={onPreviewUsesAppThemeColorsChange} />}
+            {subWindowPageTransitionFadeVisible ? (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("サブウィンドウ fade ms")}</span>
+                <input
+                  type="number"
+                  value={subWindowPageTransitionFadeDraft}
+                  min={MIN_SUB_WINDOW_PAGE_TRANSITION_FADE_MS}
+                  max={MAX_SUB_WINDOW_PAGE_TRANSITION_FADE_MS}
+                  step={1}
+                  inputMode="numeric"
+                  onChange={handleSubWindowPageTransitionFadeInput}
+                  onBlur={handleSubWindowPageTransitionFadeBlur}
+                  onFocus={handleSubWindowPageTransitionFadeFocus}
+                  onKeyDown={handleSubWindowPageTransitionFadeKeyDown}
+                  aria-label={t("サブウィンドウのページ遷移フェード時間 ms")}
+                  className="menu-section__select"
+                />
+              </label>
+            ) : null}
+
+            {subWindowBrowserFadeVisible ? (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("ブラウザ fade ms")}</span>
+                <input
+                  type="number"
+                  value={subWindowBrowserFadeDraft}
+                  min={MIN_SUB_WINDOW_BROWSER_FADE_MS}
+                  max={MAX_SUB_WINDOW_BROWSER_FADE_MS}
+                  step={1}
+                  inputMode="numeric"
+                  onChange={handleSubWindowBrowserFadeInput}
+                  onBlur={handleSubWindowBrowserFadeBlur}
+                  onFocus={handleSubWindowBrowserFadeFocus}
+                  onKeyDown={handleSubWindowBrowserFadeKeyDown}
+                  aria-label={t("サブウィンドウ内ブラウザのフェード時間 ms")}
+                  className="menu-section__select"
+                />
+              </label>
+            ) : null}
+
+            {plantumlHttpsHostsVisible ? (
+              <label className="menu-section__label menu-section__label--multiline">
+                <span className="menu-section__field-label">PlantUML HTTPS Host</span>
+                <span className="menu-section__field-stack">
+                  <textarea
+                    value={plantumlHttpsHostsDraft}
+                    rows={3}
+                    spellCheck={false}
+                    placeholder="cdn.example.com"
+                    aria-label={t("PlantUML外部Resource許可Host")}
+                    aria-invalid={plantumlHttpsHostsError !== null}
+                    onChange={handlePlantUmlHttpsHostsInput}
+                    onBlur={() => {
+                      commitPlantUmlHttpsHosts();
+                    }}
+                    onKeyDown={handlePlantUmlHttpsHostsKeyDown}
+                    className="menu-section__select menu-section__textarea"
                   />
-                  <span className="menu-section__switch" aria-hidden="true" />
-                  <span className={checked ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                    {t("下線")}
-                  </span>
+                  {plantumlHttpsHostsError !== null ? (
+                    <span className="menu-section__field-error" role="alert">{plantumlHttpsHostsError}</span>
+                  ) : null}
                 </span>
               </label>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {codeVisible && <div className="menu-section__actions">
-        <button type="button" onClick={() => setMenuPanel("code")}>
-          <MenuIcon name="source" /><span>{t("コードブロック")}</span>
-          <span aria-hidden="true">›</span>
-        </button>
-      </div>}
-
-      {fontGroupVisible ? (
-        <div className="menu-section__group">
-          <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">{t("フォント")}</h2>
-            <p className="menu-section__group-description">{t("アプリ全体と Edit 本文")}</p>
+            ) : null}
           </div>
-          {systemFontSizeVisible ? (
-            <label className="menu-section__label">
-              <span className="menu-section__field-label">{t("システムフォントサイズ")}</span>
-              <input
-                type="text"
-                value={systemFontSizeDraft}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                onChange={handleSystemFontSizeInput}
-                onBlur={handleSystemFontSizeBlur}
-                onFocus={handleSystemFontSizeFocus}
-                onKeyDown={handleSystemFontSizeKeyDown}
-                aria-label={t("システムフォントサイズ")}
-                className="menu-section__select"
-              />
-            </label>
-          ) : null}
+        )}
 
-          {editFontVisible ? (
-            <label className="menu-section__label">
-              <span className="menu-section__field-label">Edit</span>
-              <input
-                type="text"
-                value={editFontDraft}
-                onChange={handleEditFontInput}
-                onBlur={handleEditFontBlur}
-                onFocus={handleEditFontFocus}
-                onKeyDown={handleEditFontKeyDown}
-                aria-label={t("Edit フォント")}
-                className="menu-section__select"
-                list={EDIT_FONT_DATALIST_ID}
-                placeholder="monospace"
-                spellCheck={false}
-              />
-              <datalist id={EDIT_FONT_DATALIST_ID}>
-                {EDIT_FONT_OPTIONS.map((fontOption) => (
-                  <option key={fontOption.value} value={fontOption.value} label={fontOption.label} />
-                ))}
-              </datalist>
-            </label>
-          ) : null}
-
-          {appFontVisible ? (
-            <label className="menu-section__label">
-              <span className="menu-section__field-label">{t("アプリ")}</span>
-              <input
-                type="text"
-                value={appFontDraft}
-                onChange={handleAppFontInput}
-                onBlur={handleAppFontBlur}
-                onFocus={handleAppFontFocus}
-                onKeyDown={handleAppFontKeyDown}
-                aria-label={t("アプリフォント")}
-                className="menu-section__select"
-                list={APP_FONT_DATALIST_ID}
-                placeholder='Aptos, "Segoe UI", sans-serif'
-                spellCheck={false}
-              />
-              <datalist id={APP_FONT_DATALIST_ID}>
-                {APP_FONT_OPTIONS.map((fontOption) => (
-                  <option key={fontOption.value} value={fontOption.value} label={fontOption.label} />
-                ))}
-              </datalist>
-            </label>
-          ) : null}
-        </div>
-      ) : null}
-
-      {appThemeGroupVisible ? (
-        <div className="menu-section__group">
-          <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">{t("アプリテーマ")}</h2>
-            <p className="menu-section__group-description">{t("ウィンドウ全体の配色")}</p>
-          </div>
-          <label className="menu-section__label">
-            <span className="menu-section__field-label">{t("配色テーマ")}</span>
-            <select
-              value={appThemeId}
-              onChange={handleAppThemeSelect}
-              aria-label={t("アプリ表示テーマ")}
-              className="menu-section__select"
-            >
-              {APP_THEME_OPTIONS.map((themeOption) => (
-                <option key={themeOption.id} value={themeOption.id}>
-                  {t(themeOption.label)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      ) : null}
-
-      {layoutModeGroupVisible ? (
-        <div className="menu-section__group">
-          <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">{t("表示モード")}</h2>
-            <p className="menu-section__group-description">{t("PC と Mobile のレイアウト切替")}</p>
-          </div>
-          <label className="menu-section__mode-switch">
-            <span className="menu-section__mode-switch-meta">
-              <span className="menu-section__field-label">{t("レイアウト")}</span>
-            </span>
-            <span className="menu-section__mode-switch-values">
-              <span className={layoutMode === "desktop" ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                PC
-              </span>
-              <input
-                type="checkbox"
-                className="menu-section__switch-input"
-                checked={layoutMode === "mobile"}
-                onChange={handleLayoutModeSwitch}
-                aria-label={t("PC モードとモバイルモードを切り替え")}
-              />
-              <span className="menu-section__switch" aria-hidden="true" />
-              <span className={layoutMode === "mobile" ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>
-                Mobile
-              </span>
-            </span>
-          </label>
-        </div>
-      ) : null}
-
-      {multiCursorGroupVisible ? (
-        <div className="menu-section__group">
-          <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">{t("マルチカーソル")}</h2>
-            <p className="menu-section__group-description">{t("追加カーソルのクリック修飾キー")}</p>
-          </div>
-          <label className="menu-section__label">
-            <span className="menu-section__field-label">{t("追加カーソル")}</span>
-            <select
-              value={multiCursorModifier}
-              onChange={handleMultiCursorModifierSelect}
-              aria-label={t("マルチカーソルのクリック修飾キー")}
-              className="menu-section__select"
-            >
-              {MULTI_CURSOR_MODIFIER_OPTIONS.map((modifierOption) => (
-                <option key={modifierOption.id} value={modifierOption.id}>
-                  {modifierOption.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      ) : null}
-
-      {externalApiGroupVisible ? (
-        <div className="menu-section__group">
-          <div className="menu-section__group-header">
-            <h2 className="menu-section__group-title">{t("外部API")}</h2>
-            <p className="menu-section__group-description">localhost REST / MCP Adapter</p>
-          </div>
-          <label className="menu-section__mode-switch">
-            <span className="menu-section__mode-switch-meta">
-              <span className="menu-section__field-label">Server</span>
-            </span>
-            <span className="menu-section__mode-switch-values">
-              <span className={!externalApiPreferences?.enabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>{t("停止")}</span>
-              <input
-                type="checkbox"
-                className="menu-section__switch-input"
-                checked={externalApiPreferences?.enabled === true}
-                disabled={externalApiPreferences === null || externalApiIsSaving}
-                onChange={(event) => onExternalApiEnabledChange(event.currentTarget.checked)}
-                aria-label={t("外部API Serverを切り替え")}
-              />
-              <span className="menu-section__switch" aria-hidden="true" />
-              <span className={externalApiPreferences?.enabled ? "menu-section__mode-label is-active" : "menu-section__mode-label"}>{t("起動")}</span>
-            </span>
-          </label>
-          {externalApiStatus?.endpoint !== null && externalApiStatus?.endpoint !== undefined ? (
-            <p className="menu-section__endpoint" title={externalApiStatus.endpoint}>{externalApiStatus.endpoint}</p>
-          ) : null}
-          <div className="menu-section__root-list">
-            {externalApiPreferences?.roots.map((root) => (
-              <div className="menu-section__root" key={root.id}>
-                <span title={root.path}>{root.label}<small>{root.path}</small></span>
-                <button
-                  type="button"
-                  disabled={externalApiIsSaving}
-                  onClick={() => onExternalApiRemoveRoot(root.id)}
-                  aria-label={t("Rootを削除") + " " + root.label}
-                  title={t("Rootを削除")}
+        {showSettings && startupVisible && (
+          <div className="menu-section__group">
+            <h2 className="menu-section__group-title">{t("起動と保存先")}</h2>
+            {startupEditModeVisible ? (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("起動時の表示")}</span>
+                <select
+                  value={startupEditMode}
+                  onChange={handleStartupEditModeSelect}
+                  aria-label={t("起動時に Edit へ表示する内容")}
+                  className="menu-section__select"
                 >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className="menu-section__actions">
-            <button type="button" disabled={externalApiIsSaving} onClick={onExternalApiAddRoot}>
-              <MenuIcon name="folder" />
-              <span>{t("公開Rootを追加")}</span>
-            </button>
-          </div>
-          {externalApiError !== null ? <p className="menu-section__field-error" role="alert">{externalApiError}</p> : null}
-        </div>
-      ) : null}
+                  {STARTUP_EDIT_MODE_OPTIONS.map((startupEditModeOption) => (
+                    <option key={startupEditModeOption.id} value={startupEditModeOption.id}>
+                      {t(startupEditModeOption.label)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
 
-      {!hasAnyVisibleMenuItems ? <p className="menu-section__empty">{t("一致する設定なし")}</p> : null}
+            {startupDocumentModeVisible && memoSettings !== null ? (
+              <label className="menu-section__label">
+                <span className="menu-section__field-label">{t("起動時の文書")}</span>
+                <select
+                  value={memoSettings.startupDocumentMode}
+                  onChange={(event) => {
+                    const mode = event.currentTarget.value;
+                    if (mode === "untitled" || mode === "memo") {
+                      memoSettings.onStartupDocumentModeChange(mode);
+                    }
+                  }}
+                  aria-label={t("起動時の文書")}
+                  className="menu-section__select"
+                >
+                  <option value="untitled">untitled</option>
+                  <option value="memo">{t("メモ")}</option>
+                </select>
+              </label>
+            ) : null}
+
+            {memoDirectoryVisible && memoSettings !== null ? (
+              <div className="menu-section__label menu-section__label--multiline">
+                <span className="menu-section__field-label">{t("メモ保存先")}</span>
+                <div className="menu-section__field-stack">
+                  <input
+                    type="text"
+                    value={memoSettings.memoDirectory ?? memoSettings.defaultMemoDirectory ?? t("実行ファイルと同じ階層の memo")}
+                    readOnly
+                    aria-label={t("メモ保存先")}
+                    className="menu-section__select"
+                  />
+                  <div className="menu-section__actions">
+                    <button
+                      type="button"
+                      disabled={memoSettings.isChoosingDirectory}
+                      onClick={memoSettings.onChooseMemoDirectory}
+                    >
+                      <MenuIcon name="folder" />
+                      <span>{t("フォルダーを選択")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={memoSettings.memoDirectory === null || memoSettings.isChoosingDirectory}
+                      onClick={memoSettings.onResetMemoDirectory}
+                    >
+                      <MenuIcon name="reset" />
+                      <span>{t("既定に戻す")}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+            {(startupDocumentModeVisible || memoDirectoryVisible) && memoSettings?.errorMessage ? (
+              <p className="menu-section__field-error" role="alert">{memoSettings.errorMessage}</p>
+            ) : null}
+
+            {windowsStartupTrayResidentVisible && <MenuSwitch title="Windows 起動時の常駐"
+              label="Windows 起動時のタスクトレイ常駐を切り替え" choices={["無効", "常駐"]}
+              checked={windowsStartupTrayResidentEnabled} onChange={onWindowsStartupTrayResidentChange} />}
+          </div>
+        )}
+
+        {showSettings && externalApiGroupVisible ? (
+          <div className="menu-section__group">
+            <h2 className="menu-section__group-title">{t("外部API")}</h2>
+              <p className="menu-section__group-description">localhost REST / MCP Adapter</p>
+            <MenuSwitch title="Server" label="外部API Serverを切り替え" choices={["停止", "起動"]}
+              checked={externalApiPreferences?.enabled === true} disabled={!externalApiPreferences || externalApiIsSaving}
+              onChange={onExternalApiEnabledChange} />
+            {externalApiStatus?.endpoint !== null && externalApiStatus?.endpoint !== undefined ? (
+              <p className="menu-section__endpoint" title={externalApiStatus.endpoint}>{externalApiStatus.endpoint}</p>
+            ) : null}
+            <div className="menu-section__root-list">
+              {externalApiPreferences?.roots.map((root) => (
+                <div className="menu-section__root" key={root.id}>
+                  <span title={root.path}>{root.label}<small>{root.path}</small></span>
+                  <button
+                    type="button"
+                    disabled={externalApiIsSaving}
+                    onClick={() => onExternalApiRemoveRoot(root.id)}
+                    aria-label={t("Rootを削除") + " " + root.label}
+                    title={t("Rootを削除")}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="menu-section__actions">
+              <button type="button" disabled={externalApiIsSaving} onClick={onExternalApiAddRoot}>
+                <MenuIcon name="folder" />
+                <span>{t("公開Rootを追加")}</span>
+              </button>
+            </div>
+            {externalApiError !== null ? <p className="menu-section__field-error" role="alert">{externalApiError}</p> : null}
+          </div>
+        ) : null}
+
+        <div hidden={!showHelp || !hasHelp} className="menu-section__group">
+          <div className="menu-section__actions menu-quick" role="group" aria-label={t("ヘルプ")}>
+            {(manualVisible || shortcutsVisible) && <h2 className="menu-section__group-title">{t("ヘルプ")}</h2>}
+            {manualVisible && <button type="button" onClick={onHelp}><MenuIcon name="document" />
+              <span>{t("説明書")}</span>{hint("help.manual")}</button>}
+            {shortcutsVisible && <button type="button" onClick={onShortcuts}><MenuIcon name="keyboard" />
+              <span>{t("キーボードショートカット")}</span>{hint("help.shortcuts")}</button>}
+            {(updatesVisible || aboutVisible || licensesVisible) &&
+              <h2 className="menu-section__group-title">{t("アプリ情報")}</h2>}
+            <ReleaseActions updates={updatesVisible} about={aboutVisible} />
+            {licensesVisible && <button type="button" className="menu-licenses" aria-haspopup="dialog"
+              onClick={() => setLicensesOpen(true)}>
+              <MenuIcon name="copyright" /><span>{t("著作権とライセンス")}</span>
+            </button>}
+          </div>
+        </div>
+        {!hasResults && <p className="menu-section__empty" role="status">{t("一致する項目なし")}</p>}
+      </div>
+      {licensesOpen && <LicenseDialog onClose={() => setLicensesOpen(false)} />}
     </section>
   );
 }

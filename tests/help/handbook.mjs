@@ -36,12 +36,16 @@ try {
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
   await menu.click();
+  await sidebar.locator('[data-menu-tab="settings"]').click();
   for (const [key, name] of [["zh", "简体中文"], ["ko", "한국어"], ["vi", "Tiếng Việt"], ["ja", "日本語"], ["en", "English"]]) {
     await sidebar.locator(".menu-language select").selectOption(key);
     await page.locator("html[lang|=" + key + "]").waitFor();
-    assert.equal(await sidebar.locator("option:checked").first().textContent(), name);
+    assert.equal(await sidebar.locator(".menu-language option:checked").textContent(), name);
     assert.equal(await editor.textContent(), "Alpha Omega");
-    if (key !== "ja") assert.doesNotMatch(await sidebar.innerText(), /[ぁ-んァ-ン]/u);
+    for (const tab of ["actions", "help", "settings"]) {
+      await sidebar.locator(`[data-menu-tab="${tab}"]`).click();
+      if (key !== "ja") assert.doesNotMatch(await sidebar.innerText(), /[ぁ-んァ-ン]/u);
+    }
   }
   await page.keyboard.press("Escape");
   await sidebar.waitFor({ state: "detached" });

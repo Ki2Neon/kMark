@@ -737,6 +737,8 @@ pub struct EditorPreferencesPayload {
     pub multi_cursor_modifier: String,
     #[serde(default)]
     pub completion_accept_key: String,
+    #[serde(default = "default_show_markdown_toolbar")]
+    pub show_markdown_toolbar: bool,
     #[serde(default = "default_line_wrapping_enabled")]
     pub line_wrapping_enabled: bool,
     #[serde(default = "default_underscore_underline")]
@@ -1233,6 +1235,7 @@ impl From<EditorPreferencesPayload> for EditorPreferences {
             Some(value.windows_startup_tray_resident_enabled),
         )
         .with_completion_accept_key(Some(&value.completion_accept_key))
+        .with_markdown_toolbar(Some(value.show_markdown_toolbar))
         .with_underscore_preferences(
             Some(value.underscore_underline),
             Some(value.double_underscore_underline),
@@ -1256,6 +1259,7 @@ impl From<&EditorPreferences> for EditorPreferencesPayload {
             system_font_size_px: value.system_font_size_px(),
             edit_font_size_px: value.edit_font_size_px(),
             completion_accept_key: value.completion_accept_key().to_owned(),
+            show_markdown_toolbar: value.show_markdown_toolbar(),
             multi_cursor_modifier: value.multi_cursor_modifier().as_str().to_owned(),
             line_wrapping_enabled: value.line_wrapping_enabled(),
             underscore_underline: value.underscore_underline(),
@@ -1497,6 +1501,10 @@ impl From<TableDiagnosticKind> for TableDiagnosticKindPayload {
 
 fn default_system_font_size_px() -> u32 {
     kmark_core::DEFAULT_SYSTEM_FONT_SIZE_PX
+}
+
+fn default_show_markdown_toolbar() -> bool {
+    EditorPreferences::default().show_markdown_toolbar()
 }
 
 fn default_line_wrapping_enabled() -> bool {

@@ -1,9 +1,8 @@
 import { parameterLocale } from "../../features/help/parameterLocale";
 import { t, useUiLanguage } from "../../i18n";
 import { createPortal } from "react-dom";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { currentParam, type FormatCommand, type KmarkFormatting, type ToolbarState } from "../../adapters/editor/codeMirrorKmarkFormatting";
-import type { KmarkFormatScope } from "../../domain/kmarkFormat";
 import { loadLocalFontFamilies } from "../../features/kmark-completion/adapter/localFontFamilies";
 import type { KmarkParamGroup, KmarkParamSpec } from "../../features/kmark-completion/core/types";
 import { canonicalKmarkValue, findKmarkParamSpec, isValidKmarkValue } from "../../features/kmark-completion/schema/kmarkParamSpecs";
@@ -176,26 +175,37 @@ function RatioField({ spec, state, apply, preferTable, available, session }: {
   );
 }
 
-function FormatField({ spec, state, apply, available, session }: {
+// Resolve toolbar choices to the same parameter as the paper settings panel.
+// This keeps help, validation, current value, undo and history on the same key.
+function fieldSpec(base: KmarkParamSpec, target: FieldDraft["scope"]) {
+  if (base.name !== "font_family" && base.name !== "font_size") return base;
+  if (target === "document") return findKmarkParamSpec("page_" + base.name)!;
+  if (target === "header") return findKmarkParamSpec("page_header_" + base.name)!;
+  if (target === "heading" && base.name === "font_family") return findKmarkParamSpec("page_heading_font_family")!;
+  return base;
+}
+
+function FormatField({ base, spec, state, apply, available, draft, update, details }: {
+  base: KmarkParamSpec;
   spec: KmarkParamSpec;
   state: ToolbarState;
   apply: (command: FormatCommand) => void;
   available?: boolean;
-  session?: DetailsSession;
+  draft: FieldDraft;
+  update: (next?: FieldDraft) => void;
+  details: boolean;
 }) {
-  const { name, control, rule, contexts } = spec;
+  const font = base.name === "font_family" || base.name === "font_size";
+  const target = draft.scope;
+  const scope = target === "header" || target === "heading" ? "document" : target;
+  const documentFont = spec !== base;
+  const { name, control, rule } = spec;
+  const { contexts } = base;
   const { label, description, constraints } = parameterLocale(name, useUiLanguage()) ?? spec;
   const param = currentParam(state, name);
-  const { draft, update, reset } = useDetailDraft<FieldDraft>(session?.fields.get(name), {
-    value: param?.mixed ? "" : param?.value ?? spec.defaultValue ?? "",
-    scope: spec.group === "layout" ? "scope" : "auto",
-  }, next => {
-    if (next) session?.fields.set(name, next);
-    else session?.fields.delete(name);
-  });
-  const { value, scope } = draft;
-  const setValue = (next: string) => update({ value: next, scope });
-  const setScope = (next: KmarkFormatScope) => update({ value, scope: next });
+  const value = draft.value ?? (param?.mixed ? "" : param?.value ?? spec.defaultValue ?? "");
+  const setValue = (next: string) => update({ value: next, scope: target });
+  const setScope = (next: FieldDraft["scope"]) => update({ ...draft, scope: next });
   const [fonts, setFonts] = useState<readonly string[]>([]);
   const id = useId();
   const options = control === "font" ? fonts : choices(spec, state);
@@ -204,9 +214,9 @@ function FormatField({ spec, state, apply, available, session }: {
     name === "object_position" || options.length <= 4 && options.every(option => option in choiceIcons)
   ));
   const optional = rule === "optionalText";
-  const isPage = spec.group === "page";
+  const isPage = base.group === "page";
   const editable = Boolean(param?.applicable);
-  const disabled = !(available ?? editable);
+  const disabled = documentFont ? !editable : !(available ?? editable);
   const text = optional || control === "font" || rule === "text" ? value : value.trim();
   const needsSelection = (scope === "selection" || scope === "inline") && !state.hasSelection;
   const missingStyle = control === "style" && !options.includes(value);
@@ -215,7 +225,7 @@ function FormatField({ spec, state, apply, available, session }: {
   const reason = !editable ? (state.inspection.protected ? "コードやコメントの内部には適用できない" : "現在の対象には適用できない")
     : disabled ? "先にスタイルを定義" : needsSelection ? "対象範囲を選択してください" : null;
   const source = name in state.pending ? "次の入力" : param?.mixed ? "混在" : sources[param?.source ?? "default"];
-  const inline = contexts.includes("inline") && spec.group === "text";
+  const inline = contexts.includes("inline") && base.group === "text";
   const rangeLabel = inline && (state.hasSelection || state.inspection.canType) ? (state.hasSelection ? "選択した文字" : "次に入力する文字")
     : spec.group === "style" && name === "define" ? "現在の書式を定義"
     : spec.group === "layout" ? "現在のレイアウトまたは選択ブロック" : (state.hasSelection ? "選択ブロック" : "現在のブロック");
@@ -224,7 +234,7 @@ function FormatField({ spec, state, apply, available, session }: {
     apply({ action: "set", values: { [name]: next }, scope });
   };
   const isDirect = param?.source === "direct" || param?.source === "mixed";
-  const editsScope = isPage || spec.group === "layout" || scope === "scope";
+  const editsScope = documentFont || isPage || spec.group === "layout" || scope === "scope";
   const canClear = editable && !needsSelection && (isDirect || (editsScope && param?.source === "scope") || name in state.pending);
 
   return (
@@ -282,8 +292,8 @@ function FormatField({ spec, state, apply, available, session }: {
       <div className="kmark-field__scope">
         <span>{t("適用範囲")}</span>
         {isPage || (contexts.includes("scope") && spec.group !== "layout") ? (
-          <select aria-label={t("適用範囲")} value={scope} disabled={disabled}
-            onChange={event => setScope(event.target.value as KmarkFormatScope)}>
+          <select aria-label={t("適用範囲")} value={target} disabled={disabled && !(font && state.inspection.params["page_" + base.name]?.applicable)}
+            onChange={event => setScope(event.target.value as FieldDraft["scope"])}>
             {isPage ? <>
               <option value="auto">{t(state.inspection.hasPageScope ? "現在の用紙設定範囲" : "文書全体（既定）")}</option>
               {(state.inspection.hasPageScope || scope === "document") && <option value="document">{t("文書全体")}</option>}
@@ -295,11 +305,17 @@ function FormatField({ spec, state, apply, available, session }: {
               {name === "use" && (state.hasSelection || scope === "inline") &&
                 <option value="inline" disabled={!state.hasSelection}>{t("選択した文字")}</option>}
               <option value="scope">{t("ブロックを範囲指定")}</option>
+              {font && <>
+                <option value="document">{t("文書全体")}</option>
+                <option value="header">{t("ヘッダー")}</option>
+                {base.name === "font_family" && <option value="heading">{t("見出し")}</option>}
+              </>}
             </>}
           </select>
         ) : <span>{t(rangeLabel)}</span>}
       </div>
-      <div className="kmark-field__hint">{description}
+      <div className="kmark-field__hint">
+        {documentFont ? t("文書全体の用紙表示と印刷に反映") : description}
         {constraints && <div>{constraints}</div>}
         {spec.units.length > 0 && <div>{spec.units.join(" / ")}</div>}
       </div>
@@ -307,7 +323,7 @@ function FormatField({ spec, state, apply, available, session }: {
         {t(reason || state.message || "値を確認")}
       </div>}
       <div className="kmark-field__buttons">
-        {session && <ResetDraft reset={reset} />}
+        {details && <ResetDraft reset={() => update()} />}
         <button type="button" disabled={!canClear} onClick={() => apply({ action: "clear", keys: [name], scope })}>
           {t("指定を削除")}
         </button>
@@ -373,11 +389,13 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
   const details = panel === "details" || panel === "style" || panel === "page";
   const session = details ? detailsSession(anchor, formatting) : undefined;
   const previous = panel === "details" ? session?.selection : undefined;
+  const [fields, setFields] = useState(() => new Map(session?.fields));
   const initial = panel === "style" || panel === "page" ? panel : groupForTarget(state.inspection.targets);
-  const [group, setGroup] = useState<KmarkParamGroup>(previous?.group ?? initial);
+  const [group, setGroup] = useState<KmarkParamGroup | undefined>(previous ? previous.group : initial);
   const [name, setName] = useState(previous?.name ?? (panel === "page" ? "page_size" :
     panel === "style" && state.inspection.presets.length ? "use" : panel));
   const [search, setSearch] = useState(previous?.search ?? "");
+  const listId = useId();
   const [migrationCount, setMigrationCount] = useState(() =>
     panel === "migrateItalic" ? formatting.legacyItalicCount() : null);
   const panelRef = useToolbarPanel(anchor, mobile);
@@ -388,12 +406,22 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
     return () => { session.panelScroll = root.scrollTop; };
   }, [panel, panelRef, session]);
   const query = search.toLowerCase().trim();
-  const options = details ? detailOptions(state.inspection.details, group, query ? spec => {
-    const { label, description } = local(spec);
+  const options = useMemo(() => details ? detailOptions(state.inspection.details, group, query ? spec => {
+    const { label, description } = parameterLocale(spec.name, language) ?? spec;
     return [spec.name, label, description, ...(spec.aliases ?? [])].some(text => text.toLowerCase().includes(query));
-  } : undefined) : [];
+  } : undefined) : [], [details, state.inspection.details, group, query, language]);
   const option = options.find(item => item.spec.name === name) ?? options[0];
   const selected = details ? option?.spec : findKmarkParamSpec(name);
+  const draft: FieldDraft = fields.get(selected?.name ?? "") ?? { scope: selected?.group === "layout" ? "scope" : "auto" };
+  const field = selected && fieldSpec(selected, draft.scope);
+  const updateField = (next?: FieldDraft) => {
+    if (!selected) return;
+    const updated = new Map(fields);
+    if (next) updated.set(selected.name, next);
+    else updated.delete(selected.name);
+    if (session) session.fields = updated;
+    setFields(updated);
+  };
   const selectedLabel = selected && local(selected).label;
   const title = migrationCount !== null ? t("旧斜体記法を変換")
     : details ? t("書式の詳細設定") : panel === "column-align" ? t("列の配置") : selectedLabel;
@@ -417,10 +445,10 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
       aria-label={title}>
       <header>
         <strong>{title}</strong>
-        {migrationCount === null && selected && <button type="button" aria-label={t("{label} のヘルプ").replace("{label}", local(selected).label)} title={t("この項目のヘルプ")}
+        {migrationCount === null && field && <button type="button" aria-label={t("{label} のヘルプ").replace("{label}", local(field).label)} title={t("この項目のヘルプ")}
           onClick={() => {
             close();
-            window.dispatchEvent(new CustomEvent("kmark-context-help", { detail: "param." + selected.name }));
+            window.dispatchEvent(new CustomEvent("kmark-context-help", { detail: "param." + field.name }));
           }}><FormatIcon name="help" /></button>}
         <button type="button" onClick={dismiss} aria-label={t("書式設定を閉じる")}><FormatIcon name="close" /></button>
       </header>
@@ -434,15 +462,31 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
           </button>}
         </div>
       </div> : <>
+      {details && <div className="kmark-details__search">
+        <FormatIcon name="search" size={16} />
+        <input type="search" aria-label={t("パラメータを検索")} aria-controls={listId}
+          placeholder={t("すべての分類から検索")} value={search}
+          onChange={event => {
+            const next = event.target.value;
+            if (!next.trim()) setGroup(group ?? selected?.group ?? initial);
+            else if (!query) setGroup(undefined);
+            setSearch(next);
+            setName("");
+          }}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing || !["ArrowDown", "Enter"].includes(event.key)) return;
+            event.preventDefault();
+            panelRef.current?.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]')?.focus();
+          }} />
+      </div>}
       {details && <DetailsCategories availableGroups={state.inspection.details.availableGroups}
-        group={query && selected ? selected.group : group} choose={next => {
-          setGroup(next);
-          setSearch("");
-          setName("");
+        group={group} resultGroup={group ? undefined : selected?.group} choose={next => {
+          setGroup(query && group === next ? undefined : next);
+          setName(query && selected ? selected.name : "");
         }} />}
       <div className={details ? "kmark-details__body" : undefined}>
-      {session && <DetailsList session={session} selected={selected} options={options} group={group}
-        search={search} choose={setName} filter={next => { setSearch(next); setName(""); }} />}
+      {session && <DetailsList id={listId} session={session} selected={selected} options={options} group={group}
+        search={search} choose={setName} />}
       {panel === "column-align" && <div className="kmark-field__buttons">
         {ALIGNMENT_CHOICES.map(([value, label]) =>
           <button key={value} type="button"
@@ -452,10 +496,10 @@ export function KmarkFormatPanel({ state, formatting, anchor, mobile, panel, clo
             }}><FormatIcon name={value} />{t(label)}</button>)}
       </div>}
       {selected?.name === "ratio"
-        ? <RatioField session={session} key={group} preferTable={group === "table" || !!query}
+        ? <RatioField session={session} key={group} preferTable={!group || group === "table"}
             available={option?.available ?? false} state={state} spec={selected} apply={apply} />
-        : selected && <FormatField session={session} key={selected.name} available={option?.available}
-            state={state} spec={selected} apply={apply} />}
+        : selected && field && <FormatField details={details} key={selected.name} available={option?.available}
+            state={state} base={selected} spec={field} draft={draft} update={updateField} apply={apply} />}
       </div>
       {details && <div className="kmark-format-panel__footer">
         <button type="button" onClick={() => apply({ action: "clear" })} disabled={state.inspection.protected}>

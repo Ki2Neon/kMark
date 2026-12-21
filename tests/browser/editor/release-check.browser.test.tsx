@@ -34,6 +34,7 @@ test("sidebar help and About stay offline until the user requests a release chec
     flushSync(() => root.render(<App />));
     await vi.waitFor(() => expect(host.querySelector(".kmark-tools__menu")).not.toBeNull(), { timeout: 10000 });
     await userEvent.click(host.querySelector<HTMLButtonElement>(".kmark-tools__menu")!);
+    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-menu-tab="help"]')!);
     const group = host.querySelector<HTMLElement>('.menu-quick[role="group"][aria-label="ヘルプ"]')!;
     expect([...group.querySelectorAll("button span")].map(node => node.textContent))
       .toEqual(["説明書", "キーボードショートカット", "更新の確認", "kMarkについて", "著作権とライセンス"]);

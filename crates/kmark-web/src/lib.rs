@@ -64,6 +64,7 @@ struct EditorPreferencesInput {
     edit_font_size_px: Option<u32>,
     multi_cursor_modifier: Option<String>,
     completion_accept_key: Option<String>,
+    show_markdown_toolbar: Option<bool>,
     line_wrapping_enabled: Option<bool>,
     underscore_underline: Option<bool>,
     double_underscore_underline: Option<bool>,
@@ -346,6 +347,7 @@ pub fn normalize_editor_preferences_json(input: Option<String>, mac: Option<bool
             .as_ref()
             .and_then(|p| p.completion_accept_key.as_deref()),
     )
+    .with_markdown_toolbar(payload.as_ref().and_then(|p| p.show_markdown_toolbar))
     .with_underscore_preferences(
         payload
             .as_ref()
@@ -617,14 +619,23 @@ mod tests {
         assert_eq!(defaults.edit_font_id, "monospace");
         assert!(defaults.underscore_underline);
         assert!(!defaults.double_underscore_underline);
-        assert_eq!(defaults.completion_accept_key, "tab");
+        assert!(defaults.show_markdown_toolbar);
+        assert_eq!(defaults.completion_accept_key, "enter");
+        let saved = normalize(r#"{"completionAcceptKey":"tab","showMarkdownToolbar":false}"#);
+        assert_eq!(saved.completion_accept_key, "tab");
+        assert!(!saved.show_markdown_toolbar);
+        let restored = kmark_core::EditorPreferences::from(saved.clone());
+        assert_eq!(
+            kmark_contract::EditorPreferencesPayload::from(&restored),
+            saved
+        );
         assert_eq!(
             normalize(r#"{"completionAcceptKey":"enter"}"#).completion_accept_key,
             "enter"
         );
         assert_eq!(
             normalize(r#"{"completionAcceptKey":"other"}"#).completion_accept_key,
-            "tab"
+            "enter"
         );
         let legacy = normalize(r#"{"editFontId":"Iosevka Term"}"#);
         assert_eq!(legacy.edit_font_id, "Iosevka Term");

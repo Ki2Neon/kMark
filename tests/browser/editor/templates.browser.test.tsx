@@ -191,6 +191,10 @@ test("samples show physical sheets, navigate slides and create the complete docu
   await mount("draft");
   const originalMode = !!document.querySelector(".workspace-grid .preview-section__body--a4");
   await openLibrary();
+  expect(element('.template-dialog [data-preview-mode="a4"]').getAttribute("aria-pressed")).toBe(String(originalMode));
+  await click("通常");
+  await wait(() => expect(element(".template-sheet .markdown-body")).toBeTruthy());
+  await click("用紙");
   const search = element<HTMLInputElement>('.template-dialog input[type="search"]');
   await userEvent.fill(search, "スライド");
   expect(dialog().querySelectorAll(".template-list button")).toHaveLength(8);
@@ -227,6 +231,7 @@ test("samples show physical sheets, navigate slides and create the complete docu
 test("the small shop card and A1 poster fit without horizontal or vertical clipping", async () => {
   await mount("draft");
   await openLibrary();
+  await click("用紙");
   const search = element<HTMLInputElement>('.template-dialog input[type="search"]');
   for (const size of ["91×55", "A1"]) {
     await userEvent.fill(search, size);

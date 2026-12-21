@@ -148,7 +148,7 @@
 | コードの表示 | `kmark` フェンス内の設定は例として表示。`mermaid`・`plantuml`・`dot` は図を生成。ほかの対応言語は編集・プレビュー・印刷・ポータブルHTMLで色分け |
 | context推定 | 連続コメント・空行・定義・文字範囲の位置と、直後の Markdown 対象を組み合わせる |
 | グループ補完 | 入れ子の位置までの接頭辞を除いたキー名・グループ名を提示 |
-| 既存指定の編集 | `Ctrl+Space` で候補表示。確定キー（初期値 `Tab`、Edit で `Enter` に変更可）で確定、`Esc` で閉じる |
+| 既存指定の編集 | `Ctrl+Space` で候補表示。確定キー（初期値 `Enter`、Edit で `Tab` に変更可）で確定、`Esc` で閉じる |
 | 一時無効化 | `Ctrl+/` で設定単位にコメント化・解除 |
 | value候補 | enum boolean length color size preset font family ratio |
 | style補完 | その位置より前の有効な `define` を `use:` の候補にする |

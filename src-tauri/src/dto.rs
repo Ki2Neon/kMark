@@ -34,6 +34,11 @@ mod tests {
         .expect("legacy editor preferences should deserialize");
 
         assert!(payload.line_wrapping_enabled);
+        assert!(payload.show_markdown_toolbar);
+        assert_eq!(
+            kmark_core::EditorPreferences::from(payload.clone()).completion_accept_key(),
+            "enter"
+        );
         assert!(payload.underscore_underline);
         assert!(!payload.double_underscore_underline);
         assert_eq!(payload.edit_font_id, "Iosevka Term");

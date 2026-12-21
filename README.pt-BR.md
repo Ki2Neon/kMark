@@ -74,13 +74,13 @@ Se você usava `_texto_` para itálico em documentos antigos, **More → Convert
 
 ![Abertura da lista de sugestões, seleção de um valor e inserção no texto](docs/screenshots/completion.gif)
 
-Com o cursor em um valor, pressione `Ctrl+Space`, escolha uma sugestão com as setas e confirme com `Tab`. Nas configurações, você pode escolher `Enter` para confirmar. `font(size:14pt)` equivale a `font_size:14pt`.
+Com o cursor em um valor, pressione `Ctrl+Space`, escolha uma sugestão com as setas e confirme com `Enter`. Nas configurações, você pode escolher `Tab` para confirmar. `font(size:14pt)` equivale a `font_size:14pt`.
 
 ## Realce de sintaxe
 
 ![Código TypeScript realçado e amostra ao lado de um valor de cor do kMark](docs/screenshots/code.png)
 
-A primeira linha indica a linguagem, aqui `typescript`. Use `Ctrl+Space` para ver sugestões de linguagem ou código. Por padrão, `Tab` confirma a seleção. No kMark, cores diferentes distinguem chaves, valores e níveis de parênteses. Cada valor de cor tem uma amostra ao lado.
+A primeira linha indica a linguagem, aqui `typescript`. Use `Ctrl+Space` para ver sugestões de linguagem ou código. Por padrão, `Enter` confirma a seleção. No kMark, cores diferentes distinguem chaves, valores e níveis de parênteses. Cada valor de cor tem uma amostra ao lado.
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->

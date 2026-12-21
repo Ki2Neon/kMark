@@ -48,7 +48,7 @@ export async function copyHelpExample(code: string): Promise<boolean> {
   }
 }
 
-// The bundled help catalogue is the only source. Keep the renderer's typography
+// Help and offline library previews keep the renderer's typography
 // and tables while disallowing embedded resources, form controls and external
 // navigation. A template is inert until the filtered content is mounted.
 const tags = new Set((
@@ -63,8 +63,12 @@ export async function renderHelpContent(source: string): Promise<string> {
     underscoreUnderline: true, doubleUnderscoreUnderline: false, dummyLanguage: readHelpLanguage(),
   });
   if (rendered.mode !== "standard") throw new Error("Expected standard help content");
+  return offlinePreviewHtml(rendered.html);
+}
+
+export async function offlinePreviewHtml(html: string): Promise<string> {
   const template = document.createElement("template");
-  template.innerHTML = await highlightCodeHtml(rendered.html);
+  template.innerHTML = await highlightCodeHtml(html);
   for (const node of template.content.querySelectorAll("*")) {
     if (node instanceof SVGElement && (node.localName === "svg" || node.localName === "path")
       && node.closest(".markdown-task-checkbox")) {

@@ -74,13 +74,13 @@ Si vos anciens documents utilisaient `_mot_` pour l’italique, **More → Conve
 
 ![Ouverture de la liste de suggestions, sélection d’une valeur et insertion dans le texte source](docs/screenshots/completion.gif)
 
-Placez le curseur dans une valeur et appuyez sur `Ctrl+Space`. Choisissez une suggestion avec les flèches et validez avec `Tab`. Vous pouvez remplacer cette touche par `Enter` dans les réglages. `font(size:14pt)` équivaut à `font_size:14pt`.
+Placez le curseur dans une valeur et appuyez sur `Ctrl+Space`. Choisissez une suggestion avec les flèches et validez avec `Enter`. Vous pouvez remplacer cette touche par `Tab` dans les réglages. `font(size:14pt)` équivaut à `font_size:14pt`.
 
 ## Coloration syntaxique
 
 ![Code TypeScript coloré et aperçu de la couleur à côté de sa valeur dans kMark](docs/screenshots/code.png)
 
-La première ligne indique le langage, ici `typescript`. Affichez les suggestions de langage ou de code avec `Ctrl+Space`. Par défaut, `Tab` valide votre choix. Dans kMark, les couleurs distinguent les clés, les valeurs et les niveaux de parenthèses. Une pastille accompagne chaque couleur.
+La première ligne indique le langage, ici `typescript`. Affichez les suggestions de langage ou de code avec `Ctrl+Space`. Par défaut, `Enter` valide votre choix. Dans kMark, les couleurs distinguent les clés, les valeurs et les niveaux de parenthèses. Une pastille accompagne chaque couleur.
 
 ````markdown
 <!-- kmark font(size:13pt weight:bold) color:#117464 -->

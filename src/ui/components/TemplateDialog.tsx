@@ -3,18 +3,21 @@ import type { TemplateActionPayload, TemplateResultPayload } from "../../contrac
 import { templateAction, type TemplateDocument, type TemplateSource } from "../../adapters/browser/browserTemplates";
 import { isTauri } from "../../runtime/runtime";
 import type { LibraryTab } from "../../domain/library";
+import type { PreviewDisplayMode } from "../../domain/preview";
 import type { RecentFile } from "../../domain/recentFiles";
 import { rememberLibraryTab } from "../../adapters/browser/browserLibrary";
 import { openMarkdownDocumentFolder } from "../../adapters/tauri/tauriLibrary";
 import { getSampleTemplates, matchesSample } from "../../features/templates/samples";
 import { formatLabel, LibraryPreview } from "./LibraryPreview";
 import { LibraryFiles } from "./LibraryFiles";
+import { libraryTabs } from "./libraryTabs";
 import { MenuIcon } from "./MenuIcon";
 import { t, useUiLanguage } from "../../i18n";
 import "./TemplateDialog.css";
 
 type Props = {
   tab: LibraryTab;
+  initialPreviewMode: PreviewDisplayMode;
   onTabChange: (tab: LibraryTab) => void;
   onOpen: (file: RecentFile) => Promise<boolean>;
   openError?: string | null;
@@ -32,15 +35,9 @@ const labels = {
   add: "現在の文書から追加", duplicate: "複製", rename: "名称変更", overwrite: "現在の文書で上書き", delete: "削除",
 };
 
-const tabs = [
-  { id: "memos", icon: "document", label: "メモ" },
-  { id: "recent", icon: "history", label: "最近開いた項目" },
-  { id: "templates", icon: "templates", label: "テンプレート" },
-] as const;
-
 export default function LibraryDialog({
   tab, onTabChange, onOpen, openError, recentFiles, memoDirectory, savedMemosRevision,
-  initialName, onClose, prepare, apply, confirmDiscard,
+  initialName, initialPreviewMode, onClose, prepare, apply, confirmDiscard,
 }: Props) {
   const language = useUiLanguage();
   const templates = tab === "templates";
@@ -48,6 +45,7 @@ export default function LibraryDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [library, setLibrary] = useState<TemplateResultPayload>();
+  const [mode, onModeChange] = useState(initialPreviewMode);
   const [user, setUser] = useState(false);
   const [id, setId] = useState("");
   const [category, setCategory] = useState("");
@@ -163,7 +161,7 @@ export default function LibraryDialog({
         next.focus();
         next.click();
       }}>
-        {tabs.map(item => (savedMemosRevision !== undefined || item.id === "templates") &&
+        {libraryTabs.map(item => (savedMemosRevision !== undefined || item.id === "templates") &&
           <button type="button" key={item.id} data-library-tab={item.id}
             aria-pressed={tab === item.id} disabled={locked} tabIndex={item.id === tab ? 0 : -1}
             onClick={() => selectTab(item.id)}>
@@ -175,6 +173,7 @@ export default function LibraryDialog({
     {!templates ? <>
       {(error || openError) && <div role="alert">{error || t(openError ?? "")}</div>}
       <LibraryFiles key={tab} tab={tab} recentFiles={recentFiles} directory={memoDirectory}
+        mode={mode} onModeChange={onModeChange}
         revision={savedMemosRevision} busy={busy} onOpen={openFile}
         onFolder={path => void perform(() => openMarkdownDocumentFolder(path))} />
     </> : <>
@@ -206,7 +205,8 @@ export default function LibraryDialog({
           </div>
         </aside>
         <section className="template-preview">
-          {selected ? <LibraryPreview key={selected.id + language + library?.version} entry={selected} /> :
+          {selected ? <LibraryPreview key={selected.id + language + library?.version} entry={selected}
+            mode={mode} onModeChange={onModeChange} /> :
             <p>{t("現在の文書を追加するか、ZIPから読み込めます。")}</p>}
         </section>
       </div>

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import type { TemplateEntryPayload } from "../../contracts/generated";
-import { renderHelpContent } from "../../adapters/browser/browserHelpContent";
-import { renderMarkdownPreview } from "../../adapters/browser/browserMarkdownPreviewRenderer";
-import type { RenderedPreviewPage } from "../../domain/preview";
+import { renderLibraryPreview } from "../../adapters/browser/browserMarkdownPreviewRenderer";
+import type { PreviewDisplayMode, RenderedPreview, RenderedPreviewPage } from "../../domain/preview";
 import type { SampleTemplate } from "../../features/templates/samples";
 import { t } from "../../i18n";
 import { MarkdownPreview, type PreviewNavigationRequest } from "./MarkdownPreview";
@@ -15,28 +14,13 @@ export function formatLabel(sample: SampleTemplate) {
   return [sample.size, sample.direction, pageCount(sample.pageCount)].join(" · ");
 }
 
-/** Only bundled documents enter the full renderer. The list never loads
- * media or renders offscreen samples just to determine their paper sizes. */
-function SamplePaper({ entry }: { entry: SampleTemplate }) {
-  const [pages, setPages] = useState<readonly RenderedPreviewPage[]>();
-  const [failed, setFailed] = useState(false);
+function LibraryPaper({ pages }: { pages: readonly RenderedPreviewPage[] }) {
   const [fullPage, setFullPage] = useState(true);
-  const [position, setPosition] = useState({ index: 0, count: entry.pageCount });
+  const [position, setPosition] = useState({ index: 0, count: pages.length });
   const [navigation, setNavigation] = useState<PreviewNavigationRequest | null>(null);
-  useEffect(() => {
-    let active = true;
-    void renderMarkdownPreview(entry.content, null, "a4").then(result => {
-      if (!active) return;
-      if (result.mode === "a4" && result.pages.length) setPages(result.pages);
-      else setFailed(true);
-    }, () => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [entry]);
   function move(direction: -1 | 1) {
     setNavigation(previous => ({ direction, requestId: (previous?.requestId ?? 0) + 1 }));
   }
-  if (failed) return <div className="template-sheet"><pre>{entry.content}</pre></div>;
-  if (!pages) return <span role="status">…</span>;
   const label = t(fullPage ? "幅に合わせる" : "用紙全体");
   return <>
     <div className="template-paper" data-fit={fullPage ? "page" : "width"}>
@@ -58,33 +42,49 @@ function SamplePaper({ entry }: { entry: SampleTemplate }) {
 
 type PreviewEntry = SampleTemplate | TemplateEntryPayload | { name: string; content: string };
 
-export function LibraryPreview({ entry }: { entry: PreviewEntry }) {
-  const sample = "category" in entry;
-  const content = entry.content;
-  const [html, setHtml] = useState<string>();
-  const [raw, setRaw] = useState(false);
+export type LibraryPreviewControls = {
+  mode: PreviewDisplayMode;
+  onModeChange: (mode: PreviewDisplayMode) => void;
+};
+
+/** The parent keys each selection. Remount this view on a mode change so
+ * a late render can never show the preceding document or page position. */
+function RenderedEntry({ content, sample, mode }: { content: string; sample: boolean; mode: PreviewDisplayMode }) {
+  const [preview, setPreview] = useState<RenderedPreview | null>();
   useEffect(() => {
-    if (sample) return;
     let disposed = false;
-    // Untrusted local documents and archives use the same offline allowlist.
-    // Selecting an entry must not request remote media or activate HTML.
-    void renderHelpContent(content).then(value => { if (!disposed) setHtml(value); },
-      () => { if (!disposed) setRaw(true); });
+    void renderLibraryPreview(content, mode, sample).then(value => { if (!disposed) setPreview(value); },
+      () => { if (!disposed) setPreview(null); });
     return () => { disposed = true; };
-  }, [content, sample]);
+  }, [content, sample, mode]);
+  if (preview === undefined) return <span role="status">…</span>;
+  if (!preview || (preview.mode === "a4" && !preview.pages.length)) {
+    return <div className="template-sheet"><p role="alert">{t("プレビューを表示できません。")}</p><pre>{content}</pre></div>;
+  }
+  if (preview.mode === "a4") return <LibraryPaper pages={preview.pages} />;
+  return <div className="template-sheet" tabIndex={0} onClick={e => { if ((e.target as Element).closest("a")) e.preventDefault(); }}>
+    <article className="markdown-body" dangerouslySetInnerHTML={{ __html: preview.html }} />
+  </div>;
+}
+
+export function LibraryPreview({ entry, mode, onModeChange }: LibraryPreviewControls & { entry: PreviewEntry }) {
+  const [raw, setRaw] = useState(false);
   return <>
     <div className="template-preview-title">
       <div>
         <strong>{entry.name}</strong>
         {"category" in entry && <small>{entry.purpose} · {formatLabel(entry)}</small>}
       </div>
-      <button type="button" onClick={() => setRaw(!raw)} aria-pressed={raw}>{raw ? t("プレビュー") : "Markdown"}</button>
+      <div className="library-preview-modes" role="group" aria-label={t("プレビュー表示形式を切り替え")}>
+        {(["standard", "a4"] as const).map(value => (
+          <button key={value} type="button" data-preview-mode={value} aria-pressed={!raw && mode === value}
+            onClick={() => { setRaw(false); onModeChange(value); }}>{t(value === "a4" ? "用紙" : "通常")}</button>
+        ))}
+        <button type="button" onClick={() => setRaw(!raw)} aria-pressed={raw}>{raw ? t("プレビュー") : "Markdown"}</button>
+      </div>
     </div>
-    {!raw && "category" in entry ? <SamplePaper entry={entry} /> :
-      <div className="template-sheet" tabIndex={0} onClick={e => { if ((e.target as Element).closest("a")) e.preventDefault(); }}>
-        {raw ? <pre>{entry.content}</pre> : html === undefined ? <span>…</span> :
-          <article className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />}
-      </div>}
+    {raw ? <div className="template-sheet" tabIndex={0}><pre>{entry.content}</pre></div> :
+      <RenderedEntry key={mode} content={entry.content} sample={"category" in entry} mode={mode} />}
     {"assets" in entry && entry.assets.length > 0 &&
       <small className="template-files" title={entry.assets.join("\n")}>{t("素材")} · {entry.assets.join(" / ")}</small>}
   </>;

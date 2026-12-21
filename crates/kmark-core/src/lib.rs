@@ -72,7 +72,8 @@ pub use preview_preferences::{
 pub use recent_files::{RecentFile, RecentFiles, MAX_RECENT_FILES};
 pub use render_markdown_preview::kmark_format::{
     BlockInsert, FormatAction, FormatChange, FormatDetails, FormatDocument, FormatEdit,
-    FormatInspection, FormatParam, FormatRange, FormatScope, RatioTarget, RatioWarning,
+    FormatInspection, FormatParam, FormatRange, FormatScope, MarkdownCommand, RatioTarget,
+    RatioWarning,
 };
 pub use render_markdown_preview::{
     index_explicit_source_sections, render_markdown_preview,

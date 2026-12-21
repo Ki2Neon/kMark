@@ -88,6 +88,8 @@ type MarkdownEditorScreenProps = {
   readonly memoSettings?: MemoSettings | null;
   readonly systemFontSizePx: SystemFontSizePx;
   readonly completionAcceptKey: "tab" | "enter";
+  readonly showMarkdownToolbar: boolean;
+  readonly onShowMarkdownToolbarChange: (visible: boolean) => void;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
   readonly startupEditMode: StartupEditMode;
@@ -144,6 +146,8 @@ export function MarkdownEditorScreen({
   memoSettings,
   systemFontSizePx,
   completionAcceptKey,
+  showMarkdownToolbar,
+  onShowMarkdownToolbarChange,
   multiCursorModifier,
   showLineNumbers,
   startupEditMode,
@@ -174,9 +178,10 @@ export function MarkdownEditorScreen({
     onPreviewDisplayModeChange,
     onPreviewVisibilityChange: onStoredPreviewVisibilityChange,
   } = usePreviewPreferences({ manageVisibilityByAppInstance: true });
+  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const toolbarPreview = useMemo(() => ({
-    isPreviewVisible, previewDisplayMode, previewUsesAppThemeColors,
-  }), [isPreviewVisible, previewDisplayMode, previewUsesAppThemeColors]);
+    host: toolbarHost, isPreviewVisible, previewDisplayMode, previewUsesAppThemeColors,
+  }), [toolbarHost, isPreviewVisible, previewDisplayMode, previewUsesAppThemeColors]);
   const syntax = useMemo(() => ({
     underscoreUnderline, doubleUnderscoreUnderline, dummyLanguage,
   }), [underscoreUnderline, doubleUnderscoreUnderline, dummyLanguage]);
@@ -829,6 +834,7 @@ export function MarkdownEditorScreen({
   }
 
   const menuSectionProps = {
+    onClose: handleShortcutDismissMenu,
     onHelp: showHelp,
     onShortcuts: () => {
       closeDesktopMenuImmediately();
@@ -852,6 +858,8 @@ export function MarkdownEditorScreen({
     doubleUnderscoreUnderline,
     memoSettings,
     completionAcceptKey,
+    showMarkdownToolbar,
+    onShowMarkdownToolbarChange,
     multiCursorModifier,
     onAppFontChange,
     onAppThemeChange,
@@ -925,6 +933,7 @@ export function MarkdownEditorScreen({
 
         {layoutMode === "desktop" ? (
           <ToolbarPreviewContext.Provider value={toolbarPreview}>
+            <div className="editor-shell__toolbar" ref={setToolbarHost} inert={isDesktopMenuVisible} />
             <section
               ref={desktopWorkspaceRef}
               inert={isDesktopMenuVisible}
@@ -941,6 +950,7 @@ export function MarkdownEditorScreen({
                   layoutMode={layoutMode}
                   lineWrappingEnabled={lineWrappingEnabled}
                   completionAcceptKey={completionAcceptKey}
+                  showMarkdownToolbar={showMarkdownToolbar}
                   multiCursorModifier={multiCursorModifier}
                   showLineNumbers={showLineNumbers}
                   onAssetInsert={handleInsertAsset}
@@ -1039,6 +1049,7 @@ export function MarkdownEditorScreen({
                         layoutMode={layoutMode}
                         lineWrappingEnabled={lineWrappingEnabled}
                         completionAcceptKey={completionAcceptKey}
+                        showMarkdownToolbar={showMarkdownToolbar}
                         multiCursorModifier={multiCursorModifier}
                         showLineNumbers={showLineNumbers}
                         onAssetInsert={handleInsertAsset}
@@ -1110,6 +1121,7 @@ export function MarkdownEditorScreen({
 
         {libraryTab && <Suspense fallback={null}>
           <LibraryDialog initialName={documentFileStem} onClose={() => setLibraryTab(null)}
+            initialPreviewMode={previewDisplayMode}
             tab={libraryTab} onTabChange={setLibraryTab} onOpen={handleOpenRecentFile} openError={errorMessage}
             recentFiles={recentFiles} memoDirectory={memoSettings?.memoDirectory ?? null}
             savedMemosRevision={memoSettings == null ? undefined : savedMemosRevision}

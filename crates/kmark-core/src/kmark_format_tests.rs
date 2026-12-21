@@ -186,6 +186,102 @@ fn edit(
     (apply(s, &output), output.ranges[0])
 }
 
+fn decorate(s: &str, range: FormatRange, command: MarkdownCommand) -> (String, FormatRange) {
+    edit(
+        s,
+        range,
+        FormatAction::Markdown(command),
+        FormatScope::Auto,
+        &[],
+        &[],
+    )
+}
+
+#[test]
+fn toolbar_lines_switch_prefixes_without_losing_content_or_direction() {
+    use MarkdownCommand::*;
+    let text = "はじめ\r\n  - [x] A😀\r\n  - B\r\n後";
+    let mut reverse = selected(text, "  - [x] A😀\r\n  - B\r\n");
+    std::mem::swap(&mut reverse.anchor, &mut reverse.head);
+    let (list, range) = decorate(text, reverse, Ordered);
+    assert_eq!(list, "はじめ\r\n  1. A😀\r\n  2. B\r\n後");
+    assert!(range.head < range.anchor);
+    let (plain, _) = decorate(&list, range, Ordered);
+    assert_eq!(plain, "はじめ\r\n  A😀\r\n  B\r\n後");
+    assert_eq!(
+        decorate(text, reverse, Task).0,
+        "はじめ\r\n  - [x] A😀\r\n  - [ ] B\r\n後"
+    );
+    for (command, expected) in [
+        (Heading(6), "###### A"),
+        (Quote, "> A"),
+        (Task, "- [ ] A"),
+        (Bullet, "- A"),
+    ] {
+        let (marked, selection) = decorate("A", selected("A", "A"), command);
+        assert_eq!(marked, expected);
+        assert_eq!(decorate(&marked, selection, command).0, "A");
+    }
+    assert_eq!(decorate("## A", selected("## A", "A"), Heading(1)).0, "# A");
+}
+
+#[test]
+fn toolbar_wraps_text_and_places_carets_in_editable_fields() {
+    use MarkdownCommand::*;
+    let (code, selection) = decorate("A`B", selected("A`B", "A`B"), InlineCode);
+    assert_eq!(code, "``A`B``");
+    assert_eq!(decorate(&code, selection, InlineCode).0, "A`B");
+    let (padded, selection) = decorate("`A", selected("`A", "`A"), InlineCode);
+    assert_eq!(padded, "`` `A ``");
+    assert_eq!(decorate(&padded, selection, InlineCode).0, "`A");
+    let caret = |n| FormatRange { anchor: n, head: n };
+    for (command, expected, pos) in [
+        (Link, "[]()", 1),
+        (InlineCode, "``", 1),
+        (Fence, "```\n\n```", 3),
+        (Rule, "---\n\n", 5),
+    ] {
+        assert_eq!(
+            decorate("", caret(0), command),
+            (expected.into(), caret(pos))
+        );
+    }
+    assert_eq!(
+        decorate("😀", selected("😀", "😀"), Link),
+        ("[😀]()".into(), caret(5))
+    );
+    assert_eq!(decorate("before", caret(6), Rule).0, "before\n\n---\n\n");
+    let s = "前abc後";
+    assert_eq!(
+        decorate(s, selected(s, "abc"), Fence),
+        ("前\n```\nabc\n```\n後".into(), caret(5))
+    );
+}
+
+#[test]
+fn toolbar_deduplicates_lines_and_does_not_modify_code_blocks() {
+    use MarkdownCommand::*;
+    let s = "A B\n\n~~~js\nlet x = `literal`;\n~~~";
+    let doc = FormatDocument::new(s.into());
+    let run = |ranges: &[FormatRange], command| {
+        doc.edit(
+            ranges,
+            0,
+            FormatAction::Markdown(command),
+            FormatScope::Auto,
+            Values::new(),
+            vec![],
+        )
+    };
+    let edit = run(&[selected(s, "A"), selected(s, "B")], Bullet).unwrap();
+    assert_eq!(apply(s, &edit), format!("- {s}"));
+    assert_eq!(edit.ranges.len(), 2);
+    assert!(run(&[selected(s, "literal")], InlineCode).is_err());
+    for command in [Link, InlineCode, Bullet, Quote, Heading(2), Rule, Fence] {
+        assert!(run(&[selected(s, "x")], command).is_err(), "{command:?}");
+    }
+}
+
 fn syntax_toggle(
     s: &str,
     part: &str,

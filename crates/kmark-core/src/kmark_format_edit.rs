@@ -8,6 +8,8 @@ use std::fmt::Write;
 mod markdown;
 #[path = "kmark_format_rewrite.rs"]
 mod rewrite;
+#[path = "kmark_format_toolbar.rs"]
+mod toolbar;
 
 const CLOSE: &str = "<!-- kmark } -->";
 const PROTECTED: &str = "コード・数式・コメントの内部は書式設定の対象外";
@@ -134,6 +136,9 @@ impl FormatDocument {
         let selected = self.selections(ranges)?;
         if main >= selected.len() {
             return Err("主選択が不正");
+        }
+        if let FormatAction::Markdown(command) = action {
+            return self.edit_markdown(ranges, &selected, command);
         }
         let mut patches = Vec::new();
         if matches!(action, FormatAction::Migrate) {

@@ -1,6 +1,6 @@
 //! Web editor adapter. The core owns the parser, formatting rules and selection mapping.
 use kmark_contract::HistoryBlockPayload as Block;
-use kmark_core::{FormatAction, FormatDocument, FormatRange, FormatScope};
+use kmark_core::{FormatAction, FormatDocument, FormatRange, FormatScope, MarkdownCommand};
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -18,6 +18,7 @@ struct Request {
     ranges: Vec<Selection>,
     main_index: usize,
     action: Option<String>,
+    decoration: Option<String>,
     scope: Option<String>,
     #[serde(default)]
     values: BTreeMap<String, String>,
@@ -99,6 +100,20 @@ impl WebKmarkFormat {
             }
             Some("set" | "tableColumns" | "insertBlock") => FormatAction::Set,
             Some("toggle") => FormatAction::Toggle,
+            Some("markdown") => FormatAction::Markdown(match req.decoration.as_deref() {
+                Some("bullet") => MarkdownCommand::Bullet,
+                Some("ordered") => MarkdownCommand::Ordered,
+                Some("task") => MarkdownCommand::Task,
+                Some("quote") => MarkdownCommand::Quote,
+                Some("inlineCode") => MarkdownCommand::InlineCode,
+                Some("fence") => MarkdownCommand::Fence,
+                Some("link") => MarkdownCommand::Link,
+                Some("rule") => MarkdownCommand::Rule,
+                Some(level @ ("h1" | "h2" | "h3" | "h4" | "h5" | "h6")) => {
+                    MarkdownCommand::Heading(level.as_bytes()[1] - b'0')
+                }
+                _ => return Err("unknown_decoration".into()),
+            }),
             Some("clear") => FormatAction::Clear,
             Some("migrate") => FormatAction::Migrate,
             Some("migrateItalic") => FormatAction::MigrateItalic,

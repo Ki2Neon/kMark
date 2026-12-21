@@ -174,7 +174,7 @@ test("clicking inside true is silent, explicit completion replaces the whole val
   expect(labels()).toEqual(["true", "false"]);
   await userEvent.keyboard("{ArrowDown}");
   expect(selectedCompletion(view.state)?.label).toBe("false");
-  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("{Enter}");
   expect(view.state.doc.toString()).toBe(source.replace("true", "false"));
   await userEvent.keyboard("{Control>}z{/Control}");
   expect(view.state.doc.toString()).toBe(source);
@@ -186,7 +186,7 @@ test("reopening ratio completion inside a physical length preserves the other tr
   await manual();
   await waitForOption("32pt");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("32pt")) });
-  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("{Enter}");
   expect(view.state.doc.toString()).toBe(source.replace("32px", "32pt"));
   await userEvent.keyboard("{Control>}z{/Control}");
   expect(view.state.doc.toString()).toBe(source);
@@ -267,8 +267,8 @@ test("IME commit during a revisit stays quiet until a manual request", async () 
   await waitForOption("false");
 });
 
-test("Tab is the default commit key even after arrow selection", async () => {
-  const { at, source } = interactive("<!-- k underline:true¦ -->\n本文");
+test("explicit Tab mode commits after arrow selection", async () => {
+  const { at, source } = interactive("<!-- k underline:true¦ -->\n本文", { completionAcceptKey: "tab" });
   moveTo(at);
   await manual();
   await waitForOption("false");
@@ -281,8 +281,8 @@ test("Tab is the default commit key even after arrow selection", async () => {
   expect(view.state.doc.toString()).toBe(source.replace("true ", "false\n"));
 });
 
-test("Enter mode accepts the first suggestion without navigation", async () => {
-  const { at } = interactive("<!-- k underline:tr¦ -->", {completionAcceptKey: "enter"});
+test("Enter accepts the first suggestion by default", async () => {
+  const { at } = interactive("<!-- k underline:tr¦ -->");
   moveTo(at);
   await manual();
   await waitForOption("true");
@@ -305,7 +305,7 @@ test("Backspace restarts filtering during continuous input after an invalid valu
   await userEvent.keyboard("{Backspace}");
   await waitForOption("true");
   expect(labels()).toEqual(["true"]);
-  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("{Enter}");
   expect(view.state.doc.toString()).toBe("<!-- k underline:true -->\n本文");
 });
 
@@ -357,7 +357,7 @@ test("selecting an existing key at column zero preserves its colon and value", a
   await manual();
   await waitForOption("strike");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("strike")) });
-  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("{Enter}");
   expect(view.state.doc.toString()).toBe(source.replace("underline", "strike"));
 });
 
@@ -367,7 +367,7 @@ test("nested values including quoted values preserve their delimiters and neighb
   await manual();
   await waitForOption("vertical");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("vertical")) });
-  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("{Enter}");
   expect(view.state.doc.toString()).toBe(source.replace("horizontal", "vertical"));
 });
 
@@ -377,7 +377,7 @@ test("group insertion places the caret inside the pair and continues to child op
   await manual();
   await waitForOption("page()");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("page()")) });
-  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("{Enter}");
   await waitForOption("direction");
   const text = view.state.doc.toString();
   expect(text).toContain("page()");
@@ -393,7 +393,7 @@ test("an individual padding component is replaced without moving adjacent values
   await manual();
   await waitForOption("20mm");
   view.dispatch({ effects: setSelectedCompletion(labels().indexOf("20mm")) });
-  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("{Enter}");
   expect(view.state.doc.toString()).toBe(source.replace("15mm", "20mm"));
 });
 

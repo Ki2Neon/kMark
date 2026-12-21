@@ -58,6 +58,8 @@ function App() {
     doubleUnderscoreUnderline,
     memoSettings,
     completionAcceptKey,
+    showMarkdownToolbar,
+    onShowMarkdownToolbarChange,
     multiCursorModifier,
     showLineNumbers,
     startupEditMode,
@@ -124,6 +126,8 @@ function App() {
         doubleUnderscoreUnderline={doubleUnderscoreUnderline}
         memoSettings={memoSettings}
         completionAcceptKey={completionAcceptKey}
+        showMarkdownToolbar={showMarkdownToolbar}
+        onShowMarkdownToolbarChange={onShowMarkdownToolbarChange}
         multiCursorModifier={multiCursorModifier}
         showLineNumbers={showLineNumbers}
         startupEditMode={startupEditMode}

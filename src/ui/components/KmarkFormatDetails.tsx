@@ -20,8 +20,9 @@ const groups: Record<KmarkParamGroup, string> = {
  */
 export const stickyPanels: ReadonlySet<string> = new Set(["details"]);
 
-export type DetailsSelection = { group: KmarkParamGroup; name: string; search: string };
-export type FieldDraft = { value: string; scope: KmarkFormatScope };
+/** No group means that a search spans all categories. */
+export type DetailsSelection = { group?: KmarkParamGroup; name: string; search: string };
+export type FieldDraft = { value?: string; scope: KmarkFormatScope | "header" | "heading" };
 export type RatioDraft = { axis: string; table?: string; layout?: string };
 export type DetailsSession = {
   selection?: DetailsSelection;
@@ -73,8 +74,11 @@ function moveButton(event: KeyboardEvent<HTMLElement>, vertical: boolean) {
   button.focus();
 }
 
-export function DetailsCategories({ group, availableGroups, choose }: {
-  group: KmarkParamGroup; availableGroups: readonly string[]; choose: (group: KmarkParamGroup) => void;
+export function DetailsCategories({ group, resultGroup, availableGroups, choose }: {
+  group?: KmarkParamGroup;
+  resultGroup?: KmarkParamGroup;
+  availableGroups: readonly string[];
+  choose: (group: KmarkParamGroup) => void;
 }) {
   return <div className="kmark-details__groups" role="toolbar" aria-label={t("書式の分類")}
     onKeyDown={event => moveButton(event, false)}>
@@ -82,9 +86,10 @@ export function DetailsCategories({ group, availableGroups, choose }: {
       const unavailable = !availableGroups.includes(key);
       const label = t(groups[key]);
       return <button key={key} type="button" data-group={key} aria-pressed={key === group}
+        aria-current={key === resultGroup || undefined}
         data-unavailable={unavailable || undefined} aria-description={unavailable ? t("対象外") : undefined}
         title={unavailable ? label + " · " + t("対象外") : label} aria-label={label}
-        tabIndex={key === group ? 0 : -1} onClick={() => choose(key)}>
+        tabIndex={key === (group ?? resultGroup ?? "text") ? 0 : -1} onClick={() => choose(key)}>
         <FormatIcon name={key} />
       </button>;
     })}
@@ -94,29 +99,30 @@ export function DetailsCategories({ group, availableGroups, choose }: {
 type DetailOption = { spec: KmarkParamSpec; available: boolean };
 
 /** Project the two ordered partitions onto the current category or localized search. */
-export function detailOptions(details: KmarkFormatInspection["details"], group: KmarkParamGroup,
+export function detailOptions(details: KmarkFormatInspection["details"], group: KmarkParamGroup | undefined,
     matches?: (spec: KmarkParamSpec) => boolean): DetailOption[] {
   const options: DetailOption[] = [];
   for (const available of [true, false]) {
     for (const key of available ? details.available : details.unavailable) {
       const spec = findKmarkParamSpec(key);
-      if (spec && (matches ? matches(spec) : spec.group === group)) options.push({ spec, available });
+      if (spec && (!group || spec.group === group) && (!matches || matches(spec))) options.push({ spec, available });
     }
-    if (!matches && group === "table" && available === details.tableRatio) {
-      options.push({ spec: findKmarkParamSpec("ratio")!, available });
+    if (group === "table" && available === details.tableRatio) {
+      const spec = findKmarkParamSpec("ratio")!;
+      if (!matches || matches(spec)) options.push({ spec, available });
     }
   }
   return options;
 }
 
-export function DetailsList({ session, group, search, selected, options, choose, filter }: {
+export function DetailsList({ id, session, group, search, selected, options, choose }: {
+  id: string;
   session: DetailsSession;
-  group: KmarkParamGroup;
+  group?: KmarkParamGroup;
   search: string;
   selected?: KmarkParamSpec;
   options: readonly DetailOption[];
   choose: (name: string) => void;
-  filter: (query: string) => void;
 }) {
   const language = useUiLanguage();
   const listRef = useRef<HTMLDivElement>(null);
@@ -135,8 +141,8 @@ export function DetailsList({ session, group, search, selected, options, choose,
     const prior = previous.current;
     const next = { group, search, name };
     previous.current = session.selection = next;
-    if (prior?.group === group && prior.search === search && prior.name === name) return;
-    if (prior?.group !== group || prior.search !== search) list.scrollTop = 0;
+    if (prior && prior.group === group && prior.search === search && prior.name === name) return;
+    if (!prior || prior.group !== group || prior.search !== search) list.scrollTop = 0;
     const active = list.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!active) return;
     const top = active.offsetTop;
@@ -147,19 +153,10 @@ export function DetailsList({ session, group, search, selected, options, choose,
 
   return <div className="kmark-details__picker">
     <div className="kmark-details__category">
-      <strong>{search.trim() ? t("検索結果") : t(groups[group])}</strong>
+      <strong>{group ? t(groups[group]) : t("検索結果")}</strong>
       <span>{options.length}</span>
     </div>
-    <div className="kmark-details__search">
-      <FormatIcon name="search" size={16} />
-      <input type="search" aria-label={t("パラメータを検索")} placeholder={t("名前・キーで検索")} value={search}
-        onChange={event => filter(event.target.value)} onKeyDown={event => {
-          if (event.nativeEvent.isComposing || !["ArrowDown", "Enter"].includes(event.key)) return;
-          event.preventDefault();
-          listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
-        }} />
-    </div>
-    <div className="kmark-details__list" ref={listRef} role="listbox" aria-label={t("パラメータ")}
+    <div className="kmark-details__list" id={id} ref={listRef} role="listbox" aria-label={t("パラメータ")}
       onKeyDown={event => moveButton(event, true)}>
       {options.map(({ spec, available }) => {
         const active = spec.name === selected?.name;

@@ -28,7 +28,8 @@ test("settings find aliases, preserve language overrides and manage a local Text
   try {
     flushSync(() => root.render(<App />));
     await vi.waitFor(() => expect(host.querySelector(".kmark-tools__menu")).not.toBeNull(), { timeout: 10_000 });
-    host.querySelector<HTMLButtonElement>(".kmark-tools__menu")!.click();
+    await userEvent.click(host.querySelector<HTMLButtonElement>(".kmark-tools__menu")!);
+    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-menu-tab="settings"]')!);
     await vi.waitFor(() => expect(button("コードブロック")).toBeDefined());
     button("コードブロック").click();
     await vi.waitFor(() => expect(host.querySelector(".code-settings")).not.toBeNull());

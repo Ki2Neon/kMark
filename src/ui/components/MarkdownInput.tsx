@@ -26,6 +26,7 @@ type MarkdownInputProps = {
   readonly layoutMode: LayoutMode;
   readonly lineWrappingEnabled: boolean;
   readonly completionAcceptKey?: "tab" | "enter";
+  readonly showMarkdownToolbar?: boolean;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
   readonly onAssetInsert?: (file: string, valid: () => boolean) => Promise<string | null>;
@@ -57,6 +58,7 @@ function MarkdownInputComponent({
   layoutMode,
   lineWrappingEnabled,
   completionAcceptKey,
+  showMarkdownToolbar,
   multiCursorModifier,
   showLineNumbers,
   onAssetInsert,
@@ -83,6 +85,7 @@ function MarkdownInputComponent({
             syntax={syntax}
             lineWrappingEnabled={lineWrappingEnabled}
             completionAcceptKey={completionAcceptKey}
+            showMarkdownToolbar={showMarkdownToolbar}
             multiCursorModifier={multiCursorModifier}
             showLineNumbers={showLineNumbers}
             onAssetInsert={onAssetInsert}

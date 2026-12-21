@@ -1,5 +1,7 @@
 // Japanese UI key → English, Simplified Chinese, Korean, Vietnamese.
 export const menuLabels: Readonly<Record<string, readonly [string, string, string, string]>> = {
+  "ツールバー": ["Toolbar", "工具栏", "도구 모음", "Thanh công cụ"],
+  "Markdownの装飾を表示": ["Show Markdown formatting", "显示 Markdown 格式工具", "Markdown 서식 표시", "Hiển thị định dạng Markdown"],
   "素材": ["Assets", "素材", "미디어", "Tài nguyên"],
   "保存先フォルダーを開く": ["Open containing folder", "打开所在文件夹", "저장 폴더 열기", "Mở thư mục chứa tệp"],
   "ライブラリ": ["Library", "资料库", "라이브러리", "Thư viện"],
@@ -81,6 +83,12 @@ export const menuLabels: Readonly<Record<string, readonly [string, string, strin
   "ショートカット": ["Shortcuts", "快捷键", "단축키", "Phím tắt"],
   "キーボードショートカット": ["Keyboard shortcuts", "键盘快捷键", "키보드 단축키", "Phím tắt bàn phím"],
   "メニュー": ["Menu", "菜单", "메뉴", "Menu"],
+  "操作": ["Actions", "操作", "작업", "Thao tác"],
+  "設定": ["Settings", "设置", "설정", "Thiết lập"],
+  "すべて": ["All", "全部", "전체", "Tất cả"],
+  "表示とフォント": ["Appearance and fonts", "外观和字体", "화면 및 글꼴", "Giao diện và phông chữ"],
+  "起動と保存先": ["Startup and storage", "启动与存储", "시작 및 저장 위치", "Khởi động và lưu trữ"],
+  "アプリ情報": ["App information", "应用信息", "앱 정보", "Thông tin ứng dụng"],
   "メニュー項目を検索": ["Search menu items", "搜索菜单项", "메뉴 항목 검색", "Tìm mục trong menu"],
   "設定を検索": ["Search settings", "搜索设置", "설정 검색", "Tìm thiết lập"],
   "一致する設定なし": ["No matching settings", "没有匹配的设置", "일치하는 설정 없음", "Không có thiết lập phù hợp"],

@@ -113,7 +113,10 @@
 }
 .template-dialog .library-file-actions .primary { min-width: 6em; }
 .template-preview { background: var(--surface-muted); padding: 0 16px 14px; }
-.template-dialog .template-preview-title { padding: 10px 0; flex-wrap: nowrap; }
+.template-dialog .template-preview-title { padding: 10px 0; }
+.template-preview-title > div:first-child { flex: 1 1 8em; }
+.library-preview-modes { display: flex; flex-wrap: wrap; gap: 3px; }
+.template-dialog .library-preview-modes button { padding: 4px 7px; }
 .template-preview-title strong, .template-preview-title small, .template-files { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .template-preview-title button { flex-shrink: 0; font-size: .9em; }
 .template-files { margin-top: 8px; }

@@ -545,6 +545,7 @@ type DesktopMarkdownInputProps = {
   readonly syntax?: MarkdownSyntax;
   readonly lineWrappingEnabled: boolean;
   readonly completionAcceptKey?: "tab" | "enter";
+  readonly showMarkdownToolbar?: boolean;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly showLineNumbers: boolean;
   readonly onAssetInsert?: (file: string, valid: () => boolean) => Promise<string | null>;
@@ -582,6 +583,7 @@ function DesktopMarkdownInputComponent({
   syntax,
   lineWrappingEnabled,
   completionAcceptKey,
+  showMarkdownToolbar,
   multiCursorModifier,
   showLineNumbers,
   onAssetInsert,
@@ -1142,11 +1144,11 @@ function DesktopMarkdownInputComponent({
 
   return (
     <div className="kmark-editor-column">
-      {!mobile && !showMobileInputHelperBar ? <KmarkFormatToolbar currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onAssetInsert={onAssetInsert} /> : null}
+      {!mobile && !showMobileInputHelperBar ? <KmarkFormatToolbar showMarkdownToolbar={showMarkdownToolbar} currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onAssetInsert={onAssetInsert} /> : null}
       <div ref={editorHostRef} className="kmark-editor-host" />
       {showMobileInputHelperBar ? (
         <MobileInputHelperBar insertAdapter={mobileInsertAdapter}>
-          <KmarkFormatToolbar currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onAssetInsert={onAssetInsert} mobile />
+          <KmarkFormatToolbar showMarkdownToolbar={showMarkdownToolbar} currentDocumentFilePath={currentDocumentFilePath} formatting={formatting} onAssetInsert={onAssetInsert} mobile />
         </MobileInputHelperBar>
       ) : null}
     </div>
