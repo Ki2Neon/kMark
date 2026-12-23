@@ -39,14 +39,18 @@ pnpm tauri dev
 ```powershell
 pnpm build:web           # ブラウザ版を dist/ に生成
 pnpm build:windows       # Windows x64 用の非同梱 EXE・MSI を生成して検査
-pnpm tauri build         # macOS または Linux でデスクトップ配布物を生成
+pnpm tauri build         # 現在の OS 向けのデスクトップ配布物を生成
 ```
 
 ### デスクトップ配布物
 
+`pnpm tauri build`、`pnpm tauri bundle`、`pnpm build:windows` は、現在のコミットとその祖先にある正式タグ `vX.Y.Z` のうち、バージョン番号が最大のものを使用する。たとえば `v0.2.1` なら、本体とインストーラーは `0.2.1`、アプリの「kMarkについて」は `v0.2.1` になる。タグが取得できないソースアーカイブなどでは `CHANGELOG.md` の先頭の正式版を使う。バージョンの決定はオフラインで完結し、設定ファイルは書き換えない。
+
+ビルドログの `kMark desktop release tag` で採用したタグを確認できる。`pnpm` や Cargo が表示する `1.0.0` は開発用パッケージの固定値。リリース用 CI が指定する `KMARK_RELEASE_TAG` を優先する。追加の `--config` は自動設定の後に適用される。バージョンを別の値に上書きした場合と `pnpm tauri dev` では「開発版」と表示する。
+
 - Windows では 7-Zip の `7z.exe` を標準フォルダーか PATH に置く。`pnpm build:windows` は本体を一度ビルドし、`artifacts/windows/` に [WebView2 非同梱の EXE・MSI](usage.md#windows-のインストーラーを選ぶ)、対応ソース、SHA-256 一覧を出力する。
 - 両形式の生成スクリプトと完成パッケージを検査する。Runtime および自動取得用プログラムを含めず、本体・MCP を照合する。旧同梱版が出力先に残っている場合は、退避先を確認して過去のビルドと分離する。
-- 同じ本体のインストーラーだけを作り直す場合に限り `pnpm build:windows --bundle-only` を使う。コード・埋め込み資産の変更後は通常のビルドを行う。WiX の対応ソースは `KMARK_WIX_SOURCE` でローカル ZIP を指定できる。SHA-256 の不一致はエラーになる。
+- 同じ本体のインストーラーだけを作り直す場合に限り `pnpm build:windows --bundle-only` を使う。`pnpm tauri bundle` も同様に本体を再利用する。タグ・コード・埋め込み資産の変更後は本体から再ビルドする。WiX の対応ソースは `KMARK_WIX_SOURCE` でローカル ZIP を指定できる。SHA-256 の不一致はエラーになる。
 - Linux では `.deb` と `.rpm` を作成する。AppImage は同梱する共有ライブラリの正確な版、著作権表示、対応ソースの提供方法を確認するまで公開を保留。リリースの下書きに AppImage が含まれている場合も公開処理を停止する。
 
 ## 配布物のライセンス

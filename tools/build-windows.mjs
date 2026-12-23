@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { desktopRelease } from "./tauri-version.mjs";
 import { verifyInstallers, verifyInstallerScripts, verifyWindowsOutput } from "./verify-windows-installers.mjs";
 
 const { values } = parseArgs({ options: {
@@ -18,22 +19,22 @@ const target = values.target ?? "";
 const host = execFileSync("rustc", ["-vV"], { encoding: "utf8" }).match(/^host:\s+(\S+)/m)?.[1];
 assert.ok(process.platform === "win32" && (target || host) === "x86_64-pc-windows-msvc",
   "This command builds the Windows x64 MSVC release.");
-const base = json(join(root, "src-tauri", "tauri.conf.json"));
+const releaseVersion = desktopRelease(root);
 const config = values.config ? resolve(values.config) : null;
 const override = config ? json(config) : {};
-const version = override.version || base.version;
+const version = override.version || releaseVersion.version;
 const windows = json(join(root, "src-tauri", "tauri.windows.conf.json")).bundle.windows;
 assert.equal(windows.webviewInstallMode.type, "skip");
 assert.equal(override.bundle?.windows?.webviewInstallMode?.type ?? "skip", "skip", "WebView2 must be preinstalled");
 assert.ok(!windows.minimumWebview2Version && !override.bundle?.windows?.minimumWebview2Version,
   "The installer may not update WebView2");
 assert.match(version, /^\d+\.\d+\.\d+$/);
-const flags = ["--ci", ...(target ? ["--target", target] : []), ...(config ? ["--config", config] : [])];
+const flags = ["--ci", ...releaseVersion.config, ...(target ? ["--target", target] : []), ...(config ? ["--config", config] : [])];
 const output = join(root, "artifacts", "windows");
 if (existsSync(output)) verifyWindowsOutput(readdirSync(output));
 const cargo = resolve(root, process.env.CARGO_TARGET_DIR || "target");
 const exe = join(cargo, target, "release", "kmark.exe");
-const env = { ...process.env, KMARK_MCP_TARGET: target || host };
+const env = { ...process.env, KMARK_RELEASE_TAG: releaseVersion.tag, KMARK_MCP_TARGET: target || host };
 const sidecar = join(root, "src-tauri", "binaries", "kmark-mcp-" + env.KMARK_MCP_TARGET + ".exe");
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const run = (args, extra = {}) => execFileSync(process.execPath, [cli, ...args],

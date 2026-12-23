@@ -47,7 +47,7 @@
     "release:push": "node tools/release-changelog.mjs --push",
     "benchmark:rust": "cargo test --manifest-path src-tauri/Cargo.toml benchmark_collect_markdown_file_paths -- --ignored --nocapture",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.browser.json --noEmit",
-    "tauri": "tauri"
+    "tauri": "node tools/tauri.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.1",
