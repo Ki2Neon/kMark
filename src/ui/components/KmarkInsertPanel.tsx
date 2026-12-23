@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react
 import { createPortal } from "react-dom";
 import type { FormatCommand, KmarkFormatting, ToolbarState } from "../../adapters/editor/codeMirrorKmarkFormatting";
 import { pickMarkdownAsset } from "../../adapters/browser/browserMarkdownAssetImporter";
+import { insertRatio } from "../../adapters/browser/browserRustCore";
 import type { BlockInsert } from "../../domain/kmarkFormat";
 import type { KmarkParamContext, KmarkParamSpec } from "../../features/kmark-completion/core/types";
 import { KMARK_PARAM_SPECS, findKmarkParamSpec, isValidKmarkValue } from "../../features/kmark-completion/schema/kmarkParamSpecs";
@@ -42,15 +43,15 @@ const primary: Partial<Record<KmarkParamContext, readonly string[]>> = {
   text: ["font_size", "text_align"],
 };
 
-function ParameterField({ spec, value, state, change }: {
-  spec: KmarkParamSpec; value: string; state: ToolbarState; change: (next: string) => void;
+function ParameterField({ spec, value, state, equal, change }: {
+  spec: KmarkParamSpec; value: string; state: ToolbarState; equal?: string; change: (next: string) => void;
 }) {
   const id = useId();
   const local = parameterLocale(spec.name, useUiLanguage()) ?? spec;
   const options = choices(spec, state);
   const valid = !value || isValidKmarkValue(spec, value);
   const select = spec.control === "select" || spec.control === "toggle" || spec.control === "style";
-  return <label title={local.description}>
+  const field = <label title={local.description}>
     <span>{local.label}</span>
     {select ? (
       <select value={value} name={spec.name} onChange={e => change(e.currentTarget.value)}>
@@ -59,12 +60,17 @@ function ParameterField({ spec, value, state, change }: {
       </select>
     ) : <>
       <input name={spec.name} list={options.length ? id : undefined} value={value} aria-invalid={!valid}
-        placeholder={spec.name === "ratio" ? "1:2" : spec.defaultValue || (spec.rule === "size" ? "80mm" : spec.units.slice(0, 3).join(" "))}
+        placeholder={equal ?? (spec.defaultValue || (spec.rule === "size" ? "80mm" : spec.units.slice(0, 3).join(" ")))}
+        onFocus={equal ? event => event.currentTarget.select() : undefined}
         onChange={e => change(e.currentTarget.value)} />
       {!!options.length && <datalist id={id}>{options.map(v => <option key={v} value={v} />)}</datalist>}
     </>}
     {!valid && <small>{local.constraints || t("指定値または単位が不正")}</small>}
   </label>;
+  return equal === undefined ? field : <div>
+    {field}
+    <button type="button" disabled={!equal} onClick={() => change(equal)}>{t("均等分割")}</button>
+  </div>;
 }
 
 function InsertForm({ entry, state, formatting, close, onAssetInsert }: PanelProps & {entry: Entry}) {
@@ -79,6 +85,9 @@ function InsertForm({ entry, state, formatting, close, onAssetInsert }: PanelPro
   const [file, setFile] = useState<string | null>(null);
   const [alt, setAlt] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
+  // Resize from the last explicit edit. Moving across smaller cells in the
+  // grid or temporarily clearing a dimension must not discard custom widths.
+  const [ratioSize, setRatioSize] = useState<[number, number]>();
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,9 +109,21 @@ function InsertForm({ entry, state, formatting, close, onAssetInsert }: PanelPro
     return [spec.name, local.label, local.description, ...(spec.aliases ?? [])]
       .some(key => key.toLowerCase().includes(query.trim().toLowerCase()));
   });
+  function gridRatio(r: number, c: number, value?: string) {
+    if (!grid || ![r, c].every(n => Number.isInteger(n) && n >= 1 && n <= GRID_LIMIT)) return value ?? "";
+    if (value && (!ratioSize || (r === ratioSize[0] && c === ratioSize[1]))) return value;
+    return insertRatio(entry, r, c, value, value ? ratioSize : undefined);
+  }
   function field(spec: KmarkParamSpec) {
-    return <ParameterField key={spec.name} spec={spec} state={state} value={values[spec.name] ?? ""}
+    const ratio = grid && spec.name === "ratio";
+    const equal = ratio ? gridRatio(rows, columns) : undefined;
+    // Layouts always have tracks. For a table, equal widths stay a placeholder
+    // until the user chooses them or explicitly types a ratio.
+    const value = ratio && values.ratio ? gridRatio(rows, columns, values.ratio)
+      : ratio && entry !== "table" && !ratioSize ? equal : values[spec.name];
+    return <ParameterField key={spec.name} spec={spec} state={state} value={value ?? ""} equal={equal}
       change={next => {
+        if (ratio) setRatioSize(equal ? size : undefined);
         const updated = { ...values };
         if (next) updated[spec.name] = next;
         else delete updated[spec.name];
@@ -119,7 +140,8 @@ function InsertForm({ entry, state, formatting, close, onAssetInsert }: PanelPro
       block = {kind: "sample", key: sample, value: sample === "dummy_text" ? count : "true",
         language: sample === "dummy_text" && lang ? lang : undefined};
     } else block = {kind: "media", media: entry, path, alt};
-    return {action: "insertBlock", block, values};
+    return {action: "insertBlock", block, values: grid && values.ratio
+      ? { ...values, ratio: gridRatio(r, c, values.ratio) } : values};
   }
   const valid = () => !!form.current?.isConnected && formatting.currentRevision() === state.revision;
   async function submit(r: number, c: number) {

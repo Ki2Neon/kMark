@@ -80,7 +80,7 @@ function hasContent(element: Element): boolean {
   return Array.from(element.childNodes).some((node) => (
     node.nodeType === Node.TEXT_NODE
       ? Boolean(node.textContent?.trim())
-      : node instanceof Element && (node.matches("img,video,svg,br,hr,input") || hasContent(node))
+      : node instanceof Element && (node.matches("img,video,svg,br,hr,input,th,td") || hasContent(node))
   ));
 }
 

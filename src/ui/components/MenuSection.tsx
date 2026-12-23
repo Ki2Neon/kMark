@@ -27,6 +27,7 @@ import {
 } from "../../domain/preview";
 import type { LibraryTab } from "../../domain/library";
 import { libraryTabs } from "./libraryTabs";
+import { FileHistorySettings } from "./FileHistorySettings";
 import { APP_THEME_OPTIONS, isAppThemeId, type AppThemeId } from "../../domain/theme";
 import {
   MAX_SUB_WINDOW_BROWSER_FADE_MS,
@@ -322,6 +323,7 @@ function MenuSectionComponent({
     || editFontVisible || editFontSizeVisible || appFontVisible || systemFontSizeVisible;
 
   const startupGroup = matches("起動時", "startup") || query === normalizeMenuSearchValue(t("起動と保存先"));
+  const fileHistoryVisible = memoSettings !== null && matches("ライブラリ", "履歴", "ファイル履歴の保存件数", "history");
   const startupEditModeVisible = startupGroup || matches("起動時の表示");
   const startupDocumentModeVisible = memoSettings !== null && (startupGroup || matches("起動時の文書", "メモ", "untitled"));
   const memoDirectoryVisible = memoSettings !== null && (startupGroup ||
@@ -331,7 +333,7 @@ function MenuSectionComponent({
   const startupVisible = startupEditModeVisible || startupDocumentModeVisible || memoDirectoryVisible || windowsStartupTrayResidentVisible;
   const externalApiGroupVisible = externalApiAvailable && matches("外部API", "AI", "MCP", "REST", "公開Rootを追加", "Server");
   const hasSettings = editGroupVisible || toolbarVisible || markdownSyntaxVisible || appearanceVisible
-    || previewGroupVisible || startupVisible || externalApiGroupVisible;
+    || previewGroupVisible || fileHistoryVisible || startupVisible || externalApiGroupVisible;
 
   const helpGroup = matches("ヘルプ", "help");
   const manualVisible = helpGroup || matches("説明書", "manual", label("help.manual"));
@@ -1041,6 +1043,8 @@ function MenuSectionComponent({
             ) : null}
           </div>
         )}
+
+        {showSettings && fileHistoryVisible && <FileHistorySettings />}
 
         {showSettings && startupVisible && (
           <div className="menu-section__group">

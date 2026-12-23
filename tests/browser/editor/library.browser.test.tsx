@@ -7,10 +7,11 @@ import "../../../src/App.css";
 import { getUiLanguage, setUiLanguage } from "../../../src/i18n";
 import type { LibraryTab } from "../../../src/domain/library";
 import { readLibraryTab } from "../../../src/adapters/browser/browserLibrary";
-import { openMarkdownDocumentFolder, previewLibraryDocument } from "../../../src/adapters/tauri/tauriLibrary";
+import { openMarkdownDocumentFolder, previewLibraryDocument, searchRecentFiles } from "../../../src/adapters/tauri/tauriLibrary";
 import LibraryDialog from "../../../src/ui/components/TemplateDialog";
 
-vi.mock("../../../src/adapters/tauri/tauriLibrary", () => ({
+vi.mock("../../../src/adapters/tauri/tauriLibrary", async original => ({
+  ...await original<typeof import("../../../src/adapters/tauri/tauriLibrary")>(),
   openMarkdownDocumentFolder: vi.fn(async () => {}),
   previewLibraryDocument: vi.fn(),
   searchRecentFiles: vi.fn(),
@@ -25,13 +26,14 @@ const original = getUiLanguage();
 let dispose: () => void;
 
 function mount(initialPreviewMode: "standard" | "a4" = "standard") {
+  vi.mocked(searchRecentFiles).mockResolvedValue(files);
   const open = vi.fn(async () => true);
   const confirm = vi.fn(() => true);
   const close = vi.fn();
   function Host() {
     const [tab, setTab] = useState<LibraryTab>("recent");
     return <LibraryDialog tab={tab} initialPreviewMode={initialPreviewMode} onTabChange={setTab} onOpen={open} onClose={close}
-      savedMemosRevision={0} memoDirectory={null} recentFiles={files} initialName="sample"
+      savedMemosRevision={0} memoDirectory={null} initialName="sample"
       confirmDiscard={confirm} prepare={async () => null} apply={async () => {}} />;
   }
   const host = document.body.appendChild(document.createElement("div"));
@@ -55,11 +57,12 @@ test("selection, folder, preview and open use the same path even with late reads
     .mockResolvedValueOnce("# 企画会議\n\n## 議題\n\n- 企画書の確認\n- 次回の日程\n\n![外部画像](https://example.invalid/photo.png)")
     .mockResolvedValueOnce(null);
   const { dialog, open, confirm, close } = mount();
+  await vi.waitFor(() => expect(dialog.querySelectorAll('ul[aria-label="履歴"] button')).toHaveLength(3));
   const rows = dialog.querySelectorAll<HTMLButtonElement>("li button");
   expect(readLibraryTab()).toBe("recent");
   expect(document.activeElement).toBe(dialog.querySelector('input[type="search"]'));
   expect([...dialog.querySelectorAll("[data-library-tab]")].map(item => item.textContent))
-    .toEqual(["最近開いた項目", "メモ", "テンプレート"]);
+    .toEqual(["履歴", "メモ", "テンプレート"]);
   expect(getComputedStyle(dialog.querySelector('[data-library-tab="recent"]')!).backgroundColor)
     .not.toBe(getComputedStyle(dialog.querySelector('[data-library-tab="memos"]')!).backgroundColor);
   expect(dialog.querySelector("nav")).toBeNull();
@@ -81,6 +84,27 @@ test("selection, folder, preview and open use the same path even with late reads
   await userEvent.dblClick(rows[2]);
   expect(open).toHaveBeenCalledExactlyOnceWith(files[2]);
   expect(close).toHaveBeenCalledOnce();
+});
+
+test("refocusing reloads both full and filtered history, ignoring a late response", async () => {
+  vi.mocked(previewLibraryDocument).mockResolvedValue("# 文書");
+  const { dialog } = mount();
+  const paths = () => [...dialog.querySelectorAll<HTMLButtonElement>("li button")].map(row => row.title);
+  await vi.waitFor(() => expect(paths()).toHaveLength(3));
+  expect(searchRecentFiles).toHaveBeenCalledWith("");
+  let finish!: (items: typeof files) => void;
+  vi.mocked(searchRecentFiles).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  window.dispatchEvent(new Event("focus"));
+  vi.mocked(searchRecentFiles).mockResolvedValue([files[2]]);
+  await userEvent.fill(dialog.querySelector<HTMLInputElement>("input")!, "取扱");
+  await vi.waitFor(() => expect(paths()).toEqual([files[2].filePath]));
+  finish(files);
+  vi.mocked(searchRecentFiles).mockResolvedValue([]);
+  window.dispatchEvent(new Event("focus"));
+  await vi.waitFor(() => expect(dialog.textContent).toContain("一致する項目なし"));
+  expect(searchRecentFiles).toHaveBeenLastCalledWith("取扱");
+  await userEvent.clear(dialog.querySelector<HTMLInputElement>("input")!);
+  await vi.waitFor(() => expect(dialog.textContent).toContain("履歴なし"));
 });
 
 test("paper and standard previews share the offline filter and keep the mode across files and tabs", async () => {

@@ -149,16 +149,12 @@ export class EditorSessionController {
     });
   }
 
-  async loadRecentFiles(): Promise<readonly RecentFile[]> {
-    return this.#recentFileStore.load();
-  }
-
   async recordRecentFile(
     fileName: string,
     filePath: string | null,
-  ): Promise<readonly RecentFile[] | null> {
+  ): Promise<void> {
     if (filePath === null) {
-      return null;
+      return;
     }
 
     return this.#recentFileStore.record({ fileName, filePath });

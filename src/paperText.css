@@ -1,0 +1,28 @@
+/* Only paper views consume the per-block base supplied by the renderer.
+   Keep the original block as the pagination, table and layout target. */
+.markdown-body--a4 [data-kmark-paper-text] {
+  --kmark-block-base: var(--kmark-paper-size);
+  --kmark-font-family: var(--kmark-paper-family);
+  --kmark-heading-font-family: var(--kmark-paper-heading);
+}
+
+.markdown-body--a4 [data-kmark-paper-text]:not(pre, h1, h2, h3, h4, h5, h6) {
+  font-family: var(--kmark-font-family);
+  font-size: var(--kmark-paper-size);
+}
+
+/* An explicit font_size on a block still wins via its inline style. */
+.markdown-body h1 { font-size: calc(var(--kmark-block-base, 1em) * 2); }
+.markdown-body h2 { font-size: calc(var(--kmark-block-base, 1em) * 1.5); }
+.markdown-body h3 { font-size: calc(var(--kmark-block-base, 1em) * 1.25); }
+.markdown-body h4 { font-size: var(--kmark-block-base, 1em); }
+.markdown-body h5 { font-size: calc(var(--kmark-block-base, 1em) * 0.875); }
+.markdown-body h6,
+.markdown-body pre { font-size: calc(var(--kmark-block-base, 1em) * 0.85); }
+
+/* Empty cells still reserve one line at the table's current font and scale. */
+.markdown-body :is(th, td):empty::before {
+  content: "";
+  display: block;
+  height: 1lh;
+}

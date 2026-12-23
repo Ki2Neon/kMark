@@ -8,6 +8,7 @@ import { getSampleTemplates, matchesSample } from "../../../src/features/templat
 
 beforeAll(async () => { await initializeKmarkWeb(); });
 
+const languages = ["ja", "en", "zh", "ko", "vi"] as const;
 const formats: Record<string, readonly [number, number]> = {
   A1: [594, 841], A3: [297, 420], A4: [210, 297], A5: [148, 210], B4: [250, 353], B5: [176, 250],
   "16:9": [187, 333], "4:3": [216, 288], "1:1": [250, 250],
@@ -24,7 +25,7 @@ test("each language offers 36 distinct designs in the same 12 fields", () => {
   expect(new Set(japanese.map(s => s.size))).toEqual(new Set(Object.keys(formats)));
   expect(japanese.reduce((total, s) => total + s.pageCount, 0)).toBe(71);
   const bodies = new Set<string>();
-  for (const language of ["ja", "en", "zh", "ko", "vi"]) {
+  for (const language of languages) {
     const samples = getSampleTemplates(language);
     expect(samples.map(s => s.id)).toEqual(japanese.map(s => s.id));
     expect(new Set(samples.map(s => s.name)).size).toBe(36);
@@ -46,6 +47,20 @@ test("each language offers 36 distinct designs in the same 12 fields", () => {
   expect(bodies.size).toBe(180);
 });
 
+test("samples use Markdown headings and inherit the paper typography and theme", () => {
+  for (const language of languages) {
+    for (const { id, content } of getSampleTemplates(language)) {
+      const label = language + "/" + id;
+      // Cards, slides and posters can set a base size once in the opening page directive.
+      const body = content.slice(content.indexOf("\n") + 1);
+      expect(body, label).toMatch(/^# \S/mu);
+      expect(body, label).not.toMatch(/<!-- kmark [^\n]*\b(?:font_size|mermaid_font_size):/u);
+      expect(content, label).not.toMatch(/<!-- kmark [^\n]*\b(?:color|block_background|font_weight|line_height|letter_spacing):/u);
+      expect(content, label).not.toMatch(/^\s*classDef\s|<br\s*\/?>/imu);
+    }
+  }
+});
+
 test("size, kind and field are searchable in the active language", () => {
   const find = (lang: string, query: string) => getSampleTemplates(lang).filter(s => matchesSample(s, query));
   expect(find("ja", "スライド")).toHaveLength(8);
@@ -57,7 +72,7 @@ test("size, kind and field are searchable in the active language", () => {
   expect(find("ja", "正方形")).toHaveLength(1);
 });
 
-for (const language of ["ja", "en", "zh", "ko", "vi"]) {
+for (const language of languages) {
   test(`each ${language} sample renders at the listed paper size without overflow`, async () => {
     await document.fonts.ready;
     for (const sample of getSampleTemplates(language)) {

@@ -294,6 +294,19 @@ impl FormatDocument {
                 .with_applied(FormatScope::Inline, &values));
         }
         let wrap = matches!(action, FormatAction::Wrap);
+        if page
+            && remove.iter().all(|k| page_key(k))
+            && (scope == FormatScope::Document
+                || (scope == FormatScope::Auto && !inspection.has_page_scope))
+        {
+            self.edit_document_page(&remove, &values, &args, &mut patches)?;
+            let result = self.finish(ranges, patches)?;
+            return Ok(if values.is_empty() {
+                result
+            } else {
+                result.with_applied(scope, &values)
+            });
+        }
         let mut handled = BTreeSet::new();
         let mut inline = Vec::new();
         for r in &selected {
@@ -593,6 +606,104 @@ impl FormatDocument {
         }
     }
 
+    /// A standalone page directive also covers later appends. Keep it separate
+    /// from the next directive chain, which may open a shorter scope or define a style.
+    fn edit_document_page(
+        &self,
+        remove: &BTreeSet<String>,
+        values: &Values,
+        args: &str,
+        patches: &mut Vec<Patch>,
+    ) -> Result<(), &'static str> {
+        let root = self
+            .layers
+            .iter()
+            .find(|layer| layer.page)
+            .and_then(|layer| {
+                let m = &self.markers[layer.marker];
+                let covers_document = self.text[..layer.range.start].trim().is_empty()
+                    && m.pair
+                        .is_none_or(|p| self.text[self.markers[p].span.end..].trim().is_empty());
+                covers_document.then_some(layer.marker)
+            });
+        let mut prepend = !args.is_empty();
+        if let Some(index) = root {
+            let m = &self.markers[index];
+            let mixed_scope = m.kind == Kind::Open
+                && self.lines[self.chain(m.line).start..=m.line]
+                    .iter()
+                    .filter_map(|l| l.marker)
+                    .any(|i| self.markers[i].tokens.iter().any(|t| !page_key(&t.key)));
+            if mixed_scope {
+                // A preceding directive can own all remaining fields. Even an
+                // empty opening marker must then continue to delimit their scope.
+                for n in self.chain(m.line) {
+                    if let Some(id) = self.lines[n].marker.filter(|&i| self.markers[i].line == n) {
+                        self.update_marker(id, remove, "", patches);
+                    }
+                }
+                let next = self
+                    .rewritten(m, remove, "")
+                    .unwrap_or_else(|| format!("{} -->", &self.text[m.span.start..m.args]));
+                if self.text[m.span.clone()] != next {
+                    patches.push(Patch::replace(m.span.clone(), next));
+                }
+            } else {
+                self.update_group(index, remove, args, patches);
+                prepend = false;
+                if m.kind == Kind::Open && !args.is_empty() {
+                    self.unwrap_document_page(m, patches);
+                }
+            }
+        }
+        if prepend {
+            let eol = self.eol;
+            patches.push(Patch::before(0, format!("<!-- kmark {args} -->{eol}{eol}")));
+        }
+        self.override_page_fields(0..self.text.len(), root, remove, values, patches)
+    }
+
+    fn unwrap_document_page(&self, m: &Marker, patches: &mut Vec<Patch>) {
+        // The field rewrite preserves the prefix ending in '{', even when
+        // the field itself is grouped or the directive spans multiple lines.
+        let brace = m.args - 1 - m.span.start;
+        let strip_brace = |text: &mut String| {
+            let before = text[..brace].ends_with(char::is_whitespace);
+            let after = text[brace + 1..].starts_with(char::is_whitespace);
+            let start = if after && text[..brace].ends_with(' ') {
+                brace - 1
+            } else {
+                brace
+            };
+            text.replace_range(start..=brace, if before || after { "" } else { " " });
+        };
+        if let Some(change) = patches.iter_mut().find(|p| p.range == m.span) {
+            strip_brace(&mut change.insert);
+        } else {
+            let mut text = self.text[m.span.clone()].to_owned();
+            strip_brace(&mut text);
+            patches.push(Patch::replace(m.span.clone(), text));
+        }
+        if let Some(next) = self.lines.get(m.last_line + 1) {
+            if !self.text[next.start..next.end].trim().is_empty() {
+                patches.push(Patch::before(next.start, self.eol.into()));
+            }
+        }
+        if let Some(pair) = m.pair {
+            let close = &self.markers[pair];
+            let raw = &self.text[close.span.clone()];
+            if raw.contains("//") || raw.contains("/*") {
+                // Preserve annotations even though this is no longer a closing marker.
+                if let Some(offset) = crate::kmark_syntax::mask_comments(raw).find('}') {
+                    let start = close.span.start + offset;
+                    patches.push(Patch::replace(start..start + 1, String::new()));
+                }
+            } else {
+                self.remove_marker(close, patches);
+            }
+        }
+    }
+
     /// Explicit boundaries include local overrides of the chosen page fields.
     /// A persistent setting moved inside a temporary scope must also continue
     /// after that scope, without repeating a page-number reset.
@@ -873,7 +984,12 @@ impl FormatDocument {
         }
     }
 
-    fn rewritten(&self, m: &Marker, remove: &BTreeSet<String>, args: &str) -> Option<String> {
+    pub(super) fn rewritten(
+        &self,
+        m: &Marker,
+        remove: &BTreeSet<String>,
+        args: &str,
+    ) -> Option<String> {
         rewrite::rewrite(self, m, remove, args)
     }
 
@@ -891,21 +1007,26 @@ impl FormatDocument {
             }
         } else {
             for id in std::iter::once(index).chain(m.pair) {
-                let item = &self.markers[id];
-                let l = &self.lines[item.last_line];
-                let range = if item.inline {
-                    item.span.clone()
-                } else if item.kind == Kind::Close
-                    && l.end == self.text.len()
-                    && item.line > m.last_line + 1
-                {
-                    self.lines[item.line - 1].end..l.next
-                } else {
-                    self.lines[item.line].start..l.next
-                };
-                patches.push(Patch::replace(range, String::new()));
+                self.remove_marker(&self.markers[id], patches);
             }
         }
+    }
+
+    fn remove_marker(&self, item: &Marker, patches: &mut Vec<Patch>) {
+        let l = &self.lines[item.last_line];
+        let range = if item.inline {
+            item.span.clone()
+        } else if item.kind == Kind::Close
+            && l.end == self.text.len()
+            && item
+                .pair
+                .is_some_and(|p| item.line > self.markers[p].last_line + 1)
+        {
+            self.lines[item.line - 1].end..l.next
+        } else {
+            self.lines[item.line].start..l.next
+        };
+        patches.push(Patch::replace(range, String::new()));
     }
 
     fn inline_edit(

@@ -68,31 +68,31 @@ Bắt đầu dòng bằng \`- \` hoặc \`1. \`. Dùng \`- [ ] \` cho việc c�
     parent: "writing",
     title: { ja: "ツールバーから表・素材・複数段を挿入する", en: "Insert tables, media and grids", zh: "用工具栏插入表格、素材和多行布局", ko: "도구 모음에서 표, 미디어, 여러 단 삽입하기", vi: "Chèn bảng, phương tiện và lưới" },
     body: {
-      ja: `ツールバーの **表**・**画像**・**動画**・**3D モデル** から挿入画面を直接開ける。ボタンを非表示にしている場合は、用紙に＋が付いた **挿入** アイコンから選ぶ。**表** はマスで行数と列数を選ぶとすぐに入る。列幅も決めるには先に **挿入設定** を開き、行数・列数と比率を入力する。例えば3列に \`1:2:1\` と指定すると中央の列が両端の2倍になる。
+      ja: `ツールバーの **表**・**画像**・**動画**・**3D モデル** から挿入画面を直接開ける。ボタンを非表示にしている場合は、用紙に＋が付いた **挿入** アイコンから選ぶ。**表** はマスで行数と列数を選ぶとすぐに入る。列幅も決めるには先に **挿入設定** を開き、行数と列数を選ぶ。**均等分割** で列数分の \`1\` が入る。空欄のままなら比率は指定されない。例えば3列に \`1:2:1\` と指定すると中央の列が両端の2倍になる。
 
 **画像**・**動画**・**3D モデル** は **参照先** と寸法などを指定する。デスクトップ版では文書を保存してから **ファイルを選択** を使うと、挿入時に素材を文書と同じフォルダーにコピーする。よく使う項目は最初の画面にある。その他は **詳細設定** を開いて名前やキーで検索する。未指定の項目は書き込まれない。
 
 ## 2行×3列に並べる
 空行で分けた6段落を選び、**横並び** または **縦並び** で2行×3列を選ぶ。A～F を横から詰めると上段は A・B・C、縦から詰めると A・C・E になる。空き枠の仮文は後から書き換えられる。枠が足りなければマスを増やす。素材がないときは [ダミー](#media.samples) を使う。`,
-      en: `Choose **Table**, **Image**, **Video** or **3D model** on the toolbar. If the buttons are hidden, open **Insert** (the page with a plus sign). Choose **Table** and select the rows and columns on the grid to insert it immediately. To set column widths first, open **Insert options** and enter the dimensions and ratio. For three columns, \`1:2:1\` makes the middle column twice as wide as either side.
+      en: `Choose **Table**, **Image**, **Video** or **3D model** on the toolbar. If the buttons are hidden, open **Insert** (the page with a plus sign). Choose **Table** and select the rows and columns on the grid to insert it immediately. To set column widths first, open **Insert options** and choose the dimensions. **Equal sizes** fills in \`1\` per column. Leave the ratio blank to omit it. For three columns, \`1:2:1\` makes the middle column twice as wide as either side.
 
 For **Image**, **Video** or **3D model**, enter the **Path or URL** and dimensions. On desktop, save the document and use **Choose file** to copy the asset beside the document on insertion. Common settings appear first. Open **Advanced formatting** to search for other settings by name or key. Empty fields are omitted.
 
 ## Arrange two rows and three columns
 Select six paragraphs separated by blank lines. In **Row layout** or **Column layout**, select two rows and three columns. With paragraphs A through F, the first row reads A, B, C when filling across and A, C, E when filling down. Replace any placeholder text later. If the selection has too many blocks, choose a larger grid. Try [samples](#media.samples) without source files.`,
-      zh: `在工具栏中直接点击 **表格**、**图像**、**视频** 或 **3D 模型**。如果这些按钮已隐藏，可点击带加号的纸张图标打开 **插入**。选择 **表格**，在网格中选定行列数即可插入。要先设置列宽，请打开 **插入设置**，输入行数、列数和比例。例如三列的比例为 \`1:2:1\` 时，中间列的宽度是两侧的两倍。
+      zh: `在工具栏中直接点击 **表格**、**图像**、**视频** 或 **3D 模型**。如果这些按钮已隐藏，可点击带加号的纸张图标打开 **插入**。选择 **表格**，在网格中选定行列数即可插入。要先设置列宽，请打开 **插入设置**，输入行数和列数。点击 **均分** 为每列填入 \`1\`。比例留空时不会添加该设置。例如三列的比例为 \`1:2:1\` 时，中间列的宽度是两侧的两倍。
 
 插入 **图像**、**视频** 或 **3D 模型** 时，填写 **路径或网址** 和尺寸。桌面版先保存文档，使用 **选择文件**，插入时会将素材复制到文档所在的文件夹。常用项直接显示，其他选项可在 **高级设置** 中按名称或键搜索。留空的字段不会写入文档。
 
 ## 排成两行三列
 选中用空行分隔的六个段落，在 **横向排列** 或 **纵向排列** 中选择两行三列。将 A 到 F 依次排入时，横向优先的首行是 A、B、C，纵向优先的首行是 A、C、E。空格中的占位文字可以替换。格数不足时请选择更大的网格。暂无素材时可用[示例素材](#media.samples)。`,
-      ko: `도구 모음에서 **표**, **이미지**, **동영상**, **3D 모델**을 바로 선택한다. 버튼이 숨겨져 있으면 종이에 더하기 기호가 있는 **삽입** 아이콘을 누른다. **표** 에서 격자의 행과 열을 선택하면 바로 삽입된다. 열 너비를 미리 정하려면 **삽입 설정** 을 열어 행 수, 열 수, 비율을 입력한다. 3열에 \`1:2:1\`을 지정하면 가운데 열이 양쪽 열보다 두 배 넓어진다.
+      ko: `도구 모음에서 **표**, **이미지**, **동영상**, **3D 모델**을 바로 선택한다. 버튼이 숨겨져 있으면 종이에 더하기 기호가 있는 **삽입** 아이콘을 누른다. **표** 에서 격자의 행과 열을 선택하면 바로 삽입된다. 열 너비를 미리 정하려면 **삽입 설정** 을 열어 행과 열 수를 입력한다. **균등 분할**을 누르면 열마다 \`1\`이 들어간다. 비율을 비워 두면 설정을 추가하지 않는다. 3열에 \`1:2:1\`을 지정하면 가운데 열이 양쪽 열보다 두 배 넓어진다.
 
 **이미지**, **동영상**, **3D 모델** 에서는 **경로 또는 URL** 과 크기를 입력한다. 데스크톱에서 문서를 저장한 뒤 **파일 선택** 을 사용하면 삽입할 때 문서 폴더로 자료를 복사한다. 자주 쓰는 항목이 먼저 보인다. **고급 설정** 에서 다른 설정을 이름이나 키로 검색할 수 있다. 비워 둔 항목은 문서에 기록되지 않는다.
 
 ## 2행 3열로 배치하기
 빈 줄로 나눈 여섯 단락을 선택하고 **가로 배치** 또는 **세로 배치** 에서 2행 3열을 선택한다. A부터 F까지 가로로 채우면 첫 행이 A, B, C이고 세로로 채우면 A, C, E가 된다. 빈칸의 임시 문구는 나중에 바꿀 수 있다. 칸이 부족하면 격자를 늘린다. 파일이 없을 때는 [예시 자료](#media.samples)를 사용한다.`,
-      vi: `Chọn **Bảng**, **Hình ảnh**, **Video** hoặc **Mô hình 3D** trên thanh công cụ. Nếu các nút này bị ẩn, chọn **Chèn** (biểu tượng trang có dấu cộng). Chọn **Bảng** rồi chọn số hàng và cột trên lưới. Mở **Tùy chọn chèn** để đặt kích thước và tỷ lệ. Với ba cột, \`1:2:1\` cho cột giữa rộng gấp đôi mỗi cột bên.
+      vi: `Chọn **Bảng**, **Hình ảnh**, **Video** hoặc **Mô hình 3D** trên thanh công cụ. Nếu các nút này bị ẩn, chọn **Chèn** (biểu tượng trang có dấu cộng). Chọn **Bảng** rồi chọn số hàng và cột trên lưới. Mở **Tùy chọn chèn** để đặt kích thước. Chọn **Kích thước bằng nhau** để điền \`1\` cho mỗi cột hoặc để trống nếu không muốn đặt tỷ lệ. Với ba cột, \`1:2:1\` cho cột giữa rộng gấp đôi mỗi cột bên.
 
 Với **Hình ảnh**, **Video** hoặc **Mô hình 3D**, nhập **Đường dẫn hoặc URL** và kích thước. Trên máy tính, lưu tài liệu rồi dùng **Chọn tệp** để sao chép tài nguyên vào cùng thư mục khi chèn. Xem [Mẫu](#media.samples).
 
@@ -287,7 +287,7 @@ Dùng \`Tab\` và \`Shift+Tab\` để đổi ô, \`Enter\` để xuống dưới
     title: { ja: "表の行・列・セル結合・縮小", en: "Reshape tables, merge cells and fit the page", zh: "调整行列、合并单元格和缩放表格", ko: "행과 열 편집, 셀 병합 및 표 축소", vi: "Sửa bảng, gộp ô và điều chỉnh cho vừa trang" },
     body: {
       ja: `## 行と列を編集する
-セル内の右クリックメニューから行・列の追加、移動、削除、列の配置を選ぶ。\`Ctrl+Enter\` は下、\`Ctrl+Shift+Enter\` は上に本文行を追加する。選択セルの中身だけ消すには \`Delete\` を使う。
+セル内の右クリックメニューから行・列の追加、移動、削除、列の配置を選ぶ。\`Ctrl+Enter\` は下、\`Ctrl+Shift+Enter\` は上に本文行を追加する。選択セルの中身だけ消すには \`Delete\` を使う。行のすべてのセルを空にしても文字1行分の高さを保つ。
 
 ## セルをまとめる
 表の本文で長方形を選択し **セル結合** を実行する。左上に残す文字をまとめ、他のセルは空にしておく。見出し行は含められない。戻すときは結合したセルで **結合解除** を選ぶ。
@@ -296,7 +296,7 @@ Dùng \`Tab\` và \`Shift+Tab\` để đổi ô, \`Enter\` để xuống dưới
 
 用紙に収まらない場合は **詳細** で \`table_cell_padding_x\` を小さくし、\`table_fit\` を \`shrink\` にして用紙プレビューで確認する。`,
       en: `## Edit rows and columns
-Right-click a cell to add, move or remove rows and columns, or change alignment. \`Ctrl+Enter\` adds a body row below and \`Ctrl+Shift+Enter\` adds one above. Use \`Delete\` to clear just the selected cells.
+Right-click a cell to add, move or remove rows and columns, or change alignment. \`Ctrl+Enter\` adds a body row below and \`Ctrl+Shift+Enter\` adds one above. Use \`Delete\` to clear just the selected cells. An empty row keeps the height of one line of text.
 
 ## Merge a rectangle
 Select a rectangle in the table body and choose **Merge cells**. Put the text you want to keep in the top-left cell and leave the others empty. Exclude the header row. Choose **Split cells** inside a merged region to undo the merge.
@@ -305,7 +305,7 @@ In the source, \`<\` joins the cell to its left and \`^\` joins the cell above. 
 
 For a wide table, reduce \`table_cell_padding_x\` under **More** and set \`table_fit\` to \`shrink\`. Check the result in Paper view.`,
       zh: `## 编辑行和列
-右键点击单元格，可以添加、移动或删除行列，也可以调整列对齐方式。\`Ctrl+Enter\` 在下方插入数据行，\`Ctrl+Shift+Enter\` 在上方插入数据行。按 \`Delete\` 只清空所选单元格的内容。
+右键点击单元格，可以添加、移动或删除行列，也可以调整列对齐方式。\`Ctrl+Enter\` 在下方插入数据行，\`Ctrl+Shift+Enter\` 在上方插入数据行。按 \`Delete\` 只清空所选单元格的内容。整行清空后仍保留一行文字的高度。
 
 ## 合并单元格
 在表格数据区选中一个矩形区域，选择 **合并单元格**。将需保留的文字集中在左上角单元格中，其余单元格留空。不要选中表头。若要还原，请在已合并的单元格中选择 **取消合并单元格**。
@@ -314,7 +314,7 @@ For a wide table, reduce \`table_cell_padding_x\` under **More** and set \`table
 
 如果表格过宽，在 **详细** 中减小 \`table_cell_padding_x\`，将 \`table_fit\` 设为 \`shrink\`，然后在纸张预览中检查结果。`,
       ko: `## 행과 열 편집하기
-셀을 마우스 오른쪽 버튼으로 클릭해 행과 열을 추가, 이동, 삭제하거나 열 정렬을 바꾼다. \`Ctrl+Enter\`로 아래에, \`Ctrl+Shift+Enter\`로 위에 본문 행을 추가한다. 선택한 셀의 내용만 지우려면 \`Delete\`를 누른다.
+셀을 마우스 오른쪽 버튼으로 클릭해 행과 열을 추가, 이동, 삭제하거나 열 정렬을 바꾼다. \`Ctrl+Enter\`로 아래에, \`Ctrl+Shift+Enter\`로 위에 본문 행을 추가한다. 선택한 셀의 내용만 지우려면 \`Delete\`를 누른다. 행의 모든 셀을 비워도 글자 한 줄 높이를 유지한다.
 
 ## 셀 병합하기
 표 본문에서 직사각형 범위를 선택하고 **셀 병합**을 누른다. 남길 내용은 왼쪽 위 셀에 모으고 나머지 셀은 비워 둔다. 머리글 행은 포함할 수 없다. 되돌리려면 병합된 셀에서 **셀 병합 해제**를 선택한다.
@@ -322,7 +322,7 @@ For a wide table, reduce \`table_cell_padding_x\` under **More** and set \`table
 원문에서 \`<\`는 왼쪽 셀과, \`^\`는 위쪽 셀과 병합한다. 기호 자체를 표시하려면 \`\\<\` 또는 \`\\^\`를 쓴다.
 
 표가 용지 너비를 넘으면 **상세**에서 \`table_cell_padding_x\`를 줄이고 \`table_fit\`을 \`shrink\`로 설정한 뒤 용지 미리보기에서 확인한다.`,
-      vi: `Nhấp chuột phải vào ô để thêm, chuyển, xóa hàng và cột hoặc đổi cách căn. \`Ctrl+Enter\` thêm hàng dưới, \`Ctrl+Shift+Enter\` thêm hàng trên. Dùng \`Delete\` để xóa nội dung các ô đã chọn.
+      vi: `Nhấp chuột phải vào ô để thêm, chuyển, xóa hàng và cột hoặc đổi cách căn. \`Ctrl+Enter\` thêm hàng dưới, \`Ctrl+Shift+Enter\` thêm hàng trên. Dùng \`Delete\` để xóa nội dung các ô đã chọn. Hàng trống vẫn cao bằng một dòng văn bản.
 
 Chọn vùng chữ nhật trong thân bảng. Chỉ giữ nội dung ô trên trái, để trống các ô còn lại rồi chọn **Gộp ô**. Chọn **Tách ô** để tách lại. Dùng \`table_fit\` để điều chỉnh khi bảng quá rộng.`,
     },

@@ -19,6 +19,9 @@ pub use insert::BlockInsert;
 #[path = "kmark_format_ratio.rs"]
 mod ratio;
 pub use ratio::{RatioTarget, RatioWarning};
+#[path = "kmark_ratio_sync.rs"]
+mod ratio_sync;
+pub use ratio_sync::RatioSource;
 #[cfg(test)]
 #[path = "kmark_format_tests.rs"]
 mod tests;

@@ -858,6 +858,26 @@ pub struct RecentFilePayload {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bindings", ts(export))]
+pub struct RecentFileLimitPayload {
+    pub value: usize,
+    pub min: usize,
+    pub max: usize,
+}
+
+impl From<&RecentFiles> for RecentFileLimitPayload {
+    fn from(history: &RecentFiles) -> Self {
+        Self {
+            value: history.limit(),
+            min: kmark_core::MIN_RECENT_FILES,
+            max: kmark_core::MAX_RECENT_FILES,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bindings", ts(export))]
 pub struct EditorStatePayload {
     pub content: String,
     pub file_name: String,

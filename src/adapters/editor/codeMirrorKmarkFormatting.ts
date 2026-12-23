@@ -1,8 +1,9 @@
 import { closeCompletion, hasNextSnippetField, hasPrevSnippetField } from "@codemirror/autocomplete";
 import { isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
-import { Annotation, EditorSelection, EditorState, StateEffect, StateField, Transaction, type Text, type TransactionSpec } from "@codemirror/state";
+import { Annotation, EditorSelection, EditorState, StateEffect, StateField, Transaction, type ChangeDesc, type Text, type TransactionSpec } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { editKmarkFormat, emphasisSpans, inspectKmarkFormat, legacyItalicCount } from "../browser/browserRustCore";
+import { ratioPatch, ratioSyncExtension } from "./codeMirrorRatioSync";
 import type { MarkdownSyntax } from "../../domain/markdownSyntax";
 import type { FormatHistoryEntry, FormatHistoryItem } from "../../domain/formatHistory";
 import type {
@@ -118,7 +119,7 @@ export class KmarkFormatting {
   private frame: number | null = null;
   private idle: number | null = null;
   private composing = false;
-  private composition: { start: EditorState; latest: EditorState } | null = null;
+  private composition: { start: EditorState; latest: EditorState; changes: ChangeDesc } | null = null;
   private commitFrame: number | null = null;
 
   readonly subscribe = (notify: () => void) => {
@@ -258,6 +259,7 @@ export class KmarkFormatting {
       !tr.annotation(Transaction.remote) && (!tr.docChanged || tr.isUserEvent("input.type")),
     )) {
       composing.latest = update.state;
+      composing.changes = composing.changes.composeDesc(update.changes);
     } else if (!update.transactions.every(tr => tr.isUserEvent(TABLE_ALIGNMENT_EVENT))) {
       // A column edit only moves the caret along with the Markdown separator.
       this.endPending();
@@ -434,10 +436,13 @@ export class KmarkFormatting {
     this.composition = null;
     if (composition && view && view.state.doc === composition.latest.doc) {
       const { start, latest } = composition;
+      let finalDoc = latest.doc;
+      let mapping = composition.changes;
+      const edits: TransactionSpec[] = [];
       const { ranges } = start.selection;
       const delta = latest.doc.length - start.doc.length;
       const length = delta / ranges.length;
-      if (Number.isInteger(length) && length > 0) {
+      if (Object.keys(this.pending).length && Number.isInteger(length) && length > 0) {
         const insert = latest.sliceDoc(ranges[0].head, ranges[0].head + length);
         const expected = start.changes(ranges.map(({ head }) => ({ from: head, insert })));
         if (latest.selection.ranges.length === ranges.length && expected.apply(start.doc).eq(latest.doc)
@@ -451,12 +456,16 @@ export class KmarkFormatting {
             // Add the markers around the already committed input without
             // re-submitting the IME's original source as a second edit.
             const changes = expected.invert(start.doc).compose(formatted);
-            view.dispatch({
-              ...asTransaction(result, "input.type.compose"), changes,
-            });
+            edits.push({ ...asTransaction(result, "input.type.compose"), changes });
+            finalDoc = changes.apply(latest.doc);
+            mapping = mapping.composeDesc(changes);
           }
         }
       }
+      // Compare only the committed text with the pre-composition snapshot.
+      const ratios = ratioPatch(start, finalDoc, mapping, this.syntax);
+      if (ratios) edits.push({ ...ratios, userEvent: "input.type.compose" });
+      if (edits.length) view.dispatch(...edits);
       if (delta !== 0) this.endPending();
     }
     this.refresh();
@@ -473,13 +482,16 @@ export class KmarkFormatting {
       }
       return { effects: setEmphasis.of(this.highlight(tr.newDoc, tr.newSelection)) };
     }),
+    ratioSyncExtension(() => this.syntax, () => this.composing),
     EditorState.transactionFilter.of(this.formatTyped),
     EditorView.updateListener.of(this.onUpdate),
     EditorView.domEventObservers({
       compositionstart: (_event, view) => {
         if (this.commitFrame !== null) this.finishComposition();
         this.composing = true;
-        if (Object.keys(this.pending).length) this.composition = { start: view.state, latest: view.state };
+        if (Object.keys(this.pending).length || view.state.doc.toString().includes("ratio:")) {
+          this.composition = { start: view.state, latest: view.state, changes: view.state.changes([]) };
+        }
         this.refresh();
       },
       compositionend: () => {

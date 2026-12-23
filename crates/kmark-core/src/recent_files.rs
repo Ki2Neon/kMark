@@ -1,6 +1,9 @@
 use crate::ensure_markdown_file_name;
+use std::collections::HashSet;
 
-pub const MAX_RECENT_FILES: usize = 12;
+pub const DEFAULT_RECENT_FILES: usize = 100;
+pub const MIN_RECENT_FILES: usize = 1;
+pub const MAX_RECENT_FILES: usize = 1000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecentFile {
@@ -8,9 +11,16 @@ pub struct RecentFile {
     file_path: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecentFiles {
     files: Vec<RecentFile>,
+    limit: usize,
+}
+
+impl Default for RecentFiles {
+    fn default() -> Self {
+        Self::new([])
+    }
 }
 
 impl RecentFile {
@@ -35,45 +45,36 @@ impl RecentFile {
 
 impl RecentFiles {
     pub fn new(files: impl IntoIterator<Item = RecentFile>) -> Self {
-        let mut recent_files = Vec::with_capacity(MAX_RECENT_FILES);
-
-        for file in files {
-            if recent_files
-                .iter()
-                .any(|current_file: &RecentFile| current_file.file_path == file.file_path)
-            {
-                continue;
-            }
-
-            recent_files.push(file);
-
-            if recent_files.len() >= MAX_RECENT_FILES {
-                break;
-            }
-        }
-
-        Self {
-            files: recent_files,
-        }
+        Self::with_limit(files, DEFAULT_RECENT_FILES)
     }
 
-    pub fn record(&self, file: RecentFile) -> Self {
-        let mut files = Vec::with_capacity(MAX_RECENT_FILES);
-        files.push(file.clone());
+    /// Restore newest first. Deduplicate before applying the saved limit.
+    pub fn with_limit(files: impl IntoIterator<Item = RecentFile>, limit: usize) -> Self {
+        let limit = limit.clamp(MIN_RECENT_FILES, MAX_RECENT_FILES);
+        let mut seen = HashSet::new();
+        let files = files
+            .into_iter()
+            .filter(|file| seen.insert(file.file_path.clone()))
+            .take(limit)
+            .collect();
+        Self { files, limit }
+    }
 
-        for current_file in &self.files {
-            if current_file.file_path == file.file_path {
-                continue;
-            }
+    pub fn limit(&self) -> usize {
+        self.limit
+    }
 
-            files.push(current_file.clone());
+    pub fn set_limit(&mut self, limit: usize) {
+        self.limit = limit.clamp(MIN_RECENT_FILES, MAX_RECENT_FILES);
+        self.files.truncate(self.limit);
+    }
 
-            if files.len() >= MAX_RECENT_FILES {
-                break;
-            }
-        }
-
-        Self { files }
+    pub fn record(mut self, file: RecentFile) -> Self {
+        self.files
+            .retain(|current| current.file_path != file.file_path);
+        self.files.insert(0, file);
+        self.files.truncate(self.limit);
+        self
     }
 
     pub fn files(&self) -> &[RecentFile] {
@@ -112,7 +113,10 @@ impl RecentFiles {
                 }
             })
             .collect();
-        Some(Self { files })
+        Some(Self {
+            files,
+            limit: self.limit,
+        })
     }
 }
 
@@ -191,16 +195,33 @@ mod tests {
     }
 
     #[test]
-    fn caps_recent_files() {
-        let files = (0..(MAX_RECENT_FILES + 2))
-            .filter_map(|index| {
-                RecentFile::new(format!("{index}.md"), format!("C:\\docs\\{index}.md"))
-            })
-            .collect::<Vec<_>>();
-        let recent_files = RecentFiles::new(files);
+    fn keeps_the_latest_hundred_distinct_paths_by_default() {
+        let history = (0..101).fold(RecentFiles::default(), |history, index| {
+            history.record(RecentFile::new("", format!("C:\\docs\\{index}.md")).unwrap())
+        });
+        assert_eq!(history.files().len(), 100);
+        assert_eq!(history.files()[0].file_name(), "100.md");
+        assert_eq!(history.files()[99].file_name(), "1.md");
+        assert_eq!(RecentFiles::new(history.files().iter().cloned()), history);
+    }
 
-        assert_eq!(recent_files.files().len(), MAX_RECENT_FILES);
-        assert_eq!(recent_files.files()[0].file_name(), "0.md");
+    #[test]
+    fn custom_limit_survives_record_and_rename_and_trims_oldest_first() {
+        let file = |i| RecentFile::new("", format!("/docs/{i}.md")).unwrap();
+        let mut history = RecentFiles::with_limit((0..150).map(file), 120);
+        assert_eq!(history.files().len(), 120);
+        history = history
+            .record(file(5))
+            .replace_path("/docs/0.md", file(200))
+            .unwrap();
+        assert_eq!(history.limit(), 120);
+        history.set_limit(2);
+        assert_eq!(history.files(), &[file(5), file(200)]);
+        history.set_limit(usize::MAX);
+        assert_eq!(history.limit(), MAX_RECENT_FILES);
+        assert_eq!(history.files().len(), 2);
+        history.set_limit(0);
+        assert_eq!(history.record(file(6)).files(), &[file(6)]);
     }
 
     #[test]

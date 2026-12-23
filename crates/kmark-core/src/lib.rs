@@ -71,11 +71,13 @@ pub use plantuml::{normalize_plantuml_source, PlantUmlSourceError, MAX_PLANTUML_
 pub use preview_preferences::{
     normalize_plantuml_https_hosts, PreviewDisplayMode, PreviewPreferences,
 };
-pub use recent_files::{RecentFile, RecentFiles, MAX_RECENT_FILES};
+pub use recent_files::{
+    RecentFile, RecentFiles, DEFAULT_RECENT_FILES, MAX_RECENT_FILES, MIN_RECENT_FILES,
+};
 pub use render_markdown_preview::kmark_format::{
     BlockInsert, FormatAction, FormatChange, FormatDetails, FormatDocument, FormatEdit,
-    FormatInspection, FormatParam, FormatRange, FormatScope, MarkdownCommand, RatioTarget,
-    RatioWarning,
+    FormatInspection, FormatParam, FormatRange, FormatScope, MarkdownCommand, RatioSource,
+    RatioTarget, RatioWarning,
 };
 pub use render_markdown_preview::{
     index_explicit_source_sections, presenter_comments, render_markdown_preview,

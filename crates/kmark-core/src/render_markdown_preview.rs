@@ -5,6 +5,10 @@ pub(crate) mod kmark_format;
 mod kmark_ratio_render;
 use kmark_ratio_render::RatioGrid;
 
+#[path = "page_flow.rs"]
+mod page_flow;
+use page_flow::PageTextRun;
+
 #[path = "render_markdown_preview_underline.rs"]
 mod underline;
 use underline::UnderlinePairs;
@@ -166,6 +170,7 @@ struct MarkdownPageSegment {
     content: String,
     line_offset: usize,
     page_directive: PartialPageDirective,
+    text_runs: Vec<PageTextRun>,
 }
 
 struct MarkdownPageSegments {
@@ -458,6 +463,7 @@ impl PreviewRenderCache {
             content: new_text,
             line_offset: new_section.start_line,
             page_directive: old_segment.page_directive.clone(),
+            text_runs: old_segment.text_runs.clone(),
             inherited: old_segment.inherited.clone(),
         };
         let cached_models = CachedModels::new(&self.model_assets);
@@ -584,6 +590,13 @@ fn section_has_stable_document_context(
     let Some((old_line, new_line)) = changed_line else {
         return false;
     };
+    // Inserting or removing the only content between directives changes
+    // both the sheet's base typography and which pending transitions apply.
+    if old_line.trim().is_empty() != new_line.trim().is_empty()
+        && old_text.contains(PAGE_BREAK_TOKEN_OPEN)
+    {
+        return false;
+    }
     if [old_line, new_line].iter().any(|line| {
         line.contains('[')
             || line.contains('<')
@@ -988,6 +1001,7 @@ struct ActiveKmarkSingleBlock {
 struct KmarkRootDecoration {
     style: Option<String>,
     page_valign: Option<KmarkPageValign>,
+    paper_text: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -1239,6 +1253,10 @@ enum KmarkComment {
 
 struct HtmlEmitter<'a> {
     target: RenderTarget,
+    text_runs: &'a [PageTextRun],
+    paper_text: Option<&'a str>,
+    tag_depth: usize,
+    mixed_list: bool,
     syntax: MarkdownSyntax,
     content: &'a str,
     line_offset: usize,
@@ -1563,6 +1581,7 @@ fn render_markdown_page(
         context,
         next_mermaid_block_index,
     );
+    emitter.text_runs = &segment.text_runs;
     emitter.kmark_presets = segment.inherited.presets.clone();
     for layer in &segment.inherited.scopes {
         emitter.start_kmark_block_scope(layer.clone());
@@ -2808,44 +2827,88 @@ struct PageSplitState {
     segments: Vec<MarkdownPageSegment>,
     start: usize,
     start_line: usize,
-    has_content: bool,
+    // The first content fixes the sheet. Directives can still change the
+    // typography of following blocks or stage settings for the next sheet.
+    first_page: Option<PartialPageDirective>,
+    pending_boundary: Option<PageBoundary>,
+    text_runs: Vec<PageTextRun>,
     page: PartialPageDirective,
     parent_pages: Vec<PartialPageDirective>,
     styles: KmarkInheritedStyles,
     opening_styles: KmarkInheritedStyles,
 }
 
+struct PageBoundary {
+    end: usize,
+    start: usize,
+    line: usize,
+    inherited: KmarkInheritedStyles,
+}
+
 impl PageSplitState {
-    fn boundary(&mut self, source: &str, end: usize, start: usize, start_line: usize) {
-        if self.has_content {
+    fn boundary(&mut self, source: &str, boundary: PageBoundary) {
+        if let Some(page_directive) = self.first_page.take() {
             self.segments.push(MarkdownPageSegment {
-                content: source[self.start..end].to_owned(),
+                content: source[self.start..boundary.end].to_owned(),
                 line_offset: self.start_line,
-                page_directive: self.page.clone(),
+                page_directive,
+                text_runs: std::mem::take(&mut self.text_runs),
                 inherited: std::mem::take(&mut self.opening_styles),
             });
-            // Reset is a transition, not an inherited property.
-            self.page.page_number_reset = None;
-            for parent in &mut self.parent_pages {
-                parent.page_number_reset = None;
+        }
+        self.opening_styles = boundary.inherited;
+        self.start = boundary.start;
+        self.start_line = boundary.line;
+        self.pending_boundary = None;
+    }
+
+    fn marker(&self, end: usize, start: usize, line: usize) -> PageBoundary {
+        PageBoundary {
+            end,
+            start,
+            line,
+            inherited: self.styles.clone(),
+        }
+    }
+
+    /// Compare the settings on actual content, not intermediate states such
+    /// as an empty scope or the gap between two matching sibling scopes.
+    fn content(&mut self, source: &str) {
+        if let Some(boundary) = self.pending_boundary.take() {
+            if let Some(first) = &self.first_page {
+                let defaults = DocumentPageConfig::default_config();
+                let current = defaults.resolve_page(first);
+                let next = defaults.resolve_page(&self.page);
+                if current.requires_new_sheet(&next) {
+                    self.boundary(source, boundary);
+                } else {
+                    PageTextRun::record(
+                        &mut self.text_runs,
+                        boundary.line,
+                        &current.default_text_style,
+                        &next.default_text_style,
+                    );
+                }
             }
         }
-        self.opening_styles = self.styles.clone();
-        self.start = start;
-        self.start_line = start_line;
-        self.has_content = false;
+        if self.first_page.is_none() {
+            self.first_page = Some(self.page.clone());
+            // Consume a reset only once, at the first nonempty block.
+            if self.page.page_number_reset.take().is_some() {
+                for parent in &mut self.parent_pages {
+                    parent.page_number_reset = None;
+                }
+            }
+        }
     }
 
     fn apply(&mut self, source: &str, pending: &PendingKmarkScopePrelude, open: bool) {
         let directive = &pending.bundle.page_directive;
-        if directive.has_page_directive() && self.has_content {
-            let mut next = self.page.clone();
-            next.overlay(directive);
-            if self.page.has_different_page_config_than(&next)
-                || directive.page_number_reset == Some(true)
-            {
-                self.boundary(source, pending.start, pending.start, pending.line);
-            }
+        if self.first_page.is_some()
+            && self.pending_boundary.is_none()
+            && directive.has_page_directive()
+        {
+            self.pending_boundary = Some(self.marker(pending.start, pending.start, pending.line));
         }
         if open {
             self.parent_pages.push(self.page.clone());
@@ -2855,18 +2918,17 @@ impl PageSplitState {
         }
         self.page.overlay(directive);
         if !open && (pending.bundle.toc.enabled == Some(true) || pending.bundle.dummy.is_some()) {
-            self.has_content = true;
+            self.content(source);
         }
     }
 
-    fn close_scope(&mut self, source: &str, end_line: usize, span: MarkdownLineSpan) {
-        let Some(mut parent) = self.parent_pages.pop() else {
+    fn close_scope(&mut self, end_line: usize, span: MarkdownLineSpan) {
+        let Some(parent) = self.parent_pages.pop() else {
             return;
         };
         self.styles.scopes.pop();
-        if self.has_content && self.page.has_different_page_config_than(&parent) {
-            self.boundary(source, span.start, span.end, end_line + 1);
-            parent.page_number_reset = None;
+        if self.first_page.is_some() && self.pending_boundary.is_none() && self.page != parent {
+            self.pending_boundary = Some(self.marker(span.start, span.end, end_line + 1));
         }
         self.page = parent;
     }
@@ -2924,7 +2986,7 @@ fn split_markdown_pages(content: &str) -> MarkdownPageSegments {
             match comment {
                 KmarkComment::ScopeEnd => {
                     pending = None;
-                    state.close_scope(content, end_line, span);
+                    state.close_scope(end_line, span);
                 }
                 KmarkComment::Params(bundle) => {
                     let single = pending.get_or_insert_with(|| {
@@ -2958,23 +3020,24 @@ fn split_markdown_pages(content: &str) -> MarkdownPageSegments {
         }
         if is_break {
             explicit_break_lines.push(line_index);
-            state.boundary(content, span.start, span.end, line_index + 1);
+            state.boundary(content, state.marker(span.start, span.end, line_index + 1));
             source_section_page_ranges.push(section_start..state.segments.len());
             section_start = state.segments.len();
         } else if !line.trim().is_empty() {
             fence = parse_markdown_fence_open(line);
-            state.has_content = true;
+            state.content(content);
         }
     }
     if let Some(directive) = pending {
         state.apply(content, &directive, false);
     }
-    state.boundary(content, content.len(), content.len(), 0);
+    state.boundary(content, state.marker(content.len(), content.len(), 0));
     if state.segments.is_empty() {
         state.segments.push(MarkdownPageSegment {
             content: String::new(),
             line_offset: 0,
             page_directive: state.page,
+            text_runs: Vec::new(),
             inherited: KmarkInheritedStyles::default(),
         });
     }
@@ -3141,6 +3204,10 @@ impl<'a> HtmlEmitter<'a> {
             markdown_file_path,
             model_assets,
             target: context.target,
+            text_runs: &[],
+            paper_text: None,
+            tag_depth: 0,
+            mixed_list: false,
             syntax: context.syntax,
             heading_document: &context.headings,
             heading_number_document: &context.heading_numbers,
@@ -3242,8 +3309,38 @@ impl<'a> HtmlEmitter<'a> {
         self.invalidate_pending_kmark_params_before_event(&event, &range);
 
         match event {
-            Event::Start(tag) => self.start_tag(tag, &range),
-            Event::End(tag_end) => self.end_tag(tag_end, &range),
+            Event::Start(tag) => {
+                // Nested elements inherit the block's base font. Reapplying it
+                // would override relative sizes in lists, quotes and tables.
+                if !self.text_runs.is_empty() {
+                    if self.tag_depth == 0 {
+                        let line = self.resolve_range_start_line(range.clone());
+                        // CommonMark may join items across standalone
+                        // comments. Keep one list and style its items.
+                        self.mixed_list = matches!(tag, Tag::List(_))
+                            && PageTextRun::changes_between(
+                                self.text_runs,
+                                line,
+                                self.resolve_range_end_line(range.clone()),
+                            );
+                        if !self.mixed_list {
+                            self.paper_text = PageTextRun::at(self.text_runs, line);
+                        }
+                    } else if self.mixed_list && self.tag_depth == 1 && matches!(tag, Tag::Item) {
+                        self.paper_text = PageTextRun::at(
+                            self.text_runs,
+                            self.resolve_range_start_line(range.clone()),
+                        );
+                    }
+                }
+                self.start_tag(tag, &range);
+                self.paper_text = None;
+                self.tag_depth += 1;
+            }
+            Event::End(tag_end) => {
+                self.tag_depth -= 1;
+                self.end_tag(tag_end, &range);
+            }
             Event::Text(text) => self.push_text_event(&text, &range),
             Event::Code(text) => self.push_code_event(&text, &range),
             Event::SoftBreak => self.push_soft_break_event(&range),
@@ -3509,7 +3606,17 @@ impl<'a> HtmlEmitter<'a> {
                 self.pending_item_media = self
                     .take_pending_kmark_layer_for_image(range.start)
                     .map(|layer| (self.resolve_offset_clean_line(range.start), Box::new(layer)));
-                self.push_raw(&format!("<li{}>", self.source_line_attributes(range)));
+                let mut attributes = self.source_line_attributes(range);
+                if let Some(text) = self.paper_text {
+                    attributes.push_str(
+                        &KmarkRootDecoration {
+                            paper_text: Some(text.to_owned()),
+                            ..Default::default()
+                        }
+                        .style_attribute(),
+                    );
+                }
+                self.push_raw(&format!("<li{attributes}>"));
             }
             Tag::FootnoteDefinition(label) => {
                 let label = label.to_string();
@@ -3848,6 +3955,7 @@ impl<'a> HtmlEmitter<'a> {
                 root: KmarkRootDecoration {
                     style: params.to_mermaid_block_root_style(),
                     page_valign,
+                    paper_text: self.paper_text.map(str::to_owned),
                 },
                 svg_style: params.to_generated_svg_style(params.mermaid.background.is_some()),
                 position: params.image.position.clone(),
@@ -3907,6 +4015,7 @@ impl<'a> HtmlEmitter<'a> {
             root: KmarkRootDecoration {
                 style: params.to_mermaid_block_root_style(),
                 page_valign,
+                paper_text: self.paper_text.map(str::to_owned),
             },
             svg_style: params.to_generated_svg_style(false),
             position: params.image.position.clone(),
@@ -4848,6 +4957,7 @@ impl<'a> HtmlEmitter<'a> {
         let source = self.source_line_attributes_from_lines(start, end);
         if inline_offset.is_none() {
             let decoration = KmarkRootDecoration {
+                paper_text: PageTextRun::at(self.text_runs, start).map(str::to_owned),
                 style: if matches!(dummy, Dummy::Text(_)) {
                     params.to_single_block_root_style()
                 } else {
@@ -4927,6 +5037,7 @@ impl<'a> HtmlEmitter<'a> {
         let decoration = KmarkRootDecoration {
             style,
             page_valign: resolved_params.page.valign,
+            paper_text: PageTextRun::at(self.text_runs, pending.start_line).map(str::to_owned),
         };
         let title = pending
             .bundle
@@ -5053,6 +5164,7 @@ impl<'a> HtmlEmitter<'a> {
         let decoration = KmarkRootDecoration {
             style: params.to_single_block_root_style(),
             page_valign: params.page.valign,
+            paper_text: self.paper_text.map(str::to_owned),
         };
         let should_consume_current_single_block = self
             .active_kmark_single_block
@@ -5157,6 +5269,7 @@ impl<'a> HtmlEmitter<'a> {
         let decoration = KmarkRootDecoration {
             style: self.pending_kmark_block_style.take(),
             page_valign: self.pending_kmark_page_valign.take(),
+            paper_text: self.paper_text.map(str::to_owned),
         };
         self.pending_kmark_image_paragraph_style = None;
         decoration
@@ -5167,6 +5280,7 @@ impl<'a> HtmlEmitter<'a> {
             return KmarkParagraphDecorations {
                 block: self.active_scope_block_decoration(),
                 image_paragraph: KmarkRootDecoration {
+                    paper_text: self.paper_text.map(str::to_owned),
                     style: self
                         .resolve_active_scope_block_params()
                         .layout
@@ -5181,10 +5295,12 @@ impl<'a> HtmlEmitter<'a> {
             block: KmarkRootDecoration {
                 style: self.pending_kmark_block_style.take(),
                 page_valign: self.pending_kmark_page_valign,
+                paper_text: self.paper_text.map(str::to_owned),
             },
             image_paragraph: KmarkRootDecoration {
                 style: self.pending_kmark_image_paragraph_style.take(),
                 page_valign: self.pending_kmark_page_valign.take(),
+                paper_text: self.paper_text.map(str::to_owned),
             },
         }
     }
@@ -5195,6 +5311,7 @@ impl<'a> HtmlEmitter<'a> {
         KmarkRootDecoration {
             style: params.to_single_block_root_style(),
             page_valign: None,
+            paper_text: self.paper_text.map(str::to_owned),
         }
     }
 
@@ -5218,6 +5335,7 @@ impl<'a> HtmlEmitter<'a> {
         let decoration = KmarkRootDecoration {
             style: params.to_table_root_style(),
             page_valign: params.page.valign,
+            paper_text: self.paper_text.map(str::to_owned),
         };
 
         let mut attributes = decoration.attributes_with_optional_class();
@@ -5280,6 +5398,7 @@ impl<'a> HtmlEmitter<'a> {
         let decoration = KmarkRootDecoration {
             style: resolved_params.to_scope_root_style(ratio_grid.is_some()),
             page_valign: resolved_params.page.valign,
+            paper_text: None,
         };
         let renders_wrapper = !decoration.is_empty();
         if renders_wrapper {
@@ -5941,7 +6060,7 @@ impl KmarkParams {
         if let Some(width_style) = self.to_text_block_width_style() {
             rules.push(width_style);
         }
-        if let Some(text_style) = self.text.to_style() {
+        if let Some(text_style) = self.text.to_block_style() {
             rules.push(text_style);
         }
         if let Some(layout_style) = self.layout.to_single_block_style() {
@@ -5997,7 +6116,7 @@ impl KmarkParams {
         if let Some(align) = self.layout.text_align {
             rules.push(format!("text-align:{};", align.css_text_value()));
         }
-        if let Some(text_style) = self.text.to_style() {
+        if let Some(text_style) = self.text.to_block_style() {
             rules.push(text_style);
         }
         if let Some(table_style) = self.table.to_style() {
@@ -6093,7 +6212,7 @@ impl KmarkPageParams {
 
 impl KmarkRootDecoration {
     fn is_empty(&self) -> bool {
-        self.style.is_none() && self.page_valign.is_none()
+        self.style.is_none() && self.page_valign.is_none() && self.paper_text.is_none()
     }
 
     fn class_suffix(&self) -> String {
@@ -6115,6 +6234,13 @@ impl KmarkRootDecoration {
     }
 
     fn style_attribute(&self) -> String {
+        if let Some(text) = &self.paper_text {
+            return format!(
+                " data-kmark-paper-text=\"\" style=\"{}{}\"",
+                escape_html(text),
+                escape_html(self.style.as_deref().unwrap_or_default())
+            );
+        }
         self.style
             .as_ref()
             .map(|style| format!(" style=\"{}\"", escape_html(style)))
@@ -6545,6 +6671,23 @@ impl KmarkTextParams {
             || self.line_height.is_some()
             || self.underline.is_some()
             || self.strike.is_some()
+    }
+
+    /// A relative size on the block itself would otherwise resolve against
+    /// the sheet's original font. Inline children still use their parent.
+    fn to_block_style(&self) -> Option<String> {
+        let factor = self.font_size.as_deref().and_then(|value| {
+            if let Some(percent) = value.strip_suffix('%') {
+                return percent.parse::<f64>().ok().map(|n| n / 100.0);
+            }
+            value.strip_suffix("em")?.parse::<f64>().ok()
+        });
+        if let Some(factor) = factor {
+            let mut local = self.clone();
+            local.font_size = Some(format!("calc(var(--kmark-block-base, 1em) * {factor})"));
+            return local.to_style();
+        }
+        self.to_style()
     }
 
     fn to_style(&self) -> Option<String> {
@@ -7193,21 +7336,6 @@ impl PartialPageDirective {
     fn has_page_chrome_directive(&self) -> bool {
         self.page_header.has_directive() || self.page_footer.has_directive()
     }
-
-    fn has_different_page_config_than(&self, other: &Self) -> bool {
-        if self == other {
-            return false;
-        }
-        let defaults = DocumentPageConfig::default_config();
-        let mut a = defaults.resolve_page(self);
-        let mut b = defaults.resolve_page(other);
-        a.page_number_config.reset = false;
-        b.page_number_config.reset = false;
-        a.default_page_style != b.default_page_style
-            || a.default_text_style != b.default_text_style
-            || a.page_number_config != b.page_number_config
-            || a.page_chrome_config != b.page_chrome_config
-    }
 }
 
 impl PartialPageChromeRegionDirective {
@@ -7274,7 +7402,8 @@ impl PartialPageChromeRegionDirective {
     fn merge(&mut self, other: &Self) {
         if other.enabled == Some(false) {
             self.set_enabled(false);
-            return;
+            // Suppress the slots, but keep styling supplied alongside the
+            // disable flag for the next explicit header/footer text.
         }
 
         if let Some(left) = &other.left {
@@ -10823,7 +10952,7 @@ mod tests {
 
     #[test]
     fn patches_plain_body_edit_beside_unchanged_markup_but_not_link_edit() {
-        let source = "<!-- kmark toc:true -->\n<!-- --- -->\n# Linked\n[guide](guide.md)\n<!-- note -->\nbefore\n<!-- --- -->\n# Tail";
+        let source = "<!-- kmark toc:true -->\n<!-- --- -->\n# Linked\n[guide](guide.md)\n<!-- note -->\n<!-- k { page_font_size:12pt -->\nbefore\n<!-- } -->\n<!-- --- -->\n# Tail";
         let mut document = EditorDocument::from_external_text(source, 1, false);
         let assets = std::collections::HashMap::new();
         let (mut cache, _) = PreviewRenderCache::new(&document, None, &assets);
@@ -10849,6 +10978,8 @@ mod tests {
             panic!("plain edit with unchanged markup must patch one section");
         };
         assert_eq!(patch.section_index, 1);
+        assert_eq!(patch.pages.len(), 1);
+        assert!(patch.pages[0].html.contains("--kmark-paper-size:12pt"));
         assert_eq!(
             cache.parts.preview,
             render_markdown_preview(&document.canonical_text())
@@ -12066,6 +12197,145 @@ mod tests {
             rendered_preview.pages[3].page_style.height.as_str(),
             "333mm"
         );
+    }
+
+    #[test]
+    fn page_flow_keeps_text_changes_and_invisible_settings_on_one_sheet() {
+        for setting in [
+            "page_font_size:12pt",
+            "page_font_family:Georgia",
+            "page_heading_font_family:Georgia",
+            "page_header_font_size:12pt",
+            "page_footer_border_color:red",
+            "page_number_font_size:14pt",
+            "page_number:none",
+            "page_number:hide",
+            "page_number_visible:false",
+            "page_number_style:upper-alpha",
+            "page_number_format:Title",
+            "page_number_count:false",
+            "page_number_margin_bottom:3mm",
+            "page_header_center:\"\"",
+            "page_footer_right:Note page_footer_opacity:0",
+            "page_margin_top:1.6cm",
+            "page_margin_bottom:18.00mm",
+            "page_width:21cm page_height:29.7cm",
+        ] {
+            for marker in [
+                format!("<!-- k {setting} -->\nB"),
+                format!("<!-- k {{ {setting} -->\nB\n<!-- }} -->"),
+            ] {
+                let preview = render_markdown_preview(&format!("A\n{marker}\nC"));
+                assert_eq!(preview.pages.len(), 1, "{marker}");
+                assert!(
+                    preview.html.contains(">A</p>")
+                        && preview.html.contains("B")
+                        && preview.html.contains("C")
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn page_flow_compares_visible_fields_and_defers_hidden_settings() {
+        let source = "<!-- k page_number:bottom-center page_header_left:Title page_header_border_size:1pt -->\nA\n\
+            <!-- k page_header_border_size:1.00pt page_header_font_size:10pt page_number_font_size:10.0pt page_number_color:#666666 page_number_margin_right:3mm page_number_start:7 -->\nB\n\
+            <!-- k page_number:hide -->\nC\n\
+            <!-- k page_number_color:red page_number_font_size:9pt page_footer_font_size:8pt -->\nD\n\
+            <!-- k page_number:show page_footer_center:Footer -->\nE\n\
+            <!-- k page_number_reset:true -->\nF";
+        let pages = render_markdown_preview(source).pages;
+        assert_eq!(pages.len(), 4);
+        assert!(pages[0].html.contains(">B</p>"));
+        assert_eq!(pages[0].page_number_config.start, 1);
+        assert!(pages[1].html.contains(">D</p>"));
+        assert_eq!(pages[2].page_number_config.color, "red");
+        assert_eq!(pages[2].page_number_config.font_size.as_str(), "9pt");
+        assert_eq!(
+            pages[2].page_chrome_config.footer.font_size.as_deref(),
+            Some("8pt")
+        );
+        assert!(pages[3].page_number_config.reset);
+        assert_eq!(pages[3].page_number_config.start, 7);
+    }
+
+    #[test]
+    fn page_flow_ignores_empty_scopes_and_coalesces_matching_neighbors() {
+        for field in [
+            "page_size:A5",
+            "page_direction:horizontal",
+            "page_margin:9mm",
+            "page_font_size:12pt",
+            "page_header_left:Title",
+            "page_footer_right:Note",
+            "page_number:show",
+        ] {
+            let source = format!("A\n<!-- k {{ {field} -->\n<!-- note -->\n<!-- }} -->\nB");
+            assert_eq!(render_markdown_preview(&source).pages.len(), 1, "{field}");
+            let source = format!(
+                "<!-- k {{ {field} -->\nA\n<!-- }} -->\n<!-- k {{ {field} -->\nB\n<!-- }} -->"
+            );
+            assert_eq!(render_markdown_preview(&source).pages.len(), 1, "{field}");
+        }
+        let preview = render_markdown_preview(
+            "A\n<!-- k { page_number_reset:true -->\n<!-- } -->\nB\n<!-- --- -->\nC",
+        );
+        assert_eq!(preview.pages.len(), 2);
+        assert!(preview.pages.iter().all(|p| !p.page_number_config.reset));
+    }
+
+    #[test]
+    fn page_flow_tracks_typography_inside_a_single_markdown_list() {
+        let preview = render_markdown_preview(
+            "- First\n<!-- k { page_font_size:18pt -->\n- Second\n<!-- } -->\n- Third",
+        );
+        assert_eq!(preview.pages.len(), 1);
+        assert_eq!(preview.html.matches("<ul").count(), 1);
+        assert_eq!(preview.html.matches("--kmark-paper-size:18pt").count(), 1);
+        let item = preview.html.split("<li").nth(2).unwrap();
+        assert!(item.contains("--kmark-paper-size:18pt"));
+    }
+
+    #[test]
+    fn page_flow_uses_resolved_chrome_defaults_and_keeps_dormant_styles() {
+        let preview = render_markdown_preview(
+            "<!-- k page_header_left:Title -->\nA\n\
+             <!-- k page_header_font_family:\"BIZ UDPGothic\" page_header_font_size:10.00pt -->\nB\n\
+             <!-- k page_header:false page_header_font_size:16pt -->\nC\n\
+             <!-- k page_header_right:Visible -->\nD"
+        );
+        assert_eq!(preview.pages.len(), 3);
+        assert_eq!(
+            preview.pages[2]
+                .page_chrome_config
+                .header
+                .font_size
+                .as_deref(),
+            Some("16pt")
+        );
+    }
+
+    #[test]
+    fn page_flow_keeps_effective_page_changes_and_explicit_breaks() {
+        for field in [
+            "page_size:A5",
+            "page_direction:horizontal",
+            "page_margin:9mm",
+            "page_header_left:Title",
+            "page_footer_right:Note",
+            "page_number:show",
+        ] {
+            let source = format!("A\n<!-- k {{ {field} -->\nB\n<!-- }} -->\nC");
+            assert_eq!(render_markdown_preview(&source).pages.len(), 3, "{field}");
+        }
+        let source = "A\n<!-- k { page_font_size:14pt -->\nB\n<!-- --- -->\nC\n<!-- } -->\nD\n<!-- --- -->\nE";
+        let preview = render_markdown_preview(source);
+        assert_eq!(preview.source_section_page_ranges, [0..1, 1..2, 2..3]);
+        assert_eq!(preview.pages[1].text_style.font_size.as_str(), "14pt");
+        assert!(preview.pages[1]
+            .html
+            .contains("data-source-line-start=\"6\""));
+        assert_eq!(preview.pages[2].text_style.font_size.as_str(), "10.5pt");
     }
 
     #[test]

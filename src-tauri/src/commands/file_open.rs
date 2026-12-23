@@ -11,12 +11,12 @@ use kmark_contract::{MarkdownDocumentPayload, SavedMarkdownDocumentPayload};
 use kmark_core::{is_supported_markdown_path, normalize_editor_text, MarkdownDocument};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter, State, Window};
+use tauri::{AppHandle, Emitter, Manager, State, Window};
 use tauri_plugin_dialog::{DialogExt, FilePath, MessageDialogButtons, MessageDialogKind};
 
 use super::error::CommandErrorPayload;
 use crate::{
-    infra::{memo_files, FileSystemMarkdownDocumentRepository},
+    infra::{load_recent_files, memo_files, FileSystemMarkdownDocumentRepository},
     usecase::{
         clear_pending_markdown_open_requests as clear_pending_markdown_open_requests_usecase,
         read_markdown_document, take_pending_markdown_open_path, write_editor_document_snapshot,
@@ -497,25 +497,19 @@ pub async fn open_markdown_document_dialog(
 /// None so that only an explicit Open can ask to read past the warning limit.
 #[tauri::command]
 pub async fn preview_library_document(
-    state: State<'_, AppState>,
+    app: AppHandle,
     path: String,
 ) -> Result<Option<String>, CommandErrorPayload> {
-    let recent = state
-        .recent_files
-        .lock()
-        .map_err(|_| CommandErrorPayload::state_poisoned("recent files"))?
-        .files()
-        .iter()
-        .any(|file| file.file_path() == path);
-    let memo_root = if recent {
-        None
-    } else {
-        Some(super::memo::configured_directory(&state)?)
-    };
-    let repository = state.markdown_document_repository;
     tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let repository = state.markdown_document_repository;
+        let recent = load_recent_files(&app)?
+            .files()
+            .iter()
+            .any(|file| file.file_path() == path);
         let path = PathBuf::from(path);
-        if let Some(root) = memo_root {
+        if !recent {
+            let root = super::memo::configured_directory(&state)?;
             if !memo_files::is_managed_memo(&root, &path).unwrap_or(false) {
                 return Err(CommandErrorPayload::new(
                     "invalid_library_path",

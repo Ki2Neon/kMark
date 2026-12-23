@@ -11,7 +11,7 @@ import {
 } from "@codemirror/autocomplete";
 import { EditorSelection, type Text } from "@codemirror/state";
 import { type EditorView } from "@codemirror/view";
-import { markKmarkPair } from "../../../adapters/editor/codeMirrorKmarkInput";
+import { markKmarkPair, ratioInputWithDefault } from "../../../adapters/editor/codeMirrorKmarkInput";
 import { getUiLanguage, type UiLanguage } from "../../../i18n";
 import { createKmarkSuggestions, isKmarkFontFamilyParamName, isKmarkPathParamName } from "../core/createKmarkSuggestions";
 import { applicableParam, resolveKmarkSpec } from "../core/kmarkBindings";
@@ -164,6 +164,13 @@ function toCodeMirrorCompletion(item: KmarkCompletionItem, language: UiLanguage)
 
 function applyParameterCompletion(item: KmarkCompletionItem): Completion["apply"] {
   return (view, completion, from, to) => {
+    if (item.insertText.trimStart() === "ratio:") {
+      const edit = ratioInputWithDefault(view.state, from, to, item.insertText.slice(0, -1));
+      if (edit) {
+        view.dispatch({ ...edit, userEvent: "input.complete", annotations: pickedCompletion.of(completion) });
+        return;
+      }
+    }
     const insertion = insertCompletionText(view.state, item.insertText, from, to);
     const cursorOffset = item.cursorOffset ?? (item.insertText.endsWith(':""') ? item.insertText.length - 1 : undefined);
     const caret = cursorOffset === undefined ? undefined : from + cursorOffset;

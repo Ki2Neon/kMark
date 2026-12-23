@@ -78,6 +78,7 @@ export type { PresenterSheetPayload } from "./PresenterSheetPayload";
 export type { PresenterThumbnailSizePayload } from "./PresenterThumbnailSizePayload";
 export type { PreviewPreferencesPayload } from "./PreviewPreferencesPayload";
 export type { PreviewTextStylePayload } from "./PreviewTextStylePayload";
+export type { RecentFileLimitPayload } from "./RecentFileLimitPayload";
 export type { RecentFilePayload } from "./RecentFilePayload";
 export type { RegisterSubWindowSourceResponsePayload } from "./RegisterSubWindowSourceResponsePayload";
 export type { RenderedPagePayload } from "./RenderedPagePayload";

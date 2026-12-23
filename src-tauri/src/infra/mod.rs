@@ -42,7 +42,7 @@ pub(crate) use in_memory_open_request_queue::InMemoryOpenRequestQueue;
 pub(crate) use json_state_store::{take_json_state_recovery_notices, JsonStateStoreError};
 pub(crate) use preview_job_service::TauriPreviewJobService;
 pub(crate) use preview_preferences_store::{load_preview_preferences, persist_preview_preferences};
-pub(crate) use recent_files_store::{load_recent_files, persist_recent_files};
+pub(crate) use recent_files_store::{load_recent_files, update_recent_files};
 pub(crate) use sub_window_registry::{
     activate_sub_window_registry_source, get_sub_window_registry_source_state,
     get_sub_window_registry_sources, publish_sub_window_registry_source_state,

@@ -60,25 +60,25 @@ Studio B · 09:30–11:00`,
     body: {
       ja: `既定はカーソル位置に効いている用紙設定の範囲。設定がなければ文書全体。直接書くと単独指定はその位置以降、範囲指定は囲んだ部分に効く。
 
-- **文書全体**　途中の同じ項目も更新する。向きだけを変えたときは各区間の余白を保つ。
+- **文書全体**　先頭に \`<!-- kmark page_margin:15mm -->\` のような単独指定を置く。文末に終了コメントは付かず、追記にも設定が効く。途中の同じ項目も更新する。向きだけを変えたときは各区間の余白を保つ。
 - **明示改ページ区間**　独立した行の \`<!-- --- -->\` が境界。自動改ページが増えても範囲は変わらない。
 - **選択ブロック**　一部だけを選んでも段落・表・図の全体を含む。レイアウトやページ番号リセットの片側だけを含む場合は境界で選択を分ける。`,
       en: `The default scope follows the current paper settings, or the whole document if none exist. In source, a standalone paper directive applies from that point onward. A range limits it to the enclosed content.
 
-- **Entire document** updates the same property throughout. Changing orientation preserves section margins.
+- **Entire document** puts a standalone setting such as \`<!-- kmark page_margin:15mm -->\` at the top. There is no closing comment, so the setting also covers text you append. It updates the same property throughout. Changing orientation preserves section margins.
 - **Between manual page breaks** uses \`<!-- --- -->\` on its own line as the boundary. Automatic page breaks do not change that scope.
 - **Selected blocks** includes whole paragraphs, tables and diagrams even when partly selected. If only one end of a layout or numbering reset is selected, split the selection at that boundary.`,
       zh: `默认范围为光标处生效的纸张设置区间。若无设置，则为全文。直接书写时，独立指令从当前位置起生效，范围指令仅作用于包围部分。
 
-- **整篇文档** 会更新各处同一属性。仅修改纸张方向会保留各区间的边距。
+- **整篇文档** 在文档开头写入 \`<!-- kmark page_margin:15mm -->\` 这样的独立指令，末尾不加结束注释。追加的内容也会沿用该设置。文档内同一属性会同步更新。仅修改纸张方向会保留各区间的边距。
 - **手动分页符之间** 以独占一行的 \`<!-- --- -->\` 为边界，自动分页不会改变范围。
 - **选中的块** 包括部分选中的完整段落、表格或图表。若只选中布局或页码重置范围的一端，请在边界处分开操作。`,
       ko: `기본 범위는 커서 위치에 적용 중인 용지 설정 구간이며 설정이 없으면 문서 전체다. 직접 입력한 단독 용지 지정은 그 위치부터, 범위 지정은 감싼 내용에만 적용된다.
 
-- **문서 전체**는 중간의 같은 속성도 갱신한다. 방향만 바꾸면 구간별 여백은 유지된다.
+- **문서 전체**는 문서 맨 앞에 \`<!-- kmark page_margin:15mm -->\`처럼 단독 지시문을 넣는다. 끝에 닫는 주석이 없어 뒤에 추가하는 내용에도 적용된다. 중간의 같은 속성도 갱신한다. 방향만 바꾸면 구간별 여백은 유지된다.
 - **수동 페이지 나누기 사이**은 단독 줄의 \`<!-- --- -->\`가 경계다. 자동 페이지 나누기는 범위에 영향을 주지 않는다.
 - **선택한 블록**은 일부만 선택해도 단락, 표, 다이어그램 전체를 포함한다. 배치 또는 번호 재시작 범위의 한쪽 끝만 선택했다면 경계에서 선택을 나눈다.`,
-      vi: `Mặc định dùng vùng thiết lập giấy hiện tại hoặc toàn tài liệu nếu chưa có thiết lập. Bao quanh phần cần đổi khổ hoặc hướng giấy bằng một phạm vi. Dùng \`<!-- --- -->\` trên dòng riêng để ngắt trang thủ công. Kiểm tra trang trước và sau chỗ thay đổi.`,
+      vi: `Mặc định dùng vùng thiết lập giấy hiện tại hoặc toàn tài liệu nếu chưa có thiết lập. **Toàn bộ tài liệu** đặt chỉ thị riêng như \`<!-- kmark page_margin:15mm -->\` ở đầu tài liệu và cập nhật cùng thuộc tính ở các phần khác. Không có chú thích đóng nên thiết lập cũng áp dụng cho nội dung thêm ở cuối. Bao quanh phần cần đổi khổ hoặc hướng giấy bằng một phạm vi. Dùng \`<!-- --- -->\` trên dòng riêng để ngắt trang thủ công. Kiểm tra trang trước và sau chỗ thay đổi.`,
     },
     keywords: ["範囲", "改ページ", "横向き", "向き", "landscape", "horizontal", "section", "pagebreak", "分页", "방향"],
     related: ["param.page_size", "param.page_direction", "param.page_margin", "formatting.ratio", "paper.headers"],

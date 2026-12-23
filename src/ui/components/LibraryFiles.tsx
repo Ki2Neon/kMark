@@ -1,6 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { searchSavedMemos } from "../../adapters/tauri/tauriMemoGateway";
-import { previewLibraryDocument, searchRecentFiles } from "../../adapters/tauri/tauriLibrary";
+import { observeFileHistory, previewLibraryDocument, searchRecentFiles } from "../../adapters/tauri/tauriLibrary";
 import type { RecentFile } from "../../domain/recentFiles";
 import { t } from "../../i18n";
 import { LibraryPreview, type LibraryPreviewControls } from "./LibraryPreview";
@@ -10,7 +10,6 @@ type Props = LibraryPreviewControls & {
   tab: "recent" | "memos";
   directory: string | null;
   revision?: number;
-  recentFiles: readonly RecentFile[];
   busy: boolean;
   onOpen: (file: RecentFile) => void;
   onFolder: (path: string) => void;
@@ -34,29 +33,32 @@ function FilePreview({ file, ...controls }: LibraryPreviewControls & { file: Rec
   return <LibraryPreview entry={{ name: file.fileName, content }} {...controls} />;
 }
 
-function useFiles({ tab, directory, revision, recentFiles }: Props, query: string) {
+function useFiles({ tab, directory, revision }: Props, query: string) {
   const [result, setResult] = useState<{
     key: string;
     files: readonly RecentFile[];
     error?: string;
   }>();
-  const cached = tab === "recent" && !query;
   const key = JSON.stringify([tab, directory, revision, query]);
   useEffect(() => {
-    if (cached) return;
-    let active = true;
-    const timer = window.setTimeout(() => {
+    let generation = 0;
+    let stop: (() => void) | undefined;
+    function refresh() {
+      const current = ++generation;
       const request = tab === "memos" ? searchSavedMemos(query) : searchRecentFiles(query);
       void request.then(files => {
-        if (active) setResult({ key, files });
+        if (current === generation) setResult({ key, files });
       }, () => {
-        const error = tab === "memos" ? "保存したメモを検索できませんでした。" : "最近開いたファイルの読込に失敗しました。";
-        if (active) setResult({ key, files: [], error });
+        const error = tab === "memos" ? "保存したメモを検索できませんでした。" : "ファイル履歴の読込に失敗しました。";
+        if (current === generation) setResult({ key, files: [], error });
       });
+    }
+    const timer = window.setTimeout(() => {
+      if (tab === "memos") refresh();
+      else stop = observeFileHistory(refresh);
     }, query ? 150 : 0);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [cached, key, tab, query, recentFiles]);
-  if (cached) return { files: recentFiles, error: undefined };
+    return () => { generation++; stop?.(); window.clearTimeout(timer); };
+  }, [key, tab, query]);
   return result?.key === key ? result : undefined;
 }
 
@@ -98,7 +100,7 @@ export function LibraryFiles(props: Props) {
         {!result ? <p role="status">{t("検索中")}</p>
           : result.error ? <p role="alert">{t(result.error)}</p>
           : !files.length ? <p role="status">{t(empty)}</p> :
-          <ul className="template-list" aria-label={t(memo ? "保存したメモ一覧" : "最近開いた項目")}>
+          <ul className="template-list" aria-label={t(memo ? "保存したメモ一覧" : "履歴")}>
             {files.map(file => <li key={file.filePath}>
               <button type="button" title={file.filePath} aria-pressed={file === selected}
                 disabled={busy} onClick={() => setPath(file.filePath)}

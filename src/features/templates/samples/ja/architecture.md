@@ -1,22 +1,14 @@
-<!-- kmark { page(size:A3 direction:horizontal margin:15mm font_size:13pt) -->
-<!-- kmark color:#233f6c font_size:12pt -->
-**IT-26-041　　 /　　 閲覧席予約システム　　 ·　　 v2.0　　　 2026年6月12日　 ·　 記入例**
+<!-- kmark { page(size:A3 direction:horizontal) -->
 
-<!-- kmark color:#233f6c font_size:27pt -->
+**IT-26-041 / 閲覧席予約システム · v2.0 2026年6月12日 · 記入例**
+
 # システム構成図
 
-<!-- kmark { layout:row ratio:1:1:1 gap:4mm -->
-<!-- kmark width:100% block_background:#315991 color:#ffffff font_size:12pt padding:3mm -->
-**01　受付端末**
+1. 受付端末
+2. 業務処理
+3. 記録・集計
 
-<!-- kmark width:100% block_background:#13605c color:#ffffff font_size:12pt padding:3mm -->
-**02　業務処理**
-
-<!-- kmark width:100% block_background:#975318 color:#ffffff font_size:12pt padding:3mm -->
-**03　記録・集計**
-<!-- kmark } -->
-
-<!-- kmark mermaid_theme:kmark_clean mermaid_font_size:18 width:300mm height:112mm block_align:center -->
+<!-- kmark width:100% height:112mm -->
 ```mermaid
 flowchart LR
   A["受付端末 A"]
@@ -33,15 +25,8 @@ flowchart LR
   F -->|03| G
   G --> E
   F -->|04| H
-  classDef desk fill:#eaf1fc,stroke:#315991,color:#17325b
-  classDef app fill:#13605c,stroke:#13605c,color:#ffffff
-  classDef data fill:#fff1c9,stroke:#ac6723,color:#623c17
-  class A,B,C desk
-  class D,E app
-  class F,G,H data
 ```
 
-<!-- kmark width:100% ratio:1:4:5:7 table(layout:fixed fit:shrink cell_padding:2mm) font_size:11.5pt -->
 | ID | 経路 | 処理 | 整合性の確認 |
 | --- | --- | --- | --- |
 | 01 | 予約受付 → 予約台帳 | 登録と取消 | 台帳で席と時間帯の重複を検査 |
@@ -49,6 +34,6 @@ flowchart LR
 | 03 | 予約台帳 → 検索用索引 | 検索データの更新 | 公開前に全40席を照合 |
 | 04 | 予約台帳 → 日次集計 | 閉館後の集計 | 午前・午後それぞれ計40席 |
 
-<!-- kmark color:#233f6c font_size:11pt -->
-設計　森　　 /　　 関連資料　 IT-26-040　 ·　 F-01–04
+設計　森 / 関連資料 IT-26-040 · F-01–04
+
 <!-- kmark } -->

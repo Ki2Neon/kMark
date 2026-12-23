@@ -505,6 +505,14 @@ fn collect_table_end(lines: &[SourceLine<'_>], start: usize) -> usize {
 }
 
 pub(crate) fn split_table_cells(line: &str) -> Vec<String> {
+    table_cell_slices(line)
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The original cell slices also give the editor stable positions for equal headers.
+pub(crate) fn table_cell_slices(line: &str) -> Vec<&str> {
     let mut cells = Vec::new();
     let mut cell_start = 0;
     let mut code_span_ticks: Option<usize> = None;
@@ -527,7 +535,7 @@ pub(crate) fn split_table_cells(line: &str) -> Vec<String> {
         }
 
         if character == '|' && code_span_ticks.is_none() && !is_escaped_at(line, index) {
-            cells.push(trim_cell_source(&line[cell_start..index]).to_owned());
+            cells.push(trim_cell_source(&line[cell_start..index]));
             index += character.len_utf8();
             cell_start = index;
             continue;
@@ -536,7 +544,7 @@ pub(crate) fn split_table_cells(line: &str) -> Vec<String> {
         index += character.len_utf8();
     }
 
-    cells.push(trim_cell_source(&line[cell_start..]).to_owned());
+    cells.push(trim_cell_source(&line[cell_start..]));
 
     if has_leading_boundary_pipe(line) && cells.first().is_some_and(|cell| cell.is_empty()) {
         cells.remove(0);

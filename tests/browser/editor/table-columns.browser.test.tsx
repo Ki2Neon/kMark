@@ -1,5 +1,5 @@
-import { undo } from "@codemirror/commands";
-import { EditorSelection } from "@codemirror/state";
+import { redo, undo } from "@codemirror/commands";
+import { EditorSelection, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -14,6 +14,82 @@ let dispose = () => {};
 afterEach(() => dispose());
 
 const table = "| Key | Label | Rate |\n| :--- | ----- | ---: |\n| X | Y | Z |";
+
+test("manual table edits wait for a valid separator, preserve nested ratios and undo with the source", async () => {
+  const input = "📄\n<!-- k { layout:row ratio:3:2 -->\nA\n\n<!-- k table(ratio:80px:2:5) -->\n" + table + "\n<!-- } -->";
+  const { view, text } = await mount(input);
+  view.dispatch({ changes: { from: text().indexOf("Label"), insert: "New | " }, userEvent: "input.type" });
+  expect(text()).toBe(input.replace("Label", "New | Label"));
+  const partial = text();
+  const at = text().indexOf("-----");
+  view.dispatch({ changes: { from: at, insert: "--- | " }, selection: {anchor: at + 6}, userEvent: "input.paste" });
+  const result = partial.replace("-----", "--- | -----").replace("80px:2:5", "80px:1:2:5");
+  expect(text()).toBe(result);
+  expect(view.state.selection.main.head).toBe(result.indexOf("-----"));
+  expect(undo(view)).toBe(true);
+  expect(text()).toBe(partial);
+  expect(redo(view)).toBe(true);
+  expect(text()).toBe(result);
+});
+
+test("layout ratios follow inserted, reordered and removed blocks without changing other groups", async () => {
+  const start = "<!-- k { layout:col(ratio:2:30mm:4) -->\n";
+  const input = start + "A\n\nB\n\nC\n<!-- } -->";
+  const { view, text } = await mount(input);
+  view.dispatch({changes: {from: text().indexOf("B"), insert: "追加\n\n"}, userEvent: "input.paste"});
+  expect(text()).toContain("layout:col(ratio:2:1:30mm:4)");
+  expect(undo(view)).toBe(true);
+  expect(text()).toBe(input);
+  view.dispatch({changes: {from: start.length, to: text().indexOf("C") + 1, insert: "B\n\nC\n\nA"}, userEvent: "move"});
+  expect(text()).toContain("layout:col(ratio:30mm:4:2)");
+  view.dispatch({changes: {from: text().indexOf("C"), to: text().indexOf("A")}, userEvent: "delete"});
+  expect(text()).toContain("layout:col(ratio:30mm:2)");
+});
+
+test.each(["ratio:1:2 wrap:true", "ratio:9:2:3", "ratio:1:0", "use:split"])("layout edits preserve %s", async params => {
+  const input = "<!-- k define:split ratio:3:2 -->\n\n<!-- k { layout:row " + params + " -->\nA\n\nB\n<!-- } -->";
+  const { view, text } = await mount(input);
+  view.dispatch({ changes: { from: input.indexOf("B"), insert: "C\n\n" }, userEvent: "input.type" });
+  expect(text()).toBe(input.replace("B", "C\n\nB"));
+});
+
+test("source reloads never repair the supplied ratio", async () => {
+  const input = "<!-- k { ratio:1:2 -->\nA\n\nB\n<!-- } -->";
+  const { view, text } = await mount(input);
+  view.dispatch({ changes: { from: input.indexOf("B"), insert: "C\n\n" }, annotations: Transaction.remote.of(true) });
+  expect(text()).toBe(input.replace("B", "C\n\nB"));
+});
+
+test("a Japanese block updates the layout only after composition commit, with a single undo", async () => {
+  const input = "<!-- k { ratio:2:3 -->\nA\n\n\n\nB\n<!-- } -->";
+  const { view, select, text } = await mount(input);
+  const at = input.indexOf("A") + 3;
+  select([at, at]);
+  view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", {bubbles: true}));
+  view.dispatch({...view.state.replaceSelection("ついか"), userEvent: "input.type.compose.start"});
+  view.dispatch({changes: {from: at, to: at + 3, insert: "追加"}, userEvent: "input.type.compose"});
+  expect(text()).toContain("ratio:2:3");
+  view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", {bubbles: true, data: "追加"}));
+  await vi.waitFor(() => expect(text()).toContain("ratio:2:1:3"));
+  expect(undo(view)).toBe(true);
+  expect(text()).toBe(input);
+});
+
+test("typing a third image keeps the existing image weights through incomplete Markdown", async () => {
+  const input = "<!-- k { layout:row ratio:2:3 -->\n![](a) ![](b)\n<!-- } -->";
+  const { view, text } = await mount(input);
+  for (const ch of " ![](c)") {
+    view.dispatch({changes: {from: text().indexOf("\n<!-- }"), insert: ch}, userEvent: "input.type"});
+    expect(text()).toContain(ch === ")" ? "ratio:2:3:1" : "ratio:2:3 -->");
+  }
+});
+
+test("a layout running to the end of the document also follows edits", async () => {
+  const input = "<!-- k { layout:row ratio:2:3 -->\nA\n\nB";
+  const { view, text } = await mount(input);
+  view.dispatch({changes: {from: input.length, insert: "\n\nC"}, userEvent: "input.paste"});
+  expect(text()).toContain("ratio:2:3:1");
+});
 
 async function mount(content: string, mobile = false) {
   const host = document.createElement("div");

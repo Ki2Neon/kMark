@@ -1,5 +1,5 @@
 import { type EditorSessionAction } from "../../application/editorSession/editorSessionAction";
-import type { KmarkFormatInput, KmarkFormatEdit, KmarkFormatInspection, KmarkFormatResult } from "../../domain/kmarkFormat";
+import type { KmarkFormatInput, KmarkFormatEdit, KmarkFormatInspection, KmarkFormatResult, RatioSource } from "../../domain/kmarkFormat";
 import { emphasisSpansWithWasmSync, kmarkFormatWithWasmSync, legacyItalicCountWithWasmSync } from "../../wasm/kmarkWeb";
 import {
   type EditorStateActionPayload,
@@ -31,6 +31,34 @@ import {
 export function inspectKmarkFormat(input: KmarkFormatInput): KmarkFormatInspection {
   const { markdown, syntax, ...request } = input;
   return parseJsonPayload<KmarkFormatInspection>(kmarkFormatWithWasmSync(markdown, JSON.stringify(request), syntax));
+}
+
+export function ratioDefaultAt(markdown: string, offset: number): string | null {
+  return parseJsonPayload<string | null>(kmarkFormatWithWasmSync(markdown, JSON.stringify({
+    action: "ratioDefault", ranges: [{anchor: offset, head: offset}], mainIndex: 0,
+  })));
+}
+
+type RatioInput = Pick<KmarkFormatInput, "markdown" | "syntax">;
+export function ratioSources({ markdown, syntax }: RatioInput) {
+  return parseJsonPayload<RatioSource[]>(kmarkFormatWithWasmSync(markdown, JSON.stringify({
+    action: "ratioSources", ranges: [], mainIndex: 0,
+  }), syntax));
+}
+
+export function syncRatios({ markdown, syntax }: RatioInput, sources: readonly RatioSource[]) {
+  return parseJsonPayload<{ changes: KmarkFormatResult["changes"]; pending: number[] }>(
+    kmarkFormatWithWasmSync(markdown, JSON.stringify({ action: "syncRatios", ranges: [], mainIndex: 0, sources }), syntax),
+  );
+}
+
+export function insertRatio(
+  kind: "table" | "row" | "column", rows: number, columns: number,
+  value?: string, previous?: readonly [number, number],
+): string {
+  return parseJsonPayload<string>(kmarkFormatWithWasmSync("", JSON.stringify({
+    action: "insertRatio", ranges: [], mainIndex: 0, grid: {kind, rows, columns, value, previous},
+  })));
 }
 
 export function legacyItalicCount({ markdown, syntax }: KmarkFormatInput): number {

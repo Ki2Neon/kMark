@@ -4,7 +4,14 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import App from "../../../src/App";
+import { setRecentFileLimit } from "../../../src/adapters/tauri/tauriLibrary";
 import { getUiLanguage, setUiLanguage, t } from "../../../src/i18n";
+
+vi.mock("../../../src/adapters/tauri/tauriLibrary", async original => ({
+  ...await original<typeof import("../../../src/adapters/tauri/tauriLibrary")>(),
+  getRecentFileLimit: async () => ({ value: 100, min: 1, max: 1000 }),
+  setRecentFileLimit: vi.fn(async (value: number) => ({ value, min: 1, max: 1000 })),
+}));
 
 // Include desktop-only rows without invoking the OS, filesystem or API server.
 vi.mock("../../../src/ui/components/MenuSection", async original => {
@@ -52,7 +59,7 @@ test("the main commands and library fit a short desktop sidebar, with keyboard a
   expect(tabs.map(node => node.textContent)).toEqual(["操作", "設定", "ヘルプ"]);
   expect(tab(menu, "actions").getAttribute("aria-selected")).toBe("true");
   expect([...panel.querySelectorAll(".menu-library .menu-section__actions span")].map(node => node.textContent))
-    .toEqual(["最近開いた項目", "メモ", "テンプレート"]);
+    .toEqual(["履歴", "メモ", "テンプレート"]);
   expect(panel.querySelectorAll(".menu-section__actions:not(.menu-quick) button")).toHaveLength(13);
   expect(panel.querySelector('[data-testid="open-presenter"]')?.textContent).toBe("プレゼンター画面を開く");
   expect(panel.scrollHeight).toBe(panel.clientHeight);
@@ -75,6 +82,22 @@ test("the main commands and library fit a short desktop sidebar, with keyboard a
   expect(document.activeElement).toBe(tab(menu, "actions"));
   await userEvent.click(menu.querySelector<HTMLButtonElement>(".menu-navigation__close")!);
   await vi.waitFor(() => expect(menu.isConnected).toBe(false));
+});
+
+test("file history trims only after committing a valid complete count", async () => {
+  const menu = await mount();
+  await userEvent.click(tab(menu, "settings"));
+  const input = menu.querySelector<HTMLInputElement>('input[aria-label="ファイル履歴の保存件数"]')!;
+  await vi.waitFor(() => expect(input.value).toBe("100"));
+  await userEvent.fill(input, "1");
+  expect(setRecentFileLimit).not.toHaveBeenCalled();
+  await userEvent.fill(input, "125");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(setRecentFileLimit).toHaveBeenCalledExactlyOnceWith(125));
+  await userEvent.fill(input, "0");
+  await userEvent.keyboard("{Tab}");
+  expect(input.value).toBe("125");
+  expect(setRecentFileLimit).toHaveBeenCalledOnce();
 });
 
 test("search spans all tabs, supports narrowing and returns to the previous tab when cleared", async () => {

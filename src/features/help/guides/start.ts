@@ -100,7 +100,7 @@ Xem phiên bản và tác giả trong **Trợ giúp → Giới thiệu kMark**. 
       ja: `## ファイルを切り替える
 1. **ファイル → 開く** (\`Ctrl+O\`) で既存のMarkdownを選ぶ。新しいメモは **新規作成** (\`Ctrl+N\`) から始める。
 2. 同じファイルに反映するなら **上書き保存**、元の版を残すなら **名前を付けて保存** を選ぶ。未保存の確認が出たら、破棄する前に対象のファイル名を確認する。
-3. デスクトップ版で作業場所を探すには **ライブラリ → 最近開いた項目** または **.mdのフォルダーを開く** を使う。相対パスの素材を使う場合は文書と一緒に移動する。
+3. デスクトップ版で作業場所を探すには **ライブラリ → 履歴** または **.mdのフォルダーを開く** を使う。相対パスの素材を使う場合は文書と一緒に移動する。
 
 ## 保存先の違い
 - デスクトップ版は選択したファイルへ書き込む。編集中の下書きはアプリ内にも保持される。
@@ -109,7 +109,7 @@ Xem phiên bản và tác giả trong **Trợ giúp → Giới thiệu kMark**. 
       en: `## Switch files
 1. Choose **File → Open** (\`Ctrl+O\`) for an existing Markdown file, or **New document** (\`Ctrl+N\`) for a fresh note.
 2. Use **Save** to update the same file. Choose **Save as** to keep the previous version. Check the file name before discarding any unsaved changes.
-3. On desktop, use **Library → Recent items** or **Open containing folder** to locate the document. Move linked assets with the document to preserve relative paths.
+3. On desktop, use **Library → History** or **Open containing folder** to locate the document. Move linked assets with the document to preserve relative paths.
 
 ## Where your changes go
 - Desktop writes to the selected file and also keeps a local editing draft.
@@ -118,7 +118,7 @@ Xem phiên bản và tác giả trong **Trợ giúp → Giới thiệu kMark**. 
       zh: `## 切换文件
 1. 选择 **文件 → 打开**（\`Ctrl+O\`）打开现有的 Markdown 文件，或选择 **新建文档**（\`Ctrl+N\`）开始写新笔记。
 2. 选择 **保存** 更新原文件，或选择 **另存为** 保留旧版。放弃未保存的修改之前，先核对文件名。
-3. 在桌面版中，可通过 **资料库 → 最近打开的项目** 或 **打开文档所在文件夹** 查找文档。如果使用相对路径，请将引用的素材与文档一起移动。
+3. 在桌面版中，可通过 **资料库 → 历史记录** 或 **打开文档所在文件夹** 查找文档。如果使用相对路径，请将引用的素材与文档一起移动。
 
 ## 保存位置
 - 桌面版会写入所选文件，并在本地保留编辑草稿。
@@ -127,7 +127,7 @@ Xem phiên bản và tác giả trong **Trợ giúp → Giới thiệu kMark**. 
       ko: `## 파일 전환하기
 1. **파일 → 열기**(\`Ctrl+O\`)로 기존 Markdown 파일을 열거나 **새 문서**(\`Ctrl+N\`)로 메모를 시작한다.
 2. 원래 파일을 갱신하려면 **저장**, 이전 버전을 남기려면 **다른 이름으로 저장**을 선택한다. 저장하지 않은 변경 사항을 버리기 전에 파일 이름을 확인한다.
-3. 데스크톱에서는 **라이브러리 → 최근 항목**이나 **문서가 있는 폴더 열기**로 문서를 찾을 수 있다. 상대 경로를 유지하려면 연결된 자료도 문서와 함께 옮긴다.
+3. 데스크톱에서는 **라이브러리 → 기록**이나 **문서가 있는 폴더 열기**로 문서를 찾을 수 있다. 상대 경로를 유지하려면 연결된 자료도 문서와 함께 옮긴다.
 
 ## 저장 위치
 - 데스크톱에서는 선택한 파일에 쓰고 편집 중인 초안도 로컬에 보관한다.

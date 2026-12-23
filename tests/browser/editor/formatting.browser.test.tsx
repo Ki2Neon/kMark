@@ -344,6 +344,49 @@ test("table options validate the track count, then insert the requested dimensio
   expect(handle.getSnapshot()).toContain("<!-- kmark ratio:1:2 -->\n| 列1 | 列2 |");
 });
 
+test("table insertion keeps ratio opt-in and resizes the chosen widths", async () => {
+  const { button, handle } = await mount("");
+  const form = insertCategory(button, "表");
+  flushSync(() => form.querySelector<HTMLButtonElement>(".kmark-insert__bar button")!.click());
+  const columns = form.querySelectorAll<HTMLInputElement>('input[type="number"]')[1];
+  changeField(columns, "3");
+  const ratio = form.querySelector<HTMLInputElement>('[name="ratio"]')!;
+  expect(ratio.value).toBe("");
+  expect(ratio.placeholder).toBe("1:1:1");
+  flushSync(() => [...form.querySelectorAll("button")].find(b => b.textContent === "均等分割")!.click());
+  expect(ratio.value).toBe("1:1:1");
+  changeField(ratio, "80px:2:4");
+  changeField(columns, "4");
+  expect(ratio.value).toBe("80px:2:4:1");
+  changeField(columns, "2");
+  expect(ratio.value).toBe("80px:2");
+  flushSync(() => form.requestSubmit());
+  expect(handle.getSnapshot()).toContain("<!-- kmark ratio:80px:2 -->");
+});
+
+test("visiting insertion settings does not add a ratio to a plain table", async () => {
+  const { button, handle } = await mount("");
+  const form = insertCategory(button, "表");
+  flushSync(() => form.querySelector<HTMLButtonElement>(".kmark-insert__bar button")!.click());
+  changeField(form.querySelectorAll<HTMLInputElement>('input[type="number"]')[1], "3");
+  form.querySelector<HTMLInputElement>('[name="ratio"]')!.focus();
+  flushSync(() => form.requestSubmit());
+  expect(handle.getSnapshot()).toMatch(/^\| 列1 \| 列2 \| 列3 \|/u);
+});
+
+test.each(["横並び", "縦並び"])("layout insertion follows the active %s track count", async label => {
+  const { button } = await mount("");
+  const form = insertCategory(button, label);
+  flushSync(() => form.querySelector<HTMLButtonElement>(".kmark-insert__bar button")!.click());
+  const [rows, columns] = form.querySelectorAll<HTMLInputElement>('input[type="number"]');
+  const ratio = form.querySelector<HTMLInputElement>('[name="ratio"]')!;
+  expect(ratio.value).toBe("1");
+  changeField(rows, "2");
+  expect(ratio.value).toBe("1:1");
+  changeField(columns, "3");
+  expect(ratio.value).toBe(label === "横並び" ? "1:1:1" : "1:1");
+});
+
 test.each([
   ["画像","path/a (1).png","radius","3mm"],
   ["動画","path/a (1).mp4","video_poster","frame.png"],
@@ -709,6 +752,26 @@ test("details has keyboard category and option navigation, and fits a narrow vie
 });
 
 test.each([
+  ["auto", "本文"],
+  ["document", "<!-- kmark { page_margin:8mm -->\n本文\n<!-- kmark } -->"],
+])("details writes a standalone document directive for %s and undoes it in one step", async (scope, input) => {
+  const { handle, button, select, transactions, view, shortcut } = await mount(input);
+  select([input.indexOf("本文"), input.indexOf("本文") + 2]);
+  await userEvent.click(button("詳細設定"));
+  selectOption("書式の分類", "page");
+  selectOption("パラメータ", "page_margin");
+  selectOption("適用範囲", scope);
+  changeField(document.querySelector<HTMLInputElement>('.kmark-field__value input[type="text"]')!, "15mm");
+  pick(".kmark-field__apply");
+  expect(handle.getSnapshot()).toBe("<!-- kmark page_margin:15mm -->\n\n本文");
+  expect(transactions).toHaveLength(1);
+  expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe("本文");
+  await userEvent.keyboard("{Escape}");
+  shortcut("z");
+  expect(handle.getSnapshot()).toBe(input);
+});
+
+test.each([
   ["フォント", "document", "page_font_family", "Georgia", "Arial"],
   ["サイズ", "document", "page_font_size", "16pt", "9pt"],
   ["フォント", "header", "page_header_font_family", "Georgia", "Arial"],
@@ -735,7 +798,8 @@ test.each([
   pick(".kmark-field__apply");
   const result = handle.getSnapshot();
   expect(transactions).toHaveLength(1);
-  expect(result.slice(0, result.indexOf("前"))).toContain(key + ":");
+  expect(result.slice(0, result.indexOf("前"))).toBe(`<!-- kmark ${key}:${value} -->\n\n`);
+  expect(result.endsWith("後")).toBe(true);
   expect(result).toContain(value);
   expect(result).not.toContain(key + ":" + old);
   expect(result).toContain("page_margin:9mm");
@@ -1069,6 +1133,7 @@ test("layout panel counts image slots and creates one vertical grid with a singl
   selectOption("適用範囲", "column");
   const panel = document.querySelector(".kmark-format-panel")!;
   expect(panel.textContent).toContain("対象数 2");
+  expect(panel.querySelector<HTMLInputElement>(".kmark-field__value input")!.value).toBe("1:1");
   const preset = [...panel.querySelectorAll("button")].find(b => b.textContent === "1:2")!;
   flushSync(() => preset.click());
   panel.querySelector<HTMLButtonElement>(".kmark-field__apply")!.click();
@@ -1077,6 +1142,29 @@ test("layout panel counts image slots and creates one vertical grid with a singl
   await vi.waitFor(() => expect(button("元に戻す").disabled).toBe(false));
   button("元に戻す").click();
   expect(handle.getSnapshot()).toBe(input);
+});
+
+test("ratio drafts stay with their selection and untouched tables open at equal widths", async () => {
+  const input = "| A | B | C |\n| - | - | - |\n\n| X | Y |\n| - | - |";
+  const { select, button, handle } = await mount(input);
+  const open = (letter: string) => {
+    const position = input.indexOf(letter);
+    select([position, position]);
+    flushSync(() => button("詳細設定").click());
+    selectOption("パラメータ", "ratio");
+    return document.querySelector<HTMLInputElement>(".kmark-field__value input")!;
+  };
+  const first = open("A");
+  expect(first.value).toBe("1:1:1");
+  changeField(first, "2:3:4");
+  selectOption("適用範囲", "row");
+  expect(first.value).toBe("1");
+  selectOption("適用範囲", "table");
+  expect(first.value).toBe("2:3:4");
+  flushSync(() => button("書式設定を閉じる").click());
+  expect(open("X").value).toBe("1:1");
+  pick(".kmark-field__apply");
+  expect(handle.getSnapshot()).toContain("ratio:1:1 -->\n| X | Y |");
 });
 
 test("table and enclosing grid keep independent ratios, including equal size and clear", async () => {

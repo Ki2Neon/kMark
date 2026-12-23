@@ -36,10 +36,19 @@ export type KmarkFormatParam = {
 };
 export type RatioTarget = {
   readonly count: number;
+  readonly equalValue: string;
   readonly value: string | null;
   readonly source: KmarkFormatParam["source"];
   readonly direction: string | null;
   readonly wrap: boolean;
+};
+/** Transient UTF-16 anchors and opaque slot identities for one editor revision. */
+export type RatioSource = {
+  readonly anchor: number;
+  readonly table: boolean;
+  readonly closed: boolean;
+  readonly value: string;
+  readonly slots: readonly (readonly [number | null, string])[];
 };
 export type KmarkFormatInspection = {
   /** Stable schema partitions. The table copy of ratio has a separate target. */

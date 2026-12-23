@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import codeStyles from "../features/code/code.css?inline";
+import paperTextStyles from "../paperText.css?inline";
 import { fitPreviewTables } from "../adapters/browser/browserTableLayout";
 import { syncA4PageLayout } from "../adapters/browser/browserPageLayout";
 import {
@@ -915,6 +916,7 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
   }
 
   ${codeStyles}
+  ${paperTextStyles}
 `;
 
 const PRINT_DOCUMENT_PREVIEW_DERIVED_OVERRIDE_STYLE = `

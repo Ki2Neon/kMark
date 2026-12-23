@@ -1,7 +1,7 @@
 //! Web editor adapter. The core owns the parser, formatting rules and selection mapping.
 use kmark_contract::HistoryBlockPayload as Block;
 use kmark_core::{FormatAction, FormatDocument, FormatRange, FormatScope, MarkdownCommand};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
@@ -10,6 +10,58 @@ use wasm_bindgen::prelude::*;
 struct Selection {
     anchor: usize,
     head: usize,
+}
+
+#[derive(Deserialize)]
+struct InsertGrid {
+    kind: String,
+    rows: usize,
+    columns: usize,
+    value: Option<String>,
+    previous: Option<[usize; 2]>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct RatioSource {
+    anchor: usize,
+    table: bool,
+    closed: bool,
+    value: String,
+    // Keep the full u64 identity across JavaScript's number boundary.
+    slots: Vec<(Option<usize>, String)>,
+}
+
+impl From<kmark_core::RatioSource> for RatioSource {
+    fn from(s: kmark_core::RatioSource) -> Self {
+        Self {
+            anchor: s.anchor,
+            table: s.table,
+            closed: s.closed,
+            value: s.value,
+            slots: s
+                .slots
+                .into_iter()
+                .map(|(at, id)| (at, id.to_string()))
+                .collect(),
+        }
+    }
+}
+
+impl RatioSource {
+    fn into_core(self) -> Result<kmark_core::RatioSource, String> {
+        Ok(kmark_core::RatioSource {
+            anchor: self.anchor,
+            table: self.table,
+            closed: self.closed,
+            value: self.value,
+            slots: self
+                .slots
+                .into_iter()
+                .map(|(at, id)| id.parse().map(|id| (at, id)))
+                .collect::<Result<_, _>>()
+                .map_err(|_| "invalid_ratio_slot")?,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -28,11 +80,15 @@ struct Request {
     columns: Vec<Option<usize>>,
     insert: Option<String>,
     block: Option<Block>,
+    grid: Option<InsertGrid>,
+    #[serde(default)]
+    sources: Vec<RatioSource>,
 }
 
 fn ratio_target(target: &kmark_core::RatioTarget) -> serde_json::Value {
     json!({"value":target.value,"count":target.count,"source":target.source,
-        "direction":target.direction,"wrap":target.wrap})
+        "direction":target.direction,"wrap":target.wrap,
+        "equalValue":kmark_core::RatioTarget::equal_value(target.count)})
 }
 
 #[wasm_bindgen]
@@ -91,6 +147,47 @@ impl WebKmarkFormat {
                     "ratioLayout":ratio_target(&result.ratio_layout),
                     "presets":result.presets,"hasPageScope":result.has_page_scope,"protected":result.protected,
                     "canType": result.can_type}).to_string());
+            }
+            Some("ratioDefault") => {
+                let at = ranges.get(main).ok_or("missing_position")?.head;
+                return Ok(json!(self.0.ratio_default_at(at)).to_string());
+            }
+            Some("insertRatio") => {
+                let grid = req.grid.ok_or("missing_grid")?;
+                return Ok(json!(FormatDocument::insert_ratio(
+                    &grid.kind,
+                    grid.rows,
+                    grid.columns,
+                    grid.value.as_deref(),
+                    grid.previous
+                ))
+                .to_string());
+            }
+            Some("ratioSources") => {
+                let sources: Vec<_> = self
+                    .0
+                    .ratio_sources()
+                    .into_iter()
+                    .map(RatioSource::from)
+                    .collect();
+                return Ok(super::stringify(&sources));
+            }
+            Some("syncRatios") => {
+                let sources = req
+                    .sources
+                    .into_iter()
+                    .map(RatioSource::into_core)
+                    .collect::<Result<_, _>>()?;
+                let (changes, pending) = self.0.sync_ratios(sources);
+                let changes: Vec<_> = changes
+                    .into_iter()
+                    .map(|c| {
+                        json!({
+                            "from":c.from, "to":c.to, "insert":c.insert
+                        })
+                    })
+                    .collect();
+                return Ok(json!({"changes":changes,"pending":pending}).to_string());
             }
             Some("ratioWarnings") => {
                 let warnings: Vec<_> = self.0.ratio_warnings().iter().map(|w|

@@ -180,6 +180,47 @@ test("clicking inside true is silent, explicit completion replaces the whole val
   expect(view.state.doc.toString()).toBe(source);
 });
 
+test.each([
+  ["📄\n<!-- k ra¦ -->\n| A | B | C |\n| --- | --- | --- |", "1:1:1"],
+  ["<!-- k table(ra¦) -->\n| A | B |\n| --- | --- |", "1:1"],
+  ["<!-- k { layout:col(ra¦) -->\n![](a)\n![](b)\n\nText\n<!-- } -->", "1:1:1"],
+  ["<!-- k { layout:row ra¦ -->\nA\n\nB\n<!-- } -->", "1:1"],
+])("confirming a new ratio key selects one default per track in %s", async (input, value) => {
+  const { at, source } = interactive(input);
+  moveTo(at);
+  await manual();
+  await waitForOption("ratio");
+  view.dispatch({ effects: setSelectedCompletion(labels().indexOf("ratio")) });
+  await userEvent.keyboard("{Enter}");
+  expect(view.state.doc.toString()).toBe(input.replace("ra¦", "ratio:" + value));
+  const { from, to } = view.state.selection.main;
+  expect(view.state.sliceDoc(from, to)).toBe(value);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  expect(view.state.doc.toString()).toBe(source);
+});
+
+test("typing the colon after ratio selects the default for immediate replacement", async () => {
+  const { at, source } = interactive("<!-- k { layout:row ratio¦ -->\nA\n\nB\n<!-- } -->");
+  moveTo(at);
+  await userEvent.keyboard(":");
+  expect(view.state.doc.toString()).toBe(source.replace("ratio", "ratio:1:1"));
+  await userEvent.keyboard("80px:3");
+  expect(view.state.doc.toString()).toBe(source.replace("ratio", "ratio:80px:3"));
+});
+
+test.each([
+  "<!-- k ratio¦ 3:2 -->\n| A | B |\n| --- | --- |",
+  "<!-- k /* ratio¦ */ -->\n| A | B |\n| --- | --- |",
+  "<!-- k define:cols ratio¦ -->\n| A | B |\n| --- | --- |",
+  "<!-- k ratio¦ -->\nText",
+  "```md\n<!-- k ratio¦ -->\n| A | B |\n| --- | --- |\n```",
+])("typing a colon leaves existing or unbound ratio text alone in %s", async input => {
+  const { at } = interactive(input);
+  moveTo(at);
+  await userEvent.keyboard(":");
+  expect(view.state.doc.toString()).toBe(input.replace("¦", ":"));
+});
+
 test("reopening ratio completion inside a physical length preserves the other tracks and comments", async () => {
   const { at, source } = interactive("<!-- k { layout:col(ratio:1: /* keep */ 32p¦x:2) -->\nA\n\nB\n\nC\n<!-- k } -->");
   moveTo(at);

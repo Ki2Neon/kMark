@@ -754,7 +754,7 @@ describe('real Tauri critical path', () => {
     await browser.keys([Key.Ctrl, Key.Shift, 'b']);
     const menu = await $('[role="dialog"][aria-label="メニュー"]');
     await menu.waitForDisplayed();
-    await menu.$('span=最近開いた項目').click();
+    await menu.$('span=履歴').click();
     await $('.template-dialog [data-library-tab="recent"][aria-pressed="true"]').waitForDisplayed();
     const search = await $('.library-files input[type="search"]');
     await search.setValue('DOCUMENT.MD');

@@ -80,7 +80,6 @@ export function useMarkdownEditor(
   const renderRequestIdRef = useRef(0);
   const grammarRevision = useSyncExternalStore(subscribeCodePreferences, getCodeGrammarRevision);
   const plantUmlDocumentKeyRef = useRef<string | null>(null);
-  const recentFilesRequestIdRef = useRef(0);
   const shouldSkipInitialEditPersistRef = useRef(false);
   const rulesRef = useRef<ReturnType<typeof createBrowserEditorStateRules> | null>(null);
   const controllerRef = useRef<EditorSessionController | null>(null);
@@ -151,7 +150,6 @@ export function useMarkdownEditor(
   const [isReady, setIsReady] = useState(false);
   const [isManagedMemo, setIsManagedMemo] = useState(false);
   const [savedMemosRevision, refreshSavedMemos] = useReducer((revision: number) => revision + 1, 0);
-  const [recentFiles, setRecentFiles] = useState<readonly RecentFile[]>([]);
   const [plantumlRenderEpoch, reloadPlantUml] = useReducer((epoch: number) => epoch + 1, 0);
   const [contentEpoch, markContentChanged] = useReducer((epoch: number) => epoch + 1, 0);
   const [previewEpoch, setPreviewEpoch] = useState(-1);
@@ -363,19 +361,14 @@ export function useMarkdownEditor(
     };
   }, [applyRemoteSession, controller, isReady, store]);
 
-  const applyRecentFilesRequest = useCallback(async (
-    operation: () => Promise<readonly RecentFile[] | null>,
-  ) => {
-    const requestId = recentFilesRequestIdRef.current + 1;
-    recentFilesRequestIdRef.current = requestId;
-    const nextRecentFiles = await operation();
-
-    if (nextRecentFiles === null || requestId !== recentFilesRequestIdRef.current) {
-      return;
+  // A history write failure must not turn a successful open or save into a retry.
+  const recordFile = useCallback(async (file: { fileName: string; filePath: string | null }) => {
+    try {
+      await controller.recordRecentFile(file.fileName, file.filePath);
+    } catch (error) {
+      controller.raiseError(store, toEditorSessionErrorMessage(error));
     }
-
-    setRecentFiles(nextRecentFiles);
-  }, []);
+  }, [controller, store]);
 
   const [initialStartupEditMode] = useState(startupEditMode);
   useEffect(() => {
@@ -411,6 +404,7 @@ export function useMarkdownEditor(
           return;
         }
         installAuthoritativeSession(toEditorDocumentSessionSnapshot(external), external, memo !== null);
+        await recordFile(external);
       } else {
         const session = initialExternalSessionId === null
           ? await editorDocumentGatewayRef.current!.bootstrap(initialDocument)
@@ -419,7 +413,9 @@ export function useMarkdownEditor(
           return;
         }
         installAuthoritativeSession(session, null, memo !== null);
+        await recordFile(session);
       }
+      if (isDisposed) return;
       if (error !== null) {
         controller.raiseError(store, error);
       }
@@ -436,24 +432,7 @@ export function useMarkdownEditor(
     return () => {
       isDisposed = true;
     };
-  }, [controller, initialDocumentMode, initialExternalSessionId, initialStartupEditMode, installAuthoritativeSession, isDesktopRuntime, store]);
-
-  useEffect(() => {
-    let isDisposed = false;
-
-    void applyRecentFilesRequest(() => controller.loadRecentFiles())
-      .catch((error) => {
-        if (isDisposed) {
-          return;
-        }
-
-        controller.raiseError(store, toEditorSessionErrorMessage(error));
-      });
-
-    return () => {
-      isDisposed = true;
-    };
-  }, [applyRecentFilesRequest, controller, store]);
+  }, [controller, initialDocumentMode, initialExternalSessionId, initialStartupEditMode, installAuthoritativeSession, isDesktopRuntime, recordFile, store]);
 
   useEffect(() => {
     if (!isReady || isManagedMemo) {
@@ -642,7 +621,8 @@ export function useMarkdownEditor(
       isDirty,
     });
     installAuthoritativeSession(session, null, managedMemo);
-  }, [installAuthoritativeSession, isDesktopRuntime]);
+    await recordFile(session);
+  }, [installAuthoritativeSession, isDesktopRuntime, recordFile]);
 
   const flushEditorMutations = useCallback(async () => {
     await mutationQueueRef.current?.flush();
@@ -940,11 +920,8 @@ export function useMarkdownEditor(
         setExternalFileError(null);
         if (isMemo) {
           refreshSavedMemos();
-          if (result.filePath !== snapshot.filePath) {
-            void applyRecentFilesRequest(() => controller.loadRecentFiles()).catch((error) => {
-              controller.raiseError(store, toEditorSessionErrorMessage(error));
-            });
-          }
+        } else if (result.filePath !== snapshot.filePath) {
+          await recordFile(result);
         }
       }
       return result !== null;
@@ -962,7 +939,7 @@ export function useMarkdownEditor(
       }
       return false;
     }
-  }, [applyRecentFilesRequest, applyRustSessionSave, controller, flushEditorMutations, flushEditorSession, isDesktopRuntime, markActiveSessionSaved, queueExternalFileChange, store]);
+  }, [applyRustSessionSave, controller, flushEditorMutations, flushEditorSession, isDesktopRuntime, markActiveSessionSaved, queueExternalFileChange, recordFile, store]);
 
   const saveCurrentDocument = useCallback((
     overwriteExpectedVersion?: string,
@@ -1010,14 +987,9 @@ export function useMarkdownEditor(
       }
       await installLoadedDocument(loadedDocument);
       opened = true;
-      if (loadedDocument.filePath !== null) {
-        await applyRecentFilesRequest(() => (
-          controller.recordRecentFile(loadedDocument.fileName, loadedDocument.filePath)
-        ));
-      }
     });
     return opened;
-  }, [applyRecentFilesRequest, controller, executeWithErrorHandling, flushBeforeDocumentChange, installLoadedDocument]);
+  }, [executeWithErrorHandling, flushBeforeDocumentChange, installLoadedDocument]);
 
   const handleOpenDocumentFromPicker = useCallback(
     () => openDocument(() => controller.openDocumentFromPicker(store)),
@@ -1120,11 +1092,12 @@ export function useMarkdownEditor(
         } else {
           applyRustSessionSave(source, result.fileName, result.filePath, result.diskVersion);
         }
+        await recordFile(result);
       }
     });
 
     return didSave;
-  }, [applyRustSessionSave, controller, endManagedMemo, executeWithErrorHandling, flushBeforeDocumentChange, markActiveSessionSaved, store]);
+  }, [applyRustSessionSave, controller, endManagedMemo, executeWithErrorHandling, flushBeforeDocumentChange, markActiveSessionSaved, recordFile, store]);
 
   const handleLoadExternalDocument = useCallback((document: ExternalMarkdownDocument) => {
     void executeWithErrorHandling(async () => {
@@ -1133,11 +1106,8 @@ export function useMarkdownEditor(
       }
       const loadedDocument = controller.loadExternalDocument(store, document);
       await installLoadedDocument(loadedDocument);
-      await applyRecentFilesRequest(() => (
-        controller.recordRecentFile(loadedDocument.fileName, loadedDocument.filePath)
-      ));
     });
-  }, [applyRecentFilesRequest, controller, executeWithErrorHandling, flushBeforeDocumentChange, installLoadedDocument, store]);
+  }, [controller, executeWithErrorHandling, flushBeforeDocumentChange, installLoadedDocument, store]);
 
   const handleTakePendingExternalDocuments = useCallback(async () => {
     try {
@@ -1316,8 +1286,7 @@ export function useMarkdownEditor(
     const { content, filePath, fileName, handle } = doc;
     await installLoadedDocument({ content, fileName, filePath }, filePath === null && !handle);
     if (handle) controller.bindCreatedFile(handle);
-    if (filePath) await applyRecentFilesRequest(() => controller.recordRecentFile(fileName, filePath));
-  }, [applyRecentFilesRequest, controller, installLoadedDocument]);
+  }, [controller, installLoadedDocument]);
 
   const insertHelpExample = useCallback((key: string, text: string) => {
     if (key !== documentBindingRef.current?.key) return false;
@@ -1362,7 +1331,6 @@ export function useMarkdownEditor(
     isManagedMemo,
     isExternalFileBusy,
     isReady,
-    recentFiles,
     savedMemosRevision,
     presenterSource,
     previewHtml: renderedPreview.mode === "standard" ? renderedPreview.html : "",

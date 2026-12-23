@@ -74,6 +74,102 @@ test("page number offsets are measured from paper edges independently of content
   });
 });
 
+test("paper typography changes in place, restores nested styles and leaves continuous view alone", async () => {
+  const markdown = [
+    "Before", "<!-- k { page_font_size:12pt page_font_family:Georgia -->", "Body",
+    "<!-- k { page_heading_font_family:Arial page_font_size:15pt -->", "# Heading",
+    "<!-- k font_size:9pt font_family:Courier -->", "Direct", "<!-- } -->",
+    "## Second", "Restored", "<!-- } -->", "After",
+  ].join("\n");
+  const rendered = await renderMarkdownPreview(markdown, null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  expect(rendered.pages).toHaveLength(1);
+  await onPaper(rendered.pages, (root) => {
+    expect(root.querySelectorAll(".preview-section__page-frame")).toHaveLength(1);
+    const blocks = [...root.querySelectorAll<HTMLElement>(".markdown-body--a4 > :is(p,h1,h2)")];
+    const styles = blocks.map(block => block.ownerDocument.defaultView!.getComputedStyle(block));
+    expect(blocks.map(block => block.textContent)).toEqual(["Before", "Body", "Heading", "Direct", "Second", "Restored", "After"]);
+    expect(styles.map(s => s.fontSize)).toEqual(["14px", "16px", "40px", "12px", "24px", "16px", "14px"]);
+    expect(styles.slice(1, 6).map(s => s.fontFamily)).toEqual(["Georgia", "Arial", "Courier", "Georgia", "Georgia"]);
+    expect(styles[6].fontFamily).toBe(styles[0].fontFamily);
+  });
+  const preview = mountPreview();
+  try {
+    preview.render(await renderMarkdownPreview(markdown, null, "standard"));
+    const paragraphs = [...preview.host.querySelectorAll("p")];
+    expect(paragraphs[1].textContent).toBe("Body");
+    expect(getComputedStyle(paragraphs[1]).fontSize).toBe(getComputedStyle(paragraphs[0]).fontSize);
+    expect(getComputedStyle(paragraphs[1]).fontFamily).toBe(getComputedStyle(paragraphs[0]).fontFamily);
+  } finally {
+    preview.dispose();
+  }
+});
+
+test("relative sizes use the local base and a list keeps its numbering across changes", async () => {
+  const source = [
+    "Before", "<!-- k page_font_size:12pt -->", "<!-- k font_size:1.5em -->", "Large",
+    "<!-- k font_size:75% -->", "Small", "", "1. First",
+    "<!-- k { page_font_size:15pt -->", "2. Second", "<!-- } -->", "3. Third",
+  ].join("\n");
+  const rendered = await renderMarkdownPreview(source, null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  expect(rendered.pages).toHaveLength(1);
+  await onPaper(rendered.pages, root => {
+    const sizes = (selector: string) => [...root.querySelectorAll(selector)]
+      .map(el => el.ownerDocument.defaultView!.getComputedStyle(el).fontSize);
+    expect(sizes(".markdown-body--a4 > p")).toEqual(["14px", "24px", "12px"]);
+    expect(root.querySelectorAll("ol")).toHaveLength(1);
+    expect(sizes("ol > li")).toEqual(["16px", "20px", "16px"]);
+  });
+});
+
+test("inactive paper fields do not split the sheet and remain available when shown", async () => {
+  const markdown = [
+    "A", "<!-- k page_header_font_size:12pt page_footer_font_color:red page_number_font_size:9pt -->",
+    "B", "<!-- k { page_direction:horizontal -->", "<!-- } -->", "C",
+    "<!-- k page_header_left:Title page_footer_center:Footer page_number:show -->",
+    "D", "<!-- k page_header_font_size:16px page_number_start:9 -->", "E",
+    "<!-- k page_number_reset:true -->", "F",
+  ].join("\n");
+  const rendered = await renderMarkdownPreview(markdown, null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  await onPaper(rendered.pages, (root) => {
+    const frames = [...root.querySelectorAll<HTMLElement>(".preview-section__page-frame")];
+    expect(frames.map(f => f.querySelector(".markdown-body--a4")?.textContent)).toEqual(["ABC", "DE", "F"]);
+    expect(frames[0].querySelector(".kmark-page-header,.kmark-page-footer,.kmark-page-number")).toBeNull();
+    const style = (selector: string) => frames[1].ownerDocument.defaultView!.getComputedStyle(frames[1].querySelector(selector)!);
+    expect(style(".kmark-page-header").fontSize).toBe("16px");
+    expect(style(".kmark-page-footer").color).toBe("rgb(255, 0, 0)");
+    expect(style(".kmark-page-number").fontSize).toBe("12px");
+    expect(frames.map(f => f.querySelector(".kmark-page-number")?.textContent)).toEqual([undefined, "2", "9"]);
+  });
+});
+
+test("local paper text survives overflow and retains splittable block roots", async () => {
+  const long = "Word ".repeat(450).trim();
+  const markdown = [
+    "<!-- k page_width:110mm page_height:95mm page_margin:8mm -->", "Before",
+    "<!-- k { page_font_size:12pt -->", long, "", "- Item", "", "| A | B |", "|---|---|", "| 1 | 2 |",
+    "<!-- } -->", "After",
+  ].join("\n");
+  const rendered = await renderMarkdownPreview(markdown, null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  expect(rendered.pages).toHaveLength(1);
+  await onPaper(rendered.pages, (root) => {
+    expect(root.querySelectorAll(".preview-section__page-frame").length).toBeGreaterThan(1);
+    const fragments = [...root.querySelectorAll<HTMLElement>(".markdown-body--a4 > p[data-kmark-paper-text]")];
+    expect(fragments.length).toBeGreaterThan(1);
+    expect(fragments.map(p => p.textContent).join("")).toBe(long);
+    for (const block of [...fragments, root.querySelector(".markdown-body--a4 > ul")!, root.querySelector(".markdown-body--a4 > table")!]) {
+      expect(block.ownerDocument.defaultView!.getComputedStyle(block).fontSize).toBe("16px");
+    }
+    const paragraphs = root.querySelectorAll("p");
+    const last = paragraphs[paragraphs.length - 1];
+    expect(last.textContent).toBe("After");
+    expect(last.ownerDocument.defaultView!.getComputedStyle(last).fontSize).toBe("14px");
+  });
+});
+
 test("paper, numbering and chrome are applied only to the specified blocks", async () => {
   const markdown = [
     "Before",

@@ -41,14 +41,14 @@ test.each(["ja", "en", "zh", "ko", "vi"])("dialog labels in %s preserve filename
   const conflict = renderToStaticMarkup(createElement(ExternalFileConflictDialog, { fileName: "保存(S)" }));
   expect(conflict).toContain("<strong>保存(S)</strong>");
   expect(conflict).toContain(t("未保存の編集を破棄"));
-  const props = { directory: null, revision: 1, recentFiles: [] };
+  const props = { directory: null, revision: 1 };
   const memos = renderToStaticMarkup(createElement(LibraryFiles, { ...props, tab: "memos" }));
   expect(memos).toContain(t("メモのファイル名と本文を検索"));
   expect(memos).toContain(t("検索中"));
   const recent = renderToStaticMarkup(createElement(LibraryFiles, { ...props, tab: "recent" }));
   expect(recent).toContain(t("ファイル名・パスを検索"));
   expect(recent).toContain(t("保存先フォルダーを開く"));
-  expect(recent).toContain(t("履歴なし"));
+  expect(recent).toContain(t("検索中"));
   const state = {
     phase: "review",
     review: {

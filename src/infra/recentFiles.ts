@@ -5,7 +5,6 @@ import { invokeTauriCommand } from "./tauriCommand";
 import { createWebJsonStateStore } from "./webStateStore";
 import { normalizeRecentFilesState } from "./webStateNormalization";
 
-const GET_RECENT_FILES_COMMAND = "get_recent_files";
 const RECORD_RECENT_FILE_COMMAND = "record_recent_file";
 const RECENT_FILES_FILE_NAME = "recent-files.json";
 const RECENT_FILES_STORAGE_KEY = "kmark:state:recent-files:v1";
@@ -16,32 +15,15 @@ const recentFilesStore = createWebJsonStateStore<readonly RecentFile[]>({
   normalize: normalizeRecentFilesState,
 });
 
-export async function loadRecentFiles(): Promise<readonly RecentFile[]> {
+export async function recordRecentFile(recentFile: RecentFile): Promise<void> {
   if (isTauri()) {
-    return invokeTauriCommand<RecentFile[]>(
-      GET_RECENT_FILES_COMMAND,
-      {},
-      "最近開いたファイルの読込に失敗しました。",
-    );
-  }
-
-  return recentFilesStore.load();
-}
-
-export async function recordRecentFile(recentFile: RecentFile): Promise<readonly RecentFile[]> {
-  if (isTauri()) {
-    return invokeTauriCommand<RecentFile[]>(
+    return invokeTauriCommand<void>(
       RECORD_RECENT_FILE_COMMAND,
       { recentFile },
-      "最近開いたファイルの保存に失敗しました。",
+      "ファイル履歴の保存に失敗しました。",
     );
   }
 
-  const currentRecentFiles = await recentFilesStore.load();
-  const nextRecentFilesText = await recordRecentFileWithWasm(
-    JSON.stringify(currentRecentFiles),
-    recentFile,
-  );
-
-  return recentFilesStore.persist(parseJsonPayload<RecentFile[]>(nextRecentFilesText));
+  await recentFilesStore.update(async current =>
+    parseJsonPayload<RecentFile[]>(await recordRecentFileWithWasm(JSON.stringify(current), recentFile)));
 }

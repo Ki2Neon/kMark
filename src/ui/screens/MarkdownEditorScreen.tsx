@@ -205,7 +205,6 @@ export function MarkdownEditorScreen({
     isReady: isEditorReady,
     previewHtml,
     previewSectionHtmls,
-    recentFiles,
     savedMemosRevision,
     handleClearPendingExternalDocuments,
     previewPages,
@@ -1137,7 +1136,7 @@ export function MarkdownEditorScreen({
           <LibraryDialog initialName={documentFileStem} onClose={() => setLibraryTab(null)}
             initialPreviewMode={previewDisplayMode}
             tab={libraryTab} onTabChange={setLibraryTab} onOpen={handleOpenRecentFile} openError={errorMessage}
-            recentFiles={recentFiles} memoDirectory={memoSettings?.memoDirectory ?? null}
+            memoDirectory={memoSettings?.memoDirectory ?? null}
             savedMemosRevision={memoSettings == null ? undefined : savedMemosRevision}
             confirmDiscard={confirmDiscard} prepare={prepareTemplate} apply={applyTemplate} />
         </Suspense>}

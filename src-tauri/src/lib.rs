@@ -35,8 +35,7 @@ use infra::{
 };
 use kmark_application::{ApplicationEvent, ApplicationService, RegisteredRoot};
 use kmark_core::{
-    DesktopLayoutPreferences, EditorPreferences, PreviewPreferences, RecentFiles, StoredEdit,
-    ThemePreferences,
+    DesktopLayoutPreferences, EditorPreferences, PreviewPreferences, StoredEdit, ThemePreferences,
 };
 use usecase::{collect_markdown_file_paths, enqueue_markdown_open_requests, AppExitCoordinator};
 
@@ -101,7 +100,6 @@ pub(crate) struct AppState {
     pub(crate) startup_memos: commands::memo::StartupMemos,
     pub(crate) editor_draft: Mutex<Option<StoredEdit>>,
     pub(crate) preview_preferences: Mutex<PreviewPreferences>,
-    pub(crate) recent_files: Mutex<RecentFiles>,
     pub(crate) sub_window_sources: Mutex<HashMap<String, dto::SubWindowStatePayload>>,
     pub(crate) sub_window_browser_tokens: Mutex<HashMap<String, String>>,
     pub(crate) app_exit_coordinator: Mutex<AppExitCoordinator>,
@@ -135,7 +133,6 @@ impl AppState {
             startup_memos: commands::memo::StartupMemos::default(),
             editor_draft: Mutex::new(None),
             preview_preferences: Mutex::new(PreviewPreferences::default()),
-            recent_files: Mutex::new(RecentFiles::default()),
             sub_window_sources: Mutex::new(HashMap::new()),
             sub_window_browser_tokens: Mutex::new(HashMap::new()),
             app_exit_coordinator: Mutex::new(AppExitCoordinator::default()),
@@ -795,21 +792,12 @@ pub fn run() {
                 }
             }
 
-            match load_recent_files(&app_handle) {
-                Ok(Some(recent_files)) => {
-                    if let Ok(mut current_recent_files) =
-                        app_handle.state::<AppState>().recent_files.lock()
-                    {
-                        *current_recent_files = recent_files;
-                    }
+            // Validate and migrate legacy state before processing a launch path.
+            if let Err(error) = load_recent_files(&app_handle) {
+                if halt_for_unsupported_state_schema(app, &error) {
+                    return Ok(());
                 }
-                Ok(None) => {}
-                Err(error) => {
-                    if halt_for_unsupported_state_schema(app, &error) {
-                        return Ok(());
-                    }
-                    eprintln!("failed to load recent files: {error}");
-                }
+                eprintln!("failed to load recent files: {error}");
             }
 
             match infra::load_external_api_preferences(&app_handle) {
@@ -946,6 +934,8 @@ pub fn run() {
             commands::format_history::resolve_history_asset,
             commands::recent_files::get_recent_files,
             commands::recent_files::record_recent_file,
+            commands::recent_files::get_recent_file_limit,
+            commands::recent_files::set_recent_file_limit,
             commands::state_recovery::take_state_recovery_notices,
             commands::sub_window::activate_sub_window_source,
             commands::sub_window::get_sub_window_source_state,

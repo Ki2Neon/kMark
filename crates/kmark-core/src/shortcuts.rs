@@ -44,7 +44,7 @@ pub static COMMANDS: &[CommandSpec] = &[
     command("file.saveAs", ["名前を付けて保存", "Save as", "另存为", "다른 이름으로 저장", "Lưu thành"], "global", &["Mod+Shift+S"]),
     command("file.print", ["印刷", "Print", "打印", "인쇄", "In"], "global", &["Mod+P"]),
     command("file.exportHtml", ["HTML を出力", "Export HTML", "导出 HTML", "HTML로 내보내기", "Xuất HTML"], "global", &["F2 X"]),
-    command("file.recent", ["最近開いた項目", "Recent items", "最近打开的项目", "최근 항목", "Mục gần đây"], "global", &["F2 O"]),
+    command("file.recent", ["履歴", "History", "历史记录", "기록", "Lịch sử"], "global", &["F2 O"]),
     command("file.memos", ["メモ", "Memo", "备忘录", "메모", "Ghi chú"], "global", &["F2 M"]),
     command("file.folder", [".md のフォルダーを開く", "Open containing folder", "打开文件所在文件夹", "파일이 있는 폴더 열기", "Mở thư mục chứa tệp"], "global", &["F2 Y"]),
     command("view.menu", ["メニューの開閉", "Toggle menu", "显示或隐藏菜单", "메뉴 표시 전환", "Mở/đóng menu"], "global", &["Mod+Shift+B"]),

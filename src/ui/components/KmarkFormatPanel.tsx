@@ -121,15 +121,17 @@ function RatioField({ spec, state, apply, preferTable, available, session }: {
   const { label, description, constraints } = parameterLocale(spec.name, useUiLanguage()) ?? spec;
   const id = useId();
   const defaultAxis = table && preferTable ? "table" : ratioLayout?.direction ?? "row";
-  const { draft, update: save, reset } = useDetailDraft<RatioDraft>(session?.ratio, { axis: defaultAxis }, next => {
-    if (session) session.ratio = next;
+  const { draft, update: save, reset } = useDetailDraft<RatioDraft>(session?.ratios.get(state.inspection), { axis: defaultAxis }, next => {
+    if (next) session?.ratios.set(state.inspection, next);
+    else session?.ratios.delete(state.inspection);
   });
   const axis = draft.axis === "table" && !table ? defaultAxis : draft.axis;
   const isTable = axis === "table";
   const scope = isTable ? "block" : "scope";
   const target = isTable ? ratioTable : ratioLayout;
   const key = isTable ? "table" : "layout";
-  const value = draft[key] ?? target?.value ?? "";
+  const equal = target?.equalValue ?? "";
+  const value = draft[key] ?? target?.value ?? equal;
   const update = (text: string) => save({ ...draft, axis, [key]: text });
   const count = target?.count ?? 0;
   const disabled = !available || !count;
@@ -159,7 +161,7 @@ function RatioField({ spec, state, apply, preferTable, available, session }: {
         <span>{t("対象数 {count}").replace("{count}", String(count))}</span>
       </div>
       <div className="kmark-field__presets">
-        <button type="button" disabled={disabled} onClick={() => update(Array(count).fill("1").join(":"))}>{t("均等分割")}</button>
+        <button type="button" disabled={disabled} onClick={() => update(equal)}>{t("均等分割")}</button>
         {presets?.map(v => <button type="button" key={v} disabled={disabled} aria-pressed={v === value} onClick={() => update(v)}>{v}</button>)}
       </div>
       <div className="kmark-field__hint">{description}<div>{constraints}</div><div>{spec.units.join(" / ")}</div></div>

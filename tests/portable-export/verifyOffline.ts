@@ -139,6 +139,10 @@ export async function verifyOffline(browser: Browser, url: string) {
     await page.goto(url);
     assert.equal(await page.title(), "Portable");
     await checkToolbar(page);
+    const heights = await page.locator("main.markdown-body table tbody tr").evaluateAll(rows =>
+      rows.map(row => row.getBoundingClientRect().height));
+    assert.equal(heights.length, 2);
+    assert.ok(heights[0] > 0 && Math.abs(heights[0] - heights[1]) < 1, `Row heights: ${heights}`);
     await page.locator('img[alt="Photo"], img[alt="kMark image"]').evaluate((image: HTMLImageElement) => image.decode());
     assert.equal(await page.getByText("Start", { exact: true }).getAttribute("href"), "#portable");
     assert.equal(await page.getByText("External").getAttribute("href"), "https://example.org/guide");

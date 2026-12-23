@@ -29,7 +29,7 @@ No real Tauri E2E test may mock IPC, desktop Rust, or filesystem. Browser tests 
 | `pnpm check:docs` | README navigation, local screenshots, document links, the generated parameter reference and the code language catalogue |
 | `pnpm test:handbook` | Build the app and test both pages together with external traffic blocked in Chromium |
 | `pnpm test:tauri` | E2E-feature Tauri build, then real desktop critical path |
-| `pnpm test:tauri --memo` | Real WebView2 memo setup and restart with the native window hidden |
+| `pnpm test:tauri --memo` | Hidden WebView2 memo setup and restart, shared file history across concurrent launches, preview, rename and retention limits |
 | `pnpm test:tauri --portable` | Hidden WebView2 export through the file menu, cancel, confirm missing assets and save to an isolated destination |
 | `pnpm test:tauri --presenter` | Hidden WebView2 presentation, private comments, zoom, laser, video, navigation, timer, live edits, saved layout and independent preview window lifecycle |
 | `pnpm test:portable` | Render and save with the Rust exporter, move the HTML, then check offline media, diagrams, 3D controls and attachment bytes in a new browser context |

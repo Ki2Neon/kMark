@@ -1,24 +1,19 @@
-<!-- kmark { page(size:A4 direction:horizontal margin:18mm font_size:13pt number:hide) -->
+<!-- kmark { page(size:A4 direction:horizontal font_size:16pt number:hide) text_align:center -->
 
-<!-- kmark width:100% font_size:12pt color:#75521e margin:0 0 13mm line_height:1.35 block_background:#fff8e7 padding:5mm text_align:center letter_spacing:0.09em -->
-바다 글쓰기 교실　　◇　　수료 번호 026
+바다 글쓰기 교실 ◇ 수료 번호 026
 
-<!-- kmark width:100% font_size:40pt color:#203b51 margin:0 0 10mm line_height:1.35 padding:0 border_style:none text_align:center -->
 # 수 료 증 서
 
-<!-- kmark width:100% font_size:26pt color:#194d52 margin:0 0 11mm line_height:1.35 text_align:center -->
 **한가람 님**
 
-<!-- kmark width:100% font_size:15pt color:#293653 margin:0 0 12mm line_height:1.35 text_align:center -->
-위 사람은 ‘바닷가 관찰 글쓰기’ 전 과정을 이수하고<br>네 번째 수업에서 작품 「흰 돛이 향하는 곳」을 발표하였기에<br>이 증서를 수여합니다.
+위 사람은 ‘바닷가 관찰 글쓰기’ 전 과정을 이수하고\
+네 번째 수업에서 작품 「흰 돛이 향하는 곳」을 발표하였기에\
+이 증서를 수여합니다.
 
-<!-- kmark width:100% font_size:13pt color:#75521e margin:0 0 7mm line_height:1.35 text_align:center -->
 2026년 7월 25일
 
-<!-- kmark width:100% font_size:15pt color:#203b51 margin:0 0 4mm line_height:1.35 text_align:center font_weight:bold -->
-바다 글쓰기 교실　대표　서윤재
+**바다 글쓰기 교실　대표　서윤재**
 
-<!-- kmark width:100% font_size:11pt color:#89612b margin:0 line_height:1.35 page_valign:bottom text_align:center -->
-◇　　관 찰　　・　　표 현　　・　　다 듬 기　　◇
+◇ 관 찰 ・ 표 현 ・ 다 듬 기 ◇
 
 <!-- kmark } -->

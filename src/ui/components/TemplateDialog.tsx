@@ -21,7 +21,6 @@ type Props = {
   onTabChange: (tab: LibraryTab) => void;
   onOpen: (file: RecentFile) => Promise<boolean>;
   openError?: string | null;
-  recentFiles: readonly RecentFile[];
   memoDirectory: string | null;
   savedMemosRevision?: number;
   initialName: string;
@@ -36,7 +35,7 @@ const labels = {
 };
 
 export default function LibraryDialog({
-  tab, onTabChange, onOpen, openError, recentFiles, memoDirectory, savedMemosRevision,
+  tab, onTabChange, onOpen, openError, memoDirectory, savedMemosRevision,
   initialName, initialPreviewMode, onClose, prepare, apply, confirmDiscard,
 }: Props) {
   const language = useUiLanguage();
@@ -172,7 +171,7 @@ export default function LibraryDialog({
     </header>
     {!templates ? <>
       {(error || openError) && <div role="alert">{error || t(openError ?? "")}</div>}
-      <LibraryFiles key={tab} tab={tab} recentFiles={recentFiles} directory={memoDirectory}
+      <LibraryFiles key={tab} tab={tab} directory={memoDirectory}
         mode={mode} onModeChange={onModeChange}
         revision={savedMemosRevision} busy={busy} onOpen={openFile}
         onFolder={path => void perform(() => openMarkdownDocumentFolder(path))} />

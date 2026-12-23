@@ -21,6 +21,10 @@ pub struct RatioWarning {
 }
 
 impl RatioTarget {
+    pub fn equal_value(count: usize) -> String {
+        vec!["1"; count].join(":")
+    }
+
     fn new(layer: Option<&Layer>, count: usize, layout: bool) -> Self {
         let style = |key: &str| layer.and_then(|l| l.styles.get(key));
         Self {
@@ -65,6 +69,48 @@ impl FormatDocument {
         }
     }
 
+    /// `pos` is the UTF-16 offset immediately after a new key, before its colon.
+    /// Resolve the directive being edited, never an enclosing layout at the caret.
+    pub fn ratio_default_at(&self, pos: usize) -> Option<String> {
+        let at = self.byte(pos).ok()?;
+        let marker = &self.markers[self.lines[self.line(at)].marker?];
+        let offset = at.checked_sub(marker.args)?;
+        let body = parse_kmark_comment_body(&self.text[marker.span.clone()])?;
+        let mut args = super::super::kmark_scope_body(body).0.to_owned();
+        if offset > args.len() {
+            return None;
+        }
+        // Without the colon, "layout:row ratio" is still one unfinished value.
+        // Parse the pending keystroke to exclude literals, comments and old values.
+        args.insert(offset, ':');
+        let parsed = crate::parse_kmark_directive(&args);
+        if !parsed.active(&args).any(|(node, value)| {
+            node.name.end == offset && canonical_name(&node.key) == "ratio" && value.is_empty()
+        }) {
+            return None;
+        }
+        let target = self.group_end(marker);
+        let first = self.chain(target.line).start;
+        if self.lines[first..=target.line]
+            .iter()
+            .filter_map(|line| line.marker)
+            .any(|index| self.markers[index].has("ratio"))
+        {
+            return None;
+        }
+        let count = match target.kind {
+            Kind::Single => *self.table_columns.get(&self.target_line(target.line))?,
+            Kind::Open => {
+                let end = target
+                    .pair
+                    .map_or(self.lines.len(), |i| self.markers[i].line);
+                self.slot_count(target.last_line + 1, end)
+            }
+            Kind::Close | Kind::Define => return None,
+        };
+        (count > 0).then(|| RatioTarget::equal_value(count))
+    }
+
     pub(super) fn table_ratio(&self, pos: usize) -> Option<RatioTarget> {
         let line = self.target_line(self.line(pos));
         let count = *self.table_columns.get(&line)?;
@@ -99,17 +145,29 @@ impl FormatDocument {
         }
     }
 
-    fn slot_count(&self, mut line: usize, end: usize) -> usize {
+    fn slot_count(&self, line: usize, end: usize) -> usize {
         let mut count = 0;
+        self.visit_slots(line, end, |_| count += 1);
+        count
+    }
+
+    pub(super) fn visit_slots(
+        &self,
+        mut line: usize,
+        end: usize,
+        mut visit: impl FnMut(Range<usize>),
+    ) {
         while line < end {
             let l = &self.lines[line];
             if let Some(i) = l.marker {
                 let m = &self.markers[i];
                 if self.block_wrappers.contains(&i) {
-                    count += 1;
                     line = m.pair.map_or(end, |j| self.markers[j].last_line + 1);
+                    visit(l.start..self.lines[line - 1].end);
                 } else {
-                    count += usize::from(l.standalone && line == l.first);
+                    if l.standalone && line == l.first {
+                        visit(m.span.clone());
+                    }
                     line = m.last_line + 1;
                 }
                 continue;
@@ -123,10 +181,14 @@ impl FormatDocument {
                 continue;
             }
             let last = l.block_last.min(end - 1);
-            count += self.image_slots(line, last).len().max(1);
+            let images = self.image_slots(line, last);
+            if images.is_empty() {
+                visit(l.start..self.lines[last].end);
+            } else {
+                images.iter().cloned().for_each(&mut visit);
+            }
             line = last + 1;
         }
-        count
     }
 
     pub(super) fn layout_ratio(&self, selection: &Range<usize>) -> RatioTarget {
@@ -250,6 +312,63 @@ impl FormatDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn default_at_caret(source: &str) -> Option<String> {
+        let (before, after) = source.split_once('¦').unwrap();
+        FormatDocument::new(format!("{before}{after}"))
+            .ratio_default_at(before.encode_utf16().count())
+    }
+
+    #[test]
+    fn ratio_default_uses_the_local_table_or_direct_layout_items() {
+        let table = "| A | B | C |\r\n| - | - | - |";
+        for key in [
+            "ratio¦",
+            "table(ratio¦)",
+            "table_ratio¦",
+            "width:50% ratio¦",
+        ] {
+            let source = format!(
+                "📄\r\n<!-- k {{ layout:row ratio:2:3 -->\r\n<!-- k {key} -->\r\n<!-- k color:red -->\r\n{table}\r\n\r\nB\r\n<!-- }} -->"
+            );
+            assert_eq!(default_at_caret(&source).as_deref(), Some("1:1:1"), "{key}");
+        }
+        for key in ["ratio¦", "layout:row ratio¦", "layout:col(ratio¦)"] {
+            let source = format!(
+                "<!-- k {{ {key} -->\n![](a)\n![](b)\n<!-- k {{ layout:row -->\nA\n\nB\n<!-- }} -->\n<!-- }} -->\nOutside"
+            );
+            assert_eq!(default_at_caret(&source).as_deref(), Some("1:1:1"), "{key}");
+        }
+        assert_eq!(
+            default_at_caret("<!-- k ratio¦ -->\n<!-- k { layout:col -->\nA\n\nB").as_deref(),
+            Some("1:1")
+        );
+    }
+
+    #[test]
+    fn ratio_default_skips_existing_fields_literals_and_unknown_targets() {
+        for key in [
+            "ratio¦:1:2",
+            "ratio¦ 1:2",
+            "ratio:2:1 ratio¦",
+            "/* ratio¦ */",
+            "// ratio¦",
+            "font_family:\"ratio¦\"",
+            "font(ratio¦)",
+            "define:cols ratio¦",
+        ] {
+            let source = format!("<!-- k {key} -->\n| A | B |\n| - | - |");
+            assert_eq!(default_at_caret(&source), None, "{key}");
+        }
+        for source in [
+            "<!-- k ratio¦ -->\nText",
+            "<!-- k { layout:row ratio¦ -->\n<!-- } -->",
+            "<!-- k ratio:2:1 -->\n<!-- k ratio¦ -->\n| A | B |\n| - | - |",
+            "```md\n<!-- k ratio¦ -->\n| A | B |\n| - | - |\n```",
+        ] {
+            assert_eq!(default_at_caret(source), None, "{source}");
+        }
+    }
 
     #[test]
     fn implicit_row_counts_direct_rendered_items_only() {

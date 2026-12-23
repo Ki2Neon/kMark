@@ -27,7 +27,9 @@ export type RatioDraft = { axis: string; table?: string; layout?: string };
 export type DetailsSession = {
   selection?: DetailsSelection;
   fields: Map<string, FieldDraft>;
-  ratio?: RatioDraft;
+  // Ratios depend on a particular table or layout. A revision or selection
+  // change creates a new inspection, so stale drafts cannot mask its widths.
+  ratios: WeakMap<KmarkFormatInspection, RatioDraft>;
   panelScroll: number;
   listScroll: number;
 };
@@ -40,7 +42,7 @@ export function detailsSession(anchor: HTMLElement, formatting: KmarkFormatting)
   const owner = anchor.ownerDocument.getElementById("root") ?? formatting;
   let session = sessions.get(owner);
   if (!session) {
-    session = { fields: new Map(), listScroll: 0, panelScroll: 0 };
+    session = { fields: new Map(), ratios: new WeakMap(), listScroll: 0, panelScroll: 0 };
     sessions.set(owner, session);
   }
   return session;

@@ -32,20 +32,51 @@ const BAD_RATIO: &str = "比率の個数が枠数と一致しない";
 const BAD_VALUE: &str = "指定値または単位が不正";
 const BAD_SELECTION: &str = "ブロック全体を選択してください";
 
+fn valid_size(rows: usize, columns: usize) -> bool {
+    (1..=20).contains(&rows) && (1..=20).contains(&columns)
+}
+
 fn check_grid(rows: usize, columns: usize, label: &str) -> Result<(), &'static str> {
-    if !(1..=20).contains(&rows)
-        || !(1..=20).contains(&columns)
-        || label.is_empty()
-        || label.contains(['|', '\n', '\r', '<', '>'])
+    if !valid_size(rows, columns) || label.is_empty() || label.contains(['|', '\n', '\r', '<', '>'])
     {
         return Err(BAD_DIMENSIONS);
     }
     Ok(())
 }
 
+/// A single track needs no inner layout. The editable ratio then belongs to
+/// the outer groups, independent of whether the grid fills rows or columns.
+struct LayoutGrid {
+    groups: usize,
+    tracks: usize,
+}
+
+impl LayoutGrid {
+    fn new(rows: usize, columns: usize, vertical: bool) -> Self {
+        let (groups, tracks) = if vertical {
+            (columns, rows)
+        } else {
+            (rows, columns)
+        };
+        Self { groups, tracks }
+    }
+
+    fn has_inner(&self) -> bool {
+        self.tracks > 1 || self.groups == 1
+    }
+
+    fn ratio_count(&self) -> usize {
+        if self.has_inner() {
+            self.tracks
+        } else {
+            self.groups
+        }
+    }
+}
+
 fn ratio(value: Option<&String>, count: usize) -> Result<String, &'static str> {
     match value {
-        None => Ok(vec!["1"; count].join(":")),
+        None => Ok(RatioTarget::equal_value(count)),
         Some(s) => Ratio::parse(s)
             .filter(|r| r.len() == count)
             .map(|r| r.canonical())
@@ -70,6 +101,38 @@ fn media(path: &str, alt: &str) -> Result<String, &'static str> {
 }
 
 impl FormatDocument {
+    /// Preview an insertion field without changing the document. Resize only
+    /// a previously valid list; a partially typed value remains editable.
+    pub fn insert_ratio(
+        kind: &str,
+        rows: usize,
+        columns: usize,
+        value: Option<&str>,
+        previous: Option<[usize; 2]>,
+    ) -> String {
+        let count = |r, c| match kind {
+            _ if !valid_size(r, c) => None,
+            "table" => Some(c),
+            "row" | "column" => Some(LayoutGrid::new(r, c, kind == "column").ratio_count()),
+            _ => None,
+        };
+        let Some(next) = count(rows, columns) else {
+            return value.unwrap_or_default().to_owned();
+        };
+        let Some(raw) = value else {
+            return RatioTarget::equal_value(next);
+        };
+        let Some(old) = previous.and_then(|[r, c]| count(r, c)) else {
+            return raw.to_owned();
+        };
+        if old == next || Ratio::parse(raw).is_none_or(|ratio| ratio.len() != old) {
+            return raw.to_owned();
+        }
+        let mut tracks: Vec<_> = raw.split([':', ',']).map(str::trim).collect();
+        tracks.resize(next, "1");
+        tracks.join(":")
+    }
+
     /// Preserve the bytes of each selected block, including direct formatting and
     /// balanced sub-layouts. Never swallow an unmatched scope boundary.
     fn layout_items(
@@ -260,43 +323,43 @@ impl FormatDocument {
                 if items.len() > rows * columns {
                     return Err("選択ブロックがマス数を超えています");
                 }
-                let (groups, tracks, outer, inner) = if vertical {
-                    (columns, rows, "row", "col")
+                let (outer, inner) = if vertical {
+                    ("row", "col")
                 } else {
-                    (rows, columns, "col", "row")
+                    ("col", "row")
                 };
-                let custom = values.get("ratio");
-                let (inner_ratio, outer_ratio) = if tracks == 1 && groups > 1 {
-                    (String::new(), ratio(custom, groups)?)
-                } else {
-                    (ratio(custom, tracks)?, ratio(None, groups)?)
-                };
-                values.remove("ratio");
+                let grid = LayoutGrid::new(rows, columns, vertical);
+                let custom = ratio(values.remove("ratio").as_ref(), grid.ratio_count())?;
                 let mut args = edit::encode_values(&values)?;
                 if !args.is_empty() {
                     args.insert(0, ' ');
                 }
                 let close = "<!-- kmark } -->";
-                if groups > 1 {
+                if grid.groups > 1 {
+                    let outer_ratio = if grid.has_inner() {
+                        RatioTarget::equal_value(grid.groups)
+                    } else {
+                        custom.clone()
+                    };
                     body.push_str(&format!(
                         "<!-- kmark {{ layout:{outer} ratio:{outer_ratio}{args} -->{eol}"
                     ));
                     args.clear();
                 }
-                for group in 0..groups {
+                for group in 0..grid.groups {
                     if group > 0 {
                         body.push_str(&delimiter);
                     }
-                    if tracks > 1 || groups == 1 {
+                    if grid.has_inner() {
                         body.push_str(&format!(
-                            "<!-- kmark {{ layout:{inner} ratio:{inner_ratio}{args} -->{eol}"
+                            "<!-- kmark {{ layout:{inner} ratio:{custom}{args} -->{eol}"
                         ));
                     }
-                    for i in 0..tracks {
+                    for i in 0..grid.tracks {
                         if i > 0 {
                             body.push_str(&delimiter);
                         }
-                        let slot = group * tracks + i;
+                        let slot = group * grid.tracks + i;
                         if let Some(item) = items.get(slot) {
                             body.push_str(item);
                         } else {
@@ -305,12 +368,12 @@ impl FormatDocument {
                             highlight.get_or_insert(start..body.len());
                         }
                     }
-                    if tracks > 1 || groups == 1 {
+                    if grid.has_inner() {
                         body.push_str(eol);
                         body.push_str(close);
                     }
                 }
-                if groups > 1 {
+                if grid.groups > 1 {
                     body.push_str(eol);
                     body.push_str(close);
                 }
@@ -442,6 +505,48 @@ mod tests {
             block,
             values,
         )
+    }
+
+    #[test]
+    fn insertion_ratio_matches_the_grid_serialized_by_the_editor() {
+        for (kind, rows, columns, expected) in [
+            ("table", 3, 1, "1"),
+            ("table", 1, 3, "1:1:1"),
+            ("row", 2, 3, "1:1:1"),
+            ("column", 2, 3, "1:1"),
+            ("row", 2, 1, "1:1"),
+            ("column", 1, 3, "1:1:1"),
+        ] {
+            let value = FormatDocument::insert_ratio(kind, rows, columns, None, None);
+            assert_eq!(value, expected);
+            let grid = if kind == "table" {
+                BlockInsert::Table {
+                    rows,
+                    columns,
+                    label: "Column ".into(),
+                }
+            } else {
+                layout(rows, columns, kind == "column")
+            };
+            let result = insert("", 0..0, grid, Values::from([("ratio".into(), value)])).unwrap();
+            assert!(FormatDocument::new(result.changes[0].insert.clone())
+                .ratio_warnings()
+                .is_empty());
+        }
+    }
+
+    #[test]
+    fn resize_insertion_ratio_preserves_incomplete_and_mismatched_input() {
+        let resize = |n, raw| FormatDocument::insert_ratio("table", 2, n, Some(raw), Some([2, 3]));
+        assert_eq!(resize(4, "80px:2:4"), "80px:2:4:1");
+        assert_eq!(resize(2, "80px:2:4"), "80px:2");
+        assert_eq!(resize(4, "1,2,3"), "1:2:3:1");
+        assert_eq!(resize(4, "1:2:"), "1:2:");
+        assert_eq!(resize(4, "1:2"), "1:2");
+        assert_eq!(resize(0, "1:2:3"), "1:2:3");
+        assert_eq!(FormatDocument::insert_ratio("row", 2, 21, None, None), "");
+        assert_eq!(FormatDocument::insert_ratio("table", 0, 1, None, None), "");
+        assert_eq!(FormatDocument::insert_ratio("other", 1, 1, None, None), "");
     }
 
     #[test]

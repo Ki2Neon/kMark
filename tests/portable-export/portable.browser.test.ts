@@ -27,6 +27,7 @@ test.each(["local", "dummy"])("a moved portable HTML opens offline with %s media
     ]),
     "[Attachment](../配布資料.bin)",
     "[Start](#portable) [External](https://example.org/guide)",
+    "| A | B |\n| --- | --- |\n| one | two |\n|   |   |",
     "```js\nconst offline = true;\n```",
     "```mermaid\ngraph LR\nA --> B\n```",
     "```plantuml\n@startuml\nAlice -> Bob\n@enduml\n```",

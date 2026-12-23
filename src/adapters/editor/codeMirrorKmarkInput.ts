@@ -1,11 +1,12 @@
 import { isolateHistory } from "@codemirror/commands";
 import {
   EditorSelection, MapMode, Prec, StateEffect, StateField,
-  type ChangeDesc, type Extension, type SelectionRange,
+  type ChangeDesc, type EditorState, type Extension, type SelectionRange, type TransactionSpec,
 } from "@codemirror/state";
 import { EditorView, keymap, ViewPlugin } from "@codemirror/view";
 import { isKmarkLiteral, kmarkGroupAt, toggleKmarkSettings, type InputChange } from "../../domain/kmarkInput";
-import { kmarkDirectiveAt, parseKmarkScopeCommentBody } from "../../domain/kmarkScopeSyntax";
+import { isKmarkParserReady, kmarkDirectiveAt, parseKmarkScopeCommentBody } from "../../domain/kmarkScopeSyntax";
+import { ratioDefaultAt } from "../browser/browserRustCore";
 import { kmarkHighlight } from "./codeMirrorKmarkHighlight";
 import { codeContext } from "../../features/code/regions";
 
@@ -49,10 +50,33 @@ const compositionKeys = ViewPlugin.define(view => {
   return { destroy: () => view.dom.removeEventListener("keydown", guard, true) };
 });
 
+/** Complete a new ratio key in one edit. The selected value can be overtyped. */
+export function ratioInputWithDefault(state: EditorState, from: number, to: number, key = ""): TransactionSpec | null {
+  if (!isKmarkParserReady() || state.selection.ranges.length !== 1 || !state.selection.main.empty) return null;
+  const markdown = state.doc.toString();
+  const pending = key ? markdown.slice(0, from) + key + markdown.slice(to) : markdown;
+  const colon = from + key.length;
+  const value = ratioDefaultAt(pending, colon);
+  if (!value) return null;
+  return {
+    changes: { from, to, insert: key + ":" + value },
+    selection: EditorSelection.range(colon + 1, colon + 1 + value.length),
+    scrollIntoView: true,
+  };
+}
+
 /** Shared by synthetic mobile insertions and native beforeinput. */
 export function insertKmarkInput(view: EditorView, text: string): boolean {
-  if (!inputEnabled(view) || !["(", ")", "'", '"'].includes(text)) return false;
+  if (!inputEnabled(view) || !["(", ")", "'", '"', ":"].includes(text)) return false;
   const { state } = view;
+  if (text === ":") {
+    const at = state.selection.main.head;
+    if (state.sliceDoc(Math.max(0, at - 5), at) !== "ratio") return false;
+    const edit = ratioInputWithDefault(state, at, at);
+    if (!edit) return false;
+    view.dispatch({ ...edit, userEvent: "input.type" });
+    return true;
+  }
   if (state.selection.ranges.some(range => codeContext(state, range.from))) return false;
   const markdown = state.doc.toString();
   const directives = state.selection.ranges.map(r => kmarkDirectiveAt(markdown, r.from));

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -100,6 +102,25 @@ async function selectMemo(filePath, expected) {
   assert.equal(await $('.library-file-actions button:first-child').getText(), '保存先フォルダーを開く');
 }
 
+async function changeFileLimit(next) {
+  await browser.waitUntil(() => browser.execute(() =>
+    document.querySelector('input[aria-label="ファイル履歴の保存件数"]')?.disabled === false),
+  { timeoutMsg: 'File history settings did not load' });
+  await browser.execute(value => {
+    const field = document.querySelector('input[aria-label="ファイル履歴の保存件数"]');
+    field.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, String(value));
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }, next);
+  // A hidden WebView2 does not have OS focus. Deliver the same bubbling
+  // focusout that React receives on Tab, after the input event has completed.
+  await browser.execute(() => {
+    const field = document.querySelector('input[aria-label="ファイル履歴の保存件数"]');
+    field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+  await waitForAppState('get_recent_file_limit', 'History limit was not persisted', limit => limit.value === next);
+}
+
 async function searchMemos(query) {
   assert.equal(await browser.execute((value) => {
     const field = document.querySelector('input[aria-label="メモのファイル名と本文を検索"]');
@@ -127,6 +148,35 @@ async function waitForSavedMemo(path, content) {
   return state;
 }
 
+// Two launches race to record their files while the original process is open.
+// Share kMark state but give each WebView its own profile and driver port.
+async function openInOtherInstances(appConfigDir) {
+  const paths = [join(runRoot, 'other-a.md'), join(runRoot, 'other-b.md')];
+  const peers = [];
+  try {
+    for (const path of paths) {
+      writeFileSync(path, '# Other instance ' + basename(path));
+      const peer = spawn(process.env.KMARK_E2E_APP_BINARY, [path], {
+        windowsHide: true, stdio: 'ignore',
+        env: {
+          ...process.env, KMARK_E2E_DATA_DIR: appConfigDir, KMARK_E2E_KEEP_WINDOW_HIDDEN: '1',
+          WEBVIEW2_USER_DATA_FOLDER: path + '-webview2', TAURI_WEBDRIVER_PORT: '0',
+        },
+      });
+      peers.push({ peer, exited: once(peer, 'exit') });
+    }
+    const history = await waitForAppState('get_recent_files', 'Missing concurrent launch documents',
+      files => Array.isArray(files) && paths.every(path => files.some(file => file.filePath === path)));
+    // Either process can finish first. A later open or rename must preserve that order.
+    const recorded = history.slice(0, 2).map(file => file.filePath);
+    assert.deepEqual([...recorded].sort(), paths);
+    return recorded;
+  } finally {
+    for (const { peer } of peers) peer.kill();
+    await Promise.all(peers.map(({ exited }) => exited));
+  }
+}
+
 describe('real Tauri memo workflow', () => {
   if (phase === 'configure') {
     it('starts in untitled with legacy preferences and persists the memo startup setting', async () => {
@@ -139,6 +189,9 @@ describe('real Tauri memo workflow', () => {
 
       const menu = await openMenu();
       await clickMenuButton('設定');
+      const limit = await menu.$('input[aria-label="ファイル履歴の保存件数"]');
+      await browser.waitUntil(async () => await limit.getValue() === '100', { timeoutMsg: 'Expected default history limit 100' });
+      await changeFileLimit(12);
       assert.equal(await menu.$('select[aria-label="サジェストの確定キー"]').getValue(), 'enter');
       assert.equal(await browser.execute(() => {
         const toggle = document.querySelector('input[aria-label="Markdownの装飾を表示"]');
@@ -172,6 +225,7 @@ describe('real Tauri memo workflow', () => {
       );
       assert.equal(startup.windowVisible, false);
       assert.equal(startup.appConfigDir, join(runRoot, 'memo-app-config'));
+      assert.equal((await readAppState('get_recent_file_limit')).value, 12);
       assert.equal((await readAppState('get_editor_preferences')).showMarkdownToolbar, false);
       assert.equal(await $('.kmark-tools__markdown').isExisting(), false);
       assert.match(basename(startup.activeDocument), /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.md$/u);
@@ -241,16 +295,17 @@ describe('real Tauri memo workflow', () => {
         typeof state.sessionId === 'string' && state.activeDocument === null,
       );
       assert.deepEqual(memoNames(folder), [basename(updatedPath)]);
+      assert.deepEqual((await readAppState('get_recent_files')).map(item => item.filePath), [updatedPath]);
 
       const legacy = join(memoDirectory, '2001-02-03_04-05-06_Legacy.md');
       writeFileSync(legacy, '# Legacy\n\nold memo');
       await openMenu();
       assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('.menu-library .menu-section__actions button > span:first-of-type')].map(b => b.textContent)),
-        ['最近開いた項目', 'メモ', 'テンプレート']);
+        ['履歴', 'メモ', 'テンプレート']);
       await clickMenuButton('メモ');
       await $(library).waitForDisplayed();
       assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('[data-library-tab]')].map(b => b.textContent)),
-        ['最近開いた項目', 'メモ', 'テンプレート']);
+        ['履歴', 'メモ', 'テンプレート']);
       await libraryClick('[data-library-tab="templates"]');
       await $('.template-dialog nav').waitForDisplayed();
       await libraryClick('[data-library-tab="recent"]');
@@ -275,13 +330,25 @@ describe('real Tauri memo workflow', () => {
       } finally {
         renameSync(legacy + '.bak', legacy);
       }
+      const others = await openInOtherInstances(startup.appConfigDir);
       await browser.execute(() => document.querySelector('.library-files button[aria-pressed="true"]')
         .dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
       await $(library).waitForExist({ reverse: true });
       await waitForSavedMemo(legacy, '# Legacy\n\nold memo');
       await replaceEditorContent('# Revised\n\nold memo');
-      await waitForSavedMemo(join(memoDirectory, '2001-02-03_04-05-06_Revised.md'), '# Revised\n\nold memo');
+      const revised = join(memoDirectory, '2001-02-03_04-05-06_Revised.md');
+      await waitForSavedMemo(revised, '# Revised\n\nold memo');
       await openByShortcut('o', 'recent');
+      const history = await readAppState('get_recent_files');
+      assert.deepEqual(history.map(file => file.filePath), [revised, ...others, updatedPath]);
+      await browser.waitUntil(() => browser.execute(path => {
+        const row = [...document.querySelectorAll('.library-files li button')].find(item => item.title === path);
+        row?.click();
+        return !!row;
+      }, others[0]), { timeoutMsg: 'History did not include the other process' });
+      await browser.waitUntil(() => browser.execute(name =>
+        document.querySelector('.library-files .template-sheet')?.textContent.includes(name), basename(others[0])),
+      { timeoutMsg: 'Could not preview the document opened in the other process' });
       await libraryClick('.library-close');
       await $(library).waitForExist({ reverse: true });
       await openByShortcut('m', 'memos');
@@ -301,6 +368,10 @@ describe('real Tauri memo workflow', () => {
 
       const menu = await openMenu();
       await clickMenuButton('設定');
+      await changeFileLimit(1);
+      assert.deepEqual((await readAppState('get_recent_files')).map(item => item.filePath), [updatedPath]);
+      await changeFileLimit(150);
+      assert.deepEqual((await readAppState('get_recent_files')).map(item => item.filePath), [updatedPath]);
       await clickMenuButton('既定に戻す');
       await waitForAppState('get_editor_preferences', 'Memo directory reset was not saved', (preferences) =>
         preferences.memoDirectory === null,
@@ -313,6 +384,7 @@ describe('real Tauri memo workflow', () => {
 
       await replaceEditorContent(body);
       await waitForSavedMemo(startup.activeDocument, body);
+      assert.deepEqual((await readAppState('get_recent_files')).map(item => item.filePath), [startup.activeDocument]);
     });
   } else {
     throw new Error('The memo specification must run with the Tauri E2E memo workflow');

@@ -280,7 +280,6 @@ fn persist_memo(
     if saved_path != path {
         replace_recent_file_path(
             app,
-            state,
             &path.to_string_lossy(),
             &saved.file_name,
             &saved.file_path,

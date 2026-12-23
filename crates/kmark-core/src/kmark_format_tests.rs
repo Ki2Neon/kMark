@@ -1458,6 +1458,145 @@ fn migration_preserves_ambiguous_preset_and_invalid_inline_align() {
 }
 
 #[test]
+fn document_page_edits_are_persistent_without_braces_and_reuse_the_first_directive() {
+    for scope in [FormatScope::Auto, FormatScope::Document] {
+        let s = "<!-- k { color:blue -->\r\n本文😀\r\n<!-- k } -->\r\n";
+        let (changed, position) = edit(
+            s,
+            selected(s, "本文😀"),
+            FormatAction::Set,
+            scope,
+            &[("page_margin", "15mm")],
+            &[],
+        );
+        assert_eq!(
+            changed,
+            format!("<!-- kmark page_margin:15mm -->\r\n\r\n{s}")
+        );
+        assert_eq!(position, selected(&changed, "本文😀"));
+        let (updated, position) = edit(
+            &changed,
+            position,
+            FormatAction::Set,
+            FormatScope::Document,
+            &[("page_margin", "8mm")],
+            &[],
+        );
+        assert_eq!(updated, changed.replace("15mm", "8mm"));
+        assert_eq!(position, selected(&updated, "本文😀"));
+        let extended = format!("{updated}\r\n<!-- --- -->\r\n追記");
+        let state = FormatDocument::new(extended.clone())
+            .inspect(&[selected(&extended, "追記")], 0)
+            .unwrap();
+        assert_eq!(state.params["page_margin"].value.as_deref(), Some("8mm"));
+        assert_eq!(state.params["color"].source, "default");
+    }
+}
+
+#[test]
+fn document_page_unwraps_only_the_outer_page_scope() {
+    for suffix in ["", "\n", "\n\n"] {
+        let inner = "<!-- k { color:red -->\n本文\n<!-- k } -->";
+        let s = format!("<!-- k {{ page(margin:9mm size:A4) -->\n{inner}\n<!-- k }} -->{suffix}");
+        let (result, pos) = edit(
+            &s,
+            selected(&s, "本文"),
+            FormatAction::Set,
+            FormatScope::Document,
+            &[("page_margin", "15mm")],
+            &[],
+        );
+        assert_eq!(
+            result,
+            format!("<!-- k page(margin:15mm size:A4) -->\n\n{inner}{suffix}")
+        );
+        assert_eq!(pos, selected(&result, "本文"));
+    }
+}
+
+#[test]
+fn document_page_separates_the_requested_field_from_a_mixed_outer_scope() {
+    let s = "<!-- k { page_margin:9mm page_size:A4 layout:row -->\n本文\n\n次\n<!-- k } -->";
+    let (result, pos) = edit(
+        s,
+        selected(s, "本文"),
+        FormatAction::Set,
+        FormatScope::Document,
+        &[("page_margin", "15mm")],
+        &[],
+    );
+    assert_eq!(
+        result,
+        format!(
+            "<!-- kmark page_margin:15mm -->\n\n{}",
+            s.replace(" page_margin:9mm", "")
+        )
+    );
+    assert_eq!(pos, selected(&result, "本文"));
+}
+
+#[test]
+fn document_page_keeps_the_scope_of_a_previous_chained_style() {
+    let s = "<!-- k color:red -->\n<!-- k { page_margin:9mm -->\n本文\n\n次\n<!-- k } -->";
+    let (result, pos) = edit(
+        s,
+        selected(s, "本文"),
+        FormatAction::Set,
+        FormatScope::Document,
+        &[("page_margin", "15mm")],
+        &[],
+    );
+    assert_eq!(pos, selected(&result, "本文"));
+    assert!(!result.contains("9mm"));
+    let state = FormatDocument::new(result.clone())
+        .inspect(&[selected(&result, "次")], 0)
+        .unwrap();
+    assert_eq!(
+        state.params["color"].value.as_deref(),
+        Some("red"),
+        "{result}"
+    );
+    assert_eq!(state.params["page_margin"].value.as_deref(), Some("15mm"));
+}
+
+#[test]
+fn document_page_preserves_annotations_when_an_existing_value_is_reapplied() {
+    let s = "<!-- k /* open */ { page_margin:15mm -->\n本文\n<!-- k } /* close */ -->";
+    let (result, pos) = edit(
+        s,
+        selected(s, "本文"),
+        FormatAction::Set,
+        FormatScope::Document,
+        &[("page_margin", "15mm")],
+        &[],
+    );
+    assert_eq!(pos, selected(&result, "本文"));
+    assert!(result.contains("/* open */") && result.contains("/* close */"));
+    assert!(!result.contains(['{', '}']), "{result}");
+}
+
+#[test]
+fn default_document_page_updates_later_overrides_but_keeps_other_fields() {
+    let s = "本文\n<!-- k { page_font_size:9pt page_margin:8mm -->\n次\n<!-- k } -->";
+    let (result, pos) = edit(
+        s,
+        selected(s, "本文"),
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("page_font_size", "14pt")],
+        &[],
+    );
+    assert_eq!(
+        result,
+        format!(
+            "<!-- kmark page_font_size:14pt -->\n\n{}",
+            s.replace("9pt", "14pt")
+        )
+    );
+    assert_eq!(pos, selected(&result, "本文"));
+}
+
+#[test]
 fn explicit_page_command_overrides_internal_settings_without_changing_following_pages() {
     let s = "A\n\n<!-- k page_direction:horizontal page_margin:8mm -->\nB\n\nC";
     for scope in [FormatScope::Document, FormatScope::Selection] {

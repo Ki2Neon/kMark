@@ -129,8 +129,7 @@ export type DraftStore = {
 };
 
 export type RecentFileStore = {
-  load(): Promise<readonly RecentFile[]>;
-  record(recentFile: RecentFile): Promise<readonly RecentFile[]>;
+  record(recentFile: RecentFile): Promise<void>;
 };
 
 export type MarkdownRenderer = {

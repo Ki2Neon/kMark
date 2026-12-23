@@ -5,7 +5,7 @@
   {"id": "file.saveAs", "label": "名前を付けて保存", "labelEn": "Save as", "labelZh": "另存为", "labelKo": "다른 이름으로 저장", "labelVi": "Lưu thành", "group": "file", "scope": "global", "defaults": ["Mod+Shift+S"]},
   {"id": "file.print", "label": "印刷", "labelEn": "Print", "labelZh": "打印", "labelKo": "인쇄", "labelVi": "In", "group": "file", "scope": "global", "defaults": ["Mod+P"]},
   {"id": "file.exportHtml", "label": "HTML を出力", "labelEn": "Export HTML", "labelZh": "导出 HTML", "labelKo": "HTML로 내보내기", "labelVi": "Xuất HTML", "group": "file", "scope": "global", "defaults": ["F2 X"]},
-  {"id": "file.recent", "label": "最近開いた項目", "labelEn": "Recent items", "labelZh": "最近打开的项目", "labelKo": "최근 항목", "labelVi": "Mục gần đây", "group": "file", "scope": "global", "defaults": ["F2 O"]},
+  {"id": "file.recent", "label": "履歴", "labelEn": "History", "labelZh": "历史记录", "labelKo": "기록", "labelVi": "Lịch sử", "group": "file", "scope": "global", "defaults": ["F2 O"]},
   {"id": "file.memos", "label": "メモ", "labelEn": "Memo", "labelZh": "备忘录", "labelKo": "메모", "labelVi": "Ghi chú", "group": "file", "scope": "global", "defaults": ["F2 M"]},
   {"id": "file.folder", "label": ".md のフォルダーを開く", "labelEn": "Open containing folder", "labelZh": "打开文件所在文件夹", "labelKo": "파일이 있는 폴더 열기", "labelVi": "Mở thư mục chứa tệp", "group": "file", "scope": "global", "defaults": ["F2 Y"]},
   {"id": "view.menu", "label": "メニューの開閉", "labelEn": "Toggle menu", "labelZh": "显示或隐藏菜单", "labelKo": "메뉴 표시 전환", "labelVi": "Mở/đóng menu", "group": "view", "scope": "global", "defaults": ["Mod+Shift+B"]},

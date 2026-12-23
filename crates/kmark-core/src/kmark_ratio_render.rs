@@ -71,6 +71,7 @@ impl RatioGrid {
         let decoration = KmarkRootDecoration {
             style: Some(style),
             page_valign: params.page.valign,
+            paper_text: None,
         };
         let mut opening = format!(
             "<div class=\"kmark-scope{}\" data-kmark-ratio=\"{}\" data-kmark-tracks=\"{}\" data-kmark-static-height=\"{}\"",
