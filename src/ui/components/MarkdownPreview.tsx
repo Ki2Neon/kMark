@@ -8,7 +8,7 @@ import {
 import { syncA4PageLayout } from "../../adapters/browser/browserPageLayout";
 import { BOUNDED_SLOT } from "../../adapters/browser/browserPageRatio";
 import { prepareKmarkVideoPosterFrame } from "../../adapters/browser/browserVideoPosterFrame";
-import { PreviewVideoSession, prepareVideoMeasurements } from "../../adapters/browser/browserPreviewVideo";
+import { applyVideoIntrinsicSize, PreviewVideoSession, prepareVideoMeasurements } from "../../adapters/browser/browserPreviewVideo";
 import { measureA4RenderedPage } from "../../adapters/browser/browserA4Pagination";
 import { prepareA4TocRows } from "../../adapters/browser/browserA4Toc";
 import { fitPreviewTables } from "../../adapters/browser/browserTableLayout";
@@ -886,10 +886,14 @@ function ensureKmarkVideoFrame(video: HTMLVideoElement): HTMLElement {
 
   const frame = document.createElement("span");
   frame.className = KMARK_VIDEO_FRAME_CLASS_NAME;
-  // The poster frame becomes the flex item in place of the video.
+  // The poster frame becomes the layout item in place of the video.
   for (const key of ["kmarkBlockAlign", "kmarkBlockValign"]) {
     const value = video.dataset[key];
     if (value) frame.dataset[key] = value;
+  }
+  if (video.parentElement?.classList.contains("kmark-ratio-content") && !video.hasAttribute("data-kmark-page-fit")) {
+    frame.style.width = video.style.width;
+    frame.style.height = video.style.height;
   }
   video.insertAdjacentElement("beforebegin", frame);
   frame.appendChild(video);
@@ -1191,15 +1195,7 @@ function prepareKmarkVideoPosterImage(video: HTMLVideoElement): () => void {
 }
 
 function syncKmarkVideoIntrinsicSize(video: HTMLVideoElement): void {
-  if (video.videoWidth <= 0 || video.videoHeight <= 0) {
-    return;
-  }
-
-  // Keep the layout tied to the video media dimensions instead of the poster image.
-  video.setAttribute("width", String(video.videoWidth));
-  video.setAttribute("height", String(video.videoHeight));
-  video.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
-  video.style.height = "auto";
+  applyVideoIntrinsicSize(video, video, resolveKmarkVideoFrame(video) ?? video);
 }
 
 type PaperPaginationOptions = Pick<MarkdownPreviewProps,

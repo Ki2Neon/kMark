@@ -141,6 +141,13 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
   if (migration[spec.name]) row(pair("移行", "Migration", "迁移", "이전", "Chuyển đổi")[lang], migration[spec.name][lang]);
   const intro = labels.description;
   const notes: string[] = [];
+  if (["layout", "ratio", "width", "height", "block_align", "block_valign"].includes(spec.name)) notes.push(pair(
+    "ratio で分割すると横並びでは各枠の幅、縦並びでは各枠の高さを使い切る。ブロックごとの寸法指定が優先され、% は各枠を基準にする。内容に合わせるには width:fit または height:fit を使う。",
+    "With ratio, blocks fill the slot width in a row and the slot height in a column. Individual dimensions take precedence. Percentages refer to the slot. Use width:fit or height:fit to size a block to its content.",
+    "用 ratio 分区时，横排的块占满区域宽度，竖排的块占满区域高度。单个块的尺寸设置优先，百分比以它所在的区域为基准。用 width:fit 或 height:fit 可使尺寸适应内容。",
+    "ratio로 나누면 가로 배치에서는 칸의 너비를, 세로 배치에서는 칸의 높이를 채운다. 개별 블록에 지정한 크기가 우선하며 %는 해당 칸을 기준으로 계산한다. 내용에 맞추려면 width:fit 또는 height:fit을 쓴다.",
+    "Với ratio, khối chiếm hết chiều rộng của ô khi xếp ngang và hết chiều cao khi xếp dọc. Kích thước đặt riêng cho khối được ưu tiên. Phần trăm tính theo ô chứa khối. Dùng width:fit hoặc height:fit để vừa với nội dung.",
+  )[lang]);
   if (spec.name === "block_align" || spec.name === "block_valign") notes.push(pair(
     "レイアウトの開始行で各ブロックの既定値を指定し、個別に上書きできる。領域内に余白がない方向には移動しない。",
     "Set a default for children on the opening line of a layout and override it on individual blocks. A block can move only where its slot has space to spare.",

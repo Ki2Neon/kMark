@@ -162,6 +162,53 @@ test("wrapping repeats vertical tracks across columns and preserves alignment af
   }
 });
 
+test.each(["row", "col"])("the %s default fills the paper track, while fit centers a smaller block in print too", async axis => {
+  const vertical = axis === "col";
+  const size = vertical ? "height" : "width";
+  const start = vertical ? "top" : "left";
+  const placement = vertical ? "block_valign:center valign:center" : "block_align:center align:center";
+  const rendered = await renderMarkdownPreview([
+    `<!-- k { layout:${axis} ratio:1:2 gap:10px ${placement} -->`,
+    "<!-- k border_size:1px padding:4px -->", "A", "",
+    `<!-- k ${size}:fit border_size:1px padding:4px -->`, "B",
+    "<!-- } -->",
+  ].join("\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const source = page(rendered.pages[0].html);
+  const check = (root: ParentNode) => {
+    const slots = root.querySelectorAll(".kmark-ratio-slot");
+    expect(slots).toHaveLength(2);
+    const [first, second] = Array.from(slots, slot => slot.getBoundingClientRect());
+    expect(second[size]).toBeCloseTo(2 * first[size], 0);
+    for (const [index, slot] of slots.entries()) {
+      const frame = slot.getBoundingClientRect();
+      const p = slot.querySelector("p")!;
+      const box = p.getBoundingClientRect();
+      const range = p.ownerDocument.createRange();
+      range.selectNodeContents(p);
+      const text = range.getBoundingClientRect();
+      if (index === 0) expect(box[size]).toBeCloseTo(frame[size], 0);
+      else expect(box[size]).toBeLessThan(frame[size] / 2);
+      const center = frame[start] + frame[size] / 2;
+      expect(box[start] + box[size] / 2).toBeCloseTo(center, 0);
+      expect(Math.abs(text[start] + text[size] / 2 - center)).toBeLessThan(4);
+    }
+  };
+  const preview = mountPreview();
+  try {
+    preview.render({ mode: "a4", pages: [source], defaultPageStyle: pageStyle, defaultTextStyle: DEFAULT_PREVIEW_TEXT_STYLE });
+    await vi.waitFor(() => {
+      expect(preview.host.querySelector('[data-kmark-a4-pagination-ready="true"]')).not.toBeNull();
+      check(preview.host);
+    });
+    await printMarkdownDocument({ displayMode: "a4", title: "Track sizing", pages: [source] }, {
+      async printWindow(frame) { check(frame.document); },
+    });
+  } finally {
+    preview.dispose();
+  }
+});
+
 test.each(["row", "column"])("paper and print anchor each %s block after shrinking and remeasurement", async axis => {
   const slotWidth = axis === "row" ? 255 : 520;
   const rendered = await renderMarkdownPreview([

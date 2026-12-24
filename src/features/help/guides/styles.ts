@@ -57,22 +57,27 @@ FAIL · 2`,
       ja: `- **詳細** で複数の段落を囲み、\`layout:row\` で横並び、\`layout:column\` で縦並びにする。間隔は \`gap\` で指定する。
 - 各枠内のブロックの横位置は \`block_align\`、縦位置は \`block_valign\`。開始行の指定を既定値とし、個別に上書きできる。余白のある方向にだけ移動する。
 - \`ratio\` を指定すると開始行の \`width\` と \`height\` は全体に適用される。省くと各ブロックの寸法で並び、開始行の寸法は各ブロックに適用される。
+- \`ratio\` で分割すると、横並びでは枠の幅いっぱい、縦並びでは枠の高さいっぱいにブロックが広がる。内容に合わせて縮めるには各ブロックに \`width:fit\` または \`height:fit\` を指定する。
 - ブロック内の横揃えは \`align\`、縦揃えは \`valign\`。文字の背景は \`text_background\`、枠は \`block_background\`。用紙の本文領域内での縦位置は \`page_valign\`。`,
       en: `- In **More**, enclose the paragraphs in a \`layout:row\` or \`layout:column\` scope. Set the spacing with \`gap\`.
 - Use \`block_align\` for horizontal and \`block_valign\` for vertical placement within each slot. Set defaults on the opening line and override them on individual blocks. A block can move only where there is room.
 - With \`ratio\`, \`width\` and \`height\` on the opening line size the whole layout. Without it, blocks keep their natural sizes unless you set dimensions for each block on the opening line.
+- With \`ratio\`, a block fills its slot’s width in a row and its height in a column. Use \`width:fit\` or \`height:fit\` on an individual block to size it to its content.
 - Inside a block, use \`align\` horizontally and \`valign\` vertically. Use \`text_background\` behind letters and \`block_background\` across the box. Use \`page_valign\` for vertical placement in the body of a page.`,
       zh: `- 在**详细**中将多个段落放入同一范围，用 \`layout:row\` 横排或 \`layout:column\` 竖排。用 \`gap\` 设置间距。
 - 每个区域中块的水平位置用 \`block_align\`，垂直位置用 \`block_valign\`。起始行设置默认值，可逐块覆盖。块只能沿有剩余空间的方向移动。
 - 设置 \`ratio\` 时，起始行的 \`width\` 和 \`height\` 控制整个布局。省略时，各块按自身大小排列，起始行的尺寸应用于每个块。
+- 用 \`ratio\` 分区后，横排的块默认占满各自区域的宽度，竖排的块默认占满各自区域的高度。在单个块上指定 \`width:fit\` 或 \`height:fit\` 可使宽度或高度适应内容。
 - 块内水平对齐用 \`align\`，垂直对齐用 \`valign\`。文字背景用 \`text_background\`，整块背景用 \`block_background\`。纸张正文区域中的垂直位置用 \`page_valign\`。`,
       ko: `- **상세**에서 여러 단락을 묶고 \`layout:row\`로 가로 배치하거나 \`layout:column\`으로 세로 배치한다. 간격은 \`gap\`으로 지정한다.
 - 각 칸에서 블록의 가로 위치는 \`block_align\`, 세로 위치는 \`block_valign\`으로 정한다. 시작 줄에 기본값을 정하고 블록마다 바꿀 수 있다. 여유가 있는 방향으로만 이동한다.
 - \`ratio\`를 지정하면 시작 줄의 \`width\`와 \`height\`는 레이아웃 전체에 적용된다. 생략하면 각 블록의 크기대로 배치하고 시작 줄의 크기는 각 블록에 적용한다.
+- \`ratio\`로 나누면 가로 배치에서는 각 블록이 칸의 너비를, 세로 배치에서는 칸의 높이를 채운다. 내용에 맞추려면 개별 블록에 \`width:fit\` 또는 \`height:fit\`을 지정한다.
 - 블록 내부는 \`align\`으로 가로 정렬하고 \`valign\`으로 세로 정렬한다. 글자 배경에는 \`text_background\`, 블록 배경에는 \`block_background\`를 쓴다. 용지 본문 영역의 세로 위치는 \`page_valign\`으로 정한다.`,
       vi: `- Trong **Thêm**, nhóm các đoạn bằng \`layout:row\` để xếp ngang hoặc \`layout:column\` để xếp dọc. Đặt khoảng cách bằng \`gap\`.
 - Dùng \`block_align\` để đặt vị trí ngang và \`block_valign\` để đặt vị trí dọc của khối trong mỗi vùng. Đặt mặc định ở dòng mở và ghi đè cho từng khối. Khối chỉ di chuyển theo chiều còn chỗ trống.
 - Khi có \`ratio\`, \`width\` và \`height\` trên dòng mở áp dụng cho cả bố cục. Khi bỏ qua, các khối xếp theo kích thước riêng và kích thước trên dòng mở áp dụng cho từng khối.
+- Với \`ratio\`, mỗi khối chiếm hết chiều rộng của ô khi xếp ngang và hết chiều cao của ô khi xếp dọc. Đặt \`width:fit\` hoặc \`height:fit\` cho từng khối để vừa với nội dung.
 - Trong khối, dùng \`align\` để căn ngang và \`valign\` để căn dọc. Dùng \`text_background\` cho nền chữ, \`block_background\` cho nền khối và \`page_valign\` cho vị trí dọc trong vùng văn bản của trang.`,
     },
     keywords: ["配置", "揃え", "背景", "縦", "横", "align", "block_align", "block_valign", "layout", "对齐", "정렬"],
@@ -97,6 +102,22 @@ C
           zh: "合计在居中框内右对齐。下一行 A 靠上，B 居中，C 靠下。",
           ko: "가운데 상자 안에서 합계는 오른쪽에 맞춰진다. 다음 행에서 A는 위쪽, B는 가운데, C는 아래쪽에 놓인다.",
           vi: "Khung căn giữa có tổng số căn phải. Ở hàng dưới, A nằm trên, B ở giữa và C nằm dưới.",
+        },
+      },
+      {
+        code: `<!-- kmark { layout:col ratio:1:1 height:60mm -->
+<!-- kmark border_size:1px valign:center -->
+A
+
+<!-- kmark height:fit block_valign:center border_size:1px -->
+B
+<!-- kmark } -->`,
+        result: {
+          ja: "上の段落は高さ 30 mm で、A が上下中央に揃う。下の段落は B に合わせた高さで、枠線ごと中央に置かれる。",
+          en: "A is vertically centered in a 30 mm tall box. The box around B fits its text and sits halfway down the lower slot.",
+          zh: "上方的段落高 30 mm，A 在其中垂直居中。下方的段落高度适应文字 B，整个边框在下方区域垂直居中。",
+          ko: "위쪽 단락의 높이는 30mm이고 A는 그 안에서 세로 중앙에 맞춰진다. 아래쪽 단락은 B에 맞는 높이로 테두리와 함께 아래 칸의 세로 중앙에 놓인다.",
+          vi: "A nằm giữa theo chiều dọc trong khung cao 30 mm. Khung dưới vừa với chữ B và nằm giữa ô dưới theo chiều dọc.",
         },
       },
     ],

@@ -73,7 +73,7 @@ function source(spec: KmarkParamSpec, field: string): string {
     case "toc": return prefix + headings;
     case "heading": return scope(args, headings);
     case "layout": {
-      const width = name === "wrap" ? "width:60% " : name === "ratio" ? "width:100% " : "";
+      const width = name === "wrap" ? "width:60% " : "";
       const box = directive(width + "border_size:1px padding:4px");
       return scope(args, box + "\nA\n\n" + box + "\nB");
     }

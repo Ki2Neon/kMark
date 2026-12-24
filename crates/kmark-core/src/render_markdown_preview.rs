@@ -878,6 +878,9 @@ struct KmarkLayoutParams {
     block_valign: Option<KmarkVerticalAlign>,
     // Set after merging scopes. Only standalone blocks use automatic margins.
     in_layout: bool,
+    // The nearest enclosing layout owns the divided axis. Its final tracks
+    // are applied only when the emitted child count matches the ratio.
+    grid_axis: Option<KmarkLayout>,
     gap: Option<String>,
     wrap: Option<bool>,
 }
@@ -5157,6 +5160,15 @@ impl<'a> HtmlEmitter<'a> {
         // local colour/size must never turn each child into another flexbox.
         final_params.layout.in_layout = final_params.layout.has_layout_directives()
             || final_params.image.has_image_directives();
+        if self
+            .kmark_scope_stack
+            .iter()
+            .rev()
+            .find(|scope| scope.renders_wrapper)
+            .is_some_and(|scope| scope.ratio_grid.is_some())
+        {
+            final_params.layout.grid_axis = final_params.layout.layout;
+        }
         final_params.layout.layout = None;
         final_params.layout.gap = None;
         final_params.layout.wrap = None;
@@ -6154,7 +6166,7 @@ impl KmarkParams {
     fn to_model_style(&self) -> Option<String> {
         let mut image = self.image.clone();
 
-        if image.height.is_none() {
+        if image.height.is_none() && self.layout.grid_axis != Some(KmarkLayout::Column) {
             image.height = Some(KmarkSizeValue::Length("360px".to_owned()));
         }
 
@@ -6171,7 +6183,10 @@ impl KmarkParams {
 
     fn to_text_block_width_style(&self) -> Option<String> {
         let mut rules = Vec::new();
-        let should_fit_content = !self.image.has_explicit_width()
+        // Leave the main-axis default to the containing row. Explicit fit,
+        // lengths and percentages still come from the authored box style.
+        let should_fit_content = self.layout.grid_axis != Some(KmarkLayout::Row)
+            && !self.image.has_explicit_width()
             && (self.image.has_box_directives() || self.layout.block_align.is_some());
 
         if should_fit_content {
@@ -11808,6 +11823,32 @@ mod tests {
         }
         let ordinary = render_markdown_preview("<!-- k block_valign:bottom -->\nA").html;
         assert_eq!(ordinary, render_markdown_preview("<!-- k -->\nA").html);
+    }
+
+    #[test]
+    fn a_track_supplies_only_its_own_axis_default() {
+        let row = render_markdown_preview(
+            "<!-- k { layout:row ratio:1:1:1 block_align:right -->\n\
+             <!-- k border_size:1px -->\nA\n\n\
+             <!-- k width:fit -->\nB\n\n\
+             <!-- k { layout:column block_align:center -->\nC\n<!-- } -->\n<!-- } -->",
+        )
+        .html;
+        let slots: Vec<_> = row.split("class=\"kmark-ratio-slot\"").skip(1).collect();
+        assert_eq!(slots.len(), 3, "{row}");
+        assert!(slots[0].contains("border-width:1px"), "{row}");
+        assert!(!slots[0].contains("width:fit-content"), "{row}");
+        assert!(slots[1].contains("width:fit-content"), "{row}");
+        // A natural layout inside a row does not pass the outer track to its children.
+        assert!(slots[2].contains("width:fit-content"), "{row}");
+
+        let column = render_markdown_preview(
+            "<!-- k { layout:col ratio:1:1 -->\n![](first.obj)\n\n\
+             <!-- k height:80px -->\n![](second.obj)\n<!-- } -->",
+        )
+        .html;
+        assert!(!column.contains("height:360px"), "{column}");
+        assert!(column.contains("height:80px"), "{column}");
     }
 
     #[test]

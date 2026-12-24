@@ -108,6 +108,13 @@ export class PreviewVideoSession {
         [previous] = group?.splice(Math.max(index, 0), 1) ?? [];
       }
       const player = previous ? updatePlayer(previous, next) : { video: next, attributes: authoredAttributes(next) };
+      // A reused player can carry the intrinsic dimensions of a previous
+      // standalone layout, even when its authored attributes did not change.
+      if (previous && slot.parentElement?.classList.contains("kmark-ratio-content")) {
+        player.video.removeAttribute("width");
+        player.video.removeAttribute("height");
+        player.video.style.height = next.style.height;
+      }
       slot.replaceWith(player.video);
       players.push(player);
     }
@@ -119,6 +126,23 @@ export class PreviewVideoSession {
     this.players.forEach(releasePlayer);
     this.players = [];
   }
+}
+
+/** Live playback and paper measurement use the same sizing policy. Inside
+ * a track the video supplies an aspect ratio, while the track owns size. */
+export function applyVideoIntrinsicSize(
+  box: HTMLVideoElement, source: HTMLVideoElement, root: HTMLElement = box,
+): void {
+  if (source.videoWidth <= 0 || source.videoHeight <= 0) return;
+  const ratio = `${source.videoWidth} / ${source.videoHeight}`;
+  box.style.aspectRatio = ratio;
+  if (root.parentElement?.classList.contains("kmark-ratio-content")) {
+    if (root !== box) root.style.aspectRatio = ratio;
+    return;
+  }
+  box.width = source.videoWidth;
+  box.height = source.videoHeight;
+  box.style.height = "auto";
 }
 
 /** Use source-free video boxes with the same browser sizing rules as the
@@ -134,13 +158,8 @@ export function prepareVideoMeasurements(template: HTMLTemplateElement, viewport
     box.removeAttribute("autoplay");
     box.dataset.kmarkMeasureVideo = String(index);
     const player = live.get(sourceKey(clip));
-    if (player && player.videoWidth > 0 && player.videoHeight > 0) {
-      box.width = player.videoWidth;
-      box.height = player.videoHeight;
-      box.style.aspectRatio = `${player.videoWidth} / ${player.videoHeight}`;
-      box.style.height = "auto";
-    }
     clip.replaceWith(box);
+    if (player) applyVideoIntrinsicSize(box, player);
   }
   return html => {
     if (!html.includes("data-kmark-measure-video")) return html;

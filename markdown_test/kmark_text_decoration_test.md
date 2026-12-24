@@ -37,6 +37,28 @@ B
 C
 <!-- } -->
 
+## ratio and block size
+
+横分割では A の枠線は左枠の全幅。B は右枠の半分の幅で右端に寄る。
+
+<!-- k { layout:row ratio:1:1 gap:4mm -->
+<!-- k border_size:1px align:center -->
+A
+
+<!-- k width:50% block_align:right border_size:1px -->
+B
+<!-- } -->
+
+縦分割では A の枠線は高さ 30 mm で文字が上下中央。B は文字に合わせた高さで下の領域の中央に置かれる。
+
+<!-- k { layout:col ratio:1:1 height:60mm -->
+<!-- k border_size:1px valign:center -->
+A
+
+<!-- k height:fit block_valign:center border_size:1px -->
+B
+<!-- } -->
+
 ## heading visual
 
 <!-- kmark width:40mm height:12mm color:#c00 font_size:12pt font_weight:bold font_family:"Yu Gothic" font_style:normal letter_spacing:0.08em line_height:1.2 border_size:2px border_color:red border_style:solid radius:4px block_background:#fff0f0 opacity:0.8 rotate:-10 shadow:true padding:2mm 4mm margin:2mm block_align:right -->

@@ -17,6 +17,59 @@ async function render(markdown: string) {
     slot => slot.getBoundingClientRect());
 }
 
+test.each(["col", "column", "row"])("%s fills only the divided axis and respects fit and percentages", async axis => {
+  const vertical = axis !== "row";
+  const size = vertical ? "height" : "width";
+  const start = vertical ? "top" : "left";
+  const end = vertical ? "bottom" : "right";
+  const placement = vertical ? "block_valign:bottom valign:center" : "block_align:right align:center";
+  const slots = await render([
+    `<!-- k { layout:${axis} ratio:1:1:1:1:1 height:640px gap:10px ${placement} -->`,
+    "A", "",
+    "<!-- k block_background:#ddd border_size:2px padding:6px -->", "B", "",
+    `<!-- k ${size}:fit -->`, "C", "",
+    `<!-- k ${size}:50% -->`, "D", "",
+    `<!-- k ${size}:100% -->`, "E",
+    "<!-- } -->",
+  ].join("\n"));
+  expect(slots).toHaveLength(5);
+  const blocks = body.querySelectorAll("p");
+  expect(blocks).toHaveLength(5);
+  blocks.forEach((block, index) => {
+    const slot = slots[index];
+    const box = block.getBoundingClientRect();
+    expect(slot[size]).toBeCloseTo(120, 1);
+    expect(box[end]).toBeCloseTo(slot[end], 1);
+    if (index === 2) {
+      expect(box[size]).toBeGreaterThan(0);
+      expect(box[size]).toBeLessThan(slot[size] / 2);
+    } else {
+      expect(box[size]).toBeCloseTo(index === 3 ? 60 : 120, 1);
+    }
+    const range = document.createRange();
+    range.selectNodeContents(block);
+    const text = range.getBoundingClientRect();
+    // Font ascenders and descenders need not be symmetric inside a line box.
+    expect(Math.abs(text[start] + text[size] / 2 - box[start] - box[size] / 2)).toBeLessThan(4);
+  });
+});
+
+test("a nested layout fills its outer track and sizes its own children on the inner axis", async () => {
+  await render([
+    "<!-- k { layout:col ratio:1:2 height:310px gap:10px -->",
+    "<!-- k { layout:row ratio:1:3 block_align:right -->",
+    "A", "", "B", "<!-- } -->", "",
+    "C", "<!-- } -->",
+  ].join("\n"));
+  const inner = body.querySelector('[data-kmark-ratio="row"]')!;
+  expect(inner.getBoundingClientRect().height).toBeCloseTo(100, 1);
+  const [a, b, c] = Array.from(body.querySelectorAll("p"), block => block.getBoundingClientRect());
+  expect(a.width).toBeCloseTo(160, 1);
+  expect(b.width).toBeCloseTo(480, 1);
+  expect(a.height).toBeLessThan(50);
+  expect(c.height).toBeCloseTo(200, 1);
+});
+
 test("each block uses its own vertical position in a row, with the scope default between overrides", async () => {
   const slots = await render([
     "<!-- k { layout:row ratio:1:1:1 height:60mm gap:4mm block_valign:center -->",
@@ -146,12 +199,54 @@ test("a poster frame keeps the video's physical position in a natural column", a
   }
 });
 
+test("video metadata keeps the track height and an explicit poster frame size", async () => {
+  const preview = mountPreview();
+  try {
+    const rendered = await renderMarkdownPreview([
+      "<!-- k { layout:col ratio:1:1 height:200px -->",
+      "![](first.mp4)", "",
+      "<!-- k width:80px height:50% video_poster:poster.png -->", "![](second.mp4)", "<!-- } -->",
+    ].join("\n"), null, "standard");
+    preview.render(rendered);
+    const videos = preview.host.querySelectorAll("video");
+    expect(videos).toHaveLength(2);
+    for (const video of videos) {
+      Object.defineProperties(video, { videoWidth: { value: 640 }, videoHeight: { value: 360 } });
+      video.dispatchEvent(new Event("loadedmetadata"));
+    }
+    expect(videos[0].getBoundingClientRect().height).toBeCloseTo(100, 1);
+    for (const element of [videos[1], videos[1].closest(".kmark-video-frame")!]) {
+      expect(element.getBoundingClientRect().width).toBeCloseTo(80, 1);
+      expect(element.getBoundingClientRect().height).toBeCloseTo(50, 1);
+    }
+  } finally {
+    preview.dispose();
+  }
+});
+
 test("image-only paragraphs reserve fixed tracks and divide the remaining width after gaps", async () => {
   const image = "![](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='900'%20height='450'/%3E)";
   const slots = await render("<!-- k { ratio:60pt:1:2 gap:10px -->\n" + [image, image, image].join("\n") + "\n<!-- } -->");
   expect(slots.map(slot => slot.width)).toEqual([80, 180, 360]);
   await Promise.all([...body.querySelectorAll("img")].map(element => element.decode()));
   expect([...body.querySelectorAll("img")].map(img => [img.width, img.height])).toEqual([[80,40],[180,90],[360,180]]);
+});
+
+test("the track includes margins and bounds intrinsic media on its own axis", async () => {
+  const image = "![](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='300'/%3E)";
+  const slots = await render([
+    "<!-- k { layout:col ratio:1:1:1 height:300px -->",
+    image, "", "![](scene.obj)", "",
+    "<!-- k margin:5px border_size:1px padding:2px -->", "A", "<!-- } -->",
+  ].join("\n"));
+  const img = body.querySelector("img")!;
+  await img.decode();
+  expect(img.getBoundingClientRect().height).toBeCloseTo(slots[0].height, 1);
+  expect(img.getBoundingClientRect().width).toBeCloseTo(slots[0].height / 3, 1);
+  expect(body.querySelector(".kmark-model-viewer")!.getBoundingClientRect().height).toBeCloseTo(slots[1].height, 1);
+  const p = body.querySelector("p")!.getBoundingClientRect();
+  expect(p.top - slots[2].top).toBeCloseTo(5, 1);
+  expect(slots[2].bottom - p.bottom).toBeCloseTo(5, 1);
 });
 
 test("vertical grids use authored height or natural height with fractional tracks", async () => {
