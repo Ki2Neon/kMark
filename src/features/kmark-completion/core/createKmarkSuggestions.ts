@@ -12,7 +12,7 @@ import {
   KMARK_SIZE_VALUE_PRESETS,
   kmarkFontSizePresets,
 } from "../schema/kmarkValuePresets";
-import { ambiguousKmarkKeys, applicableParam, resolveKmarkSpec } from "./kmarkBindings";
+import { applicableParam, resolveKmarkSpec } from "./kmarkBindings";
 import { detectKmarkCompletionContext } from "./detectKmarkCompletionContext";
 import {
   type KmarkCompletionContext,
@@ -96,9 +96,7 @@ function createParamNameSuggestions(context: KmarkCompletionContext, language: H
     for (const spec of KMARK_PARAM_SPECS) {
       for (const alias of spec.aliases ?? []) {
         if (!alias.startsWith(prefix)) continue;
-        const choices = ambiguousKmarkKeys(alias, context.contexts);
-        if (choices) choices.forEach(key => aliasTargets.add(key));
-        else aliasTargets.add(resolveKmarkSpec(alias, context.contexts)?.name ?? spec.name);
+        aliasTargets.add(resolveKmarkSpec(alias, context.contexts)?.name ?? spec.name);
       }
     }
   }

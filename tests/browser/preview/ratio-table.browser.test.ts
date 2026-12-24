@@ -9,7 +9,7 @@ afterEach(() => body.remove());
 
 async function renderTable(directive: string) {
   const source = [
-    "<!-- k " + directive + " text_align:left table_layout:auto -->",
+    "<!-- k " + directive + " align:left table_layout:auto -->",
     "| A | B | C |",
     "| --- | :---: | ---: |",
     "| x | yz | < |",

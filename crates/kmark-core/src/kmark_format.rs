@@ -899,26 +899,10 @@ impl FormatDocument {
     }
 
     fn key_for<'a>(&self, key: &'a str, m: &Marker) -> &'a str {
-        if !matches!(key, "align" | "valign") {
-            return key;
-        }
-        let group = self.group_end(m);
-        if key == "valign" {
-            return if m.has("layout") || group.has("layout") {
-                "layout_valign"
-            } else {
-                key
-            };
-        }
-        if m.has("layout") || group.kind == Kind::Open {
-            return "layout_align";
-        }
-        match m
-            .sample()
-            .map_or(self.lines[self.target_line(m.line)].target, Dummy::target)
-        {
-            "image" | "video" | "model" | "table" | "mermaid" | "plantuml" => "block_align",
-            _ => "text_align",
+        if key == "valign" && (m.has("layout") || self.group_end(m).has("layout")) {
+            "layout_valign"
+        } else {
+            key
         }
     }
 

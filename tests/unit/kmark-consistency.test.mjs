@@ -144,35 +144,35 @@ test("free values are independent from examples and warnings point to complete U
   assert.equal(directive('font_family:"unfinished').length, 1);
 });
 
-test("legacy align in a definition requires an explicit choice, including preceding grouped comments", () => {
-  const alternatives = ["block_align", "layout_align", "text_align"];
+test("align has one meaning in definitions, layouts, paragraphs and tables", () => {
   for (const source of [
-    "<!--k define:box align:right -->",
+    "<!--k define:box align:right block_align:center layout_align:left -->",
     "<!--k align:center -->\r\n<!--k color:blue -->\r\n<!--k define:box -->",
-    "<!--k align:center -->\n<!--k define:box text_align:left -->",
+    "<!--k align:left -->\n<!--k { layout_align:right -->\nText\n<!-- } -->",
+    "<!--k { layout:row(align:left) align:right -->\nText\n<!-- } -->",
+    "<!--k block_align:center align:right -->\n| A |\n| - |\n| B |",
   ]) {
-    const warnings = validateKmarkDocument(source);
-    assert.equal(warnings.length, 1);
-    const [{ message, range }] = warnings;
-    assert.equal(source.slice(range.start, range.end), "align");
-    assert.match(message, /Ambiguous.*align.*define/u);
-    for (const key of alternatives) assert.ok(message.includes(key));
+    assert.deepEqual(validateKmarkDocument(source), [], source);
   }
-  const fragment = validateKmarkDirective({ directiveText: "align:center define:box", rangeStart: 42 });
-  assert.deepEqual(fragment.map(w => w.range), [{ start: 42, end: 47 }]);
-  assert.deepEqual(labels("<!--k align¦:right -->\n<!--k define:box -->").sort(), alternatives);
-  assert.deepEqual(validateKmarkDocument("<!--k define:box text_align:center block_align:right layout_align:left -->"), []);
-  assert.deepEqual(validateKmarkDocument("<!--k align:center -->\n\n<!--k define:box -->"), []);
-  assert.deepEqual(validateKmarkDocument("<!--k define:box -->\n<!--k align:center -->\nBody"), []);
+  assert.deepEqual(validateKmarkDirective({ directiveText: "align:center define:box", rangeStart: 42 }), []);
+  assert.deepEqual(validateKmarkDocument("<!--k align:right -->\n<!--k define:box align:left -->")
+    .map(w => w.message), ["Duplicate parameter: align"]);
+  const remaining = labels("<!--k define:box align:left ¦ -->");
+  assert.ok(remaining.includes("block_align") && remaining.includes("layout_align"));
+  assert.ok(!remaining.includes("align"));
+  assert.equal(labels("<!--k { align¦:left -->\nText\n<!-- } -->")[0], "align");
+  assert.ok(!labels("<!--k ¦ -->\n![](a.png)").includes("align"));
 });
 
-test("legacy align affects a scope's default column layout and is invalid inline", () => {
-  assert.deepEqual(labels("<!--k { align¦:left -->\nText\n<!-- } -->"), ["layout_align"]);
-  assert.deepEqual(validateKmarkDocument("<!--k { align:left text_align:right -->\nText\n<!-- } -->"), []);
-  assert.deepEqual(validateKmarkDocument("<!--k align:left -->\n<!--k { layout_align:right -->\nText\n<!-- } -->")
-    .map(w => w.message), ["Duplicate parameter: layout_align"]);
-  assert.deepEqual(validateKmarkDocument("<!--k { align:right -->Text<!-- } -->")
-    .map(w => w.message), ["Parameter not applicable here: align"]);
+test("align excludes inline runs and media, and the former spelling is unknown", () => {
+  for (const source of ["<!--k { align:right -->Text<!-- } -->", "<!--k align:right -->\n![](a.png)"]) {
+    assert.deepEqual(validateKmarkDocument(source).map(w => w.message), ["Parameter not applicable here: align"]);
+  }
+  for (const param of ["text_align:right", "text(align:right)"]) {
+    const warnings = validateKmarkDocument("<!--k " + param + " -->\nText");
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0].message, /Unknown parameter: text_align/u);
+  }
 });
 
 test("all schema examples are complete, valid documents", () => {

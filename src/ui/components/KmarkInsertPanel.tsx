@@ -40,7 +40,7 @@ const primary: Partial<Record<KmarkParamContext, readonly string[]>> = {
   image: mediaOptions,
   video: [...mediaOptions, "video_autoplay", "video_muted", "video_loop", "video_poster_time"],
   model: [...mediaOptions, "3d_view", "3d_projection", "3d_auto_rotate"],
-  text: ["font_size", "text_align"],
+  text: ["font_size", "align"],
 };
 
 function ParameterField({ spec, value, state, equal, change }: {

@@ -51,7 +51,7 @@ impl RatioGrid {
         if let Some(gap) = &params.layout.gap {
             write!(style, "gap:calc({gap} * var(--kmark-ratio-shrink,1));").unwrap();
         }
-        if let Some(align) = params.layout.align {
+        if let Some(align) = params.layout.layout_align {
             let property = match layout {
                 KmarkLayout::Row => "justify-content",
                 KmarkLayout::Column => "justify-items",

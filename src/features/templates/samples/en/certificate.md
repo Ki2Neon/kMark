@@ -1,4 +1,4 @@
-<!-- kmark { page(size:A4 direction:horizontal font_size:16pt number:hide) text_align:center -->
+<!-- kmark { page(size:A4 direction:horizontal font_size:16pt number:hide) align:center -->
 
 HARBOUR WRITING STUDIO ◇ CERTIFICATE 026
 

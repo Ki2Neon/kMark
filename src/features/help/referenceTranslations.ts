@@ -36,10 +36,10 @@ export const translations: Readonly<Record<string, Entry>> = {
     "예시 3D 모델", "기어 모델을 삽입한다.", "두 기어의 3D 모델을 회전할 수 있다.",
     "Mô hình 3D mẫu", "Chèn một cặp bánh răng.", "Có thể xoay mô hình hai bánh răng.",
   ),
-  text_align: entry(
-    "文字对齐", "设置段落、标题或单元格内文字的水平对齐方式。", "Sample 靠段落右边缘对齐。",
-    "텍스트 정렬", "문단, 제목, 표 셀 안에서 글자를 가로로 정렬한다.", "Sample이 문단 오른쪽에 맞춰진다.",
-    "Căn văn bản", "Căn chữ trong đoạn văn, tiêu đề hoặc ô bảng.", "Sample được căn phải.",
+  align: entry(
+    "块内水平对齐", "设置段落、标题、单元格或目录内文字的水平对齐方式。", "Sample 靠段落右边缘对齐。",
+    "블록 안의 가로 정렬", "문단, 제목, 표 셀, 목차 안에서 글자를 가로로 정렬한다.", "Sample이 문단 오른쪽에 맞춰진다.",
+    "Căn ngang trong khối", "Căn chữ trong đoạn văn, tiêu đề, ô bảng hoặc mục lục.", "Sample được căn phải.",
   ),
   block_align: entry(
     "块的位置", "设置整个块在可用宽度内的水平位置。", "宽度为 60% 的方框居中。",

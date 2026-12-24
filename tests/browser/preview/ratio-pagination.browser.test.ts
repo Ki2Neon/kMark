@@ -139,7 +139,7 @@ test("paper reserves the current page remainder and shrinks prose and tables wit
 test("wrapping repeats vertical tracks across columns and preserves alignment after shrinking", async () => {
   for (const align of ["center", "right"]) {
     const rendered = await renderMarkdownPreview(
-      `<!-- k { layout:col ratio:1:2 gap:10px wrap:true align:${align} -->\n`
+      `<!-- k { layout:col ratio:1:2 gap:10px wrap:true layout_align:${align} -->\n`
       + "content ".repeat(250) + "\n\nSecond\n\nThird\n<!-- } -->", null, "a4",
     );
     if (rendered.mode !== "a4") throw new Error("Expected paper mode");

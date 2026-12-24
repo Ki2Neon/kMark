@@ -69,7 +69,7 @@ scope内本文。
 
 ## align leak guard
 
-<!-- kmark text_align:right color:red -->
+<!-- kmark align:right color:red -->
 # 右寄せ見出し
 
 # 通常見出し

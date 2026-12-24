@@ -17,7 +17,7 @@
 
 ここもA4縦、11pt。
 
-<!-- kmark { page_direction:horizontal page_font_size:9pt text_align:center -->
+<!-- kmark { page_direction:horizontal page_font_size:9pt align:center -->
 
 # 横ページ範囲開始
 

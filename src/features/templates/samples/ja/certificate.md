@@ -1,4 +1,4 @@
-<!-- kmark { page(size:A4 direction:horizontal font_size:16pt number:hide) text_align:center -->
+<!-- kmark { page(size:A4 direction:horizontal font_size:16pt number:hide) align:center -->
 
 凪浜ことばの教室 ◇ 修了番号 026
 

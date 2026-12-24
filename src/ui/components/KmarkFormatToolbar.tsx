@@ -138,14 +138,14 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
       anchor.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     const revision = formatting.currentRevision();
-    if (name === "text_align" || name === "column-align") {
-      name = formatting.getSnapshot()?.columnAlignment ? "column-align" : "text_align";
+    if (name === "align" || name === "column-align") {
+      name = formatting.getSnapshot()?.columnAlignment ? "column-align" : "align";
     }
     setPanel(name === panel?.name ? null : { name, anchor, revision });
   }
   function alignBlock(value: "left" | "center" | "right") {
     if (formatting.alignTable(value)) return;
-    formatting.run({ action: "set", values: { text_align: value }, scope: "block" });
+    formatting.run({ action: "set", values: { align: value }, scope: "block" });
   }
   useShortcutCommands({
     "edit.undo": () => formatting.history("undo"),
@@ -261,7 +261,7 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
     </>, { command: "view." + icon, title: current, checked });
   }
 
-  const align = state.columnAlignment ?? currentParam(state, "text_align");
+  const align = state.columnAlignment ?? currentParam(state, "align");
   const initialEntry = toolbarInsertEntries.find(entry => entry.name === panel?.name)?.name;
   const insert = panel?.name === "insert" || initialEntry !== undefined;
   const controls = (
@@ -301,7 +301,7 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
         <div className="kmark-tools__alignment">
           {ALIGNMENT_CHOICES.map(([value, label]) =>
             button(label, <Icon name={value} />, {
-              name: "text_align", pressed: align?.mixed ? "mixed" : align?.value === value,
+              name: "align", pressed: align?.mixed ? "mixed" : align?.value === value,
               title: state.columnAlignment ? "列の配置" : undefined,
               command: "format.align" + value[0].toUpperCase() + value.slice(1),
             }))}
@@ -309,7 +309,7 @@ export function KmarkFormatToolbar({ formatting, currentDocumentFilePath = null,
         </div>
         {mobile && button(state.columnAlignment ? "列の配置" : "段落の配置",
           <Icon name={align?.value === "center" || align?.value === "right" ? align.value : "left"} />, {
-          panelName: state.columnAlignment ? "column-align" : "text_align", name: "text_align", className: "kmark-tools__paragraph",
+          panelName: state.columnAlignment ? "column-align" : "align", name: "align", className: "kmark-tools__paragraph",
         })}
         {showMarkdownToolbar && <>
           <div className="kmark-tools__markdown">

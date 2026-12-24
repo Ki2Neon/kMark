@@ -222,13 +222,22 @@ test("turning bold off at the closing delimiter keeps the next input outside the
   expect(view.state.selection.main.head).toBe(4);
 });
 
+test("paragraph alignment leaves the block and enclosing layout in place", async () => {
+  const input = "<!-- k { layout:row(align:center) -->\n<!-- k block(align:right) align:left -->\n本文\n<!-- } -->";
+  const { button, handle, select } = await mount(input);
+  select([input.indexOf("本文"), input.indexOf("本文")]);
+  await vi.waitFor(() => expect(button("左揃え").getAttribute("aria-pressed")).toBe("true"));
+  button("右揃え").click();
+  expect(handle.getSnapshot()).toBe(input.replace("align:left", "align:right"));
+});
+
 test("pending character formatting survives paragraph alignment at the same caret", async () => {
   const { button, handle, view, select } = await mount("本文");
   select([0, 0]);
   button("太字").click();
   button("中央揃え").click();
   view.dispatch({ ...view.state.replaceSelection("A"), userEvent: "input.type" });
-  expect(handle.getSnapshot()).toContain("text_align:center");
+  expect(handle.getSnapshot()).toMatch(/\balign:center\b/u);
   expect(handle.getSnapshot()).toContain("**A**本文");
 });
 

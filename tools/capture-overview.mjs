@@ -261,7 +261,7 @@ async function completion(demo) {
 ![海辺の風景](coast.svg)
 
 <!-- kmark font(weight:normal size:20pt)
-     color:#0e7490 text_align:left -->
+     color:#0e7490 align:left -->
 春の海と灯台
 
 **会期**　4月12日 〜 4月19日

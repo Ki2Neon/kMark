@@ -36,8 +36,6 @@ const missing = text("値が必要なパラメータ", "Missing value for", "缺
 const invalid = text("無効な値", "Invalid value for", "无效的参数值", "잘못된 값", "Giá trị không hợp lệ cho");
 const allowed = text("指定可能な値", "Allowed values", "可用值", "허용되는 값", "Giá trị cho phép");
 const suggestion = text("修正候補", "Did you mean", "建议改为", "추천 매개변수", "Có phải bạn muốn nhập");
-const ambiguous = text("define 内で意味が曖昧", "Ambiguous parameter in define", "在 define 中含义不明确", "define에서 의미가 모호함", "Tham số không rõ nghĩa trong define");
-const choose = text("次から選択", "Choose", "请选用", "다음 중 선택", "Chọn");
 
 /** Localize only diagnostic templates. Preserve offsets, raw values, canonical
  * names and suggestions emitted by the validator, including unknown messages. */
@@ -72,8 +70,6 @@ export function warningText(message: string, language: HelpLanguage): string {
     }[language];
   }
   if (message.startsWith(missing.en + " ")) return missing[language] + ": " + message.slice(missing.en.length + 1);
-  const choices = /^Ambiguous parameter: (.+) in define\. Choose (.+)\.$/u.exec(message);
-  if (choices) return ambiguous[language] + ": " + choices[1] + "\n" + choose[language] + ": " + choices[2];
   for (const category of categories) {
     if (!message.startsWith(category.en + ": ")) continue;
     const name = message.slice(category.en.length + 2);

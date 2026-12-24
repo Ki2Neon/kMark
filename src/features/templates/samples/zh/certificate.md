@@ -1,4 +1,4 @@
-<!-- kmark { page(size:A4 direction:horizontal font_size:16pt number:hide) text_align:center -->
+<!-- kmark { page(size:A4 direction:horizontal font_size:16pt number:hide) align:center -->
 
 海风写作课堂 ◇ 结业编号 026
 

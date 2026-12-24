@@ -134,7 +134,7 @@ test("table alignment edits only the selected column markers and keeps reverse s
 });
 
 test("table alignment inherits the table setting until Markdown overrides it, including disjoint selections", async () => {
-  const input = "<!-- kmark text_align:center -->\n" + table;
+  const input = "<!-- kmark align:center -->\n" + table;
   const { view, button, select, text } = await mount(input);
   select([input.indexOf("Y"), input.indexOf("Y")]);
   await vi.waitFor(() => expect(button("中央揃え").getAttribute("aria-pressed")).toBe("true"));
@@ -162,11 +162,11 @@ test("the details panel changes the table default while preserving Markdown over
   select([table.indexOf("Z"), table.indexOf("Z")]);
   button("詳細設定").click();
   await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).not.toBeNull());
-  for (const selector of ['[data-group="paragraph"]', '[data-parameter="text_align"]', '[data-value="center"]']) {
+  for (const selector of ['[data-group="paragraph"]', '[data-parameter="align"]', '[data-value="center"]']) {
     flushSync(() => document.querySelector<HTMLButtonElement>(".kmark-format-panel " + selector)!.click());
   }
   document.querySelector<HTMLButtonElement>(".kmark-field__apply")!.click();
-  expect(text()).toContain("text_align:center");
+  expect(text()).toMatch(/\balign:center\b/u);
   expect(text()).toContain(table);
   await vi.waitFor(() => expect(button("右揃え").getAttribute("aria-pressed")).toBe("true"));
   const middle = text().indexOf("Y");

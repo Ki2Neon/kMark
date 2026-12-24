@@ -3,7 +3,7 @@ import {
   type KmarkDirectiveOccurrence, type KmarkParsedNode,
 } from "../../../domain/kmarkScopeSyntax";
 import { collectKmarkDefinitionsFromOccurrences } from "./collectKmarkDefinitions";
-import { ambiguousKmarkKeys, bindKmarkDirectives, resolveKmarkSpec } from "./kmarkBindings";
+import { bindKmarkDirectives, resolveKmarkSpec } from "./kmarkBindings";
 import { type KmarkCompletionContext, type KmarkParamContext } from "./types";
 
 const INACTIVE: KmarkCompletionContext = {
@@ -121,7 +121,7 @@ export function detectKmarkCompletionContext(input: {
   for (const entry of chain) {
     if (entry.contexts !== binding.contexts) continue;
     for (const token of entry.tokens) {
-      if (token.nameStart === start || ambiguousKmarkKeys(token.name, contexts)) continue;
+      if (token.nameStart === start) continue;
       usedParamNames.add(resolveKmarkSpec(token.name, contexts)?.name ?? token.name);
     }
   }

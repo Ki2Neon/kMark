@@ -87,10 +87,9 @@
 | `background_color` | `text_background` |
 | `3d_bg` | `3d_background` |
 | `orientation` / `page_orientation` | `page_direction`。`portrait` は `vertical`、`landscape` は `horizontal` |
-| `align` | 文字揃えは `text_align`、要素の位置は `block_align`、並べた子要素の配置は `layout_align` |
 | レイアウト内の `valign` | 子要素は `layout_valign`。用紙内の位置は `page_valign` |
 
-旧 `align` の移行先は、単発の本文・見出しでは `text_align`、表・画像・動画・3D・図では `block_align`、範囲の開始行では `layout_align`。定義内の `align` は参照先で意味が変わるため残る。使い道に応じて上記の正規名を選ぶ。[配置の指定例](kmark-user-manual.md#段落と文字の位置を別々に指定する) を参照。
+ブロック内の横揃えには `align` を使う。旧 `text_align` と `text(align:値)` は廃止。旧文書で表や画像自体を配置していた場合は `block_align`、子要素を配置していた場合は `layout_align` に書き換える。これらの変更は自動変換の対象外。[配置の指定例](kmark-user-manual.md#段落と文字の位置を別々に指定する) を参照。
 
 旧キー `3d_poster` と `3d_shadow` には描画機能がない。公開項目から除外し、入力時は警告する。文字色や下線だけの指定では段落幅は変わらない。内容幅に合わせる場合は `width:fit` を指定する。
 
@@ -102,7 +101,7 @@
 
 <!-- generated-parameters -->
 
-定義バージョン 26　公開パラメータ 153 件　グループ 58 件
+定義バージョン 27　公開パラメータ 153 件　グループ 58 件
 
 ### 文字
 
@@ -123,7 +122,7 @@
 
 | 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `text_align`<br>`text(align:値)` | 文字揃え | `left` `center` `right` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `align` | ブロック内の横揃え | `left` `center` `right` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
 | `block_align`<br>`block(align:値)` | ブロックの配置 | `left` `center` `right` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `valign` | ブロック内の縦揃え | `top` `center` `bottom` `stretch` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | ブロック内に高さの余裕がある場合に有効 |
 | `page_valign`<br>`page(valign:値)` | 用紙内の縦配置 | `top` `center` `bottom` | — | 単発・範囲・定義 → 全ブロック | 用紙表示・印刷 | 現在の用紙の本文領域内で配置 |

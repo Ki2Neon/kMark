@@ -15,7 +15,7 @@ const paramId = (key: string) => "param." + key;
 const groupKeys = new Set(KMARK_PARAM_GROUPS);
 const params = new Map(KMARK_PARAM_SPECS.map(spec => [spec.name, spec]));
 
-/** A syntax family can span several toolbar categories, e.g. text_align and text_background. */
+/** A syntax family can span several toolbar categories, e.g. page_valign and page_size. */
 const groups: Readonly<Record<string, LocalText>> = {
   dummy: pair("ダミー", "Samples", "示例素材", "예시 자료", "Mẫu"),
   dummy_text: pair("ダミーテキスト", "Sample text", "示例文本", "예시 텍스트", "Văn bản mẫu"),
@@ -70,7 +70,7 @@ const groups: Readonly<Record<string, LocalText>> = {
   table: pair("表", "Tables", "表格", "표", "Bảng"),
   table_cell: pair("表のセル", "Table cells", "表格单元格", "표 셀", "Ô trong bảng"),
   table_cell_padding: pair("セルの内側余白", "Cell padding", "单元格内边距", "셀 안쪽 여백", "Khoảng đệm ô"),
-  text: pair("文字揃えと背景", "Text alignment and highlight", "文字对齐和背景", "텍스트 정렬과 배경", "Căn chỉnh và tô sáng văn bản"),
+  text: pair("文字の背景色", "Text highlight", "文字背景色", "텍스트 배경색", "Màu nền văn bản"),
   toc: pair("目次", "Table of contents", "目录", "목차", "Mục lục"),
   toc_min: pair("目次の開始レベル", "First contents level", "目录起始级别", "목차 시작 단계", "Cấp đầu tiên trong mục lục"),
   video: pair("動画", "Video", "视频", "동영상", "Video"),
@@ -87,10 +87,10 @@ const categories: readonly HelpTopic[] = [
   },
   {
     id: "category.blocks", parent: "reference", title: pair("段落・表・レイアウト", "Paragraphs, tables and layout", "段落、表格与布局", "문단, 표 및 레이아웃", "Đoạn văn, bảng và bố cục"),
-    body: pair("文字の位置は text_align、枠の位置は block_align、並べた子要素の位置は layout_align で指定する。",
-      "Use text_align for text inside a block, block_align for the block itself and layout_align for items in a layout.", "text_align 控制框内文字对齐，block_align 控制块的位置，layout_align 控制布局中的子项。", "text_align은 글자, block_align은 블록, layout_align은 레이아웃 안의 하위 요소를 정렬한다.",
-      "Dùng text_align cho chữ, block_align cho khối và layout_align cho các phần tử trong bố cục."),
-    related: ["param.text_align", "param.block_align", "param.layout_align", "param.layout", "param.ratio", "group.table"],
+    body: pair("文字の位置は align、枠の位置は block_align、並べた子要素の位置は layout_align で指定する。",
+      "Use align for text inside a block, block_align for the block itself and layout_align for items in a layout.", "align 控制框内文字对齐，block_align 控制块的位置，layout_align 控制布局中的子项。", "align은 글자, block_align은 블록, layout_align은 레이아웃 안의 하위 요소를 정렬한다.",
+      "Dùng align cho chữ, block_align cho khối và layout_align cho các phần tử trong bố cục."),
+    related: ["param.align", "param.block_align", "param.layout_align", "param.layout", "param.ratio", "group.table"],
   },
   {
     id: "category.paper", parent: "reference", title: pair("用紙・目次・見出し番号", "Paper, contents and numbering", "纸张、目录与编号", "용지, 목차 및 번호", "Giấy, mục lục và đánh số"),
@@ -209,23 +209,23 @@ const root: HelpTopic = {
     + categories.map(c => "- [" + c.title.ja + "](#" + c.id + ")").join("\n")
     + "\n\n### 記法と優先順位\n\n括弧は長い名前の共通部分をまとめる。本文の範囲を指定するには開始の \x60{\x60 と終了の \x60}\x60 を使う。同じキーを繰り返した場合は最後の有効値が優先される。\n\n"
     + "複数行の指定は \x60<!--\x60 と同じ行に \x60kmark\x60 または \x60k\x60 を置く。\x60//\x60 から行末と \x60/* … */\x60 の中はコメントになる。\n\n"
-    + "### 旧記法の移行\n\n詳細パネルの「文書の旧記法を変換」で旧名を変換し、プレビューを確認して保存する。変換はまとめて元に戻せる。定義内の align など用途を判断できない指定は手で更新する。",
+    + "### 旧記法の移行\n\n詳細パネルの「文書の旧記法を変換」で旧名を変換し、プレビューを確認して保存する。変換はまとめて元に戻せる。",
     "Browse " + params.size + " parameters and " + groupKeys.size + " groups. Search by name, purpose or legacy spelling.\n\n"
     + categories.map(c => "- [" + c.title.en + "](#" + c.id + ")").join("\n")
     + "\n\n### Syntax and precedence\n\nParentheses group keys by their shared prefix. Use \x60{\x60 and \x60}\x60 to enclose a range of content. When a field occurs more than once, its last valid value wins.\n\n"
     + "Start a multiline directive with \x60kmark\x60 or \x60k\x60 on the same line as \x60<!--\x60. Use \x60//\x60 for the rest of a line or \x60/* … */\x60 for a block comment.\n\n"
-    + "### Migrating older documents\n\nUse the legacy syntax conversion command in the details panel, check the preview and save. The conversion can be undone in one step. Review ambiguous fields such as align in style definitions manually.",
+    + "### Migrating older documents\n\nUse the legacy syntax conversion command in the details panel, check the preview and save. The conversion can be undone in one step.",
     "共有 " + params.size + " 个公开参数和 " + groupKeys.size + " 个分组。可以按名称、用途或旧名称搜索。\n\n"
     + categories.map(c => "- [" + c.title.zh + "](#" + c.id + ")").join("\n")
     + "\n\n### 语法与优先级\n\n括号可合并具有相同前缀的键。用 \x60{\x60 和 \x60}\x60 包围内容范围。同一项多次出现时以最后一个有效值为准。\n\n"
     + "多行指令需将 \x60kmark\x60 或 \x60k\x60 写在 \x60<!--\x60 所在行。用 \x60//\x60 注释行内剩余部分，用 \x60/* … */\x60 注释一段内容。\n\n"
-    + "### 从旧语法迁移\n\n在详细面板中运行旧语法转换，查看预览后保存。可以一次性撤销整个转换。样式定义中的 align 等有歧义的字段需手动更新。",
+    + "### 从旧语法迁移\n\n在详细面板中运行旧语法转换，查看预览后保存。可以一次性撤销整个转换。",
     "공개 매개변수 " + params.size + "개와 그룹 " + groupKeys.size + "개가 있다. 이름, 용도, 이전 이름으로 검색할 수 있다.\n\n"
     + categories.map(c => "- [" + c.title.ko + "](#" + c.id + ")").join("\n")
     + "\n\n### 문법과 우선순위\n\n괄호로 같은 접두사의 키를 묶는다. 본문 범위는 \x60{\x60 와 \x60}\x60 로 지정한다. 같은 키를 여러 번 쓰면 마지막 유효 값이 적용된다.\n\n"
     + "여러 줄에 걸쳐 쓸 때는 \x60<!--\x60 와 같은 줄에 \x60kmark\x60 또는 \x60k\x60 를 쓴다. \x60//\x60 부터 줄 끝까지 또는 \x60/* … */\x60 사이는 주석이다.\n\n"
-    + "### 이전 문법 변환\n\n세부 설정 패널에서 이전 문법 변환을 실행하고 미리 보기를 확인한 후 저장한다. 한 번에 실행 취소할 수 있다. 스타일 정의의 align처럼 의미가 모호한 항목은 직접 변경한다.",
-    "Có " + params.size + " tham số và " + groupKeys.size + " nhóm. Tìm theo tên, công dụng hoặc tên cũ.\n\n" + categories.map(c => "- [" + c.title.vi + "](#" + c.id + ")").join("\n") + "\n\n### Cú pháp và thứ tự ưu tiên\n\nDùng ngoặc để nhóm các khóa cùng tiền tố. Đặt nội dung giữa \x60{\x60 và \x60}\x60. Giá trị hợp lệ cuối cùng của mỗi khóa được ưu tiên.\n\nVới chỉ thị nhiều dòng, đặt \x60kmark\x60 hoặc \x60k\x60 cùng dòng với \x60<!--\x60. Dùng \x60//\x60 để chú thích đến cuối dòng hoặc \x60/* … */\x60 cho một đoạn.\n\n### Chuyển đổi cú pháp cũ\n\nChọn chuyển đổi trong bảng định dạng, xem trước rồi lưu. Có thể hoàn tác một lần. Tự sửa các trường không rõ nghĩa như align trong định nghĩa kiểu.",
+    + "### 이전 문법 변환\n\n세부 설정 패널에서 이전 문법 변환을 실행하고 미리 보기를 확인한 후 저장한다. 한 번에 실행 취소할 수 있다.",
+    "Có " + params.size + " tham số và " + groupKeys.size + " nhóm. Tìm theo tên, công dụng hoặc tên cũ.\n\n" + categories.map(c => "- [" + c.title.vi + "](#" + c.id + ")").join("\n") + "\n\n### Cú pháp và thứ tự ưu tiên\n\nDùng ngoặc để nhóm các khóa cùng tiền tố. Đặt nội dung giữa \x60{\x60 và \x60}\x60. Giá trị hợp lệ cuối cùng của mỗi khóa được ưu tiên.\n\nVới chỉ thị nhiều dòng, đặt \x60kmark\x60 hoặc \x60k\x60 cùng dòng với \x60<!--\x60. Dùng \x60//\x60 để chú thích đến cuối dòng hoặc \x60/* … */\x60 cho một đoạn.\n\n### Chuyển đổi cú pháp cũ\n\nChọn chuyển đổi trong bảng định dạng, xem trước rồi lưu. Có thể hoàn tác một lần.",
   ),
   examples: [{
     code: "<!-- kmark {\n  font(size:14pt weight:bold)\n  color:#2563eb\n-->\nSample\n<!-- kmark } -->\nBody",

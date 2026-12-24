@@ -5,14 +5,14 @@ export const KMARK_SNIPPET_SPECS: readonly KmarkSnippetSpec[] = [
     label: "align right",
     description: "ブロック内の文字を右寄せにする",
     contexts: ["single", "text", "heading"],
-    insertText: "text_align:right",
+    insertText: "align:right",
     priority: 100,
   },
   {
     label: "align center",
     description: "ブロック内の文字を中央揃えにする",
     contexts: ["single", "text", "heading"],
-    insertText: "text_align:center",
+    insertText: "align:center",
     priority: 95,
   },
   {

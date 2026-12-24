@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
-pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 26;
+pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 27;
 
 /// Only underscore boundaries of canonical keys introduce groups. An exact key
 /// such as `page_number` can independently be a group for longer keys.
@@ -47,13 +47,9 @@ pub(crate) const CSS_COLOR_NAMES: &[&str] = &[
     "turquoise", "violet", "wheat", "white", "whitesmoke", "yellow", "yellowgreen",
 ];
 
-/// Resolve stable aliases. Legacy `align` depends on the Markdown target and is
-/// resolved by the caller once the target (text, media or group) is known.
+/// Resolve alternate spellings to the canonical parameter name.
 pub fn canonical_name(name: &str) -> &str {
-    match name {
-        "align" => name,
-        _ => param_spec(name).map_or(name, |spec| spec.name),
-    }
+    param_spec(name).map_or(name, |spec| spec.name)
 }
 
 pub fn canonical_value<'a>(name: &str, value: &'a str) -> &'a str {
@@ -170,9 +166,9 @@ impl KmarkParamSpec {
 
 pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
     KmarkParamSpec {
-        name: "text_align",
-        aliases: &["align"],
-        label: "文字揃え",
+        name: "align",
+        aliases: &[],
+        label: "ブロック内の横揃え",
         group: "paragraph",
         param_type: "enum",
         rule: "enum",
@@ -181,9 +177,9 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         constraints: "",
         default_value: None,
         values: &["left", "center", "right"],
-        insert_text: "text_align:",
-        description: "段落内で文字を左右または中央に揃える",
-        examples: &["<!-- kmark text_align:right -->\n本文"],
+        insert_text: "align:",
+        description: "段落・見出し・表のセル・目次の中で文字を左右または中央に揃える",
+        examples: &["<!-- kmark align:right -->\n本文"],
         priority: 100,
     },
     KmarkParamSpec {
@@ -3081,7 +3077,8 @@ mod tests {
                 );
             }
         }
-        assert_eq!(canonical_name("align"), "align");
+        assert_eq!(param_spec("align").unwrap().name, "align");
+        assert!(param_spec("text_align").is_none());
         assert_eq!(canonical_name("w"), "width");
         assert_eq!(canonical_value("orientation", "landscape"), "horizontal");
     }

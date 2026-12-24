@@ -225,7 +225,7 @@ export class KmarkFormatting {
       this.snapshot = {
         inspection,
         columnAlignment: inspection.target === "table"
-          ? inspectTableColumnAlignment(state, inspection.params.text_align?.value) : undefined,
+          ? inspectTableColumnAlignment(state, inspection.params.align?.value) : undefined,
         pending: this.pending,
         hasSelection: state.selection.ranges.some(range => !range.empty),
         canUndo: undoDepth(state) > 0,

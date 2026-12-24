@@ -52,7 +52,7 @@ fn details_partition_by_target_in_schema_order() {
     let image = inspect("![pic](a.png)", "![pic](a.png)");
     assert!(image.available_groups.contains("image"));
     assert!(image.available.contains(&"block_align"));
-    assert!(image.unavailable.contains(&"text_align"));
+    assert!(image.unavailable.contains(&"align"));
     let mixed = inspect("body\n\n![pic](a.png)", "body\n\n![pic](a.png)");
     assert!(!mixed.available_groups.contains("image"));
     assert!(mixed.available.contains(&"width"));
@@ -1048,7 +1048,7 @@ fn migration_is_contextual_idempotent_and_respects_code() {
         &[],
     );
     assert!(
-        output.contains("width:45 block_align:center block_background:red"),
+        output.contains("width:45 align:center block_background:red"),
         "{output}"
     );
     assert!(output.contains("page_direction:horizontal"), "{output}");
@@ -1437,7 +1437,7 @@ fn wrap_shortcut_places_cursor_inside_each_inserted_marker() {
 }
 
 #[test]
-fn migration_preserves_ambiguous_preset_and_invalid_inline_align() {
+fn migration_preserves_canonical_align_in_presets_and_invalid_inline_align() {
     let source =
         "<!-- k align:right -->\n<!-- k define:s -->\n段落<!-- k { align:left -->語<!-- } -->";
     let (result, _) = edit(
@@ -1644,7 +1644,7 @@ fn explicit_page_command_overrides_internal_settings_without_changing_following_
 
 #[test]
 fn clear_full_direct_paragraph_preserves_outer_style_and_unrelated_keys() {
-    let s = "<!-- k { underline:true -->\n<!-- k underline:false text_align:center -->\n**本文**\n<!-- } -->";
+    let s = "<!-- k { underline:true -->\n<!-- k underline:false align:center -->\n**本文**\n<!-- } -->";
     let (result, r) = edit(
         s,
         selected(s, "本文"),

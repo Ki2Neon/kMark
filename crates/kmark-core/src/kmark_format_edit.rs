@@ -1169,9 +1169,6 @@ impl FormatDocument {
                     }
                     continue;
                 }
-                if old == "align" && (m.inline || self.group_end(m).kind == Kind::Define) {
-                    continue;
-                }
                 let name = self.key_for(&token.key, m);
                 if !is_valid_kmark_value(name, &token.value) {
                     continue;

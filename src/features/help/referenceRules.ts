@@ -103,9 +103,6 @@ function inheritance(spec: KmarkParamSpec): LocalText {
 }
 
 const migration: Record<string, LocalText> = {
-  text_align: pair("本文・見出しの旧 align に相当。表やメディアの位置には block_align、子要素の配置には layout_align を使う。", "Replaces align for text and headings. Use block_align for tables and media or layout_align for child blocks.", "替代正文和标题中的旧 align。表格或媒体使用 block_align，子项使用 layout_align。", "본문과 제목의 이전 align에 해당한다. 표와 미디어에는 block_align을, 하위 요소에는 layout_align을 쓴다.", "Thay align cho văn bản và tiêu đề. Dùng block_align cho bảng và phương tiện hoặc layout_align cho khối con."),
-  block_align: pair("表・画像・動画・3D・図の旧 align の移行先。", "Replaces align for tables, images, video, 3D models and diagrams.", "替代表格、图片、视频、3D 和图表中的旧 align。", "표, 이미지, 동영상, 3D, 도표의 이전 align을 대체한다.", "Thay align cho bảng, ảnh, video, mô hình 3D và sơ đồ."),
-  layout_align: pair("範囲の開始行にある旧 align の移行先。", "Replaces align on a scope opener.", "替代范围开始行中的旧 align。", "범위 시작 줄의 이전 align을 대체한다.", "Thay align ở đầu phạm vi."),
   layout_valign: pair("レイアウト内の旧 valign に相当。", "Replaces legacy valign for layout children.", "替代布局中的旧 valign。", "레이아웃의 이전 valign을 대체한다.", "Thay valign cũ cho phần tử con trong bố cục."),
   valign: pair("子要素の縦揃えは layout_valign、用紙内の位置は page_valign を使う。", "Use layout_valign for layout children and page_valign for placement on paper.", "子项垂直对齐用 layout_valign，页面内定位用 page_valign。", "하위 요소에는 layout_valign, 용지 내 위치에는 page_valign을 쓴다.", "Dùng layout_valign cho phần tử con và page_valign cho vị trí trên giấy."),
   block_background: pair("旧 bg と background は、ブロックなら block_background、文字範囲なら text_background に置き換える。", "Replace bg or background with block_background for blocks and text_background for inline text.", "旧 bg 和 background 在块内改为 block_background，在文字范围内改为 text_background。", "이전 bg와 background는 블록에서는 block_background로, 문자 범위에서는 text_background로 바꾼다.", "Thay bg hoặc background bằng block_background cho khối và text_background cho văn bản trong dòng."),

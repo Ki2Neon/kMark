@@ -124,20 +124,7 @@ export function applicableParam(
   return target === undefined || allowed.includes(target);
 }
 
-/** A preset has no target yet. Its legacy key cannot reserve any one of the
- * three alignment properties, even though all three share the same values. */
-export function ambiguousKmarkKeys(name: string, contexts: readonly KmarkParamContext[]) {
-  return name === "align" && contexts.includes("definition")
-    ? ["text_align", "block_align", "layout_align"] as const : undefined;
-}
-
 export function resolveKmarkSpec(name: string, contexts: readonly KmarkParamContext[]) {
-  if (name === "align") {
-    if (contexts.includes("scope")) return findKmarkParamSpec("layout_align");
-    if (contexts.some(context => ["image", "table", "model", "video", "mermaid", "plantuml"].includes(context))) {
-      return findKmarkParamSpec("block_align");
-    }
-  }
   if (contexts.includes("inline") && !contexts.some(c => c === "image" || c === "video" || c === "model")
     && (name === "bg" || name === "background")) {
     return findKmarkParamSpec("text_background");

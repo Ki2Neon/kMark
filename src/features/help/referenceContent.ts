@@ -21,7 +21,7 @@ export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
   dummy_image: item("Sample image", "Insert the built-in lighthouse illustration.", "true", "海辺と灯台の画像が表示される。", "An illustration of the coast and lighthouse appears."),
   dummy_movie: item("Sample video", "Insert a silent clip of a sailboat.", "true", "ヨットが動く無音動画が表示される。", "The sailboat video can be played offline."),
   dummy_3d: item("Sample 3D model", "Insert a pair of gears.", "true", "歯車の3Dモデルを回転できる。", "You can rotate the model of two gears."),
-  text_align: item("Text alignment", "Align text within a paragraph, heading or table cell.", "right", "Sample が段落の右端に揃う。", "Sample lines up with the right edge of the paragraph."),
+  align: item("Horizontal alignment inside a block", "Align text within a paragraph, heading, table cell or table of contents.", "right", "Sample が段落の右端に揃う。", "Sample lines up with the right edge of the paragraph."),
   block_align: item("Block alignment", "Position the entire block horizontally within the available width.", "center", "幅 60% の枠が中央に置かれる。", "The box takes up 60% of the available width and sits in the center."),
   layout_align: item("Horizontal placement", "Arrange child blocks horizontally within a layout.", "center", "A と B が横並びのまま中央に寄る。", "A and B sit side by side in the middle of the row."),
   layout_valign: item("Vertical placement", "Align child blocks vertically in a layout.", "center", "高さの異なる A と B の中心が同じ高さに揃う。", "The centers of the two boxes line up even though their heights differ."),

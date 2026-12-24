@@ -2,7 +2,7 @@ import { collectKmarkDirectiveOccurrences, isKmarkParserReady, parseKmarkBody, p
 import { isKmarkGroup, isValidKmarkValue, KMARK_PARAM_SPECS } from "../schema/kmarkParamSpecs";
 import { coreRatioWarnings } from "../schema/kmarkValueValidator";
 import { kmarkDefinitionName, normalizeKmarkDefinitionName } from "./collectKmarkDefinitions";
-import { ambiguousKmarkKeys, applicableParam, bindKmarkDirectives, resolveKmarkSpec } from "./kmarkBindings";
+import { applicableParam, bindKmarkDirectives, resolveKmarkSpec } from "./kmarkBindings";
 import { collectKmarkScopeDelimiters } from "./kmarkScopeDelimiters";
 import { type KmarkParamContext, type KmarkValidationWarning } from "./types";
 
@@ -112,11 +112,7 @@ function validateTokens(
     if (contexts !== undefined && !applicableParam(spec, contexts)) {
       warnings.push({ message: `Parameter not applicable here: ${token.name}`, range });
     }
-    const choices = ambiguousKmarkKeys(token.name, contexts ?? []);
-    if (choices) {
-      warnings.push({ message: `Ambiguous parameter: ${token.name} in define. Choose ${choices.join(", ")}.`, range });
-    }
-    const key = choices ? token.name : spec.name;
+    const key = spec.name;
     if (seen.has(key) && !spec.allowMultiple) {
       warnings.push({ message: `Duplicate parameter: ${key}`, range });
     }
