@@ -153,6 +153,25 @@ test("ratio is offered on either layout line but never inside the placement grou
   assert.deepEqual(validateKmarkDocument("<!--k ratio:1:2 -->\n" + scope("layout:col")), []);
 });
 
+test("all spacing groups offer six directions alongside shorthand and honor the target", () => {
+  const fields = [
+    "margin", "padding", "page_margin", "page_number_margin", "page_header_padding",
+    "page_footer_padding", "table_cell_padding", "mermaid_gantt_bar_padding",
+  ];
+  for (const field of fields) {
+    const target = field.startsWith("table") ? "| A |\n| - |\n| B |"
+      : field.startsWith("mermaid") ? "~~~mermaid\ngantt\n~~~" : "Text";
+    const group = field.split("_").reduceRight((inner, key) => key + "(" + inner + ")", "¦");
+    const labels = completion("<!-- k " + group + " -->\n" + target).labels;
+    assert.deepEqual(labels.sort(), ["bottom", "left", "right", "top", "x", "y"], field);
+    const flat = completion("<!-- k " + field + "_¦ -->\n" + target).labels;
+    for (const suffix of labels) assert.ok(flat.includes(field + "_" + suffix), field + "_" + suffix);
+  }
+  assert.deepEqual(completion("<!-- k padding:1mm(x:4mm ¦) -->\nText").labels.sort(),
+    ["bottom", "left", "right", "top", "y"]);
+  assert.deepEqual(validateKmarkDocument("<!-- k table_cell_padding_x:4px table(cell(padding:2px(left:8px))) -->\n| A |\n| - |\n| B |"), []);
+});
+
 test("all generated prefixes and leaf keys are reachable in hierarchy completion", () => {
   const reachable = new Set();
   for (const spec of KMARK_PARAM_SPECS) {

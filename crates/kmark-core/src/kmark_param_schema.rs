@@ -1,16 +1,34 @@
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
-pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 31;
+pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 32;
 
 pub(crate) const BOX_SIDES: [&str; 4] = ["top", "right", "bottom", "left"];
 
+pub(crate) const SPACING_FIELDS: [&str; 8] = [
+    "margin",
+    "padding",
+    "page_margin",
+    "page_number_margin",
+    "page_header_padding",
+    "page_footer_padding",
+    "table_cell_padding",
+    "mermaid_gantt_bar_padding",
+];
+pub(crate) const AXES: [&str; 2] = ["x", "y"];
+
 pub(crate) fn spacing_side(key: &str) -> Option<(&str, usize)> {
-    let (field, side) = key.split_once('_')?;
-    if !matches!(field, "margin" | "padding") {
+    let (field, side) = key.rsplit_once('_')?;
+    if !SPACING_FIELDS.contains(&field) {
         return None;
     }
-    Some((field, BOX_SIDES.iter().position(|&name| name == side)?))
+    Some((
+        field,
+        BOX_SIDES
+            .iter()
+            .chain(&AXES)
+            .position(|&name| name == side)?,
+    ))
 }
 
 /// Common box fields stop at a nested layout. Alignments on an opening
@@ -30,7 +48,7 @@ pub(crate) fn box_key(key: &str) -> bool {
             | "shadow"
             | "margin"
             | "padding"
-    ) || spacing_side(key).is_some()
+    ) || matches!(spacing_side(key), Some(("margin" | "padding", _)))
 }
 
 pub(crate) fn layout_local_key(key: &str) -> bool {
@@ -193,7 +211,9 @@ impl KmarkParamSpec {
             | "mermaid_gantt_min_bar_height"
             | "mermaid_gantt_max_bar_height"
             | "mermaid_gantt_text_line_height" => (Some(0.), None, true),
-            "mermaid_gantt_bar_gap" | "mermaid_gantt_bar_padding_y" | "line_height" => {
+            key if matches!(key, "mermaid_gantt_bar_gap" | "line_height")
+                || key.starts_with("mermaid_gantt_bar_padding_") =>
+            {
                 (Some(0.), None, false)
             }
             _ => (None, None, false),
@@ -218,23 +238,38 @@ const BOX_CONTEXTS: &[&str] = &[
 
 /// Side keys share the shorthand's targets, but take exactly one value.
 macro_rules! spacing_spec {
+    (page, $field:literal, $side:literal, $label:literal, $rule:literal) => {
+        spacing_spec!($field, $side, $label, $rule, "page", &["page", "scope"], "paper", "length", "2mm", "本文", 55)
+    };
+    (cell, $side:literal, $label:literal) => {
+        spacing_spec!("table_cell_padding", $side, $label, "length", "table", &["single", "scope", "definition", "table"],
+            "preview", "length", "1mm", "| 列 |\n| --- |\n| 値 |", 85)
+    };
+    (gantt, $side:literal, $label:literal) => {
+        spacing_spec!("mermaid_gantt_bar_padding", $side, $label, "number", "mermaid", &["single", "scope", "definition", "mermaid"],
+            "preview", "number", "4", "```mermaid\ngantt\n dateFormat YYYY-MM-DD\n section 企画\n 調査 :a, 2026-01-01, 1d\n```", 85)
+    };
     ($field:literal, $side:literal, $label:literal, $rule:literal) => {
+        spacing_spec!($field, $side, $label, $rule, "paragraph", BOX_CONTEXTS, "preview", "length", "2mm", "本文", 65)
+    };
+    ($field:literal, $side:literal, $label:literal, $rule:literal, $group:literal, $contexts:expr,
+        $effect:literal, $kind:literal, $value:literal, $body:literal, $priority:literal) => {
         KmarkParamSpec {
             name: concat!($field, "_", $side),
             aliases: &[],
             label: $label,
-            group: "paragraph",
-            param_type: "length",
+            group: $group,
+            param_type: $kind,
             rule: $rule,
-            contexts: BOX_CONTEXTS,
-            effects: &["preview", "print"],
+            contexts: $contexts,
+            effects: &[$effect, "print"],
             constraints: "",
             default_value: None,
             values: &[],
             insert_text: concat!($field, "_", $side, ":"),
-            description: concat!($label, "を指定する。同じ階層の ", $field, " より優先する"),
-            examples: &[concat!("<!-- kmark ", $field, "_", $side, ":2mm -->\n本文")],
-            priority: 65,
+            description: concat!($label, "を指定する。同一階層では個別の辺、軸、一括指定の順に優先する"),
+            examples: &[concat!("<!-- kmark ", $field, "_", $side, ":", $value, " -->\n", $body)],
+            priority: $priority,
         }
     };
 }
@@ -737,6 +772,8 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
     spacing_spec!("margin", "right", "右の外側余白", "marginSide"),
     spacing_spec!("margin", "bottom", "下の外側余白", "marginSide"),
     spacing_spec!("margin", "left", "左の外側余白", "marginSide"),
+    spacing_spec!("margin", "x", "左右の外側余白", "marginSide"),
+    spacing_spec!("margin", "y", "上下の外側余白", "marginSide"),
     KmarkParamSpec {
         name: "padding",
         aliases: &[],
@@ -758,6 +795,8 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
     spacing_spec!("padding", "right", "右の内側余白", "length"),
     spacing_spec!("padding", "bottom", "下の内側余白", "length"),
     spacing_spec!("padding", "left", "左の内側余白", "length"),
+    spacing_spec!("padding", "x", "左右の内側余白", "length"),
+    spacing_spec!("padding", "y", "上下の内側余白", "length"),
     KmarkParamSpec {
         name: "video_autoplay",
         aliases: &[],
@@ -1540,6 +1579,10 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         examples: &["<!-- kmark table_cell_padding_y:0.3mm -->\n| 列 |\n| --- |\n| 値 |"],
         priority: 86,
     },
+    spacing_spec!(cell, "top", "セル内の上余白"),
+    spacing_spec!(cell, "right", "セル内の右余白"),
+    spacing_spec!(cell, "bottom", "セル内の下余白"),
+    spacing_spec!(cell, "left", "セル内の左余白"),
     KmarkParamSpec {
         name: "table_fit",
         aliases: &[],
@@ -1886,6 +1929,11 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         examples: &["<!-- kmark mermaid_gantt_bar_padding_y:4 -->\n```mermaid\ngantt\n dateFormat YYYY-MM-DD\n section 企画\n 調査 :a, 2026-01-01, 1d\n```"],
         priority: 85,
     },
+    spacing_spec!(gantt, "top", "バー内の上余白"),
+    spacing_spec!(gantt, "right", "バー内の右余白"),
+    spacing_spec!(gantt, "bottom", "バー内の下余白"),
+    spacing_spec!(gantt, "left", "バー内の左余白"),
+    spacing_spec!(gantt, "x", "バー内の左右余白"),
     KmarkParamSpec {
         name: "mermaid_gantt_min_bar_height",
         aliases: &[],
@@ -2124,6 +2172,8 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         examples: &["<!-- kmark { page_margin_left:10mm -->\n本文\n<!-- kmark } -->"],
         priority: 55,
     },
+    spacing_spec!(page, "page_margin", "x", "用紙の左右余白", "physicalLength"),
+    spacing_spec!(page, "page_margin", "y", "用紙の上下余白", "physicalLength"),
     KmarkParamSpec {
         name: "page_header",
         aliases: &[],
@@ -2345,6 +2395,12 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         examples: &["<!-- kmark page_header_padding:0.2em 0.6em -->\n本文"],
         priority: 84,
     },
+    spacing_spec!(page, "page_header_padding", "top", "ヘッダー内の上余白", "length"),
+    spacing_spec!(page, "page_header_padding", "right", "ヘッダー内の右余白", "length"),
+    spacing_spec!(page, "page_header_padding", "bottom", "ヘッダー内の下余白", "length"),
+    spacing_spec!(page, "page_header_padding", "left", "ヘッダー内の左余白", "length"),
+    spacing_spec!(page, "page_header_padding", "x", "ヘッダー内の左右余白", "length"),
+    spacing_spec!(page, "page_header_padding", "y", "ヘッダー内の上下余白", "length"),
     KmarkParamSpec {
         name: "page_footer",
         aliases: &[],
@@ -2566,6 +2622,12 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         examples: &["<!-- kmark page_footer_padding:0.2em 0.6em -->\n本文"],
         priority: 83,
     },
+    spacing_spec!(page, "page_footer_padding", "top", "フッター内の上余白", "length"),
+    spacing_spec!(page, "page_footer_padding", "right", "フッター内の右余白", "length"),
+    spacing_spec!(page, "page_footer_padding", "bottom", "フッター内の下余白", "length"),
+    spacing_spec!(page, "page_footer_padding", "left", "フッター内の左余白", "length"),
+    spacing_spec!(page, "page_footer_padding", "x", "フッター内の左右余白", "length"),
+    spacing_spec!(page, "page_footer_padding", "y", "フッター内の上下余白", "length"),
     KmarkParamSpec {
         name: "page_number",
         aliases: &[],
@@ -2787,6 +2849,8 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         examples: &["<!-- kmark { page_number_margin_right:12mm -->\n本文\n<!-- kmark } -->"],
         priority: 61,
     },
+    spacing_spec!(page, "page_number_margin", "x", "ページ番号の左右余白", "physicalLength"),
+    spacing_spec!(page, "page_number_margin", "y", "ページ番号の上下余白", "physicalLength"),
     KmarkParamSpec {
         name: "define",
         aliases: &[],

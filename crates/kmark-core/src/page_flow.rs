@@ -184,24 +184,7 @@ impl PageChromeRegionConfig {
     }
 
     fn padding_sides(&self) -> [&str; 4] {
-        let default = if self.border_size.is_some() || self.border_style.is_some() {
-            "0.15em 0.45em"
-        } else {
-            "0"
-        };
-        let mut parts = self
-            .padding
-            .as_deref()
-            .unwrap_or(default)
-            .split_ascii_whitespace();
-        let top = parts.next().unwrap_or("0");
-        let right = parts.next().unwrap_or(top);
-        [
-            top,
-            right,
-            parts.next().unwrap_or(top),
-            parts.next().unwrap_or(right),
-        ]
+        super::kmark_box_spacing::expand(self.padding_or_default())
     }
 
     fn same_display(&self, other: &Self, sheet_font: &str) -> bool {

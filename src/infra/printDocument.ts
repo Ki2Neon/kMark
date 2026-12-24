@@ -891,8 +891,10 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
   .markdown-body table {
     --kmark-table-cell-padding-x: 0.75em;
     --kmark-table-cell-padding-y: 0.4875em;
-    --preview-table-cell-padding-x: var(--kmark-table-cell-padding-x);
-    --preview-table-cell-padding-y: var(--kmark-table-cell-padding-y);
+    --preview-table-cell-padding-top: var(--kmark-table-cell-padding-top, var(--kmark-table-cell-padding-y));
+    --preview-table-cell-padding-right: var(--kmark-table-cell-padding-right, var(--kmark-table-cell-padding-x));
+    --preview-table-cell-padding-bottom: var(--kmark-table-cell-padding-bottom, var(--kmark-table-cell-padding-y));
+    --preview-table-cell-padding-left: var(--kmark-table-cell-padding-left, var(--kmark-table-cell-padding-x));
     width: 100%;
     border-collapse: collapse;
     font-size: inherit;
@@ -905,7 +907,8 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
 
   .markdown-body th,
   .markdown-body td {
-    padding: var(--preview-table-cell-padding-y) var(--preview-table-cell-padding-x);
+    padding: var(--preview-table-cell-padding-top) var(--preview-table-cell-padding-right)
+      var(--preview-table-cell-padding-bottom) var(--preview-table-cell-padding-left);
     border: 0.75pt solid #d7d7d7;
     text-align: inherit;
   }

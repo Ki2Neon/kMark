@@ -40,7 +40,8 @@
 | `page(header_font_size:10pt)` | `page_header_font_size:10pt` |
 | `page(margin:15mm(top:10mm bottom:20mm))` | `page_margin:15mm page_margin_top:10mm page_margin_bottom:20mm` |
 | `margin:2mm(left:auto)` | `margin:2mm margin_left:auto` |
-| `padding(top:3mm right:4mm)` | `padding_top:3mm padding_right:4mm` |
+| `padding:2mm(x:4mm left:8mm)` | `padding:2mm padding_x:4mm padding_left:8mm` |
+| `page(header(padding(y:1mm)))` | `page_header_padding_y:1mm` |
 | `block(background:#eef)` | `block_background:#eef` |
 | `table(cell(padding:1mm(x:2mm)))` | `table_cell_padding:1mm table_cell_padding_x:2mm` |
 | `3d(camera(position:1,2,3 target:0,0,0))` | `3d_camera_position:1,2,3 3d_camera_target:0,0,0` |
@@ -55,7 +56,7 @@
 
 編集欄ではキー、値の種類、数値と単位、括弧の深さが色分けされる。`color:#1769aa` のような固定色は色見本でも確認できる。[設定の色分けと色見本を読む](kmark-user-manual.md#設定の色分けと色見本を読む) を参照。
 
-外側の `margin`・内側の `padding` は上・右・下・左の順で1〜4個の値を取る。一辺だけを変える場合は [四辺の余白](kmark-user-manual.md#四辺の余白を個別に指定する) を参照。同じ階層では記述順にかかわらず辺の指定が優先される。
+外側の `margin`・内側の `padding` は上・右・下・左の順で1〜4個の値を取る。一辺だけを変える場合は [四辺の余白](kmark-user-manual.md#四辺の余白を個別に指定する) を参照。`x` は左右、`y` は上下にそれぞれ指定値を適用する。枠、用紙、ページ番号、ヘッダー、フッター、表セル、ガントバーのいずれも、同じ階層では個別の辺、軸、一括指定の順に優先する。子の指定は対象の辺だけを上書きする。
 
 `ratio` は [表の列幅](kmark-user-manual.md#表の列幅と揃え方を変える) または [レイアウトの各枠の幅・高さ](kmark-user-manual.md#画像や表を比率で並べる) をコロン区切りで指定する。旧文書のカンマ区切りも使える。`ratio` は表の直前、配置範囲の開始行、またはその直前の単独行に書く。範囲に `ratio` だけを書くと横並びになる。`layout:col` は [用紙の残りを上下に分ける](kmark-user-manual.md#用紙の残りを上下に分ける) 場合に使える。
 
@@ -69,7 +70,7 @@
 | 長さ | `px` `%` `em` `rem` `vw` `vh` `vmin` `vmax` `mm` `cm` `in` `pt` `pc` の付いた非負値。単位のない整数は px |
 | 物理長 | `px` `mm` `cm` `in` `pt` `pc` の付いた非負値。`page_margin:12mm` |
 | 寸法 | 長さ、`auto`、内容に合わせる `fit`、用紙の残り領域を使う `page_fit`、縦横比を保って収める `page_fit_contain` |
-| 余白 | 1値で全辺、2値で上下・左右、3値で上・左右・下、4値で上・右・下・左。表セルは2値まで |
+| 余白 | 1値で全辺、2値で上下・左右、3値で上・左右・下、4値で上・右・下・左。表セルは2値まで、用紙余白は1値。ページ番号とガントバーは方向指定のみ |
 | 色 | 3・4・6・8桁の16進数、CSSの色名、`transparent`、`currentColor`、数値の `rgb()`・`rgba()`、変数名のみの `var(--name)` |
 | 角度 | 数値のみなら度数。`deg` `rad` `turn` も指定可 |
 | 影 | `none` `false` で解除。`sm` `md` `lg` の3段階。`true` は `md`。`shadow:0 2px 8px #0003` も可 |
@@ -108,7 +109,7 @@
 
 <!-- generated-parameters -->
 
-定義バージョン 31　公開パラメータ 159 件　グループ 59 件
+定義バージョン 32　公開パラメータ 188 件　グループ 61 件
 
 ### 文字
 
@@ -147,11 +148,15 @@
 | `margin_right`<br>`margin(right:値)` | 右の外側余白 | 長さまたは `auto` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `margin_bottom`<br>`margin(bottom:値)` | 下の外側余白 | 長さまたは `auto` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `margin_left`<br>`margin(left:値)` | 左の外側余白 | 長さまたは `auto` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `margin_x`<br>`margin(x:値)` | 左右の外側余白 | 長さまたは `auto` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `margin_y`<br>`margin(y:値)` | 上下の外側余白 | 長さまたは `auto` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `padding` | 内側の余白 | 長さを1〜4個 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `padding_top`<br>`padding(top:値)` | 上の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `padding_right`<br>`padding(right:値)` | 右の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `padding_bottom`<br>`padding(bottom:値)` | 下の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `padding_left`<br>`padding(left:値)` | 左の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `padding_x`<br>`padding(x:値)` | 左右の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `padding_y`<br>`padding(y:値)` | 上下の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `line_height`<br>`line(height:値)` | 行間 | `normal`・倍率・長さ | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
 | `layout_align`<br>`layout(align:値)` | 分割領域内の横配置 | `left` `center` `right` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | ratio で分割した領域内で有効 |
 | `layout_valign`<br>`layout(valign:値)` | 分割領域内の縦配置 | `top` `center` `bottom` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | ratio で分割した領域内で有効 |
@@ -192,6 +197,10 @@
 | `table_cell_padding`<br>`table(cell(padding:値))` | セルの余白 | 長さを1〜2個 | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
 | `table_cell_padding_x`<br>`table(cell(padding(x:値)))` | セルの左右余白 | 長さ | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
 | `table_cell_padding_y`<br>`table(cell(padding(y:値)))` | セルの上下余白 | 長さ | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
+| `table_cell_padding_top`<br>`table(cell(padding(top:値)))` | セル内の上余白 | 長さ | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
+| `table_cell_padding_right`<br>`table(cell(padding(right:値)))` | セル内の右余白 | 長さ | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
+| `table_cell_padding_bottom`<br>`table(cell(padding(bottom:値)))` | セル内の下余白 | 長さ | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
+| `table_cell_padding_left`<br>`table(cell(padding(left:値)))` | セル内の左余白 | 長さ | — | 単発・範囲・定義 → 表 | 表示・印刷 | — |
 | `table_fit`<br>`table(fit:値)` | 表の自動縮小 | `auto` `off` `shrink` | `auto` | 単発・範囲・定義 → 表 | 表示・印刷 | — |
 | `table_layout`<br>`table(layout:値)` | 列幅の計算 | `auto` `fixed` | `auto` | 単発・範囲・定義 → 表 | 表示・印刷 | — |
 
@@ -255,6 +264,11 @@
 | `mermaid_gantt_bar_gap`<br>`mermaid(gantt(bar(gap:値)))` | バーの間隔 | 数値 ≥ 0 または `auto` | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
 | `mermaid_gantt_text_line_height`<br>`mermaid(gantt(text(line(height:値))))` | バー内の行間 | 数値 > 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
 | `mermaid_gantt_bar_padding_y`<br>`mermaid(gantt(bar(padding(y:値))))` | バー内の上下余白 | 数値 ≥ 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_bar_padding_top`<br>`mermaid(gantt(bar(padding(top:値))))` | バー内の上余白 | 数値 ≥ 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_bar_padding_right`<br>`mermaid(gantt(bar(padding(right:値))))` | バー内の右余白 | 数値 ≥ 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_bar_padding_bottom`<br>`mermaid(gantt(bar(padding(bottom:値))))` | バー内の下余白 | 数値 ≥ 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_bar_padding_left`<br>`mermaid(gantt(bar(padding(left:値))))` | バー内の左余白 | 数値 ≥ 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
+| `mermaid_gantt_bar_padding_x`<br>`mermaid(gantt(bar(padding(x:値))))` | バー内の左右余白 | 数値 ≥ 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
 | `mermaid_gantt_min_bar_height`<br>`mermaid(gantt(min(bar(height:値))))` | バーの最小高さ | 数値 > 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
 | `mermaid_gantt_max_bar_height`<br>`mermaid(gantt(max(bar(height:値))))` | バーの最大高さ | 数値 > 0 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | — |
 | `mermaid_theme`<br>`mermaid(theme:値)` | Mermaid のテーマ | 識別子 | — | 単発・範囲・定義 → Mermaid | 表示・印刷 | 半角英数字、ハイフン、下線の1〜64文字 |
@@ -277,6 +291,8 @@
 | `page_margin_right`<br>`page(margin(right:値))` | 用紙の右余白 | 物理長 | `16mm` | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_margin_bottom`<br>`page(margin(bottom:値))` | 用紙の下余白 | 物理長 | `18mm` | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_margin_left`<br>`page(margin(left:値))` | 用紙の左余白 | 物理長 | `16mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_margin_x`<br>`page(margin(x:値))` | 用紙の左右余白 | 物理長 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_margin_y`<br>`page(margin(y:値))` | 用紙の上下余白 | 物理長 | — | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_header`<br>`page(header:値)` | ヘッダーを表示 | `true` / `false` | `false` | 用紙・範囲 | 用紙表示・印刷 | false でヘッダーの文字列も解除 |
 | `page_header_left`<br>`page(header(left:値))` | ヘッダー・左 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_header_center`<br>`page(header(center:値))` | ヘッダー・中央 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
@@ -290,6 +306,12 @@
 | `page_header_font_family`<br>`page(header(font(family:値)))` | ヘッダー・フォント | フォント名 | — | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_header_font_color`<br>`page(header(font(color:値)))` | ヘッダー・文字色 | 色 | — | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_header_padding`<br>`page(header(padding:値))` | ヘッダー・内側の余白 | 長さを1〜4個 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_padding_top`<br>`page(header(padding(top:値)))` | ヘッダー内の上余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_padding_right`<br>`page(header(padding(right:値)))` | ヘッダー内の右余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_padding_bottom`<br>`page(header(padding(bottom:値)))` | ヘッダー内の下余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_padding_left`<br>`page(header(padding(left:値)))` | ヘッダー内の左余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_padding_x`<br>`page(header(padding(x:値)))` | ヘッダー内の左右余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_header_padding_y`<br>`page(header(padding(y:値)))` | ヘッダー内の上下余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_footer`<br>`page(footer:値)` | フッターを表示 | `true` / `false` | `false` | 用紙・範囲 | 用紙表示・印刷 | false でフッターの文字列も解除 |
 | `page_footer_left`<br>`page(footer(left:値))` | フッター・左 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_footer_center`<br>`page(footer(center:値))` | フッター・中央 | 文字列（空も可） | — | 用紙・範囲 | 用紙表示・印刷 | — |
@@ -303,6 +325,12 @@
 | `page_footer_font_family`<br>`page(footer(font(family:値)))` | フッター・フォント | フォント名 | — | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_footer_font_color`<br>`page(footer(font(color:値)))` | フッター・文字色 | 色 | — | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_footer_padding`<br>`page(footer(padding:値))` | フッター・内側の余白 | 長さを1〜4個 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_padding_top`<br>`page(footer(padding(top:値)))` | フッター内の上余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_padding_right`<br>`page(footer(padding(right:値)))` | フッター内の右余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_padding_bottom`<br>`page(footer(padding(bottom:値)))` | フッター内の下余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_padding_left`<br>`page(footer(padding(left:値)))` | フッター内の左余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_padding_x`<br>`page(footer(padding(x:値)))` | フッター内の左右余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_footer_padding_y`<br>`page(footer(padding(y:値)))` | フッター内の上下余白 | 長さ | — | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_number`<br>`page(number:値)` | ページ番号の配置 | `show` `hide` `none` `top-left` `top-center` `top-right` `bottom-left` `bottom-center` `bottom-right` | `none` | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_number_format`<br>`page(number(format:値))` | ページ番号の書式 | 文字列 | `{page}` | 用紙・範囲 | 用紙表示・印刷 | {page} と {total} を使用可能。空文字不可 |
 | `page_number_start`<br>`page(number(start:値))` | 開始番号 | 整数 1〜4294967295 | `1` | 用紙・範囲 | 用紙表示・印刷 | 文書先頭または page_number_reset:true の区間で使用 |
@@ -316,6 +344,8 @@
 | `page_number_margin_bottom`<br>`page(number(margin(bottom:値)))` | ページ番号の下余白 | 物理長 | `8mm` | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_number_margin_left`<br>`page(number(margin(left:値)))` | ページ番号の左余白 | 物理長 | `12mm` | 用紙・範囲 | 用紙表示・印刷 | — |
 | `page_number_margin_right`<br>`page(number(margin(right:値)))` | ページ番号の右余白 | 物理長 | `12mm` | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_margin_x`<br>`page(number(margin(x:値)))` | ページ番号の左右余白 | 物理長 | — | 用紙・範囲 | 用紙表示・印刷 | — |
+| `page_number_margin_y`<br>`page(number(margin(y:値)))` | ページ番号の上下余白 | 物理長 | — | 用紙・範囲 | 用紙表示・印刷 | — |
 
 ### スタイル
 
@@ -374,7 +404,7 @@
 | 1 | COM | common |
 ```
 
-`table_fit:auto` は幅を超えた場合だけ余白、文字の順に縮める。`shrink` は最小余白から始める。`off` は指定値を保持する。
+`table_cell_padding_left` などの個別の辺は、`table_cell_padding_x`・`table_cell_padding_y` より優先する。軸の指定は `table_cell_padding` より後に書いても前に書いても有効。`table_fit:auto` は幅を超えた場合だけ余白、文字の順に縮める。`shrink` は最小余白から始める。`off` は指定値を保持する。
 
 ### 図と3Dモデル
 

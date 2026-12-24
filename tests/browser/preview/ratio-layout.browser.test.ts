@@ -152,6 +152,20 @@ test("each layout and child edge can override shorthand without double counting"
   expect(getComputedStyle(b).margin).toBe("6px 8px 4px 4px");
 });
 
+test("layout axes control the outer box independently from inherited child spacing", async () => {
+  const slots = await render([
+    "<!-- k width:320px height:160px padding_x:10px padding_y:5px -->",
+    "<!-- k { layout:row ratio:1:2 gap:12px margin:4px(left:10px y:7px) padding:5px(left:12px) -->",
+    "A", "", "<!-- k margin_x:2px padding_x:3px padding_bottom:9px -->", "B", "<!-- } -->",
+  ].join("\n"));
+  expect(slots.map(box => [box.width, box.height])).toEqual([[96, 150], [192, 150]]);
+  const [a, b] = Array.from(body.querySelectorAll("p"));
+  expect(getComputedStyle(a).padding).toBe("5px 5px 5px 12px");
+  expect(getComputedStyle(b).padding).toBe("5px 3px 9px");
+  expect(getComputedStyle(a).margin).toBe("7px 4px 7px 10px");
+  expect(getComputedStyle(b).margin).toBe("7px 2px");
+});
+
 test("layout insets and gaps precede the split, then each margin and padding apply once", async () => {
   for (const preceding of [true, false]) {
     const slots = await render([

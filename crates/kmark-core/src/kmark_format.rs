@@ -7,8 +7,8 @@ use super::{
 };
 use crate::dummy::{Dummy, INLINE_OBJECT};
 use crate::kmark_param_schema::{
-    box_key, canonical_name, canonical_value, layout_local_key, param_spec, BOX_SIDES,
-    KMARK_PARAM_SPECS,
+    box_key, canonical_name, canonical_value, layout_local_key, param_spec, spacing_side, AXES,
+    BOX_SIDES, KMARK_PARAM_SPECS, SPACING_FIELDS,
 };
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,19 +32,53 @@ mod tests;
 type Values = BTreeMap<String, String>;
 type Styles = BTreeMap<String, (String, &'static str)>;
 
-/// Show effective sides in the inspector without adding fields to the source.
-/// Insert before explicit keys so a local side always takes precedence.
-fn expand_box_sides(styles: &mut Styles, direct: &Values) {
-    for field in ["margin", "padding"] {
-        if let Some(value) = direct.get(field) {
-            for (side, part) in BOX_SIDES
-                .into_iter()
-                .zip(super::kmark_box_spacing::expand(value))
-            {
-                styles.insert(format!("{field}_{side}"), (part.to_owned(), "parent"));
+/// Expand only declarations that supply other controls. Explicit values are
+/// inserted last so editing one field never writes derived values into source.
+fn expand_spacing(styles: &mut Styles, direct: &Values) {
+    let mut fields = BTreeMap::<&str, super::BoxSpacing>::new();
+    for (key, value) in direct {
+        if SPACING_FIELDS.contains(&key.as_str()) {
+            let spacing = fields.entry(key).or_default();
+            spacing.shorthand = Some(value.clone());
+        } else if let Some((field, index)) = spacing_side(key) {
+            if index >= BOX_SIDES.len() {
+                fields.entry(field).or_default().set(index, value.clone());
             }
         }
     }
+    for (field, spacing) in fields {
+        if spacing.shorthand.is_some() {
+            clear_inherited_axes(styles, field);
+            spacing.components(|axis, value| {
+                if AXES.contains(&axis) {
+                    styles.insert(format!("{field}_{axis}"), (value.to_owned(), "parent"));
+                }
+            });
+        }
+        for (side, value) in BOX_SIDES.into_iter().zip(spacing.resolved()) {
+            if let Some(value) = value {
+                styles.insert(format!("{field}_{side}"), (value.to_owned(), "parent"));
+            }
+        }
+    }
+}
+
+fn clear_inherited_axes(styles: &mut Styles, field: &str) {
+    for axis in AXES {
+        styles.remove(&format!("{field}_{axis}"));
+    }
+}
+
+/// An asymmetric child shorthand has no single x or y value. Do not show
+/// an inherited axis in its place once the child has replaced both edges.
+fn overlay_styles(styles: &mut Styles, layer: &Styles) {
+    for field in layer
+        .keys()
+        .filter(|key| SPACING_FIELDS.contains(&key.as_str()))
+    {
+        clear_inherited_axes(styles, field);
+    }
+    styles.extend(layer.clone());
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -975,10 +1009,6 @@ impl FormatDocument {
                 }
                 let key = t.key.as_str();
                 if crate::kmark_param_schema::is_valid_kmark_value(key, &t.value) {
-                    if key == "table_cell_padding" {
-                        pending.remove("table_cell_padding_x");
-                        pending.remove("table_cell_padding_y");
-                    }
                     pending.insert(key.to_owned(), t.value.clone());
                 }
             }
@@ -1000,7 +1030,7 @@ impl FormatDocument {
                 // A layout or dummy at the head has its own local fields.
                 // Only the separate prelude may decorate the surrounding run.
                 let mut shared = preset(&preceding).cloned().unwrap_or_default();
-                expand_box_sides(&mut shared, &preceding);
+                expand_spacing(&mut shared, &preceding);
                 shared.extend(
                     preceding
                         .iter()
@@ -1034,7 +1064,7 @@ impl FormatDocument {
                 });
                 if layout {
                     let mut outer = preset(&preceding).cloned().unwrap_or_default();
-                    expand_box_sides(&mut outer, &preceding);
+                    expand_spacing(&mut outer, &preceding);
                     outer.extend(preceding.into_iter().map(|(k, v)| (k, (v, "direct"))));
                     styles.extend(outer.iter().filter(|(key, _)| !layout_local_key(key)).map(
                         |(key, (value, origin))| {
@@ -1055,24 +1085,12 @@ impl FormatDocument {
                 }
             }
             if let Some(local) = preset(&direct) {
-                styles.extend(local.clone());
+                overlay_styles(&mut styles, local);
             }
             let definition = direct.remove("define");
             // Expose inherited components as effective values without writing
             // implicit child keys to the document or masking explicit overrides.
-            expand_box_sides(&mut styles, &direct);
-            if let Some(value) = direct.get("page_margin") {
-                for side in ["top", "bottom", "left", "right"] {
-                    styles.insert(format!("page_margin_{side}"), (value.clone(), "parent"));
-                }
-            }
-            if let Some((y, x)) = direct
-                .get("table_cell_padding")
-                .and_then(|v| super::parse_kmark_table_cell_padding_value(v))
-            {
-                styles.insert("table_cell_padding_y".into(), (y, "parent"));
-                styles.insert("table_cell_padding_x".into(), (x, "parent"));
-            }
+            expand_spacing(&mut styles, &direct);
             // An inline sample owns just its source comment, never the
             // enclosing paragraph or siblings in the same table row.
             if m.inline && m.kind != Kind::Open {
@@ -1140,7 +1158,7 @@ impl FormatDocument {
                 });
                 if let Some(&(_, j)) = pages.last().filter(|(depth, _)| *depth == scope.len()) {
                     let mut merged = self.layers[j].styles.clone();
-                    merged.extend(page_styles);
+                    overlay_styles(&mut merged, &page_styles);
                     page_styles = merged;
                     self.layers[j].range.end = group_start;
                     pages.pop();
@@ -1221,7 +1239,7 @@ impl FormatDocument {
         for l in self.layers_at(pos) {
             if let Some(outer) = self.layout_preludes.get(&l.marker) {
                 if pos < self.markers[l.marker].span.start {
-                    result.extend(outer.clone());
+                    overlay_styles(&mut result, outer);
                     continue;
                 }
             }
@@ -1234,7 +1252,7 @@ impl FormatDocument {
                     !box_key(key) && !matches!(key.as_str(), "layout" | "ratio" | "gap" | "wrap")
                 });
             }
-            result.extend(l.styles.clone());
+            overlay_styles(&mut result, &l.styles);
         }
         if self.lines[self.target_line(self.line(pos))].target == "table"
             && result

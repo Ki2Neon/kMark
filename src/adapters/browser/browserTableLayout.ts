@@ -13,9 +13,17 @@ function availableWidth(table: HTMLTableElement, view: Window): number {
   return 0;
 }
 
+const cellSides = ["top", "right", "bottom", "left"] as const;
+
+/** Keep the existing combined minimum on each axis, apportioned according
+ * to the two original sides so compacting a cell preserves its asymmetry. */
+function minimumScale(a: number, b: number): number {
+  const budget = Math.min(MIN_PADDING_PX, a) + Math.min(MIN_PADDING_PX, b);
+  return a + b > 0 ? budget / (a + b) : 1;
+}
+
 function fitTable(table: HTMLTableElement): void {
-  table.style.removeProperty("--preview-table-cell-padding-x");
-  table.style.removeProperty("--preview-table-cell-padding-y");
+  for (const side of cellSides) table.style.removeProperty(`--preview-table-cell-padding-${side}`);
   table.style.removeProperty("--preview-table-font-size");
   delete table.dataset.kmarkTableScaled;
 
@@ -29,13 +37,18 @@ function fitTable(table: HTMLTableElement): void {
   if (mode !== "shrink" && !overflowing()) return;
 
   const cellStyle = view.getComputedStyle(cell);
-  const x = parseFloat(cellStyle.paddingLeft);
-  const y = parseFloat(cellStyle.paddingTop);
-  const minX = Math.min(MIN_PADDING_PX, x);
-  const minY = Math.min(MIN_PADDING_PX, y);
+  // Snapshot all four lengths before writing. getComputedStyle returns a live object.
+  const original = cellSides.map(side => parseFloat(cellStyle.getPropertyValue("padding-" + side)));
+  const [top, right, bottom, left] = original;
+  const scaleX = minimumScale(left, right);
+  const scaleY = minimumScale(top, bottom);
+  const range = (left + right) * (1 - scaleX);
   const padding = (fraction: number) => {
-    table.style.setProperty("--preview-table-cell-padding-x", `${minX + (x - minX) * fraction}px`);
-    table.style.setProperty("--preview-table-cell-padding-y", `${minY + (y - minY) * fraction}px`);
+    cellSides.forEach((side, i) => {
+      const minimum = side === "left" || side === "right" ? scaleX : scaleY;
+      const value = original[i] * (minimum + (1 - minimum) * fraction);
+      table.style.setProperty("--preview-table-cell-padding-" + side, value + "px");
+    });
   };
   padding(0);
   if (!overflowing()) {
@@ -44,7 +57,7 @@ function fitTable(table: HTMLTableElement): void {
     // extremely large user-supplied length.
     let low = 0;
     let high = 1;
-    for (let step = 0; step < 8 && (high - low) * (x - minX) > 0.25; step += 1) {
+    for (let step = 0; step < 8 && (high - low) * range > 0.25; step += 1) {
       const mid = (low + high) / 2;
       padding(mid);
       if (overflowing()) high = mid;

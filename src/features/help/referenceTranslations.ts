@@ -25,6 +25,56 @@ function spacingSide(side: string, zh: string, ko: string, vi: string): Record<s
   };
 }
 
+function innerPadding(direction: string, zh: string, ko: string, vi: string): Record<string, Entry> {
+  const fields: Record<string, Entry> = {};
+  for (const [key, chinese, korean, vietnamese] of [
+    ["page_header", "页眉", "머리글", "đầu trang"],
+    ["page_footer", "页脚", "바닥글", "chân trang"],
+    ["table_cell", "单元格", "셀", "ô"],
+  ]) {
+    if (key === "table_cell" && (direction === "x" || direction === "y")) continue;
+    fields[key + "_padding_" + direction] = entry(
+      chinese + zh + "内边距", "设置" + chinese + "的" + zh + "内边距。", chinese + "的" + zh + "内边距为 2 mm。",
+      korean + " " + ko + " 안쪽 여백", korean + "의 " + ko + " 안쪽 여백을 지정한다.", korean + "의 " + ko + " 안쪽 여백이 2mm가 된다.",
+      "Đệm " + vi + " của " + vietnamese, "Đặt khoảng đệm " + vi + " của " + vietnamese + ".", "Khoảng đệm " + vi + " của " + vietnamese + " là 2 mm.",
+    );
+  }
+  if (direction !== "y") {
+    const horizontal = ["x", "left", "right"].includes(direction);
+    fields["mermaid_gantt_bar_padding_" + direction] = entry(
+      "任务条" + zh + "内边距", horizontal ? "以像素为单位。放不下的标签会移到条形外。" : "自动计算任务条高度时计入此边距。", "任务条" + zh + "预留 6 px。",
+      "작업 막대 " + ko + " 안쪽 여백", horizontal ? "픽셀 단위로 지정한다. 공간이 부족하면 이름을 막대 밖에 표시한다." : "막대 높이를 자동 계산할 때 이 여백을 더한다.", "막대 " + ko + "에 6px을 확보한다.",
+      "Đệm " + vi + " của thanh", horizontal ? "Đặt theo pixel. Nhãn không vừa sẽ chuyển ra ngoài thanh." : "Tính cả khoảng đệm này khi tự động đặt chiều cao thanh.", "Thanh có khoảng đệm " + vi + " là 6 px.",
+    );
+  }
+  return fields;
+}
+
+function spacingAxis(axis: string, zh: string, ko: string, vi: string): Record<string, Entry> {
+  return {
+    ["margin_" + axis]: entry(
+      zh + "外边距", "同时设置" + zh + "外边距。", zh + "外边距均为 8 px。",
+      ko + " 바깥 여백", ko + " 바깥 여백을 함께 지정한다.", ko + " 바깥 여백이 각각 8px이 된다.",
+      "Lề ngoài " + vi, "Đặt đồng thời lề ngoài " + vi + ".", "Lề ngoài " + vi + " đều là 8 px.",
+    ),
+    ["padding_" + axis]: entry(
+      zh + "内边距", "同时设置" + zh + "内边距。", zh + "内边距均为 8 px。",
+      ko + " 안쪽 여백", ko + " 안쪽 여백을 함께 지정한다.", ko + " 안쪽 여백이 각각 8px이 된다.",
+      "Khoảng đệm " + vi, "Đặt đồng thời khoảng đệm " + vi + ".", "Khoảng đệm " + vi + " đều là 8 px.",
+    ),
+    ["page_margin_" + axis]: entry(
+      zh + "页边距", "同时设置" + zh + "页边距。", zh + "页边距均为 15 mm。",
+      "용지 " + ko + " 여백", "용지 " + ko + " 여백을 함께 지정한다.", "용지 " + ko + " 여백이 각각 15mm가 된다.",
+      "Lề trang " + vi, "Đặt đồng thời lề trang " + vi + ".", "Lề trang " + vi + " đều là 15 mm.",
+    ),
+    ["page_number_margin_" + axis]: entry(
+      "页码" + zh + "边距", "设置页码到页面" + zh + "边缘的距离。", "页码距对应边缘 10 mm。",
+      "쪽 번호 " + ko + " 여백", "쪽 번호와 용지 " + ko + " 가장자리 사이의 거리를 지정한다.", "쪽 번호가 해당 가장자리에서 10mm 떨어진다.",
+      "Lề số trang " + vi, "Đặt khoảng cách từ số trang đến mép " + vi + ".", "Số trang cách mép tương ứng 10 mm.",
+    ),
+  };
+}
+
 export const translations: Readonly<Record<string, Entry>> = {
   dummy_text: entry(
     "示例文本", "循环显示内置的示例文本，直至达到指定字数。", "以界面语言显示 400 个字符。",
@@ -190,6 +240,14 @@ export const translations: Readonly<Record<string, Entry>> = {
   ...spacingSide("right", "右", "오른쪽", "phải"),
   ...spacingSide("bottom", "下", "아래쪽", "dưới"),
   ...spacingSide("left", "左", "왼쪽", "trái"),
+  ...spacingAxis("x", "左右", "좌우", "trái và phải"),
+  ...spacingAxis("y", "上下", "상하", "trên và dưới"),
+  ...innerPadding("top", "上", "위쪽", "trên"),
+  ...innerPadding("right", "右", "오른쪽", "phải"),
+  ...innerPadding("bottom", "下", "아래쪽", "dưới"),
+  ...innerPadding("left", "左", "왼쪽", "trái"),
+  ...innerPadding("x", "左右", "좌우", "trái và phải"),
+  ...innerPadding("y", "上下", "상하", "trên và dưới"),
   video_autoplay: entry(
     "自动播放", "请求在视频加载后自动播放。", "浏览器允许时，视频会静音播放。",
     "자동 재생", "동영상을 불러오면 자동으로 재생하도록 요청한다.", "브라우저에서 허용하면 음소거 상태로 재생된다.",

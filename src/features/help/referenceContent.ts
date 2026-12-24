@@ -24,6 +24,42 @@ function spacingSide(side: string, ja: string, en: string): Record<string, Refer
   };
 }
 
+function innerPadding(direction: string, ja: string, en: string, position: string): Record<string, ReferenceCopy> {
+  const fields: Record<string, ReferenceCopy> = {};
+  const targets = [
+    ["page_header", "ヘッダー", "Header"],
+    ["page_footer", "フッター", "Footer"],
+    ["table_cell", "セル", "Cell"],
+  ];
+  for (const [key, label, title] of targets) {
+    if (key === "table_cell" && (direction === "x" || direction === "y")) continue;
+    fields[key + "_padding_" + direction] = item(title + " " + en + " padding",
+      "Set the space inside the " + title.toLowerCase() + " at the " + position + ".", "2mm",
+      label + "の内側の" + ja + "に 2 mm の余白が付く。", "The " + title.toLowerCase() + " has 2 mm of padding at the " + position + ".");
+  }
+  if (direction !== "y") {
+    const horizontal = ["x", "left", "right"].includes(direction);
+    fields["mermaid_gantt_bar_padding_" + direction] = item("Gantt bar " + en + " padding",
+      horizontal ? "Reserve space in pixels. A label that no longer fits moves outside the bar."
+        : "Include this space in the automatic height of each task bar.", "6",
+      "ガントバー内の" + ja + "に 6 px の余白を取る。", "The bar reserves 6 px at the " + position + " for its label.");
+  }
+  return fields;
+}
+
+function spacingAxis(axis: string, ja: string, en: string, edges: string, example: string): Record<string, ReferenceCopy> {
+  return {
+    ["margin_" + axis]: item(en + " margins", "Set the " + edges + " margins together.", "8px",
+      "枠の" + ja + "に各 8 px の外側余白が付く。", "The " + edges + " margins are both 8 px."),
+    ["padding_" + axis]: item(en + " padding", "Set the " + edges + " padding together.", "8px",
+      "枠の内側の" + ja + "に各 8 px の余白が付く。", "The " + edges + " padding are both 8 px."),
+    ["page_margin_" + axis]: item(en + " page margins", "Set the " + edges + " page margins together.", "15mm",
+      "用紙の" + ja + "の余白が各 15 mm になる。", "The " + edges + " page margins are both 15 mm."),
+    ["page_number_margin_" + axis]: item(en + " page number offset", "Set the distance from the " + edges + " edges for numbers placed there.", "10mm",
+      "ページ番号が用紙の" + (axis === "x" ? "右" : "下") + "端から 10 mm の位置になる。", "The page number is 10 mm from the " + example + " edge."),
+  };
+}
+
 export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
   dummy_text: item("Sample text", "Repeat a built-in text sample up to the requested length.", "400", "表示言語で400文字の本文が表示される。", "A 400-character sample appears in the interface language."),
   dummy_text_lang: item("Sample text language", "Set the language independently of the interface language.", "en", "表示言語に関係なく英語で400文字表示される。", "The 400-character sample stays in English."),
@@ -62,6 +98,14 @@ export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
   ...spacingSide("right", "右", "Right"),
   ...spacingSide("bottom", "下", "Bottom"),
   ...spacingSide("left", "左", "Left"),
+  ...spacingAxis("x", "左右", "Horizontal", "left and right", "right"),
+  ...spacingAxis("y", "上下", "Vertical", "top and bottom", "bottom"),
+  ...innerPadding("top", "上", "top", "top"),
+  ...innerPadding("right", "右", "right", "right"),
+  ...innerPadding("bottom", "下", "bottom", "bottom"),
+  ...innerPadding("left", "左", "left", "left"),
+  ...innerPadding("x", "左右", "horizontal", "left and right"),
+  ...innerPadding("y", "上下", "vertical", "top and bottom"),
 
   video_autoplay: item("Autoplay", "Request playback when the video loads.", "true", "ブラウザが許可すれば、動画を消音状態で自動再生する。", "The muted clip starts automatically when the browser allows it."),
   video_muted: item("Mute on start", "Start playback with sound muted.", "true", "動画の再生開始時は音が出ない。", "The clip starts with sound muted."),

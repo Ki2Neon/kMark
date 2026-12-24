@@ -155,6 +155,34 @@ test("a blank line adds space only between list blocks in preview and print", as
   });
 });
 
+test("paper, number, header, footer and block spacing resolve identically in preview and print", async () => {
+  const source = [
+    '<!-- k page(margin:18px(y:54px left:40px x:32px) number:bottom-right(margin(x:17px y:23px bottom:13px))',
+    ' header(center:"Header" padding:1px(x:7px left:9px)) footer(right:"Footer" padding(y:3px left:6px))) -->',
+    '<!-- k padding:2px(x:4px left:8px) margin_y:11px border_size:1px -->',
+    "Body",
+  ].join("\n");
+  const rendered = await renderMarkdownPreview(source, null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  expect(rendered.pages[0].pageStyle).toMatchObject({
+    marginTop: "54px", marginRight: "32px", marginBottom: "54px", marginLeft: "40px",
+  });
+  await onPaper(rendered.pages, root => {
+    const frame = root.querySelector<HTMLElement>(".preview-section__page-frame")!;
+    const style = (selector: string) => frame.ownerDocument.defaultView!.getComputedStyle(frame.querySelector(selector)!);
+    expect(style(".kmark-page-header__text").padding).toBe("1px 7px 1px 9px");
+    expect(style(".kmark-page-footer__text").padding).toBe("3px 0px 3px 6px");
+    expect(style(".markdown-body p").padding).toBe("2px 4px 2px 8px");
+    expect(style(".markdown-body p").marginTop).toBe("11px");
+    expect(style(".markdown-body p").marginBottom).toBe("11px");
+    const bounds = frame.getBoundingClientRect();
+    const scale = bounds.width / frame.offsetWidth;
+    const number = frame.querySelector(".kmark-page-number")!.getBoundingClientRect();
+    expect((bounds.right - number.right) / scale).toBeCloseTo(17, 0);
+    expect((bounds.bottom - number.bottom) / scale).toBeCloseTo(13, 0);
+  });
+});
+
 test("inactive paper fields do not split the sheet and remain available when shown", async () => {
   const markdown = [
     "A", "<!-- k page_header_font_size:12pt page_footer_font_color:red page_number_font_size:9pt -->",

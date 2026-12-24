@@ -34,7 +34,7 @@ type KmarkMermaidBlockParams = {
   readonly ganttBarHeight?: string;
   readonly ganttBarGap?: string;
   readonly ganttTextLineHeight?: string;
-  readonly ganttBarPaddingY?: string;
+  readonly ganttBarPadding?: Readonly<Record<"top" | "right" | "bottom" | "left", number>>;
   readonly ganttMinBarHeight?: string;
   readonly ganttMaxBarHeight?: string;
   readonly themePreset?: string;
@@ -47,6 +47,9 @@ type KmarkMermaidGanttResolvedSize = {
   readonly fontSizePx: number;
   readonly sectionFontSizePx: number;
   readonly barHeight: number;
+  readonly labelOffsetY: number;
+  readonly paddingLeft: number;
+  readonly paddingRight: number;
   readonly barGap: number;
   readonly topPadding: number;
   readonly gridLineStartPadding: number;
@@ -190,6 +193,9 @@ function mergeMermaidConfigs(...configs: readonly (MermaidConfig | undefined)[])
 }
 
 function resolveBlockParams(block: HTMLElement): KmarkMermaidBlockParams {
+  // Rust emits a single axis for equal sides, individual values otherwise.
+  const x = parseNonNegativeNumber(block.dataset.kmarkMermaidGanttBarPaddingX) ?? 0;
+  const y = parseNonNegativeNumber(block.dataset.kmarkMermaidGanttBarPaddingY) ?? DEFAULT_GANTT_BAR_PADDING_Y;
   return {
     fontSize: block.dataset.kmarkMermaidFontSize,
     ganttFontSize: block.dataset.kmarkMermaidGanttFontSize,
@@ -198,7 +204,12 @@ function resolveBlockParams(block: HTMLElement): KmarkMermaidBlockParams {
     ganttBarHeight: block.dataset.kmarkMermaidGanttBarHeight,
     ganttBarGap: block.dataset.kmarkMermaidGanttBarGap,
     ganttTextLineHeight: block.dataset.kmarkMermaidGanttTextLineHeight,
-    ganttBarPaddingY: block.dataset.kmarkMermaidGanttBarPaddingY,
+    ganttBarPadding: {
+      top: parseNonNegativeNumber(block.dataset.kmarkMermaidGanttBarPaddingTop) ?? y,
+      right: parseNonNegativeNumber(block.dataset.kmarkMermaidGanttBarPaddingRight) ?? x,
+      bottom: parseNonNegativeNumber(block.dataset.kmarkMermaidGanttBarPaddingBottom) ?? y,
+      left: parseNonNegativeNumber(block.dataset.kmarkMermaidGanttBarPaddingLeft) ?? x,
+    },
     ganttMinBarHeight: block.dataset.kmarkMermaidGanttMinBarHeight,
     ganttMaxBarHeight: block.dataset.kmarkMermaidGanttMaxBarHeight,
     themePreset: block.dataset.kmarkMermaidThemePreset,
@@ -383,12 +394,14 @@ function completeGanttSizeConfig(
 
   const { fontSizePx, sectionFontSizePx } = resolveGanttFonts(block, params, config, userInitConfig);
   const lineHeight = parsePositiveNumber(params.ganttTextLineHeight) ?? DEFAULT_GANTT_TEXT_LINE_HEIGHT;
-  const paddingY = parseNonNegativeNumber(params.ganttBarPaddingY) ?? DEFAULT_GANTT_BAR_PADDING_Y;
+  const padding = params.ganttBarPadding ?? {
+    top: DEFAULT_GANTT_BAR_PADDING_Y, right: 0, bottom: DEFAULT_GANTT_BAR_PADDING_Y, left: 0,
+  };
   const minimumBarHeight = parsePositiveNumber(params.ganttMinBarHeight) ?? DEFAULT_GANTT_MIN_BAR_HEIGHT;
   const rawMaximumBarHeight = parsePositiveNumber(params.ganttMaxBarHeight) ?? DEFAULT_GANTT_MAX_BAR_HEIGHT;
   const maximumBarHeight = Math.max(minimumBarHeight, rawMaximumBarHeight);
   const textHeight = Math.ceil(fontSizePx * lineHeight);
-  const unclampedRecommendedBarHeight = Math.ceil(textHeight + paddingY * 2);
+  const unclampedRecommendedBarHeight = Math.ceil(textHeight + padding.top + padding.bottom);
   const recommendedBarHeight = clampNumber(
     minimumBarHeight,
     maximumBarHeight,
@@ -408,6 +421,8 @@ function completeGanttSizeConfig(
     : autoBarSizeEnabled
       ? recommendedBarHeight
       : mergedBarHeight ?? recommendedBarHeight;
+  // Fixed or clamped bar heights can leave less room than requested.
+  const maxOffset = Math.max(0, (barHeight - textHeight) / 2);
   const barGap = explicitBarGap && mergedBarGap !== undefined
     ? mergedBarGap
     : autoBarSizeEnabled
@@ -449,6 +464,9 @@ function completeGanttSizeConfig(
       fontSizePx,
       sectionFontSizePx,
       barHeight,
+      labelOffsetY: clampNumber(-maxOffset, maxOffset, (padding.top - padding.bottom) / 2),
+      paddingLeft: padding.left,
+      paddingRight: padding.right,
       barGap,
       topPadding: parsePositiveNumber(gantt.topPadding) ?? autoTopPadding,
       gridLineStartPadding: parsePositiveNumber(gantt.gridLineStartPadding) ?? autoGridLineStartPadding,
@@ -736,10 +754,6 @@ function parseSvgNumber(value: string | null): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-function findSvgElementById(root: SVGElement, id: string): Element | null {
-  return Array.from(root.querySelectorAll("[id]")).find((element) => element.id === id) ?? null;
-}
-
 function getSvgRectCenterY(rect: Element): number | undefined {
   const y = parseSvgNumber(rect.getAttribute("y"));
   const height = parseSvgNumber(rect.getAttribute("height"));
@@ -751,45 +765,72 @@ function getSvgRectCenterY(rect: Element): number | undefined {
   return y + height / 2;
 }
 
-function getMermaidGanttTaskElementForText(svgElement: SVGElement, textElement: SVGTextElement): Element | null {
-  const textId = textElement.id;
-  const taskId = textId.endsWith("-text") ? textId.slice(0, -"-text".length) : "";
+/** Mermaid records its measured SVG text width on inside labels. Reuse that
+ * measurement because the sanitized SVG is detached until after finalization.
+ * Task rectangles are time coordinates and must never move or change width. */
+function placeGanttLabel(
+  text: SVGTextElement,
+  rect: Element,
+  size: KmarkMermaidGanttResolvedSize,
+  chartLeft: number,
+  chartRight: number,
+): number {
+  const x = parseSvgNumber(rect.getAttribute("x"));
+  const width = parseSvgNumber(rect.getAttribute("width"));
+  const measured = Array.from(text.classList).find(name => name.startsWith("width-"));
+  const textWidth = parseSvgNumber(measured?.slice("width-".length) ?? null);
+  if (x === undefined || width === undefined || textWidth === undefined) return chartRight;
 
-  if (taskId.length === 0) {
-    return null;
+  if (textWidth + size.paddingLeft + size.paddingRight <= width) {
+    text.setAttribute("x", String(x + (width + size.paddingLeft - size.paddingRight) / 2));
+    return chartRight;
   }
 
-  const taskElement = findSvgElementById(svgElement, taskId);
-
-  return taskElement?.localName.toLowerCase() === "rect" ? taskElement : null;
+  const gap = 5; // Match Mermaid's native outside labels.
+  const end = x + width + gap;
+  const left = end + textWidth > chartRight && x - gap - textWidth >= chartLeft;
+  text.classList.replace("taskText", left ? "taskTextOutsideLeft" : "taskTextOutsideRight");
+  for (const name of Array.from(text.classList)) {
+    if (/^taskText\d+$/u.test(name)) text.classList.replace(name, name.replace("taskText", "taskTextOutside"));
+  }
+  text.setAttribute("text-anchor", left ? "end" : "start");
+  text.setAttribute("x", String(left ? x - gap : end));
+  return left ? chartRight : Math.max(chartRight, end + textWidth + gap);
 }
 
-function normalizeMermaidGanttTaskTextVerticalAlignment(svgElement: SVGElement): void {
+function normalizeMermaidGanttTaskText(svgElement: SVGElement, size?: KmarkMermaidGanttResolvedSize): void {
   if (!isMermaidGanttSvg(svgElement)) {
     return;
   }
 
+  const tasks = new Map(Array.from(svgElement.querySelectorAll("rect[id]"), rect => [rect.id, rect]));
+  const [x, y, width, height] = (svgElement.getAttribute("viewBox") ?? "").trim().split(/\s+/u).map(Number);
+  const right = x + width;
+  let requiredRight = right;
+  const grid = svgElement.querySelector("g.grid")?.getAttribute("transform");
+  const chartLeft = Number(grid?.match(/translate\(\s*([\d.]+)/u)?.[1] ?? x);
   const textElements = svgElement.querySelectorAll<SVGTextElement>(
     "text.taskText, text.taskTextOutsideRight, text.taskTextOutsideLeft",
   );
 
-  for (const textElement of Array.from(textElements)) {
-    const taskElement = getMermaidGanttTaskElementForText(svgElement, textElement);
-
-    if (taskElement === null) {
-      continue;
-    }
-
+  for (const textElement of textElements) {
+    if (!textElement.id.endsWith("-text")) continue;
+    const taskElement = tasks.get(textElement.id.slice(0, -"-text".length));
+    if (!taskElement) continue;
     const centerY = getSvgRectCenterY(taskElement);
+    if (centerY === undefined) continue;
 
-    if (centerY === undefined) {
-      continue;
+    const task = !textElement.classList.contains("milestoneText") && !textElement.classList.contains("vertText");
+    if (task && size && (size.paddingLeft || size.paddingRight) && textElement.classList.contains("taskText")) {
+      requiredRight = Math.max(requiredRight, placeGanttLabel(textElement, taskElement, size, chartLeft, right));
     }
-
-    textElement.setAttribute("y", `${centerY}`);
+    textElement.setAttribute("y", String(centerY + (task ? size?.labelOffsetY ?? 0 : 0)));
     textElement.setAttribute("dy", "0");
     textElement.setAttribute("dominant-baseline", "middle");
     textElement.setAttribute("alignment-baseline", "middle");
+  }
+  if (requiredRight > right && Number.isFinite(requiredRight)) {
+    svgElement.setAttribute("viewBox", [x, y, requiredRight - x, height].join(" "));
   }
 }
 
@@ -1096,8 +1137,8 @@ function injectMermaidGanttPostStyle(svgElement: SVGElement, config: MermaidConf
 #${svgId} .milestoneText {
   fill: ${textColor} !important;
 }
-#${svgId} .taskTextOutsideLeft,
-#${svgId} .taskTextOutsideRight {
+#${svgId} text.taskTextOutsideLeft,
+#${svgId} text.taskTextOutsideRight {
   fill: ${outsideTextColor} !important;
 }
 #${svgId} .taskText,
@@ -1148,6 +1189,7 @@ function parseSafeMermaidSvg(
   svg: string,
   targetDocument: Document,
   config: MermaidConfig,
+  ganttSize?: KmarkMermaidGanttResolvedSize,
 ): SVGElement {
   const xmlCompatibleSvg = normalizeMermaidLineBreakTags(svg);
   const parsedDocument = new DOMParser().parseFromString(xmlCompatibleSvg, "image/svg+xml");
@@ -1161,7 +1203,7 @@ function parseSafeMermaidSvg(
   const importedSvg = targetDocument.importNode(svgElement, true) as unknown as SVGElement;
   tightenMermaidSequenceMessageSpacing(importedSvg);
   normalizeMermaidGanttLayerOrder(importedSvg);
-  normalizeMermaidGanttTaskTextVerticalAlignment(importedSvg);
+  normalizeMermaidGanttTaskText(importedSvg, ganttSize);
   injectMermaidGanttPostStyle(importedSvg, config);
   injectMermaidStatePostStyle(importedSvg, config);
   forceMermaidGanttBarBorderColor(importedSvg, config);
@@ -1287,6 +1329,7 @@ async function renderMermaidBlock(
       svg,
       block.ownerDocument,
       prepared.config,
+      prepared.ganttSize,
     );
     if (isAbortRequested(signal)) {
       throw new DOMException("Mermaid render superseded", "AbortError");

@@ -32,6 +32,30 @@ function editor(doc: string) {
   return { items, formatting, source, select, type, view, stop };
 }
 
+test("editing and clearing a spacing axis preserves grouped overrides and supports undo and redo", () => {
+  const original = "<!-- k padding:2mm(left:8mm) -->\nBody";
+  const { formatting, source, select } = editor(original);
+  select(original.indexOf("Body"));
+  const fields = () => formatting.getSnapshot()!.inspection.params;
+  expect(fields().padding_x.value).toBe("2mm");
+  expect(formatting.run({ action: "set", scope: "block", values: { padding_x: "4mm" } })).toBe(true);
+  const edited = source();
+  expect(edited).toContain("x:4mm");
+  expect(edited).toContain("left:8mm");
+  expect(edited).not.toContain("padding_right");
+  expect(fields().padding_right.value).toBe("4mm");
+  expect(fields().padding_left.value).toBe("8mm");
+  formatting.history("undo");
+  expect(source()).toBe(original);
+  formatting.history("redo");
+  expect(source()).toBe(edited);
+  expect(formatting.run({ action: "clear", scope: "block", keys: ["padding_x"] })).toBe(true);
+  expect(fields().padding_right.value).toBe("2mm");
+  expect(fields().padding_left.value).toBe("8mm");
+  formatting.history("undo");
+  expect(source()).toBe(edited);
+});
+
 test("toggle records its resolved value and replays as a set in a single undo step", () => {
   const { items, formatting, source, select, stop } = editor("one **two**");
   select(0, 3);

@@ -871,7 +871,7 @@ struct KmarkMermaidParams {
     gantt_bar_height: Option<String>,
     gantt_bar_gap: Option<String>,
     gantt_text_line_height: Option<String>,
-    gantt_bar_padding_y: Option<String>,
+    gantt_bar_padding: BoxSpacing,
     gantt_min_bar_height: Option<String>,
     gantt_max_bar_height: Option<String>,
     theme: Option<String>,
@@ -915,8 +915,7 @@ struct KmarkTextParams {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct KmarkTableParams {
-    cell_padding_x: Option<String>,
-    cell_padding_y: Option<String>,
+    cell_padding: BoxSpacing,
     fit: Option<KmarkTableFit>,
     layout: Option<KmarkTableLayout>,
 }
@@ -1142,11 +1141,7 @@ struct PartialPageDirective {
     page_orientation: Option<PageOrientation>,
     page_width: Option<CssLength>,
     page_height: Option<CssLength>,
-    page_margin: Option<CssLength>,
-    page_margin_top: Option<CssLength>,
-    page_margin_right: Option<CssLength>,
-    page_margin_bottom: Option<CssLength>,
-    page_margin_left: Option<CssLength>,
+    page_margin: BoxSpacing,
     page_font_size: Option<CssLength>,
     page_font_family: Option<String>,
     page_heading_font_family: Option<String>,
@@ -1160,10 +1155,7 @@ struct PartialPageDirective {
     page_number_style: Option<PageNumberStyle>,
     page_number_font_size: Option<CssLength>,
     page_number_color: Option<String>,
-    page_number_margin_top: Option<CssLength>,
-    page_number_margin_bottom: Option<CssLength>,
-    page_number_margin_left: Option<CssLength>,
-    page_number_margin_right: Option<CssLength>,
+    page_number_margin: BoxSpacing,
     page_header: PartialPageChromeRegionDirective,
     page_footer: PartialPageChromeRegionDirective,
 }
@@ -1182,7 +1174,7 @@ struct PartialPageChromeRegionDirective {
     font_size: Option<String>,
     font_family: Option<String>,
     font_color: Option<String>,
-    padding: Option<String>,
+    padding: BoxSpacing,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -5299,6 +5291,7 @@ impl<'a> HtmlEmitter<'a> {
                     KmarkBoxParams::default()
                 };
                 final_params.block.placement = placement;
+                final_params.reset_content_spacing(&scope.defaults);
                 final_params.merge_content(&scope.defaults);
             } else {
                 final_params.merge(&scope.defaults);
@@ -6209,6 +6202,7 @@ impl KmarkParamLayer {
 impl KmarkParams {
     fn merge(&mut self, other: &Self) {
         self.block.reset_inherited_sides(&other.block);
+        self.reset_content_spacing(other);
         self.merge_direct(other);
     }
 
@@ -6220,6 +6214,15 @@ impl KmarkParams {
         }
         self.block.merge(&other.block);
         self.merge_content(other);
+    }
+
+    fn reset_content_spacing(&mut self, child: &Self) {
+        self.table
+            .cell_padding
+            .reset_inherited_sides(&child.table.cell_padding);
+        self.mermaid
+            .gantt_bar_padding
+            .reset_inherited_sides(&child.mermaid.gantt_bar_padding);
     }
 
     fn merge_content(&mut self, other: &Self) {
@@ -6521,9 +6524,7 @@ impl KmarkMermaidParams {
         if let Some(gantt_text_line_height) = &other.gantt_text_line_height {
             self.gantt_text_line_height = Some(gantt_text_line_height.clone());
         }
-        if let Some(gantt_bar_padding_y) = &other.gantt_bar_padding_y {
-            self.gantt_bar_padding_y = Some(gantt_bar_padding_y.clone());
-        }
+        self.gantt_bar_padding.merge(&other.gantt_bar_padding);
         if let Some(gantt_min_bar_height) = &other.gantt_min_bar_height {
             self.gantt_min_bar_height = Some(gantt_min_bar_height.clone());
         }
@@ -6580,11 +6581,13 @@ impl KmarkMermaidParams {
             "data-kmark-mermaid-gantt-text-line-height",
             self.gantt_text_line_height.as_deref(),
         );
-        push_optional_data_attribute(
-            &mut attributes,
-            "data-kmark-mermaid-gantt-bar-padding-y",
-            self.gantt_bar_padding_y.as_deref(),
-        );
+        self.gantt_bar_padding.components(|direction, value| {
+            push_optional_data_attribute(
+                &mut attributes,
+                &format!("data-kmark-mermaid-gantt-bar-padding-{direction}"),
+                Some(value),
+            );
+        });
         push_optional_data_attribute(
             &mut attributes,
             "data-kmark-mermaid-gantt-min-bar-height",
@@ -6862,12 +6865,7 @@ impl KmarkTextParams {
 
 impl KmarkTableParams {
     fn merge(&mut self, other: &Self) {
-        if let Some(cell_padding_x) = &other.cell_padding_x {
-            self.cell_padding_x = Some(cell_padding_x.clone());
-        }
-        if let Some(cell_padding_y) = &other.cell_padding_y {
-            self.cell_padding_y = Some(cell_padding_y.clone());
-        }
+        self.cell_padding.merge(&other.cell_padding);
         if let Some(fit) = other.fit {
             self.fit = Some(fit);
         }
@@ -6879,12 +6877,9 @@ impl KmarkTableParams {
     fn to_style(&self) -> Option<String> {
         let mut rules = Vec::new();
 
-        if let Some(cell_padding_x) = &self.cell_padding_x {
-            rules.push(format!("--kmark-table-cell-padding-x:{cell_padding_x}"));
-        }
-        if let Some(cell_padding_y) = &self.cell_padding_y {
-            rules.push(format!("--kmark-table-cell-padding-y:{cell_padding_y}"));
-        }
+        self.cell_padding.components(|direction, value| {
+            rules.push(format!("--kmark-table-cell-padding-{direction}:{value}"));
+        });
         if let Some(layout) = self.layout {
             rules.push(format!("table-layout:{}", layout.css_value()));
         }
@@ -7015,6 +7010,15 @@ impl CssLength {
     }
 }
 
+/// Page and page number margins accept validated physical lengths only.
+fn apply_page_margins(spacing: &BoxSpacing, margins: [&mut CssLength; 4]) {
+    for (margin, value) in margins.into_iter().zip(spacing.resolved()) {
+        if let Some(value) = value {
+            *margin = CssLength::new(value);
+        }
+    }
+}
+
 impl PageStyle {
     fn default_a4() -> Self {
         Self {
@@ -7091,18 +7095,15 @@ impl PageNumberConfig {
         if let Some(color) = &directive.page_number_color {
             self.color = color.clone();
         }
-        if let Some(margin_top) = &directive.page_number_margin_top {
-            self.margin_top = margin_top.clone();
-        }
-        if let Some(margin_bottom) = &directive.page_number_margin_bottom {
-            self.margin_bottom = margin_bottom.clone();
-        }
-        if let Some(margin_left) = &directive.page_number_margin_left {
-            self.margin_left = margin_left.clone();
-        }
-        if let Some(margin_right) = &directive.page_number_margin_right {
-            self.margin_right = margin_right.clone();
-        }
+        apply_page_margins(
+            &directive.page_number_margin,
+            [
+                &mut self.margin_top,
+                &mut self.margin_right,
+                &mut self.margin_bottom,
+                &mut self.margin_left,
+            ],
+        );
     }
 }
 
@@ -7121,6 +7122,17 @@ impl PageChromeConfig {
 }
 
 impl PageChromeRegionConfig {
+    /// Mirrors the border fallback used by the page text style in preview and print.
+    fn padding_or_default(&self) -> &str {
+        self.padding.as_deref().unwrap_or(
+            if self.border_size.is_some() || self.border_style.is_some() {
+                "0.15em 0.45em"
+            } else {
+                "0"
+            },
+        )
+    }
+
     fn default_config() -> Self {
         Self {
             enabled: false,
@@ -7181,8 +7193,8 @@ impl PageChromeRegionConfig {
         if let Some(font_color) = &directive.font_color {
             self.font_color = Some(font_color.clone());
         }
-        if let Some(padding) = &directive.padding {
-            self.padding = Some(padding.clone());
+        if directive.padding.is_set() {
+            self.padding = directive.padding.css_value(self.padding_or_default());
         }
 
         self.enabled = self.left.is_some() || self.center.is_some() || self.right.is_some();
@@ -7292,12 +7304,15 @@ impl PartialPageDirective {
             self.page_width = None;
             self.page_height = None;
         }
-        if other.page_margin.is_some() {
-            self.page_margin_top = None;
-            self.page_margin_right = None;
-            self.page_margin_bottom = None;
-            self.page_margin_left = None;
-        }
+        self.page_margin.reset_inherited_sides(&other.page_margin);
+        self.page_number_margin
+            .reset_inherited_sides(&other.page_number_margin);
+        self.page_header
+            .padding
+            .reset_inherited_sides(&other.page_header.padding);
+        self.page_footer
+            .padding
+            .reset_inherited_sides(&other.page_footer.padding);
         if other.page_number_display.is_some() {
             self.page_number_visible = None;
         }
@@ -7327,21 +7342,7 @@ impl PartialPageDirective {
         if let Some(page_height) = &other.page_height {
             self.page_height = Some(page_height.clone());
         }
-        if let Some(page_margin) = &other.page_margin {
-            self.page_margin = Some(page_margin.clone());
-        }
-        if let Some(page_margin_top) = &other.page_margin_top {
-            self.page_margin_top = Some(page_margin_top.clone());
-        }
-        if let Some(page_margin_right) = &other.page_margin_right {
-            self.page_margin_right = Some(page_margin_right.clone());
-        }
-        if let Some(page_margin_bottom) = &other.page_margin_bottom {
-            self.page_margin_bottom = Some(page_margin_bottom.clone());
-        }
-        if let Some(page_margin_left) = &other.page_margin_left {
-            self.page_margin_left = Some(page_margin_left.clone());
-        }
+        self.page_margin.merge(&other.page_margin);
         if let Some(page_font_size) = &other.page_font_size {
             self.page_font_size = Some(page_font_size.clone());
         }
@@ -7381,18 +7382,7 @@ impl PartialPageDirective {
         if let Some(page_number_color) = &other.page_number_color {
             self.page_number_color = Some(page_number_color.clone());
         }
-        if let Some(page_number_margin_top) = &other.page_number_margin_top {
-            self.page_number_margin_top = Some(page_number_margin_top.clone());
-        }
-        if let Some(page_number_margin_bottom) = &other.page_number_margin_bottom {
-            self.page_number_margin_bottom = Some(page_number_margin_bottom.clone());
-        }
-        if let Some(page_number_margin_left) = &other.page_number_margin_left {
-            self.page_number_margin_left = Some(page_number_margin_left.clone());
-        }
-        if let Some(page_number_margin_right) = &other.page_number_margin_right {
-            self.page_number_margin_right = Some(page_number_margin_right.clone());
-        }
+        self.page_number_margin.merge(&other.page_number_margin);
         self.page_header.merge(&other.page_header);
         self.page_footer.merge(&other.page_footer);
     }
@@ -7402,11 +7392,7 @@ impl PartialPageDirective {
             || self.page_orientation.is_some()
             || self.page_width.is_some()
             || self.page_height.is_some()
-            || self.page_margin.is_some()
-            || self.page_margin_top.is_some()
-            || self.page_margin_right.is_some()
-            || self.page_margin_bottom.is_some()
-            || self.page_margin_left.is_some()
+            || self.page_margin.is_set()
             || self.page_font_size.is_some()
             || self.page_font_family.is_some()
             || self.page_heading_font_family.is_some()
@@ -7425,10 +7411,7 @@ impl PartialPageDirective {
             || self.page_number_style.is_some()
             || self.page_number_font_size.is_some()
             || self.page_number_color.is_some()
-            || self.page_number_margin_top.is_some()
-            || self.page_number_margin_bottom.is_some()
-            || self.page_number_margin_left.is_some()
-            || self.page_number_margin_right.is_some()
+            || self.page_number_margin.is_set()
     }
 
     fn has_page_chrome_directive(&self) -> bool {
@@ -7493,10 +7476,6 @@ impl PartialPageChromeRegionDirective {
         self.font_color = Some(value);
     }
 
-    fn set_padding(&mut self, value: String) {
-        self.padding = Some(value);
-    }
-
     fn merge(&mut self, other: &Self) {
         if other.enabled == Some(false) {
             self.set_enabled(false);
@@ -7537,9 +7516,7 @@ impl PartialPageChromeRegionDirective {
         if let Some(font_color) = &other.font_color {
             self.font_color = Some(font_color.clone());
         }
-        if let Some(padding) = &other.padding {
-            self.padding = Some(padding.clone());
-        }
+        self.padding.merge(&other.padding);
         if other.enabled == Some(true)
             || other.left.is_some()
             || other.center.is_some()
@@ -7562,7 +7539,7 @@ impl PartialPageChromeRegionDirective {
             || self.font_size.is_some()
             || self.font_family.is_some()
             || self.font_color.is_some()
-            || self.padding.is_some()
+            || self.padding.is_set()
     }
 }
 
@@ -7586,24 +7563,15 @@ impl DocumentPageConfig {
         page_style.width = width;
         page_style.height = height;
 
-        if let Some(page_margin) = &page_directive.page_margin {
-            page_style.margin_top = page_margin.clone();
-            page_style.margin_right = page_margin.clone();
-            page_style.margin_bottom = page_margin.clone();
-            page_style.margin_left = page_margin.clone();
-        }
-        if let Some(page_margin_top) = &page_directive.page_margin_top {
-            page_style.margin_top = page_margin_top.clone();
-        }
-        if let Some(page_margin_right) = &page_directive.page_margin_right {
-            page_style.margin_right = page_margin_right.clone();
-        }
-        if let Some(page_margin_bottom) = &page_directive.page_margin_bottom {
-            page_style.margin_bottom = page_margin_bottom.clone();
-        }
-        if let Some(page_margin_left) = &page_directive.page_margin_left {
-            page_style.margin_left = page_margin_left.clone();
-        }
+        apply_page_margins(
+            &page_directive.page_margin,
+            [
+                &mut page_style.margin_top,
+                &mut page_style.margin_right,
+                &mut page_style.margin_bottom,
+                &mut page_style.margin_left,
+            ],
+        );
 
         let mut text_style = self.default_text_style.clone();
         if let Some(page_font_size) = &page_directive.page_font_size {
@@ -8216,7 +8184,33 @@ fn parse_kmark_page_directive_tokens(pairs: &[(String, String)]) -> Option<Parti
             return None;
         }
 
-        match crate::kmark_param_schema::canonical_name(key) {
+        let name = crate::kmark_param_schema::canonical_name(key);
+        if let Some((field, direction)) = crate::kmark_param_schema::spacing_side(name) {
+            let (spacing, parsed) = match field {
+                "page_margin" => (
+                    &mut directive.page_margin,
+                    parse_css_physical_length_value(value),
+                ),
+                "page_number_margin" => (
+                    &mut directive.page_number_margin,
+                    parse_css_physical_length_value(value),
+                ),
+                "page_header_padding" => (
+                    &mut directive.page_header.padding,
+                    parse_css_length_value(value, false),
+                ),
+                "page_footer_padding" => (
+                    &mut directive.page_footer.padding,
+                    parse_css_length_value(value, false),
+                ),
+                _ => continue,
+            };
+            if let Some(value) = parsed {
+                spacing.set(direction, value);
+            }
+            continue;
+        }
+        match name {
             "page_size" => {
                 if let Some(page_size) = parse_kmark_page_size_value(value) {
                     directive.page_size = Some(page_size);
@@ -8238,28 +8232,8 @@ fn parse_kmark_page_directive_tokens(pairs: &[(String, String)]) -> Option<Parti
                 }
             }
             "page_margin" => {
-                if let Some(page_margin) = parse_kmark_page_length_value(value) {
-                    directive.page_margin = Some(page_margin);
-                }
-            }
-            "page_margin_top" => {
-                if let Some(page_margin_top) = parse_kmark_page_length_value(value) {
-                    directive.page_margin_top = Some(page_margin_top);
-                }
-            }
-            "page_margin_right" => {
-                if let Some(page_margin_right) = parse_kmark_page_length_value(value) {
-                    directive.page_margin_right = Some(page_margin_right);
-                }
-            }
-            "page_margin_bottom" => {
-                if let Some(page_margin_bottom) = parse_kmark_page_length_value(value) {
-                    directive.page_margin_bottom = Some(page_margin_bottom);
-                }
-            }
-            "page_margin_left" => {
-                if let Some(page_margin_left) = parse_kmark_page_length_value(value) {
-                    directive.page_margin_left = Some(page_margin_left);
+                if let Some(margin) = parse_css_physical_length_value(value) {
+                    directive.page_margin.shorthand = Some(margin);
                 }
             }
             "page_font_size" => {
@@ -8321,26 +8295,6 @@ fn parse_kmark_page_directive_tokens(pairs: &[(String, String)]) -> Option<Parti
             "page_number_color" => {
                 if let Some(color) = parse_kmark_border_color_value(trim_kmark_quotes(value)) {
                     directive.page_number_color = Some(color);
-                }
-            }
-            "page_number_margin_top" => {
-                if let Some(margin_top) = parse_kmark_page_length_value(value) {
-                    directive.page_number_margin_top = Some(margin_top);
-                }
-            }
-            "page_number_margin_bottom" => {
-                if let Some(margin_bottom) = parse_kmark_page_length_value(value) {
-                    directive.page_number_margin_bottom = Some(margin_bottom);
-                }
-            }
-            "page_number_margin_left" => {
-                if let Some(margin_left) = parse_kmark_page_length_value(value) {
-                    directive.page_number_margin_left = Some(margin_left);
-                }
-            }
-            "page_number_margin_right" => {
-                if let Some(margin_right) = parse_kmark_page_length_value(value) {
-                    directive.page_number_margin_right = Some(margin_right);
                 }
             }
             "page_header" => {
@@ -8405,7 +8359,7 @@ fn parse_kmark_page_directive_tokens(pairs: &[(String, String)]) -> Option<Parti
             }
             "page_header_padding" => {
                 if let Some(padding) = parse_kmark_padding_value(value) {
-                    directive.page_header.set_padding(padding);
+                    directive.page_header.padding.shorthand = Some(padding);
                 }
             }
             "page_footer" => {
@@ -8470,7 +8424,7 @@ fn parse_kmark_page_directive_tokens(pairs: &[(String, String)]) -> Option<Parti
             }
             "page_footer_padding" => {
                 if let Some(padding) = parse_kmark_padding_value(value) {
-                    directive.page_footer.set_padding(padding);
+                    directive.page_footer.padding.shorthand = Some(padding);
                 }
             }
             _ => {}
@@ -8705,7 +8659,34 @@ fn kmark_bundle_from_pairs(pairs: Vec<(String, String)>) -> (Option<String>, Kma
 
     for (key, value) in pairs {
         let value = trim_kmark_quotes(&value);
-        match crate::kmark_param_schema::canonical_name(&key) {
+        let name = crate::kmark_param_schema::canonical_name(&key);
+        if let Some((field, direction)) = crate::kmark_param_schema::spacing_side(name) {
+            let params = &mut bundle.params;
+            let (spacing, parsed) = match field {
+                "margin" => (
+                    &mut params.block.margin,
+                    parse_css_length_value(value, true),
+                ),
+                "padding" => (
+                    &mut params.block.padding,
+                    parse_css_length_value(value, false),
+                ),
+                "table_cell_padding" => (
+                    &mut params.table.cell_padding,
+                    parse_css_length_value(value, false),
+                ),
+                "mermaid_gantt_bar_padding" => (
+                    &mut params.mermaid.gantt_bar_padding,
+                    parse_kmark_mermaid_non_negative_number_value(value),
+                ),
+                _ => continue,
+            };
+            if let Some(value) = parsed {
+                spacing.set(direction, value);
+            }
+            continue;
+        }
+        match name {
             "define" => {
                 if let Some(preset_name) = normalize_kmark_preset_name(value) {
                     define_name = Some(preset_name);
@@ -8839,20 +8820,6 @@ fn kmark_bundle_from_pairs(pairs: Vec<(String, String)>) -> (Option<String>, Kma
             "padding" => {
                 if let Some(padding) = parse_kmark_padding_value(value) {
                     bundle.params.block.padding.shorthand = Some(padding);
-                }
-            }
-            key if key.starts_with("margin_") || key.starts_with("padding_") => {
-                if let Some((field, index)) = crate::kmark_param_schema::spacing_side(key) {
-                    let margin = field == "margin";
-                    if let Some(value) = parse_css_length_value(value, margin) {
-                        let block = &mut bundle.params.block;
-                        let spacing = if margin {
-                            &mut block.margin
-                        } else {
-                            &mut block.padding
-                        };
-                        spacing.set(index, value);
-                    }
                 }
             }
             "video_autoplay" => {
@@ -9068,11 +9035,6 @@ fn kmark_bundle_from_pairs(pairs: Vec<(String, String)>) -> (Option<String>, Kma
                     bundle.params.mermaid.gantt_text_line_height = Some(line_height);
                 }
             }
-            "mermaid_gantt_bar_padding_y" => {
-                if let Some(padding_y) = parse_kmark_mermaid_non_negative_number_value(value) {
-                    bundle.params.mermaid.gantt_bar_padding_y = Some(padding_y);
-                }
-            }
             "mermaid_gantt_min_bar_height" => {
                 if let Some(min_bar_height) = parse_kmark_mermaid_positive_number_value(value) {
                     bundle.params.mermaid.gantt_min_bar_height = Some(min_bar_height);
@@ -9149,21 +9111,8 @@ fn kmark_bundle_from_pairs(pairs: Vec<(String, String)>) -> (Option<String>, Kma
                 }
             }
             "table_cell_padding" => {
-                if let Some((cell_padding_y, cell_padding_x)) =
-                    parse_kmark_table_cell_padding_value(value)
-                {
-                    bundle.params.table.cell_padding_y = Some(cell_padding_y);
-                    bundle.params.table.cell_padding_x = Some(cell_padding_x);
-                }
-            }
-            "table_cell_padding_x" => {
-                if let Some(cell_padding_x) = parse_kmark_table_cell_padding_axis_value(value) {
-                    bundle.params.table.cell_padding_x = Some(cell_padding_x);
-                }
-            }
-            "table_cell_padding_y" => {
-                if let Some(cell_padding_y) = parse_kmark_table_cell_padding_axis_value(value) {
-                    bundle.params.table.cell_padding_y = Some(cell_padding_y);
+                if let Some((y, x)) = parse_kmark_table_cell_padding_value(value) {
+                    bundle.params.table.cell_padding.shorthand = Some(format!("{y} {x}"));
                 }
             }
             "table_fit" => {
@@ -9568,7 +9517,8 @@ fn parse_kmark_mermaid_non_negative_number_value(value: &str) -> Option<String> 
     let trimmed = trim_kmark_quotes(value).trim();
     let number = trimmed.parse::<f64>().ok()?;
 
-    (number.is_finite() && number >= 0.0).then(|| trimmed.to_owned())
+    // Emit ordinary decimal pixels for the SVG adapter even for ".5" or "1e-1".
+    (number.is_finite() && number >= 0.0).then(|| number.abs().to_string())
 }
 
 fn parse_kmark_mermaid_auto_or_positive_number_value(value: &str) -> Option<String> {

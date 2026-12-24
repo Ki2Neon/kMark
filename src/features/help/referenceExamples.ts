@@ -24,6 +24,7 @@ const prerequisites: Readonly<Record<string, string>> = {
   wrap: "layout:row",
   page_width: "page_size:custom page_height:220mm",
   page_height: "page_size:custom page_width:160mm",
+  page_number_margin_x: "page_number:bottom-right",
   page_number_margin_top: "page_number:top-center",
   page_number_margin_left: "page_number:bottom-left",
   page_number_margin_right: "page_number:bottom-right",
@@ -45,7 +46,7 @@ function setup(name: string): string {
   for (const region of ["page_header", "page_footer"]) {
     if (!name.startsWith(region)) continue;
     if ([region + "_left", region + "_center", region + "_right"].includes(name)) return region + ":true";
-    const border = name.endsWith("_border_style") || name.endsWith("_border_color");
+    const border = name.endsWith("_border_style") || name.endsWith("_border_color") || name.includes("_padding_");
     return region + '_center:"Report"' + (border ? " " + region + "_border_size:1px" : "");
   }
   return "";

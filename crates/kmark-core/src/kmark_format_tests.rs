@@ -1616,6 +1616,67 @@ fn spacing_edges_inspect_edit_and_clear_without_changing_the_parent() {
 }
 
 #[test]
+fn spacing_inspection_follows_sides_axes_shorthand_and_presets() {
+    let table = "| A |\n| - |\n| B |";
+    for fields in [
+        "table_cell_padding_x:4px table_cell_padding:1px",
+        "table_cell_padding_x:4px -->\n<!-- k table_cell_padding:1px",
+        "table(cell(padding:1px(x:4px)))",
+    ] {
+        let source = format!("<!-- k {fields} table_cell_padding_left:8px -->\n{table}");
+        let state = FormatDocument::new(source.clone())
+            .inspect(&[selected(&source, "B")], 0)
+            .unwrap();
+        for (dir, expected) in [
+            ("x", "4px"),
+            ("y", "1px"),
+            ("left", "8px"),
+            ("right", "4px"),
+            ("top", "1px"),
+            ("bottom", "1px"),
+        ] {
+            let key = format!("table_cell_padding_{dir}");
+            assert_eq!(
+                state.params[&*key].value.as_deref(),
+                Some(expected),
+                "{fields} {dir}"
+            );
+        }
+    }
+    let source = "<!-- k define:box padding_x:12px padding_left:18px padding_top:9px -->\n\n<!-- k use:box padding(x:4px) -->\nBody";
+    let range = selected(source, "Body");
+    let state = FormatDocument::new(source.into())
+        .inspect(&[range], 0)
+        .unwrap();
+    assert_eq!(state.params["padding_top"].source, "preset");
+    assert_eq!(state.params["padding_left"].value.as_deref(), Some("4px"));
+    let (cleared, range) = edit(
+        source,
+        range,
+        FormatAction::Clear,
+        FormatScope::Block,
+        &[],
+        &["padding_x"],
+    );
+    let state = FormatDocument::new(cleared).inspect(&[range], 0).unwrap();
+    assert_eq!(state.params["padding_x"].value.as_deref(), Some("12px"));
+    assert_eq!(state.params["padding_left"].value.as_deref(), Some("18px"));
+    assert_eq!(state.params["padding_right"].value.as_deref(), Some("12px"));
+}
+
+#[test]
+fn asymmetric_shorthand_replaces_the_parent_axis_in_the_inspector() {
+    let source =
+        "<!-- k { padding_x:8px -->\n<!-- k padding:1px 2px 3px 4px -->\nBody\n<!-- k } -->";
+    let state = FormatDocument::new(source.into())
+        .inspect(&[selected(source, "Body")], 0)
+        .unwrap();
+    assert_eq!(state.params["padding_x"].value, None);
+    assert_eq!(state.params["padding_left"].value.as_deref(), Some("4px"));
+    assert_eq!(state.params["padding_right"].value.as_deref(), Some("2px"));
+}
+
+#[test]
 fn implicit_layout_edits_target_the_prelude_or_opener_instead_of_the_first_child() {
     for directive in ["gap:4px", "wrap:true"] {
         let source = format!(

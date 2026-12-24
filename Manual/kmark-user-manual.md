@@ -681,7 +681,7 @@ C
 
 ### 四辺の余白を個別に指定する
 
-`margin` は枠の外側、`padding` は枠の内側の余白。上・右・下・左を個別に指定できる。
+`margin` は枠の外側、`padding` は枠の内側の余白。上・右・下・左を個別に指定できる。`x` は左右の両方、`y` は上下の両方に同じ値を指定する。
 
 | 辺 | 枠の外側 | 枠の内側 |
 | --- | --- | --- |
@@ -689,16 +689,33 @@ C
 | 右 | `margin_right` | `padding_right` |
 | 下 | `margin_bottom` | `padding_bottom` |
 | 左 | `margin_left` | `padding_left` |
+| 左右 | `margin_x` | `padding_x` |
+| 上下 | `margin_y` | `padding_y` |
 
 ```markdown
-<!-- k margin:2mm margin_bottom:6mm padding:3mm(left:8mm) border_size:1px -->
-枠の下だけ外側に6mm、左だけ内側に8mmの余白を取る。
+<!-- k margin_y:6mm padding:2mm(x:4mm left:8mm) border_size:1px -->
+枠の外側は上下に各6mm、内側は上2mm、右4mm、下2mm、左8mmの余白を取る。
 ```
 
 - 一括指定は1個なら全辺、2個なら上下・左右、3個なら上・左右・下、4個なら上・右・下・左の順。辺ごとの指定は長さ1個。外側だけ `auto` も使える。
-- `padding_left:8mm` と `padding(left:8mm)` は同じ指定。同じ階層で一括指定と併記すると、順序にかかわらず辺指定が優先される。
-- 子で一辺だけ変えると、ほかの辺は親の共通書式を引き継ぐ。子で一括指定すると、親から引き継いだ四辺をすべて置き換える。
-- `page_fit`・`page_fit_contain` で外側に余白を残すには `margin_left:5mm` など辺を指定する。従来どおり、数値の一括指定だけでは外側の余白が0になる。
+- `padding_x:4mm` と `padding(x:4mm)` は同じ指定。同じ階層では個別の辺、`x`・`y`、一括指定の順に優先する。記述順が影響するのは同じキーを繰り返した場合だけで、最後の有効な値が使われる。
+- 子で `padding_x` を指定すると親が指定した左右の値を置き換え、上下は引き継ぐ。一辺だけ変えると、ほかの辺は親の共通書式を引き継ぐ。子で一括指定すると、親から引き継いだ四辺をすべて置き換える。
+- `page_fit`・`page_fit_contain` で外側に余白を残すには `margin_left:5mm` や `margin_x:5mm` で辺や軸を指定する。従来どおり、数値の一括指定だけでは外側の余白が0になる。
+
+次の余白でも `top`、`right`、`bottom`、`left`、`x`、`y` を使える。
+
+| 対象 | 記述例 | 適用内容 |
+| --- | --- | --- |
+| 用紙 | `page_margin_x:15mm` | 本文の左右に各15mm。用紙余白の一括指定は物理長1個 |
+| ページ番号 | `page_number:bottom-right page_number_margin_x:10mm` | 右端から10mm。番号を中央に置くときは左右の指定は作用しない |
+| ヘッダー | `page_header_padding_y:1mm` | 文字枠の上下に各1mm |
+| フッター | `page(footer(padding:2mm(right:5mm)))` | 文字枠の右だけ5mm、ほかは2mm |
+| 表セル | `table_cell_padding:1mm 2mm table_cell_padding_left:4mm` | 左4mm、右2mm、上下各1mm。一括指定は1〜2値 |
+| ガントバー | `mermaid_gantt_bar_padding_x:6` | 単位なしで左右に各6px。収まらないタスク名はバーの外に表示する |
+
+ページ番号とガントバーには方向を付けて指定する。ガントバーの上下余白は高さの自動計算に使われ、期間に対応するバーの幅は変わらない。
+
+既存の表で `table_cell_padding_x:2mm table_cell_padding:1mm` のように書いた場合も、左右は各2mmになる。すべての辺を1mmに戻すには `table_cell_padding_x` を削除する。
 
 ### 画像・動画を枠内で揃える
 
