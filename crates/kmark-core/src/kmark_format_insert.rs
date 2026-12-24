@@ -341,6 +341,7 @@ impl FormatDocument {
                 // A two-dimensional insert creates a layout for each row or
                 // column. Its direct children are the user's blocks. Putting
                 // their box fields on the outer layout would style the rows.
+                // Placement cascades, so write it once on the outer layout.
                 let (outer_values, inner_values): (Values, Values) = values
                     .into_iter()
                     .partition(|(key, _)| grid.groups > 1 && (!grid.has_inner() || !box_key(key)));

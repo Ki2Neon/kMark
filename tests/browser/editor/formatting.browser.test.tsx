@@ -404,7 +404,8 @@ test.each(["横並び", "縦並び"])("layout insertion follows the active %s tr
   flushSync(() => slot.dispatchEvent(new Event("change", { bubbles: true })));
   flushSync(() => form.requestSubmit());
   expect(handle.getSnapshot()).toContain("valign:center");
-  expect(handle.getSnapshot().match(/layout_valign:bottom/gu)).toHaveLength(label === "横並び" ? 2 : 3);
+  expect(handle.getSnapshot().match(/layout_valign:bottom/gu)).toHaveLength(1);
+  expect(handle.getSnapshot().split("\n")[0]).toContain("layout_valign:bottom");
 });
 
 test.each([

@@ -971,7 +971,7 @@ struct KmarkParamLayer {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct KmarkScopeParams {
     // A preceding single directive owns the layout box. The opening directive
-    // supplies defaults for its direct children, including nested layouts.
+    // supplies direct box styles and inheritable placement for nested layouts.
     outer: KmarkBoxParams,
     align: Option<KmarkAlign>,
     valign: Option<KmarkValign>,
@@ -5162,13 +5162,16 @@ impl<'a> HtmlEmitter<'a> {
                 final_params.layout.in_ratio_grid = direct && scope.ratio_grid.is_some();
             }
             if scope.defaults.is_layout() {
-                // A layout consumes the enclosing box. Only its own direct
-                // children receive the box from this opening directive.
+                // The enclosing box ends here. Opening-line placement keeps
+                // cascading per axis, independently of the layout's own box.
+                let mut placement = final_params.block.placement;
+                placement.merge(scope.defaults.block.placement);
                 final_params.block = if direct {
                     scope.defaults.block.clone()
                 } else {
                     KmarkBoxParams::default()
                 };
+                final_params.block.placement = placement;
                 final_params.merge_content(&scope.defaults);
             } else {
                 final_params.merge(&scope.defaults);
@@ -11815,11 +11818,12 @@ mod tests {
     }
 
     #[test]
-    fn slot_placement_merges_by_axis_and_stops_at_nested_layouts() {
+    fn slot_placement_cascades_by_axis_without_inheriting_the_layout_prelude() {
         let source = "<!-- k define:placement layout(align:center valign:bottom) -->\n\n\
             <!-- k { layout:row(align:right) ratio:1:1:1 use:placement align:left -->\nA\n\n\
             <!-- k layout_valign:top -->\nB\n\n\
-            <!-- k layout_align:center -->\n<!-- k { layout:col ratio:1:1 -->\nC\n\nD\n<!-- } -->\n<!-- } -->";
+            <!-- k layout_align:center -->\n<!-- k { layout:col(valign:center) ratio:1:1 -->\nC\n\n\
+            <!-- k layout_align:left -->\nD\n<!-- } -->\n<!-- } -->";
         let html = render_markdown_preview(source).html;
         let slots = html
             .split("class=\"kmark-ratio-slot\"")
@@ -11830,14 +11834,14 @@ mod tests {
             "--kmark-slot-x:end;--kmark-slot-y:end;",
             "--kmark-slot-x:end;--kmark-slot-y:start;",
             "--kmark-slot-x:center;--kmark-slot-y:end;",
+            "--kmark-slot-x:end;--kmark-slot-y:center;",
+            "--kmark-slot-x:start;--kmark-slot-y:center;",
         ]
         .iter()
         .enumerate()
         {
             assert!(slots[i].contains(expected), "{html}");
         }
-        assert!(!slots[3].contains("--kmark-slot-"), "{html}");
-        assert!(!slots[4].contains("--kmark-slot-"), "{html}");
         assert_eq!(html.matches("text-align:left").count(), 4, "{html}");
     }
 

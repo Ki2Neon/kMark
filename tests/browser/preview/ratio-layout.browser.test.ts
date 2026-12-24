@@ -22,9 +22,9 @@ test.each(["col", "row"])("a 3 x 2 layout with outer %s centers content-sized pa
   const groups = columns ? 3 : 2;
   await render([
     "<!-- k width:600px height:360px -->",
-    `<!-- k { layout:${outer} ratio:${columns ? "1:1:1" : "1:1"} -->`,
+    `<!-- k { layout:${outer} ratio:${columns ? "1:1:1" : "1:1"} layout_align:center layout_valign:center -->`,
     ...Array.from({ length: groups }, (_, index) => [
-      `<!-- k { layout:${columns ? "col" : "row"}(align:center valign:center) ratio:${columns ? "1:1" : "1:1:1"} -->`,
+      `<!-- k { layout:${columns ? "col" : "row"} ratio:${columns ? "1:1" : "1:1:1"} -->`,
       Array.from({ length: 6 / groups }, (_, item) => `${index}-${item}`).join("\n\n"),
       "<!-- } -->",
     ]).flat(),

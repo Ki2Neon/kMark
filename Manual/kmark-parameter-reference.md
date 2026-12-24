@@ -96,7 +96,7 @@
 - `object_position`・`pos`・`object(position:…)` は廃止。画像・動画の `pos:top_right` は `align:right valign:top` に書き換える。旧指定は警告して無視し、原稿は自動変更しない。
 - `block_align`、`block_valign` と `block(align:… valign:…)` は廃止。分割領域内の配置には `layout_align` と `layout_valign` を使う。用紙内の縦位置は `page_valign` で決める。
 - `layout_ratio`、`table_ratio`、`layout(ratio:…)`、`layout:row(ratio:…)`、`table(ratio:…)` は廃止。通常の `ratio:1:2` を使う。旧指定は警告して無視する。
-- レイアウト全体の寸法・余白・装飾は開始行の直前に書く。開始行の書式は直下の子に適用される。段落を各領域いっぱいに広げるには `width:100% height:100%` を指定する。[配置の指定例](kmark-user-manual.md#枠ごとにブロックの位置を変える) を参照。
+- レイアウト全体の寸法・余白・装飾は開始行の直前に書く。開始行に書いた寸法・余白・装飾は直下の子に適用される。`layout_align` と `layout_valign` は下位にも引き継がれ、指定した軸だけを上書きできる。段落を各領域いっぱいに広げるには `width:100% height:100%` を指定する。[配置の指定例](kmark-user-manual.md#枠ごとにブロックの位置を変える) を参照。
 
 旧キー `3d_poster` と `3d_shadow` には描画機能がない。公開項目から除外し、入力時は警告する。文字色や下線だけの指定では段落幅は変わらない。内容幅に合わせる場合は `width:fit` を指定する。
 

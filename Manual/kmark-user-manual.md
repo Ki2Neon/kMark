@@ -591,12 +591,12 @@ WAIT
 
 ### 枠ごとにブロックの位置を変える
 
-レイアウトも外側から見ると1つのブロック。単独行は直後のブロック、開始行の書式は直下の子に適用する。直前の単独行と対象の間に空行を入れない。
+レイアウトも外側から見ると1つのブロック。単独行は直後のブロックに適用する。開始行の寸法・余白・装飾は直下の子に適用し、配置は下位のレイアウトにも引き継ぐ。直前の単独行と対象の間に空行を入れない。
 
 | 書く場所 | 適用先 | 例 |
 | --- | --- | --- |
 | 開始行の直前 | レイアウト全体 | `height:120mm padding:8mm` |
-| `{ layout:…` の行 | 直下の各ブロックの共通書式 | `padding:2mm layout_align:center layout_valign:center` |
+| `{ layout:…` の行 | 直下の子の余白と下位まで共通の配置 | `padding:2mm layout_align:center layout_valign:center` |
 | ある段落の直前 | その段落だけ | `padding:4mm` で共通の2mmを上書き |
 
 `ratio` で分けた領域に、段落や画像などのブロックを1つずつ置く。幅と高さを省略した段落は文字に合わせた大きさになる。`padding` は文字と枠線の間、`margin` は枠線の外側に取る。背景と枠線はブロックに付く。
@@ -623,19 +623,19 @@ C
 
 `layout:row(align:center valign:center)` は `layout:row layout_align:center layout_valign:center` と同じ。方向を省くと `layout(align:center valign:center) ratio:1:1:1` でも横並びになる。配置を省略すると左上に置く。分割領域がない場合は、この配置指定は作用しない。同じ方向に `margin:auto` を使った場合は、自動余白が先に空きを使う。
 
-次の例では、180×120mmを2段に分け、それぞれを横に3等分する。内側のレイアウトは各段の広さを使い、A〜F の段落は各60×60mmの領域の中央に来る。
+次の例では、180×120mmを2段に分け、それぞれを横に3等分する。外側の開始行で中央を指定すると、A〜F の段落は各60×60mmの領域の中央に来る。
 
 ```markdown
 <!-- k width:180mm height:120mm -->
-<!-- k { layout:col ratio:1:1 -->
-<!-- k { layout:row(align:center valign:center) ratio:1:1:1 border_size:1px -->
+<!-- k { layout:col ratio:1:1 layout_align:center layout_valign:center -->
+<!-- k { layout:row ratio:1:1:1 border_size:1px -->
 A
 
 B
 
 C
 <!-- k } -->
-<!-- k { layout:row(align:center valign:center) ratio:1:1:1 border_size:1px -->
+<!-- k { layout:row ratio:1:1:1 border_size:1px -->
 D
 
 E
@@ -645,7 +645,7 @@ F
 <!-- k } -->
 ```
 
-- 文字の揃えは内側の段落に引き継がれる。外側のレイアウトで指定したブロックの配置・余白・枠線は、内側のレイアウト自体に適用される。内側の各段落の配置はそのレイアウトの開始行で指定する。
+- 下位の開始行や個別の段落で指定した軸だけを上書きする。2段目の開始行に `layout_align:right` を加えると、D〜F は右端に寄り、上下は中央のまま。内側のレイアウト自体だけを動かす場合は、その開始行の直前に単独行で指定する。
 - 寸法を個別に指定した方向はその値が優先される。`width:50%` は枠の幅の半分。`height:fit` は内容に合わせた高さ。`ratio` を省くと各ブロックの寸法に従って並ぶ。
 - 固定寸法の枠を並べて空きが残る場合、開始行の直前の `align:center` と `valign:center` で枠のまとまりを中央に置ける。用紙の本文領域内での縦位置には `page_valign` を使う。
 - 用紙表示・印刷では、縦分割と高さを指定した横分割で、枠に収まらない内容を縮小する。画像や動画は縦横比を保って枠に収まる。

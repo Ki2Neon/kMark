@@ -28,15 +28,17 @@ pub(crate) fn box_key(key: &str) -> bool {
             | "opacity"
             | "rotate"
             | "shadow"
-            | "layout_align"
-            | "layout_valign"
             | "margin"
             | "padding"
     ) || spacing_side(key).is_some()
 }
 
 pub(crate) fn layout_local_key(key: &str) -> bool {
-    box_key(key) || matches!(key, "align" | "valign" | "use")
+    box_key(key)
+        || matches!(
+            key,
+            "align" | "valign" | "layout_align" | "layout_valign" | "use"
+        )
 }
 
 /// Groups follow canonical underscore prefixes.

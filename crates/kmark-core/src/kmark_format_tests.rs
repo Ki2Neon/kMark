@@ -1544,13 +1544,16 @@ fn clearing_the_last_child_style_preserves_a_layout_declared_above() {
 
 #[test]
 fn nested_layout_consumes_outer_box_without_leaking_it_to_grandchildren() {
-    let source = "<!-- k { layout:col ratio:1:1 padding:3mm align:center -->\n<!-- k { layout:row ratio:1:1 -->\nA\n\nB\n<!-- } -->\n\nC\n<!-- } -->";
+    let source = "<!-- k { layout:col ratio:1:1 padding:3mm align:center layout_align:right layout_valign:bottom -->\n<!-- k { layout:row(valign:top) ratio:1:1 -->\nA\n\nB\n<!-- } -->\n\nC\n<!-- } -->";
     let doc = FormatDocument::new(source.into());
     let a = doc.inspect(&[selected(source, "A")], 0).unwrap();
     assert_eq!(a.params["padding"].value, None);
     assert_eq!(a.params["align"].value.as_deref(), Some("center"));
+    assert_eq!(a.params["layout_align"].value.as_deref(), Some("right"));
+    assert_eq!(a.params["layout_valign"].value.as_deref(), Some("top"));
     let c = doc.inspect(&[selected(source, "C")], 0).unwrap();
     assert_eq!(c.params["padding"].value.as_deref(), Some("3mm"));
+    assert_eq!(c.params["layout_valign"].value.as_deref(), Some("bottom"));
 }
 
 #[test]
