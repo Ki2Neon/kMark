@@ -143,6 +143,19 @@ test("hierarchy completion uses relative keys, mixed duplicates, local labels an
   assert.equal(completion("<!--k orientation:land¦scape -->").labels[0], "horizontal");
 });
 
+test("layout groups suggest the shared ratio with and without a direction", () => {
+  const scope = body => "<!--k { " + body + " -->\nA\n\nB\n<!-- } -->";
+  assert.equal(completion(scope("lay¦")).apply("layout()"), scope("layout()"));
+  for (const group of ["layout", "layout:row"]) {
+    const result = completion(scope(group + "(¦)"));
+    assert.deepEqual(result.labels, ["ratio"]);
+    assert.equal(result.apply("ratio"), scope(group + "(ratio:)"));
+    assert.deepEqual(validateKmarkDocument(scope(group + "(ratio:1:2)")), []);
+  }
+  assert.ok(!completion(scope("ratio:1:2 lay¦")).labels.includes("layout()"));
+  assert.ok(!completion("<!--k lay¦ -->\n| A | B |\n| - | - |").labels.includes("layout()"));
+});
+
 test("all generated prefixes and leaf keys are reachable in hierarchy completion", () => {
   const reachable = new Set();
   for (const spec of KMARK_PARAM_SPECS) {
@@ -158,6 +171,7 @@ test("all generated prefixes and leaf keys are reachable in hierarchy completion
   }
   for (const group of KMARK_PARAM_GROUPS.filter(group => !reachable.has(group))) {
     assert.ok(completion("<!-- k ¦ -->\nText").labels.includes(group + "()")
+      || completion("<!-- k { ¦ -->\nBody\n<!-- } -->").labels.includes(group + "()")
       || completion("<!--k toc:true ¦ -->").labels.includes(group + "()"), group);
   }
 });

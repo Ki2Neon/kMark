@@ -898,14 +898,6 @@ impl FormatDocument {
         group
     }
 
-    fn key_for<'a>(&self, key: &'a str, m: &Marker) -> &'a str {
-        if key == "valign" && (m.has("layout") || self.group_end(m).has("layout")) {
-            "layout_valign"
-        } else {
-            key
-        }
-    }
-
     fn index_layers(&mut self) {
         let mut presets = BTreeMap::<String, Styles>::new();
         let mut pending = Values::new();
@@ -929,10 +921,16 @@ impl FormatDocument {
                 group_start = m.span.start;
             }
             for t in &m.tokens {
-                if m.inline && t.key == "align" && m.sample().is_none() {
+                if m.inline
+                    && matches!(
+                        t.key.as_str(),
+                        "align" | "valign" | "block_align" | "block_valign"
+                    )
+                    && m.sample().is_none()
+                {
                     continue;
                 }
-                let key = self.key_for(&t.key, m);
+                let key = t.key.as_str();
                 if crate::kmark_param_schema::is_valid_kmark_value(key, &t.value) {
                     if key == "table_cell_padding" {
                         pending.remove("table_cell_padding_x");

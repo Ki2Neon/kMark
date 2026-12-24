@@ -143,12 +143,7 @@ pub(super) fn rewrite(
     remove: &BTreeSet<String>,
     args: &str,
 ) -> Option<String> {
-    if args.is_empty()
-        && !m
-            .tokens
-            .iter()
-            .any(|t| remove.contains(doc.key_for(&t.key, m)))
-    {
+    if args.is_empty() && !m.tokens.iter().any(|t| remove.contains(&t.key)) {
         return Some(doc.text[m.span.clone()].to_string());
     }
     let line = &doc.lines[doc.line(m.args)];
@@ -166,7 +161,7 @@ pub(super) fn rewrite(
             let canonical = if m.inline && matches!(n.key.as_str(), "bg" | "background") {
                 "text_background"
             } else {
-                doc.key_for(canonical_name(&n.key), m)
+                canonical_name(&n.key)
             };
             canonical == key && (n.value.is_some() || n.close.is_some())
         };

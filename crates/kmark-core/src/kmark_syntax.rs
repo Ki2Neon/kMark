@@ -379,16 +379,30 @@ mod tests {
     #[test]
     fn ratio_has_one_key_in_layout_and_table_groups() {
         check(
-            "layout:col(ratio:1: 80px: 2 align:left)",
-            &[
-                ("layout", "col"),
-                ("ratio", "1: 80px: 2"),
-                ("layout_align", "left"),
-            ],
+            "layout:col(ratio:1: 80px: 2)",
+            &[("layout", "col"), ("ratio", "1: 80px: 2")],
         );
+        check("layout(ratio:1:2)", &[("ratio", "1:2")]);
         check("table(ratio:1, /* disabled */ 2)", &[("ratio", "1, 2")]);
         check("table(ratio:1: /* disabled */ 2)", &[("ratio", "1: 2")]);
         check("font(ratio:1,1)", &[]);
+    }
+
+    #[test]
+    fn obsolete_layout_fields_are_visible_for_diagnostics_but_inactive() {
+        let source = "layout:row(align:left ratio:1:2 valign:top) block(align:right valign:bottom)";
+        let tree = parse_kmark_directive(source);
+        assert!(tree.nodes.iter().any(|node| node.key == "layout_align"));
+        assert!(tree.nodes.iter().any(|node| node.key == "layout_valign"));
+        check(
+            source,
+            &[
+                ("layout", "row"),
+                ("ratio", "1:2"),
+                ("block_align", "right"),
+                ("block_valign", "bottom"),
+            ],
+        );
     }
 
     #[test]

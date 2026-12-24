@@ -146,10 +146,10 @@ test("free values are independent from examples and warnings point to complete U
 
 test("align has one meaning in definitions, layouts, paragraphs and tables", () => {
   for (const source of [
-    "<!--k define:box align:right block_align:center layout_align:left -->",
+    "<!--k define:box align:right block_align:center block_valign:bottom -->",
     "<!--k align:center -->\r\n<!--k color:blue -->\r\n<!--k define:box -->",
-    "<!--k align:left -->\n<!--k { layout_align:right -->\nText\n<!-- } -->",
-    "<!--k { layout:row(align:left) align:right -->\nText\n<!-- } -->",
+    "<!--k align:left -->\n<!--k { block_valign:center -->\nText\n<!-- } -->",
+    "<!--k { layout:row block(align:center valign:bottom) align:right valign:stretch -->\nText\n<!-- } -->",
     "<!--k block_align:center align:right -->\n| A |\n| - |\n| B |",
   ]) {
     assert.deepEqual(validateKmarkDocument(source), [], source);
@@ -158,10 +158,36 @@ test("align has one meaning in definitions, layouts, paragraphs and tables", () 
   assert.deepEqual(validateKmarkDocument("<!--k align:right -->\n<!--k define:box align:left -->")
     .map(w => w.message), ["Duplicate parameter: align"]);
   const remaining = labels("<!--k define:box align:left ¦ -->");
-  assert.ok(remaining.includes("block_align") && remaining.includes("layout_align"));
+  assert.ok(remaining.includes("block_align") && remaining.includes("block_valign"));
+  assert.ok(!remaining.includes("layout_align") && !remaining.includes("layout_valign"));
   assert.ok(!remaining.includes("align"));
   assert.equal(labels("<!--k { align¦:left -->\nText\n<!-- } -->")[0], "align");
   assert.ok(!labels("<!--k ¦ -->\n![](a.png)").includes("align"));
+});
+
+test("block placement and internal alignment have distinct completion and validation", () => {
+  assert.deepEqual(labels("<!--k block_valign:¦ -->\nText").sort(), ["bottom", "center", "top"]);
+  assert.deepEqual(labels("<!--k block(valign:¦) -->\n![](a.png)").sort(), ["bottom", "center", "top"]);
+  assert.ok(labels("<!--k valign:¦ -->\nText").includes("stretch"));
+  assert.ok(labels("<!--k { layout:row block(align:left ¦) -->\nText\n<!-- } -->").includes("valign"));
+  const source = "<!--k block(align:center valign:stretch) align:right valign:stretch -->\nText";
+  const warnings = validateKmarkDocument(source);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0].message, /Invalid value for block_valign: stretch/u);
+});
+
+test("removed layout alignment only warns on the obsolete keys, including nested spellings", () => {
+  for (const [body, names] of [
+    ["layout:row layout_align:left ratio:1:2 layout_valign:center", ["layout_align", "layout_valign"]],
+    ["layout:row(align:left ratio:1:2 valign:center)", ["align", "valign"]],
+  ]) {
+    const source = "<!--k { " + body + " block_valign:bottom align:right -->\nA\n\nB\n<!-- } -->";
+    const warnings = validateKmarkDocument(source);
+    assert.deepEqual(warnings.map(w => w.message), [
+      "Unsupported parameter: layout_align", "Unsupported parameter: layout_valign",
+    ]);
+    assert.deepEqual(warnings.map(w => source.slice(w.range.start, w.range.end)), names);
+  }
 });
 
 test("align excludes inline runs and media, and the former spelling is unknown", () => {

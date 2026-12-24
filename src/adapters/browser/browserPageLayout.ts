@@ -6,7 +6,7 @@ import {
   type A4PageFitRect,
   type A4PageInsets,
 } from "../../domain/a4PageFit";
-import { fitPageColumnContents, PAGE_COLUMN, PAGE_COLUMN_SLOT, sizePageColumns } from "./browserPageRatio";
+import { BOUNDED_GRID, BOUNDED_SLOT, fitPageGridContents, sizePageGrids } from "./browserPageRatio";
 
 const PAGE_LAYOUT_SPACER_ATTRIBUTE = "data-kmark-page-layout-spacer";
 const intrinsicRatios = new WeakMap<Element, number>();
@@ -115,7 +115,7 @@ function syncPageFit(
 ): boolean {
   let hasUnplacedGeneratedSvg = false;
   for (const { element, contain, isGeneratedSvg } of targets) {
-    const slot = element.closest(PAGE_COLUMN_SLOT);
+    const slot = element.closest(BOUNDED_SLOT);
     const style = (element as HTMLElement | SVGElement).style;
     if (slot && pass === "measure") {
       // Never feed a previous fit into the natural size of an overfull mixed grid.
@@ -197,7 +197,7 @@ export function syncA4PageLayout(root: ParentNode): boolean {
   let unplaced = false;
   for (const frame of root.querySelectorAll<HTMLElement>(".preview-section__page-frame")) {
     const body = frame.querySelector<HTMLElement>(":scope > .preview-section__page");
-    if (body === null || body.querySelector(`[data-kmark-page-fit], [data-kmark-generated-svg-page-fit], [data-page-valign], ${PAGE_COLUMN}`) === null) {
+    if (body === null || body.querySelector(`[data-kmark-page-fit], [data-kmark-generated-svg-page-fit], [data-page-valign], ${BOUNDED_GRID}`) === null) {
       continue;
     }
     const geometry = pageFrameGeometry(frame);
@@ -207,11 +207,19 @@ export function syncA4PageLayout(root: ParentNode): boolean {
 
     const targets = pageFitElements(body);
     resetPageValignSpacers(body);
-    syncPageFit(targets, geometry.bounds, geometry.scale, "measure");
-    if (sizePageColumns(body, geometry.bounds, geometry.scale)) unplaced = true;
-    syncPageValign(body, geometry.bounds, geometry.scale);
-    if (syncPageFit(targets, geometry.bounds, geometry.scale, "place")) unplaced = true;
-    fitPageColumnContents(body, geometry.scale);
+    // Fitted media and nested grids need the whole slot, independent of
+    // where a previous size placed their top/left edges.
+    const placed = body.querySelector(".kmark-ratio-slot:is([data-kmark-block-align],[data-kmark-block-valign])");
+    if (placed) body.setAttribute("data-kmark-measuring-slots", "");
+    try {
+      syncPageFit(targets, geometry.bounds, geometry.scale, "measure");
+      if (sizePageGrids(body, geometry.bounds, geometry.scale)) unplaced = true;
+      syncPageValign(body, geometry.bounds, geometry.scale);
+      if (syncPageFit(targets, geometry.bounds, geometry.scale, "place")) unplaced = true;
+    } finally {
+      if (placed) body.removeAttribute("data-kmark-measuring-slots");
+    }
+    fitPageGridContents(body, geometry.scale);
   }
   return unplaced;
 }

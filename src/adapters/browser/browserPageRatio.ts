@@ -1,8 +1,8 @@
 import { resolveA4PageFitAvailableSize, type A4PageFitRect } from "../../domain/a4PageFit";
 
 export const PAGE_COLUMN = '[data-kmark-ratio="column"]';
-export const PAGE_COLUMN_SLOT = `${PAGE_COLUMN} > .kmark-ratio-slot`;
-const BOUNDED_SLOT = `${PAGE_COLUMN_SLOT}, [data-kmark-ratio="row"][data-kmark-ratio-height] > .kmark-ratio-slot`;
+export const BOUNDED_GRID = `:is(${PAGE_COLUMN}, [data-kmark-ratio="row"][data-kmark-ratio-height])`;
+export const BOUNDED_SLOT = `${BOUNDED_GRID} > .kmark-ratio-slot`;
 const SHRINK = "--kmark-ratio-shrink";
 
 /** Rust supplies validated CSS tracks. Only the available box is page-specific. */
@@ -39,17 +39,18 @@ function sizeColumn(grid: HTMLElement, bounds: A4PageFitRect, scale: number): bo
 }
 
 /** Re-measure from authored sizes even when the input is serialized preview HTML. */
-export function sizePageColumns(body: HTMLElement, bounds: A4PageFitRect, scale: number): boolean {
+export function sizePageGrids(body: HTMLElement, bounds: A4PageFitRect, scale: number): boolean {
   const grids = body.querySelectorAll<HTMLElement>(PAGE_COLUMN);
-  if (grids.length === 0) return false;
   for (const grid of grids) {
     grid.style.height = grid.dataset.kmarkRatioHeight || "auto";
     grid.style.setProperty(SHRINK, "1");
   }
-  for (const slot of body.querySelectorAll<HTMLElement>(PAGE_COLUMN_SLOT)) {
+  for (const slot of body.querySelectorAll<HTMLElement>(BOUNDED_SLOT)) {
     // Transforms keep the pre-scale scroll area. Isolate it from page overflow checks.
     slot.style.overflow = "clip";
-    (slot.firstElementChild as HTMLElement | null)?.style.removeProperty("transform");
+    const style = (slot.firstElementChild as HTMLElement | null)?.style;
+    style?.removeProperty("transform");
+    style?.removeProperty("transform-origin");
   }
   let unplaced = false;
   for (const grid of grids) {
@@ -61,8 +62,8 @@ export function sizePageColumns(body: HTMLElement, bounds: A4PageFitRect, scale:
 
 /** Preserve the laid-out content and aspect ratio. Scale the dedicated wrapper
  * only after any fitted images and generated diagrams have received local bounds. */
-export function fitPageColumnContents(body: HTMLElement, scale: number): void {
-  const slots = body.querySelectorAll<HTMLElement>(PAGE_COLUMN_SLOT);
+export function fitPageGridContents(body: HTMLElement, scale: number): void {
+  const slots = body.querySelectorAll<HTMLElement>(BOUNDED_SLOT);
   for (const slot of Array.from(slots).reverse()) {
     const content = slot.firstElementChild as HTMLElement | null;
     if (!content) continue;
@@ -73,11 +74,15 @@ export function fitPageColumnContents(body: HTMLElement, scale: number): void {
     const height = content.scrollHeight > Math.round(rect.height / scale) ? content.scrollHeight * scale : rect.height;
     const factor = Math.min(1, width ? box.width / width : 1, height ? box.height / height : 1);
     if (factor < 1) {
-      const align = slot.parentElement?.style.justifyItems;
-      const free = Math.max(0, box.width - factor * width) / scale;
-      const offset = align === "center" ? free / 2 : align === "flex-end" || align === "end" ? free : 0;
+      // CSS already placed the unscaled wrapper. Translate only the difference
+      // between that origin and the scaled box's anchor, in local CSS pixels.
+      const { kmarkBlockAlign: align, kmarkBlockValign: valign } = slot.dataset;
+      const freeX = Math.max(0, box.width - factor * width);
+      const freeY = Math.max(0, box.height - factor * height);
+      const x = (freeX * (align === "right" ? 1 : align === "center" ? 0.5 : 0) + box.left - rect.left) / scale;
+      const y = (freeY * (valign === "bottom" ? 1 : valign === "center" ? 0.5 : 0) + box.top - rect.top) / scale;
       content.style.transformOrigin = "top left";
-      content.style.transform = `translateX(${offset}px) scale(${factor})`;
+      content.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
     }
   }
 }

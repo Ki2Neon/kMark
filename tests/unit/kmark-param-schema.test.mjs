@@ -40,7 +40,7 @@ test("all spellings have a single owner, allowed defaults and valid presets", ()
   }
 });
 
-test("every key has a canonical path and only actual underscore prefixes are groups", () => {
+test("groups cover canonical paths and the shared layout ratio", () => {
   const prefixes = new Set();
   for (const spec of KMARK_PARAM_SPECS) {
     assert.deepEqual(spec.path, spec.name.split("_"));
@@ -50,6 +50,8 @@ test("every key has a canonical path and only actual underscore prefixes are gro
       prefixes.add(name);
     }
   }
+  assert.ok(findKmarkParamSpec("ratio").aliases.includes("layout_ratio"));
+  prefixes.add("layout");
   assert.deepEqual(KMARK_PARAM_GROUPS, [...prefixes].sort());
   for (const name of ["3d", "3d_camera", "page_number_font", "mermaid_gantt_section_font"]) {
     assert.ok(isKmarkGroup(name), name);

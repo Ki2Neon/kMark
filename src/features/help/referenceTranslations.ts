@@ -42,19 +42,14 @@ export const translations: Readonly<Record<string, Entry>> = {
     "Căn ngang trong khối", "Căn chữ trong đoạn văn, tiêu đề, ô bảng hoặc mục lục.", "Sample được căn phải.",
   ),
   block_align: entry(
-    "块的位置", "设置整个块在可用宽度内的水平位置。", "宽度为 60% 的方框居中。",
-    "블록 정렬", "사용 가능한 너비 안에서 블록 전체의 위치를 정한다.", "너비가 60%인 상자가 가운데에 놓인다.",
-    "Căn khối", "Đặt vị trí ngang của cả khối.", "Khối rộng 60% và nằm giữa.",
+    "块的水平位置", "设置整个块在可用宽度内的水平位置。", "宽度为 60% 的方框居中。",
+    "블록 가로 배치", "사용 가능한 너비 안에서 블록 전체의 위치를 정한다.", "너비가 60%인 상자가 가운데에 놓인다.",
+    "Căn ngang khối", "Đặt vị trí ngang của cả khối.", "Khối rộng 60% và nằm giữa.",
   ),
-  layout_align: entry(
-    "子项水平对齐", "在布局内水平排列子项。", "A 和 B 并排居中。",
-    "가로 배치", "레이아웃의 하위 요소를 가로 방향으로 정렬한다.", "A와 B가 가로로 나란히 가운데에 놓인다.",
-    "Căn ngang trong bố cục", "Căn các phần tử con theo chiều ngang.", "A và B nằm cạnh nhau giữa hàng.",
-  ),
-  layout_valign: entry(
-    "子项垂直对齐", "在布局内垂直对齐子项。", "高度不同的两个方框按中心线对齐。",
-    "세로 배치", "레이아웃의 하위 요소를 세로 방향으로 정렬한다.", "높이가 다른 두 상자의 중심이 같은 높이에 맞춰진다.",
-    "Căn dọc trong bố cục", "Căn các phần tử con theo chiều dọc.", "Hai khối khác chiều cao được căn giữa theo chiều dọc.",
+  block_valign: entry(
+    "块的垂直位置", "设置整个块在可用高度内的垂直位置。", "较矮的方框 B 与方框 A 底部对齐。",
+    "블록 세로 배치", "사용 가능한 높이 안에서 블록 전체의 세로 위치를 정한다.", "더 낮은 상자 B의 아래쪽이 상자 A의 아래쪽에 맞춰진다.",
+    "Căn dọc khối", "Đặt vị trí dọc của cả khối trong chiều cao có sẵn.", "Khung B thấp hơn và có cạnh dưới thẳng hàng với cạnh dưới của khung A.",
   ),
   valign: entry(
     "块内垂直对齐", "调整内容在块内的垂直位置。", "文字在高 64 px 的框内垂直居中。",

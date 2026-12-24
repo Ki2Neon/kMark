@@ -52,40 +52,51 @@ FAIL · 2`,
   {
     id: "formatting.layout",
     parent: "formatting",
-    title: { ja: "文字揃え・枠・横並び", en: "Align text, boxes and rows", zh: "对齐文字、块与行", ko: "텍스트, 상자, 행 정렬", vi: "Căn chữ, khung và hàng" },
+    title: { ja: "ブロックの配置と文字揃え", en: "Position blocks and align text", zh: "块的放置与文字对齐", ko: "블록 배치와 글자 정렬", vi: "Đặt vị trí khối và căn chữ" },
     body: {
-      ja: `- \`align\` は枠の中の文字、\`block_align\` は枠全体。文字の背景は \`text_background\`、枠は \`block_background\`。
-- 高さのある枠内は \`valign\`、用紙の本文領域内は \`page_valign\` で縦位置を選ぶ。
-- 複数の段落は空行で分け、\`layout:row\` または \`layout:column\` の範囲で囲む。子の配置を \`layout_align\`、\`layout_valign\`、間隔を \`gap\` で決める。詳細では既存の配置を更新するか、選択ブロックを新しく囲む。`,
-      en: `- \`align\` positions text inside a box. \`block_align\` positions the box. Use \`text_background\` behind letters and \`block_background\` across the box.
-- For vertical placement use \`valign\` within a tall box or \`page_valign\` within the body area of a page.
-- Separate paragraphs with blank lines inside a \`layout:row\` or \`layout:column\` range. Set child alignment with \`layout_align\` and \`layout_valign\` and spacing with \`gap\`. Under **More**, update an existing layout or enclose the selected blocks.`,
-      zh: `- \`align\` 控制框内文字，\`block_align\` 控制整个框。\`text_background\` 设置文字背景，\`block_background\` 设置整块背景。
-- 在有高度的框内用 \`valign\` 纵向对齐，在纸张正文区域用 \`page_valign\`。
-- 在 \`layout:row\` 或 \`layout:column\` 范围内用空行隔开段落。\`layout_align\` 和 \`layout_valign\` 控制子项对齐，\`gap\` 控制间距。在详细中可更新现有布局或包围所选块。`,
-      ko: `- \`align\`은 상자 안의 글자, \`block_align\`은 상자 전체를 정렬한다. 문자 배경에는 \`text_background\`, 상자 배경에는 \`block_background\`를 쓴다.
-- 높이가 있는 상자 안에서는 \`valign\`, 용지 본문 영역에서는 \`page_valign\`으로 세로 위치를 지정한다.
-- \`layout:row\` 또는 \`layout:column\` 범위 안에서 빈 줄로 단락을 나눈다. \`layout_align\`과 \`layout_valign\`으로 하위 항목을 정렬하고 \`gap\`으로 간격을 정한다. 상세에서 기존 배치를 바꾸거나 선택 블록을 새로 감쌀 수 있다.`,
-      vi: `Dùng \`align\` để căn chữ trong khung và \`block_align\` để đặt cả khung. Chọn chiều rộng nhỏ hơn vùng chứa để thấy vị trí khung. Dùng \`layout_align\` và \`layout_valign\` để căn các khối con trong bố cục.`,
+      ja: `- **詳細** で複数の段落を囲み、\`layout:row\` で横並び、\`layout:column\` で縦並びにする。間隔は \`gap\` で指定する。
+- 各枠内のブロックの横位置は \`block_align\`、縦位置は \`block_valign\`。開始行の指定を既定値とし、個別に上書きできる。余白のある方向にだけ移動する。
+- \`ratio\` を指定すると開始行の \`width\` と \`height\` は全体に適用される。省くと各ブロックの寸法で並び、開始行の寸法は各ブロックに適用される。
+- ブロック内の横揃えは \`align\`、縦揃えは \`valign\`。文字の背景は \`text_background\`、枠は \`block_background\`。用紙の本文領域内での縦位置は \`page_valign\`。`,
+      en: `- In **More**, enclose the paragraphs in a \`layout:row\` or \`layout:column\` scope. Set the spacing with \`gap\`.
+- Use \`block_align\` for horizontal and \`block_valign\` for vertical placement within each slot. Set defaults on the opening line and override them on individual blocks. A block can move only where there is room.
+- With \`ratio\`, \`width\` and \`height\` on the opening line size the whole layout. Without it, blocks keep their natural sizes unless you set dimensions for each block on the opening line.
+- Inside a block, use \`align\` horizontally and \`valign\` vertically. Use \`text_background\` behind letters and \`block_background\` across the box. Use \`page_valign\` for vertical placement in the body of a page.`,
+      zh: `- 在**详细**中将多个段落放入同一范围，用 \`layout:row\` 横排或 \`layout:column\` 竖排。用 \`gap\` 设置间距。
+- 每个区域中块的水平位置用 \`block_align\`，垂直位置用 \`block_valign\`。起始行设置默认值，可逐块覆盖。块只能沿有剩余空间的方向移动。
+- 设置 \`ratio\` 时，起始行的 \`width\` 和 \`height\` 控制整个布局。省略时，各块按自身大小排列，起始行的尺寸应用于每个块。
+- 块内水平对齐用 \`align\`，垂直对齐用 \`valign\`。文字背景用 \`text_background\`，整块背景用 \`block_background\`。纸张正文区域中的垂直位置用 \`page_valign\`。`,
+      ko: `- **상세**에서 여러 단락을 묶고 \`layout:row\`로 가로 배치하거나 \`layout:column\`으로 세로 배치한다. 간격은 \`gap\`으로 지정한다.
+- 각 칸에서 블록의 가로 위치는 \`block_align\`, 세로 위치는 \`block_valign\`으로 정한다. 시작 줄에 기본값을 정하고 블록마다 바꿀 수 있다. 여유가 있는 방향으로만 이동한다.
+- \`ratio\`를 지정하면 시작 줄의 \`width\`와 \`height\`는 레이아웃 전체에 적용된다. 생략하면 각 블록의 크기대로 배치하고 시작 줄의 크기는 각 블록에 적용한다.
+- 블록 내부는 \`align\`으로 가로 정렬하고 \`valign\`으로 세로 정렬한다. 글자 배경에는 \`text_background\`, 블록 배경에는 \`block_background\`를 쓴다. 용지 본문 영역의 세로 위치는 \`page_valign\`으로 정한다.`,
+      vi: `- Trong **Thêm**, nhóm các đoạn bằng \`layout:row\` để xếp ngang hoặc \`layout:column\` để xếp dọc. Đặt khoảng cách bằng \`gap\`.
+- Dùng \`block_align\` để đặt vị trí ngang và \`block_valign\` để đặt vị trí dọc của khối trong mỗi vùng. Đặt mặc định ở dòng mở và ghi đè cho từng khối. Khối chỉ di chuyển theo chiều còn chỗ trống.
+- Khi có \`ratio\`, \`width\` và \`height\` trên dòng mở áp dụng cho cả bố cục. Khi bỏ qua, các khối xếp theo kích thước riêng và kích thước trên dòng mở áp dụng cho từng khối.
+- Trong khối, dùng \`align\` để căn ngang và \`valign\` để căn dọc. Dùng \`text_background\` cho nền chữ, \`block_background\` cho nền khối và \`page_valign\` cho vị trí dọc trong vùng văn bản của trang.`,
     },
-    keywords: ["配置", "揃え", "背景", "縦", "横", "align", "layout", "对齐", "정렬"],
-    related: ["formatting.ratio", "param.align", "param.block_align", "param.layout", "param.page_valign"],
+    keywords: ["配置", "揃え", "背景", "縦", "横", "align", "block_align", "block_valign", "layout", "对齐", "정렬"],
+    related: ["formatting.ratio", "param.align", "param.valign", "param.block_align", "param.block_valign", "param.layout", "param.page_valign"],
     examples: [
       {
         code: `<!-- kmark width:80mm block_align:center align:right block_background:#e2f0ee color:#18463c padding:2mm -->
 Total   128
 
-<!-- kmark { layout:row(align:center valign:top) gap:6mm -->
-Approved   120
+<!-- kmark { layout:row(ratio:1:1:1) height:32mm gap:4mm block_valign:center -->
+<!-- kmark block_valign:top -->
+A
 
-Pending   8
+B
+
+<!-- kmark block_valign:bottom -->
+C
 <!-- kmark } -->`,
         result: {
-          ja: "中央の枠内で合計を右揃え。下の2段落を横に並べる。",
-          en: "The centered box has a right-aligned total. The two paragraphs below share a row.",
-          zh: "合计在居中框内右对齐，下方两段并排显示。",
-          ko: "가운데 상자 안에서 합계는 오른쪽에 맞춰지고 아래 두 단락은 나란히 표시된다.",
-          vi: "Khung căn giữa có tổng số căn phải. Hai đoạn bên dưới nằm cùng hàng.",
+          ja: "中央の枠内で合計を右揃え。下の行では A は上端、B は中央、C は下端に並ぶ。",
+          en: "The centered box has a right-aligned total. In the next row, A sits at the top, B in the middle and C at the bottom.",
+          zh: "合计在居中框内右对齐。下一行 A 靠上，B 居中，C 靠下。",
+          ko: "가운데 상자 안에서 합계는 오른쪽에 맞춰진다. 다음 행에서 A는 위쪽, B는 가운데, C는 아래쪽에 놓인다.",
+          vi: "Khung căn giữa có tổng số căn phải. Ở hàng dưới, A nằm trên, B ở giữa và C nằm dưới.",
         },
       },
     ],
@@ -232,20 +243,26 @@ Notes
       ja: `開いただけでは原文は変わらない。**詳細 → 文書の旧記法を変換** を実行し、プレビューと原文を照合してから保存する。変換はまとめて元に戻せる。
 
 - \`w\`、\`h\` は \`width\`、\`height\`。\`orientation:landscape\` は \`page_direction:horizontal\`。
-- \`background_color\` は \`text_background\`。\`bg\` などは文字範囲なら \`text_background\`、ブロックなら \`block_background\`。`,
+- \`background_color\` は \`text_background\`。\`bg\` などは文字範囲なら \`text_background\`、ブロックなら \`block_background\`。
+- \`layout_align\`、\`layout_valign\`、\`layout(…)\` 内の \`align\` と \`valign\` は警告して無視し、自動変換しない。方向や比率と本文は残る。各枠の配置は [ブロックの配置](#formatting.layout) で指定する。`,
       en: `Opening a file leaves its source intact. Run **More → Convert legacy syntax**, compare source and preview, then save. Undo reverses the conversion in one step.
 
 - \`w\` and \`h\` become \`width\` and \`height\`. \`orientation:landscape\` becomes \`page_direction:horizontal\`.
-- Replace \`background_color\` with \`text_background\`. For \`bg\`, use \`text_background\` on inline text or \`block_background\` on a block.`,
+- Replace \`background_color\` with \`text_background\`. For \`bg\`, use \`text_background\` on inline text or \`block_background\` on a block.
+- kMark warns about and ignores \`layout_align\`, \`layout_valign\` and the \`align\` and \`valign\` fields inside \`layout(…)\`. It keeps the direction, ratios and content. These fields have no automatic conversion. Set [block placement](#formatting.layout) for each slot.`,
       zh: `打开文件时原文保持不变。执行 **详细 → 转换旧语法**，对照原文和预览后保存。可一次撤销整次转换。
 
 - \`w\`、\`h\` 改为 \`width\`、\`height\`。\`orientation:landscape\` 改为 \`page_direction:horizontal\`。
-- \`background_color\` 改为 \`text_background\`。\`bg\` 用于文字时选 \`text_background\`，用于块时选 \`block_background\`。`,
+- \`background_color\` 改为 \`text_background\`。\`bg\` 用于文字时选 \`text_background\`，用于块时选 \`block_background\`。
+- \`layout_align\`、\`layout_valign\` 和 \`layout(…)\` 中的 \`align\` 与 \`valign\` 会触发警告并被忽略，不会自动转换。方向、比例和正文保留。可为每个区域设置[块的位置](#formatting.layout)。`,
       ko: `파일을 열기만 하면 원문이 유지된다. **상세 → 이전 구문 변환**을 실행하고 원문과 미리 보기를 비교한 후 저장한다. 한 번에 변환 전체를 실행 취소할 수 있다.
 
 - \`w\`와 \`h\`는 \`width\`와 \`height\`로, \`orientation:landscape\`는 \`page_direction:horizontal\`로 바꾼다.
-- \`background_color\`는 \`text_background\`다. \`bg\`는 문자에서는 \`text_background\`, 블록에서는 \`block_background\`를 쓴다.`,
-      vi: `Khi mở tệp, mã nguồn được giữ nguyên. Chọn **Thêm → Chuyển đổi cú pháp cũ**, so sánh mã nguồn và bản xem trước rồi lưu. Có thể hoàn tác toàn bộ trong một bước.`,
+- \`background_color\`는 \`text_background\`다. \`bg\`는 문자에서는 \`text_background\`, 블록에서는 \`block_background\`를 쓴다.
+- \`layout_align\`, \`layout_valign\`, \`layout(…)\` 안의 \`align\`과 \`valign\`은 경고 후 무시하며 자동 변환하지 않는다. 방향, 비율과 본문은 유지된다. 각 칸의 [블록 배치](#formatting.layout)를 설정한다.`,
+      vi: `Khi mở tệp, mã nguồn được giữ nguyên. Chọn **Thêm → Chuyển đổi cú pháp cũ**, so sánh mã nguồn và bản xem trước rồi lưu. Có thể hoàn tác toàn bộ trong một bước.
+
+- kMark cảnh báo và bỏ qua \`layout_align\`, \`layout_valign\` cùng \`align\` và \`valign\` trong \`layout(…)\`. Các mục này không được tự động chuyển đổi. Hướng, tỷ lệ và nội dung được giữ lại. Đặt [vị trí khối](#formatting.layout) trong từng vùng.`,
     },
     keywords: ["旧記法", "移行", "変換", "互換", "migration", "aliases", "legacy", "迁移", "이전"],
     related: ["formatting.underline", "formatting.layout", "param.page_direction", "reference"],

@@ -223,7 +223,7 @@ test("turning bold off at the closing delimiter keeps the next input outside the
 });
 
 test("paragraph alignment leaves the block and enclosing layout in place", async () => {
-  const input = "<!-- k { layout:row(align:center) -->\n<!-- k block(align:right) align:left -->\n本文\n<!-- } -->";
+  const input = "<!-- k { layout:row(ratio:1:2) block_valign:center -->\n<!-- k block(align:right valign:bottom) align:left -->\n本文\n\n次\n<!-- } -->";
   const { button, handle, select } = await mount(input);
   select([input.indexOf("本文"), input.indexOf("本文")]);
   await vi.waitFor(() => expect(button("左揃え").getAttribute("aria-pressed")).toBe("true"));
@@ -384,7 +384,7 @@ test("visiting insertion settings does not add a ratio to a plain table", async 
 });
 
 test.each(["横並び", "縦並び"])("layout insertion follows the active %s track count", async label => {
-  const { button } = await mount("");
+  const { button, handle } = await mount("");
   const form = insertCategory(button, label);
   flushSync(() => form.querySelector<HTMLButtonElement>(".kmark-insert__bar button")!.click());
   const [rows, columns] = form.querySelectorAll<HTMLInputElement>('input[type="number"]');
@@ -394,6 +394,12 @@ test.each(["横並び", "縦並び"])("layout insertion follows the active %s tr
   expect(ratio.value).toBe("1:1");
   changeField(columns, "3");
   expect(ratio.value).toBe(label === "横並び" ? "1:1:1" : "1:1");
+  const placement = form.querySelector<HTMLSelectElement>('select[name="block_valign"]')!;
+  expect([...placement.options].map(option => option.value)).toEqual(["", "top", "center", "bottom"]);
+  placement.value = "center";
+  flushSync(() => placement.dispatchEvent(new Event("change", { bubbles: true })));
+  flushSync(() => form.requestSubmit());
+  expect(handle.getSnapshot()).toContain("block_valign:center");
 });
 
 test.each([
@@ -407,11 +413,15 @@ test.each([
   changeField(file, path);
   changeField(alt, "Sample");
   changeField(form.querySelector<HTMLInputElement>('[name="width"]')!, "75mm");
+  const placement = form.querySelector<HTMLSelectElement>('[name="block_valign"]')!;
+  placement.value = "bottom";
+  flushSync(() => placement.dispatchEvent(new Event("change", { bubbles: true })));
   form.querySelector("details")!.open = true;
   changeField(form.querySelector<HTMLInputElement>('details [name="' + key + '"]')!, value);
   flushSync(() => form.requestSubmit());
   expect(handle.getSnapshot()).toContain("![Sample](<" + path + ">)");
   expect(handle.getSnapshot()).toContain("width:75mm");
+  expect(handle.getSnapshot()).toContain("block_valign:bottom");
   expect(handle.getSnapshot()).toContain(key + ":" + value);
 });
 
@@ -509,8 +519,12 @@ test("image paragraph settings prioritize usable fields without moving the categ
     ...original.filter(spec => !spec.contexts.includes("image")),
   ].map(spec => spec.name));
   expect(rows[0].dataset.parameter).toBe("block_align");
+  expect(rows[1].dataset.parameter).toBe("block_valign");
   expect(rows[0].getAttribute("aria-selected")).toBe("true");
   expect(getComputedStyle(rows[0]).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  selectOption("パラメータ", "block_valign");
+  expect([...panel.querySelectorAll<HTMLElement>(".kmark-field__choices [data-value]")].map(b => b.dataset.value))
+    .toEqual(["top", "center", "bottom"]);
   rows[0].focus();
   await userEvent.keyboard("{End}");
   expect(document.activeElement).toBe(rows[rows.length - 1]);

@@ -22,9 +22,8 @@ export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
   dummy_movie: item("Sample video", "Insert a silent clip of a sailboat.", "true", "ヨットが動く無音動画が表示される。", "The sailboat video can be played offline."),
   dummy_3d: item("Sample 3D model", "Insert a pair of gears.", "true", "歯車の3Dモデルを回転できる。", "You can rotate the model of two gears."),
   align: item("Horizontal alignment inside a block", "Align text within a paragraph, heading, table cell or table of contents.", "right", "Sample が段落の右端に揃う。", "Sample lines up with the right edge of the paragraph."),
-  block_align: item("Block alignment", "Position the entire block horizontally within the available width.", "center", "幅 60% の枠が中央に置かれる。", "The box takes up 60% of the available width and sits in the center."),
-  layout_align: item("Horizontal placement", "Arrange child blocks horizontally within a layout.", "center", "A と B が横並びのまま中央に寄る。", "A and B sit side by side in the middle of the row."),
-  layout_valign: item("Vertical placement", "Align child blocks vertically in a layout.", "center", "高さの異なる A と B の中心が同じ高さに揃う。", "The centers of the two boxes line up even though their heights differ."),
+  block_align: item("Horizontal block placement", "Position the entire block horizontally within the available width.", "center", "幅 60% の枠が中央に置かれる。", "The box takes up 60% of the available width and sits in the center."),
+  block_valign: item("Vertical block placement", "Position the entire block vertically within the available height.", "bottom", "低い方の枠 B の下端が、枠 A の下端に揃う。", "The shorter box B lines up with the bottom of box A."),
   valign: item("Vertical alignment inside a block", "Place content inside a block with extra height.", "center", "高さ 64 px の枠内で文字が上下中央に揃う。", "The text sits halfway down the 64 px box."),
   page_valign: item("Vertical placement on paper", "Position the block within the text area of the current sheet.", "bottom", "用紙表示で署名欄が本文領域の下端に置かれる。", "In paper view the signature sits at the bottom of the text area."),
 

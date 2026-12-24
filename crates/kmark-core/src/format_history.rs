@@ -55,7 +55,7 @@ fn normalize_values(values: Values) -> Option<Values> {
             let key = canonical_name(&key);
             let spec = param_spec(key)?;
             let value = canonical_value(key, &value);
-            if matches!(key, "define" | "align")
+            if key == "define"
                 || !(is_valid_kmark_value(key, value)
                     || (spec.rule == "optionalText" && matches!(value, "" | "\"\"")))
             {
@@ -224,6 +224,37 @@ mod tests {
         assert_eq!(entries.len(), 19);
         assert_eq!(entries[0], size(34).normalized().unwrap());
     }
+    #[test]
+    fn block_and_content_placement_survive_recording_and_restore() {
+        let entry = Entry {
+            item: Operation::Format {
+                scope: "block".into(),
+                values: Values::from([
+                    ("align".into(), "right".into()),
+                    ("valign".into(), "stretch".into()),
+                    ("block_align".into(), "center".into()),
+                    ("block_valign".into(), "top".into()),
+                ]),
+            },
+            origin: None,
+        };
+        let mut list = History::default();
+        list.record(entry.clone());
+        for key in ["layout_align", "layout_valign", "define"] {
+            list.record(Entry {
+                item: Operation::Format {
+                    scope: "scope".into(),
+                    values: Values::from([(key.into(), "center".into())]),
+                },
+                origin: None,
+            });
+        }
+        assert_eq!(
+            History::restore(list.into_entries()).into_entries(),
+            [entry]
+        );
+    }
+
     #[test]
     fn only_local_media_preserves_the_document_reference() {
         let media = |path: &str| {

@@ -957,11 +957,7 @@ impl FormatDocument {
                 .copied()
                 .max_by_key(|&i| {
                     let item = &self.markers[i];
-                    if item
-                        .tokens
-                        .iter()
-                        .any(|t| self.key_for(&t.key, item) == key)
-                    {
+                    if item.tokens.iter().any(|t| t.key == key) {
                         return usize::MAX;
                     }
                     let body = &self.text[item.args..item.span.end - 3];
@@ -1169,7 +1165,7 @@ impl FormatDocument {
                     }
                     continue;
                 }
-                let name = self.key_for(&token.key, m);
+                let name = token.key.as_str();
                 if !is_valid_kmark_value(name, &token.value) {
                     continue;
                 }

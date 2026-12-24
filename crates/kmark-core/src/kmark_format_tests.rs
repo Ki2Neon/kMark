@@ -52,6 +52,7 @@ fn details_partition_by_target_in_schema_order() {
     let image = inspect("![pic](a.png)", "![pic](a.png)");
     assert!(image.available_groups.contains("image"));
     assert!(image.available.contains(&"block_align"));
+    assert!(image.available.contains(&"block_valign"));
     assert!(image.unavailable.contains(&"align"));
     let mixed = inspect("body\n\n![pic](a.png)", "body\n\n![pic](a.png)");
     assert!(!mixed.available_groups.contains("image"));
@@ -1392,6 +1393,48 @@ fn mixed_media_and_grouped_toc_inspect_each_target() {
         doc.inspect(&[selected(toc, "Heading")], 0).unwrap().params["toc_ordered"].source,
         "direct"
     );
+}
+
+#[test]
+fn block_and_content_placement_stay_independent_during_edits() {
+    let source = "<!-- k define:item block_valign:bottom -->\n<!-- k { layout:row(ratio:1:1) block_valign:center valign:stretch -->\nA\n\n<!-- k use:item block(align:right valign:top) -->\nB\n<!-- } -->";
+    let doc = FormatDocument::new(source.into());
+    let a = doc.inspect(&[selected(source, "A")], 0).unwrap();
+    assert_eq!(a.params["block_valign"].value.as_deref(), Some("center"));
+    assert_eq!(a.params["valign"].value.as_deref(), Some("stretch"));
+    let b = doc.inspect(&[selected(source, "B")], 0).unwrap();
+    assert_eq!(b.params["block_valign"].value.as_deref(), Some("top"));
+    assert_eq!(b.params["valign"].value.as_deref(), Some("stretch"));
+
+    let (result, range) = edit(
+        source,
+        selected(source, "B"),
+        FormatAction::Clear,
+        FormatScope::Block,
+        &[],
+        &["block_valign"],
+    );
+    assert_eq!(result, source.replace(" valign:top", ""));
+    let state = FormatDocument::new(result).inspect(&[range], 0).unwrap();
+    assert_eq!(
+        state.params["block_valign"].value.as_deref(),
+        Some("bottom")
+    );
+    assert_eq!(state.params["block_valign"].source, "preset");
+}
+
+#[test]
+fn migration_never_reinterprets_layout_and_content_alignment() {
+    let source = "<!-- k { layout:row(align:right valign:center) layout_align:left layout_valign:bottom valign:top -->\n本文\n<!-- } -->";
+    let (result, _) = edit(
+        source,
+        selected(source, "本文"),
+        FormatAction::Migrate,
+        FormatScope::Auto,
+        &[],
+        &[],
+    );
+    assert_eq!(result, source);
 }
 
 #[test]

@@ -189,6 +189,17 @@ test("a copied media replay promotes its source reference only on commit", () =>
   stop();
 });
 
+test("a Markdown column edit leaves table ratio, block placement and default cell alignment intact", () => {
+  const original = "<!-- k ratio:2:1 block(align:center valign:bottom) align:right -->\n| A | B |\n| --- | :--- |\n| x | y |";
+  const { items, formatting, source, select } = editor(original);
+  select(original.indexOf("| A") + 2);
+  expect(formatting.alignTable("center")).toBe(true);
+  expect(source()).toBe(original.replace("| --- |", "| :---: |"));
+  expect(items).toEqual([{ kind: "column", alignment: "center" }]);
+  formatting.history("undo");
+  expect(source()).toBe(original);
+});
+
 test("table commands report grid dimensions and column alignment without recording a no-op", () => {
   const { items, formatting, source, view } = editor("");
   markdownTableCommands["table.insert"](view);

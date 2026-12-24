@@ -50,6 +50,27 @@ test("fixed tracks size the table in CSS pixels and pure weights scale to the av
   expectWidths(equal, [160, 160, 160]);
 });
 
+test("a table moves as one block without changing its column ratios or alignment", async () => {
+  const preview = await renderMarkdownPreview([
+    "<!-- k { layout:row ratio:1:1 height:220px block_align:right block_valign:bottom -->",
+    "<!-- k width:240px ratio:1:2:1 align:left valign:top -->",
+    "| A | B | C |", "| --- | :---: | ---: |", "| x | y | z |", "",
+    "Next", "<!-- } -->",
+  ].join("\n"), null, "standard");
+  if (preview.mode !== "standard") throw new Error("Expected a standard preview");
+  body.innerHTML = preview.html;
+  body.style.width = "640px";
+  document.body.append(body);
+  const table = body.querySelector("table")!;
+  const slot = table.closest(".kmark-ratio-slot")!.getBoundingClientRect();
+  const box = table.getBoundingClientRect();
+  expect(box.right).toBeCloseTo(slot.right, 0);
+  expect(box.bottom).toBeCloseTo(slot.bottom, 0);
+  expectWidths(table, [60, 120, 60]);
+  expect(Array.from(table.rows[1].cells, cell => getComputedStyle(cell).textAlign)).toEqual(["left", "center", "right"]);
+  expect(getComputedStyle(table.rows[1].cells[0]).verticalAlign).toBe("top");
+});
+
 test("invalid or mismatched tracks keep normal table layout and Markdown alignment", async () => {
   for (const value of ["1,2", "1,0,1", "1,2em,2"]) {
     const table = await renderTable("ratio:" + value);

@@ -39,7 +39,8 @@
 | `page(header(font(size:10pt)))` | `page_header_font_size:10pt` |
 | `page(header_font_size:10pt)` | `page_header_font_size:10pt` |
 | `page(margin:15mm(top:10mm bottom:20mm))` | `page_margin:15mm page_margin_top:10mm page_margin_bottom:20mm` |
-| `layout:row(align:center valign:top)` | `layout:row layout_align:center layout_valign:top` |
+| `block(align:center valign:bottom)` | `block_align:center block_valign:bottom` |
+| `layout(ratio:1:2)` | `ratio:1:2`（範囲の開始行では横並び） |
 | `layout:row(ratio:1:2)` | `layout:row ratio:1:2` |
 | `layout:col(ratio:1:2)` | `layout:column ratio:1:2` |
 | `table(ratio:80px:1:1)` | `ratio:80px:1:1` |
@@ -87,9 +88,12 @@
 | `background_color` | `text_background` |
 | `3d_bg` | `3d_background` |
 | `orientation` / `page_orientation` | `page_direction`。`portrait` は `vertical`、`landscape` は `horizontal` |
-| レイアウト内の `valign` | 子要素は `layout_valign`。用紙内の位置は `page_valign` |
 
-ブロック内の横揃えには `align` を使う。旧 `text_align` と `text(align:値)` は廃止。旧文書で表や画像自体を配置していた場合は `block_align`、子要素を配置していた場合は `layout_align` に書き換える。これらの変更は自動変換の対象外。[配置の指定例](kmark-user-manual.md#段落と文字の位置を別々に指定する) を参照。
+次の変更は自動変換の対象外。
+
+- 旧 `text_align` と `text(align:値)` は廃止。ブロック内では横揃えに `align`、縦揃えに `valign` を使う。レイアウト内でも同じ。
+- `layout_align`、`layout_valign` と `layout:row(align:center valign:bottom)` の括弧内の配置指定は廃止。該当する項目だけを警告して無視し、方向や `ratio` などの有効な指定と本文は残す。
+- 各枠に対するブロックの位置は `block_align` と `block_valign` で指定する。並び全体は左上から始まる。全体の位置を調整するには外側の領域を使う。用紙の本文領域内での縦位置には `page_valign` を使う。[配置の指定例](kmark-user-manual.md#枠ごとにブロックの位置を変える) を参照。
 
 旧キー `3d_poster` と `3d_shadow` には描画機能がない。公開項目から除外し、入力時は警告する。文字色や下線だけの指定では段落幅は変わらない。内容幅に合わせる場合は `width:fit` を指定する。
 
@@ -101,7 +105,7 @@
 
 <!-- generated-parameters -->
 
-定義バージョン 27　公開パラメータ 153 件　グループ 58 件
+定義バージョン 28　公開パラメータ 152 件　グループ 58 件
 
 ### 文字
 
@@ -123,7 +127,8 @@
 | 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `align` | ブロック内の横揃え | `left` `center` `right` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
-| `block_align`<br>`block(align:値)` | ブロックの配置 | `left` `center` `right` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `block_align`<br>`block(align:値)` | ブロックの横配置 | `left` `center` `right` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `block_valign`<br>`block(valign:値)` | ブロックの縦配置 | `top` `center` `bottom` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | 領域内に高さの余裕がある場合に有効 |
 | `valign` | ブロック内の縦揃え | `top` `center` `bottom` `stretch` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | ブロック内に高さの余裕がある場合に有効 |
 | `page_valign`<br>`page(valign:値)` | 用紙内の縦配置 | `top` `center` `bottom` | — | 単発・範囲・定義 → 全ブロック | 用紙表示・印刷 | 現在の用紙の本文領域内で配置 |
 | `width` | 幅 | 寸法 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
@@ -144,8 +149,6 @@
 
 | 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `layout_align`<br>`layout(align:値)` | 横方向の配置 | `left` `center` `right` | — | 範囲・定義 | 表示・印刷 | — |
-| `layout_valign`<br>`layout(valign:値)` | 縦方向の配置 | `top` `center` `bottom` `stretch` | — | 範囲・定義 | 表示・印刷 | — |
 | `layout` | 並べ方 | `row` `column` `col` | — | 範囲・定義 | 表示・印刷 | スコープ全体に適用 |
 | `ratio`<br>`layout:row(ratio:値)`<br>`table(ratio:値)` | 分割比率 | 正の整数または固定長をコロン区切り | — | 単発・範囲・定義 → 表の列・配置範囲直下のブロック | 表示・印刷 | 正整数または固定寸法をコロン区切りで指定 |
 | `gap` | 要素間の余白 | 長さ | — | 範囲・定義 | 表示・印刷 | スコープ内の要素間隔 |
@@ -346,7 +349,7 @@
 ```markdown
 <!-- kmark define:photo width:60mm radius:2mm shadow:sm -->
 
-<!-- kmark { use:photo layout:row layout_align:center gap:6mm -->
+<!-- kmark { use:photo layout:row block_valign:top gap:6mm -->
 ![A](a.png)
 ![B](b.png)
 <!-- kmark } -->

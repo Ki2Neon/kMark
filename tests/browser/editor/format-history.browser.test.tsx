@@ -99,6 +99,25 @@ test("replays committed settings across editors and removes individual or all en
   expect(next.source()).toBe("<!-- kmark { font_weight:bold -->other<!-- kmark } -->");
 });
 
+test("history restores placement and internal alignment together in one undo step", async () => {
+  const values = { block_align: "center", block_valign: "bottom", align: "right", valign: "top" };
+  const entry = { origin: null, item: { kind: "format", scope: "block", values } } as const;
+  await changeHistory({ kind: "record", entry });
+  expect(await load()).toEqual([entry]);
+  const doc = await mount("Text");
+  await doc.select(0, 4);
+  const [action] = await open(1);
+  action.click();
+  await vi.waitFor(() => expect(doc.source()).toContain("block_valign:bottom"));
+  const formatted = doc.source();
+  for (const [key, value] of Object.entries(values)) expect(formatted).toContain(" " + key + ":" + value);
+  button("元に戻す").click();
+  expect(doc.source()).toBe("Text");
+  await vi.waitFor(() => expect(button("やり直す").disabled).toBe(false));
+  button("やり直す").click();
+  expect(doc.source()).toBe(formatted);
+});
+
 test("insertion history reuses layout dimensions with the new selection only", async () => {
   const first = await mount("old1\n\nold2");
   await first.select(0, first.source().length);

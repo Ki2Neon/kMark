@@ -1915,6 +1915,30 @@ input:focus-visible,
   display: block;
 }
 
+/* A natural flex line has spare room only across its direction. Keep
+   image-only paragraphs transparent, including after ratio fallback. */
+.markdown-body [data-kmark-block-align="left"] { --kmark-block-x: start; }
+.markdown-body [data-kmark-block-align="center"] { --kmark-block-x: center; }
+.markdown-body [data-kmark-block-align="right"] { --kmark-block-x: end; }
+.markdown-body [data-kmark-block-valign="top"] { --kmark-block-y: start; }
+.markdown-body [data-kmark-block-valign="center"] { --kmark-block-y: center; }
+.markdown-body [data-kmark-block-valign="bottom"] { --kmark-block-y: end; }
+
+.markdown-body[data-kmark-measuring-slots] .kmark-ratio-slot {
+  --kmark-block-x: start;
+  --kmark-block-y: start;
+}
+
+.markdown-body .kmark-scope[style*="flex-direction:row"] > [data-kmark-block-valign],
+.markdown-body .kmark-scope[style*="flex-direction:row"] > [style*="display:contents"] > [data-kmark-block-valign] {
+  align-self: safe var(--kmark-block-y);
+}
+
+.markdown-body .kmark-scope[style*="flex-direction:column"] > [data-kmark-block-align],
+.markdown-body .kmark-scope[style*="flex-direction:column"] > [style*="display:contents"] > [data-kmark-block-align] {
+  align-self: safe var(--kmark-block-x);
+}
+
 /* The track owns its geometry. Keep intrinsic media/table sizes out of grid
    minimums and measure a whole child independently for paper pagination. */
 .markdown-body .kmark-ratio-slot,
@@ -1926,6 +1950,20 @@ input:focus-visible,
 
 .markdown-body .kmark-ratio-content {
   display: flow-root;
+}
+
+/* Keep the slot at full size for measurement. The wrapper keeps its full
+   width for percentage-sized blocks and its natural height for scaling. */
+.markdown-body .kmark-ratio-slot[data-kmark-block-valign] {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  align-items: safe var(--kmark-block-y);
+}
+
+.markdown-body .kmark-ratio-slot[data-kmark-block-align] > .kmark-ratio-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: safe var(--kmark-block-x);
 }
 
 .markdown-body .kmark-ratio-content > :first-child {

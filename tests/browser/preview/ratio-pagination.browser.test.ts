@@ -139,7 +139,7 @@ test("paper reserves the current page remainder and shrinks prose and tables wit
 test("wrapping repeats vertical tracks across columns and preserves alignment after shrinking", async () => {
   for (const align of ["center", "right"]) {
     const rendered = await renderMarkdownPreview(
-      `<!-- k { layout:col ratio:1:2 gap:10px wrap:true layout_align:${align} -->\n`
+      `<!-- k { layout:col ratio:1:2 gap:10px wrap:true block_align:${align} -->\n`
       + "content ".repeat(250) + "\n\nSecond\n\nThird\n<!-- } -->", null, "a4",
     );
     if (rendered.mode !== "a4") throw new Error("Expected paper mode");
@@ -159,6 +159,73 @@ test("wrapping repeats vertical tracks across columns and preserves alignment af
     } finally {
       host.remove();
     }
+  }
+});
+
+test.each(["row", "column"])("paper and print anchor each %s block after shrinking and remeasurement", async axis => {
+  const slotWidth = axis === "row" ? 255 : 520;
+  const rendered = await renderMarkdownPreview([
+    `<!-- k { layout:${axis} ratio:1:1 gap:10px height:${axis === "row" ? 200 : 410}px block(align:right valign:bottom) -->`,
+    "<!-- k width:160px height:400px margin:0 -->", "Tall", "",
+    `<!-- k width:${2 * slotWidth}px height:100px margin:0 block_align:left -->`, "Wide",
+    "<!-- } -->",
+  ].join("\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const source = { ...rendered.pages[0], pageStyle };
+  const parts = paginateA4RenderedPage(source);
+  expect(parts).toHaveLength(1);
+  function assertPositions(root: ParentNode) {
+    const slots = root.querySelectorAll(".kmark-ratio-slot");
+    expect(slots).toHaveLength(2);
+    // Each 200px high slot forces a 50% scale on a different axis.
+    const tallSlot = slots[0].getBoundingClientRect();
+    const wideSlot = slots[1].getBoundingClientRect();
+    const tall = slots[0].querySelector("p")!.getBoundingClientRect();
+    const wide = slots[1].querySelector("p")!.getBoundingClientRect();
+    expect(tall.width / tallSlot.width).toBeCloseTo(80 / slotWidth, 3);
+    expect(tall.height).toBeCloseTo(tallSlot.height, 0);
+    expect(tall.right).toBeCloseTo(tallSlot.right, 0);
+    expect(wide.height / wideSlot.height).toBeCloseTo(50 / 200, 3);
+    expect(wide.width).toBeCloseTo(wideSlot.width, 0);
+    expect(wide.bottom).toBeCloseTo(wideSlot.bottom, 0);
+  }
+  const measured = mountMeasured(parts[0].html, 0.75);
+  try {
+    for (let pass = 0; pass < 3; pass++) {
+      expect(syncA4PageLayout(measured)).toBe(false);
+      assertPositions(measured);
+    }
+    // Once the blocks fit, neither scale nor translation may survive the previous pass.
+    const blocks = measured.querySelectorAll<HTMLElement>(".kmark-ratio-content > p");
+    blocks[0].style.height = "120px";
+    blocks[1].style.width = "180px";
+    expect(syncA4PageLayout(measured)).toBe(false);
+    for (const [index, block] of blocks.entries()) {
+      expect(block.parentElement!.style.transform).toBe("");
+      const slot = block.closest(".kmark-ratio-slot")!.getBoundingClientRect();
+      const rect = block.getBoundingClientRect();
+      expect(rect.bottom).toBeCloseTo(slot.bottom, 1);
+      if (index === 0) expect(rect.right).toBeCloseTo(slot.right, 1);
+      else expect(rect.left).toBeCloseTo(slot.left, 1);
+    }
+  } finally {
+    measured.remove();
+  }
+
+  const preview = mountPreview();
+  try {
+    preview.render({ mode: "a4", pages: [source], defaultPageStyle: pageStyle, defaultTextStyle: DEFAULT_PREVIEW_TEXT_STYLE });
+    await vi.waitFor(() => {
+      expect(preview.host.querySelector('[data-kmark-a4-pagination-ready="true"]')).not.toBeNull();
+      assertPositions(preview.host);
+    });
+    await printMarkdownDocument({ displayMode: "a4", title: "Block placement", pages: [source] }, {
+      async printWindow(frame) {
+        assertPositions(frame.document);
+      },
+    });
+  } finally {
+    preview.dispose();
   }
 });
 
@@ -243,6 +310,32 @@ test("fixed tracks account for borders and padding, and wide code fits without h
     const slot = host.querySelector(".kmark-ratio-slot")!.getBoundingClientRect();
     expect(code.width).toBeGreaterThan(0);
     expect(code.right).toBeLessThanOrEqual(slot.right + 0.1);
+  } finally {
+    host.remove();
+  }
+});
+
+test.each(["row", "column"])("page_fit_contain uses the whole %s slot before right/bottom placement", async axis => {
+  const rendered = await renderMarkdownPreview([
+    `<!-- k { layout:${axis} ratio:1:1 height:${axis === "row" ? 100 : 200}px block(align:right valign:bottom) -->`,
+    "<!-- k width:page_fit_contain height:page_fit_contain -->",
+    "![](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='80'%20height='40'/%3E)",
+    "", "Second", "<!-- } -->",
+  ].join("\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const host = mountMeasured(rendered.pages[0].html);
+  try {
+    const img = host.querySelector("img")!;
+    await img.decode();
+    for (let pass = 0; pass < 3; pass++) {
+      expect(syncA4PageLayout(host)).toBe(false);
+      const slot = host.querySelector(".kmark-ratio-slot")!.getBoundingClientRect();
+      const box = img.getBoundingClientRect();
+      expect(box.width).toBeCloseTo(200, 0);
+      expect(box.height).toBeCloseTo(100, 0);
+      expect(box.right).toBeCloseTo(slot.right, 0);
+      expect(box.bottom).toBeCloseTo(slot.bottom, 0);
+    }
   } finally {
     host.remove();
   }

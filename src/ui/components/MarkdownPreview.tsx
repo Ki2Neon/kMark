@@ -6,6 +6,7 @@ import {
   type ModelViewerScope,
 } from "../../adapters/browser/browserModelRenderer";
 import { syncA4PageLayout } from "../../adapters/browser/browserPageLayout";
+import { BOUNDED_SLOT } from "../../adapters/browser/browserPageRatio";
 import { prepareKmarkVideoPosterFrame } from "../../adapters/browser/browserVideoPosterFrame";
 import { PreviewVideoSession, prepareVideoMeasurements } from "../../adapters/browser/browserPreviewVideo";
 import { measureA4RenderedPage } from "../../adapters/browser/browserA4Pagination";
@@ -885,6 +886,11 @@ function ensureKmarkVideoFrame(video: HTMLVideoElement): HTMLElement {
 
   const frame = document.createElement("span");
   frame.className = KMARK_VIDEO_FRAME_CLASS_NAME;
+  // The poster frame becomes the flex item in place of the video.
+  for (const key of ["kmarkBlockAlign", "kmarkBlockValign"]) {
+    const value = video.dataset[key];
+    if (value) frame.dataset[key] = value;
+  }
   video.insertAdjacentElement("beforebegin", frame);
   frame.appendChild(video);
 
@@ -1958,7 +1964,7 @@ function MarkdownPreviewComponent({
     resizeObserver.observe(previewViewport);
     // A late diagram or model resize changes the slot's natural content size
     // without resizing the paper. CSS transforms do not trigger this observer.
-    const layoutBoxes = '.preview-section__page-frame, [data-kmark-ratio="column"] .kmark-ratio-content';
+    const layoutBoxes = `.preview-section__page-frame, ${BOUNDED_SLOT} > .kmark-ratio-content`;
     for (const box of previewViewport.querySelectorAll<HTMLElement>(layoutBoxes)) {
       resizeObserver.observe(box);
     }

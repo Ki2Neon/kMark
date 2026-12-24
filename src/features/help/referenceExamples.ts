@@ -5,6 +5,7 @@ import type { HelpExample } from "./types";
 
 /** Parentheses abbreviate the canonical path. They never open a formatting scope. */
 export function groupedPath(spec: KmarkParamSpec, value: string): string {
+  if (spec.name === "ratio") return "layout(ratio:" + value + ")";
   return spec.path.reduceRight((child, name) => child ? name + "(" + child + ")" : name + ":" + value, "");
 }
 
@@ -12,9 +13,6 @@ const prerequisites: Readonly<Record<string, string>> = {
   dummy_text_lang: "dummy_text:400",
   block_align: "width:60% border_size:1px",
   valign: "height:64px border_size:1px",
-  layout_align: "layout:row gap:8px",
-  layout_valign: "layout:row gap:8px",
-  ratio: "layout:row",
   object_position: "width:160px height:120px",
   width: "border_size:1px",
   height: "border_size:1px",
@@ -75,10 +73,9 @@ function source(spec: KmarkParamSpec, field: string): string {
     case "toc": return prefix + headings;
     case "heading": return scope(args, headings);
     case "layout": {
-      const first = name === "layout_valign" ? "height:64px " : name === "wrap" ? "width:60% " : "";
-      const second = name === "wrap" ? "width:60% " : "";
-      return scope(args, directive(first + "border_size:1px padding:4px") + "\nA\n\n"
-        + directive(second + "border_size:1px padding:4px") + "\nB");
+      const width = name === "wrap" ? "width:60% " : name === "ratio" ? "width:100% " : "";
+      const box = directive(width + "border_size:1px padding:4px");
+      return scope(args, box + "\nA\n\n" + box + "\nB");
     }
     case "image": return prefix + "![Sample](photo.png)";
     case "video": return prefix + "![Clip](clip.mp4)";
@@ -107,6 +104,9 @@ function source(spec: KmarkParamSpec, field: string): string {
     case "style":
       return definition + "\n\n" + directive(name === "use" ? "use:accent color:red" : "use:accent") + "\nSample";
     default:
+      if (name === "block_valign") return scope("layout:row gap:8px",
+        directive("height:80px border_size:1px padding:4px") + "\nA\n\n"
+        + directive(args + " border_size:1px padding:4px") + "\nB");
       if (name === "page_valign") return prefix + "Signature";
       if (name === "line_height") return prefix + "First line  \nSecond line";
       return prefix + "Sample";

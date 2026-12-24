@@ -2,7 +2,7 @@ import { parseKmarkParamTokens } from "../../../domain/kmarkScopeSyntax";
 import { parameterExample } from "../../help/referenceExamples";
 import type { HelpLanguage } from "../../help/types";
 import { completionSections, completionTerms, localizedPrefix, parameterText, snippetText } from "../schema/completionLocale";
-import { findKmarkParamSpec, isValidKmarkValue, KMARK_PARAM_GROUPS, KMARK_PARAM_SPECS } from "../schema/kmarkParamSpecs";
+import { findKmarkParamSpec, isKmarkGroup, isValidKmarkValue, KMARK_PARAM_SPECS } from "../schema/kmarkParamSpecs";
 import { KMARK_SNIPPET_SPECS } from "../schema/kmarkSnippetSpecs";
 import {
   KMARK_BOOLEAN_VALUE_PRESETS,
@@ -105,7 +105,7 @@ function createParamNameSuggestions(context: KmarkCompletionContext, language: H
     && (!context.usedParamNames.has(spec.name) || spec.allowMultiple));
   const items: KmarkCompletionItem[] = [];
   for (const spec of available) {
-    if (context.existingGroup && !KMARK_PARAM_GROUPS.includes(spec.name)) continue;
+    if (context.existingGroup && !isKmarkGroup(spec.name)) continue;
     const local = spec.name.startsWith(parent) ? spec.name.slice(parent.length) : spec.name;
     const text = parameterText(spec, language);
     const rank = aliasTargets.has(spec.name) ? 4 : existingAlias ? 0
@@ -127,6 +127,14 @@ function createParamNameSuggestions(context: KmarkCompletionContext, language: H
       for (let count = (context.group?.split("_").length ?? 0) + 1; count < spec.path.length; count++) {
         const key = spec.path.slice(0, count).join("_");
         if (!groups.has(key)) groups.set(key, spec);
+      }
+      // Shared fields such as ratio can be the only children of a group.
+      for (const alias of spec.aliases ?? []) {
+        if (!alias.endsWith("_" + spec.name)) continue;
+        const key = alias.slice(0, -spec.name.length - 1);
+        if (!key.startsWith(parent) || !isKmarkGroup(key) || groups.has(key)) continue;
+        const owner = findKmarkParamSpec(key);
+        if (!owner || applicableParam(owner, context.contexts)) groups.set(key, spec);
       }
     }
     for (const [key, spec] of groups) {

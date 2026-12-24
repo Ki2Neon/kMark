@@ -103,8 +103,7 @@ function inheritance(spec: KmarkParamSpec): LocalText {
 }
 
 const migration: Record<string, LocalText> = {
-  layout_valign: pair("レイアウト内の旧 valign に相当。", "Replaces legacy valign for layout children.", "替代布局中的旧 valign。", "레이아웃의 이전 valign을 대체한다.", "Thay valign cũ cho phần tử con trong bố cục."),
-  valign: pair("子要素の縦揃えは layout_valign、用紙内の位置は page_valign を使う。", "Use layout_valign for layout children and page_valign for placement on paper.", "子项垂直对齐用 layout_valign，页面内定位用 page_valign。", "하위 요소에는 layout_valign, 용지 내 위치에는 page_valign을 쓴다.", "Dùng layout_valign cho phần tử con và page_valign cho vị trí trên giấy."),
+  valign: pair("レイアウト内でもブロック内部の指定。ブロック自体の縦位置は block_valign、用紙内の縦位置は page_valign を使う。", "Even inside a layout, valign aligns content within a block. Use block_valign for the block and page_valign for placement on paper.", "在布局中，valign 仍用于块内对齐。块的垂直位置用 block_valign，页面内的位置用 page_valign。", "레이아웃 안에서도 valign은 블록 내부에 적용된다. 블록 위치에는 block_valign, 용지 내 위치에는 page_valign을 쓴다.", "Trong bố cục, valign vẫn căn nội dung bên trong khối. Dùng block_valign cho khối và page_valign cho vị trí trên giấy."),
   block_background: pair("旧 bg と background は、ブロックなら block_background、文字範囲なら text_background に置き換える。", "Replace bg or background with block_background for blocks and text_background for inline text.", "旧 bg 和 background 在块内改为 block_background，在文字范围内改为 text_background。", "이전 bg와 background는 블록에서는 block_background로, 문자 범위에서는 text_background로 바꾼다.", "Thay bg hoặc background bằng block_background cho khối và text_background cho văn bản trong dòng."),
   text_background: pair("旧 background_color と、文字範囲内の bg または background の移行先。", "Replaces background_color and the inline forms of bg and background.", "替代旧 background_color 及文字范围内的 bg 和 background。", "이전 background_color와 문자 범위 안의 bg, background를 대체한다.", "Thay background_color và các dạng bg, background trong dòng."),
   page_direction: pair("旧 portrait は vertical、landscape は horizontal に置き換える。", "Replace portrait with vertical and landscape with horizontal.", "将 portrait 改为 vertical，将 landscape 改为 horizontal。", "portrait은 vertical로, landscape는 horizontal로 바꾼다.", "Thay portrait bằng vertical và landscape bằng horizontal."),
@@ -118,7 +117,7 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
   const list = (keys: readonly string[], items: Record<string, LocalText>) =>
     keys.flatMap(key => items[key]?.[lang] ? [items[key][lang]] : []).join(lang === "ja" ? "・" : lang === "zh" ? "、" : ", ");
   const flat = tick(spec.name + ":" + copy.value);
-  const short = spec.name === "ratio" ? " / " + tick("layout:row(ratio:1:2)") + " / " + tick("table(ratio:1:2)")
+  const short = spec.name === "ratio" ? " / " + tick(groupedPath(spec, copy.value)) + " / " + tick("layout:row(ratio:1:2)") + " / " + tick("table(ratio:1:2)")
     : spec.path.length > 1 ? " / " + tick(groupedPath(spec, copy.value)) : "";
   row(pair("書き方", "Syntax", "书写方式", "표기법", "Cú pháp")[lang], flat + short);
   row(pair("許容値", "Values", "允许值", "허용 값", "Giá trị")[lang], values(spec, lang));
@@ -142,12 +141,19 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
   if (migration[spec.name]) row(pair("移行", "Migration", "迁移", "이전", "Chuyển đổi")[lang], migration[spec.name][lang]);
   const intro = labels.description;
   const notes: string[] = [];
+  if (spec.name === "block_align" || spec.name === "block_valign") notes.push(pair(
+    "レイアウトの開始行で各ブロックの既定値を指定し、個別に上書きできる。領域内に余白がない方向には移動しない。",
+    "Set a default for children on the opening line of a layout and override it on individual blocks. A block can move only where its slot has space to spare.",
+    "布局起始行设置各块的默认值，可逐块覆盖。块只能沿区域中有剩余空间的方向移动。",
+    "레이아웃 시작 줄에서 각 블록의 기본값을 정하고 블록마다 바꿀 수 있다. 칸 안에 여유가 있는 방향으로만 이동한다.",
+    "Đặt mặc định ở dòng mở bố cục rồi ghi đè cho từng khối. Khối chỉ di chuyển theo chiều còn chỗ trống trong vùng.",
+  )[lang]);
   if (spec.name === "layout" || spec.name === "ratio") notes.push(pair(
-    "範囲で ratio だけを指定すると横並び。layout:col と layout:column は同じ縦並び。用紙では ratio を加えると現在ページの残りを上下に分け、入りきらない内容を縮小する。",
-    "A scope with just ratio defaults to a horizontal row. Both layout:col and layout:column stack items vertically. Add ratio in paper view to divide the rest of the page and shrink oversized content to fit.",
-    "在范围中只设置 ratio 时默认横排。layout:col 和 layout:column 都表示竖排。在纸张视图中添加 ratio 即可上下分配当前页的剩余空间，超出时自动缩小内容。",
-    "범위에 ratio만 지정하면 가로로 배치된다. layout:col과 layout:column은 같은 세로 배치다. 용지 보기에서 ratio를 추가하면 현재 페이지의 남은 높이를 나누고 넘치는 내용을 축소한다.",
-    "Phạm vi chỉ có ratio mặc định xếp ngang. layout:col và layout:column đều xếp dọc. Trong chế độ giấy, thêm ratio để chia chiều cao còn lại của trang và thu nhỏ nội dung quá khổ.",
+    "範囲で ratio だけを指定すると横並び。layout:col と layout:column は同じ縦並び。用紙では縦並びに ratio を加えると現在ページの残りを上下に分ける。縦分割と height を指定した横分割では、枠を超える内容を縮小してから配置する。",
+    "A scope with just ratio defaults to a row. Both layout:col and layout:column stack items vertically. On paper, ratio divides the remaining page height in a column. In columns and rows with an explicit height, oversized blocks shrink before placement.",
+    "在范围中只设置 ratio 时默认横排。layout:col 和 layout:column 都表示竖排。纸张视图中，竖排加 ratio 会分配当前页的剩余高度。竖排分区和指定了 height 的横排分区会先缩小超出区域的内容，再按指定位置对齐。",
+    "범위에 ratio만 지정하면 가로로 배치된다. layout:col과 layout:column은 같은 세로 배치다. 용지 보기에서 세로 배치에 ratio를 추가하면 현재 페이지의 남은 높이를 나눈다. 세로 분할과 height를 지정한 가로 분할에서는 칸보다 큰 내용을 축소한 뒤 배치한다.",
+    "Phạm vi chỉ có ratio mặc định xếp ngang. layout:col và layout:column đều xếp dọc. Trên giấy, ratio chia chiều cao còn lại của trang cho bố cục dọc. Với bố cục dọc hoặc bố cục ngang có height, nội dung vượt khung được thu nhỏ trước khi căn vị trí.",
   )[lang]);
   if (["image", "video", "model"].includes(spec.group)) notes.push(pair(
     "例のファイル名を手元のファイルに置き換えてプレビューで確認する。",

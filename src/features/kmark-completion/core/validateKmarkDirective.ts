@@ -6,6 +6,8 @@ import { applicableParam, bindKmarkDirectives, resolveKmarkSpec } from "./kmarkB
 import { collectKmarkScopeDelimiters } from "./kmarkScopeDelimiters";
 import { type KmarkParamContext, type KmarkValidationWarning } from "./types";
 
+const unsupportedParams = new Set(["3d_shadow", "3d_poster", "layout_align", "layout_valign"]);
+
 export function validateKmarkDirective(input: {
   readonly directiveText: string;
   readonly rangeStart: number;
@@ -86,7 +88,7 @@ function validateTokens(
     const range = { start: token.nameStart, end: token.nameEnd };
     if (!spec || (token.nested && spec.name !== token.name)) {
       warnings.push({
-        message: token.name === "3d_shadow" || token.name === "3d_poster"
+        message: unsupportedParams.has(token.name)
           ? `Unsupported parameter: ${token.name}`
           : formatUnknownParamMessage(token.name),
         range,

@@ -5,7 +5,7 @@ import { coreValueValidator } from "./kmarkValueValidator";
 export type KmarkParamSchema = {
   readonly schemaVersion: number;
   readonly colorNames: readonly string[];
-  /** Complete canonical prefixes, distinct from the toolbar's categories. */
+  /** Syntax groups including shared fields, distinct from toolbar categories. */
   readonly paramGroups: readonly string[];
   readonly params: readonly KmarkParamSpec[];
 };

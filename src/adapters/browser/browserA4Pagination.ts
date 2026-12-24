@@ -2,7 +2,7 @@
 import type { RenderedPreviewPage } from "../../domain/preview";
 import { prepareA4TocRows } from "./browserA4Toc";
 import { syncA4PageLayout } from "./browserPageLayout";
-import { PAGE_COLUMN } from "./browserPageRatio";
+import { BOUNDED_GRID, PAGE_COLUMN } from "./browserPageRatio";
 import { fitPreviewTables } from "./browserTableLayout";
 import { prepareVideoMeasurements } from "./browserPreviewVideo";
 
@@ -47,7 +47,7 @@ function createMeasure(page: RenderedPreviewPage): PageMeasure {
   document.body.append(root);
   const style = getComputedStyle(frame);
   const height = frame.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  const needsPageLayout = /data-kmark-page-fit|data-kmark-generated-svg-page-fit|data-page-valign|data-kmark-ratio="column"/u.test(page.html);
+  const needsPageLayout = /data-kmark-page-fit|data-kmark-generated-svg-page-fit|data-page-valign|data-kmark-ratio="column"|data-kmark-ratio-height/u.test(page.html);
   return { root, frame, body, height, html: [], needsPageLayout };
 }
 
@@ -491,7 +491,7 @@ function* appendNode(measure: PageMeasure, node: Node): Generator<void> {
     appendAtomic(measure, node);
     return;
   }
-  if (node.classList.contains("kmark-generated-svg-block") || node.matches(PAGE_COLUMN)) {
+  if (node.classList.contains("kmark-generated-svg-block") || node.matches(BOUNDED_GRID)) {
     appendAtomic(measure, node);
   } else if (node.classList.contains("kmark-toc")) {
     splitToc(measure, node);
