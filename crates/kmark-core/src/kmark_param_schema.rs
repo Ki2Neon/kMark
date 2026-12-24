@@ -1,12 +1,35 @@
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
-pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 28;
+pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 29;
 
-/// Groups follow canonical underscore prefixes. The layout group also
-/// accepts the shared ratio key, which has no layout-specific prefix.
+/// Common box fields stop at a nested layout. Alignments on an opening
+/// line cascade to content, but can be set independently on the layout.
+pub(crate) fn box_key(key: &str) -> bool {
+    matches!(
+        key,
+        "width"
+            | "height"
+            | "border_size"
+            | "border_color"
+            | "border_style"
+            | "radius"
+            | "block_background"
+            | "opacity"
+            | "rotate"
+            | "shadow"
+            | "margin"
+            | "padding"
+    )
+}
+
+pub(crate) fn layout_local_key(key: &str) -> bool {
+    box_key(key) || matches!(key, "align" | "valign" | "use")
+}
+
+/// Groups follow canonical underscore prefixes.
 static PARAM_GROUPS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-    let mut groups = vec!["layout"];
+    let mut groups = Vec::new();
     for spec in KMARK_PARAM_SPECS {
         groups.extend(spec.name.match_indices('_').map(|(i, _)| &spec.name[..i]));
     }
@@ -180,40 +203,6 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         insert_text: "align:",
         description: "段落・見出し・表のセル・目次の中で文字を左右または中央に揃える",
         examples: &["<!-- kmark align:right -->\n本文"],
-        priority: 100,
-    },
-    KmarkParamSpec {
-        name: "block_align",
-        aliases: &[],
-        label: "ブロックの横配置",
-        group: "paragraph",
-        param_type: "enum",
-        rule: "enum",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
-        effects: &["preview", "print"],
-        constraints: "",
-        default_value: None,
-        values: &["left", "center", "right"],
-        insert_text: "block_align:",
-        description: "領域内でブロック全体を左右または中央に配置する",
-        examples: &["<!-- kmark block_align:center -->\n本文"],
-        priority: 100,
-    },
-    KmarkParamSpec {
-        name: "block_valign",
-        aliases: &[],
-        label: "ブロックの縦配置",
-        group: "paragraph",
-        param_type: "enum",
-        rule: "enum",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
-        effects: &["preview", "print"],
-        constraints: "領域内に高さの余裕がある場合に有効",
-        default_value: None,
-        values: &["top", "center", "bottom"],
-        insert_text: "block_valign:",
-        description: "領域内でブロック全体を上端・中央・下端に配置する",
-        examples: &["<!-- kmark { layout:row ratio:1:1 height:60mm block_valign:center -->\n本文A\n\n<!-- kmark block_valign:bottom -->\n本文B\n<!-- kmark } -->"],
         priority: 100,
     },
     KmarkParamSpec {
@@ -1555,13 +1544,13 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         default_value: None,
         values: &["row", "column", "col"],
         insert_text: "layout:",
-        description: "スコープ内の要素配置を指定する",
+        description: "直下のブロックを横または縦に並べる。全体の寸法と余白は開始行の直前、各ブロックの共通書式は開始行に書く",
         examples: &["<!-- kmark { layout:row -->\n本文A\n\n本文B\n<!-- kmark } -->"],
         priority: 100,
     },
     KmarkParamSpec {
         name: "ratio",
-        aliases: &["layout_ratio", "table_ratio"],
+        aliases: &[],
         label: "分割比率",
         group: "layout",
         param_type: "ratio",
@@ -1572,7 +1561,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         default_value: None,
         values: &["1:1", "1:1:1", "1:2", "2:1", "80px:1:2"],
         insert_text: "ratio:",
-        description: "表の列幅、横並びの幅、縦並びの高さを比率と固定寸法で指定する",
+        description: "表の列幅、横並びの幅、縦並びの高さを比率と固定寸法で指定する。分割した各枠は、寸法を省略したブロックの幅と高さの基準になる",
         examples: &[
             "<!-- kmark ratio:1:2 -->\n| 項目 | 値 |\n| --- | --- |\n| A | B |",
             "<!-- kmark { layout:row ratio:1:2 -->\n左\n\n右\n<!-- kmark } -->",
@@ -1593,7 +1582,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         default_value: None,
         values: &[],
         insert_text: "gap:",
-        description: "スコープ内の要素間隔を指定する",
+        description: "隣接する枠の間だけに余白を取る。残りの幅または高さを ratio で分割する",
         examples: &["<!-- kmark { layout:row gap:8 -->\n本文A\n\n本文B\n<!-- kmark } -->"],
         priority: 85,
     },
@@ -2762,6 +2751,12 @@ pub fn kmark_param_schema_json() -> String {
         .expect("schema json write failed");
     write_string_array_field(&mut output, 2, "colorNames", CSS_COLOR_NAMES, true);
     write_string_array_field(&mut output, 2, "paramGroups", &PARAM_GROUPS, true);
+    let local_keys = KMARK_PARAM_SPECS
+        .iter()
+        .map(|s| s.name)
+        .filter(|name| layout_local_key(name))
+        .collect::<Vec<_>>();
+    write_string_array_field(&mut output, 2, "layoutLocalKeys", &local_keys, true);
     output.push_str("  \"params\": [\n");
 
     for (index, spec) in KMARK_PARAM_SPECS.iter().enumerate() {
@@ -2911,23 +2906,24 @@ mod tests {
     }
 
     #[test]
-    fn block_placement_has_a_distinct_vertical_domain() {
-        let vertical = param_spec("block_valign").unwrap();
-        assert_eq!(
-            vertical.contexts,
-            param_spec("block_align").unwrap().contexts
-        );
-        assert_eq!(vertical.values, &["top", "center", "bottom"]);
-        assert!(!is_valid_kmark_value(vertical.name, "stretch"));
+    fn block_and_layout_placement_keys_are_retired() {
+        assert!(is_valid_kmark_value("align", "center"));
         assert!(is_valid_kmark_value("valign", "stretch"));
-        for name in ["layout_align", "layout_valign"] {
+        for name in [
+            "block_align",
+            "block_valign",
+            "layout_align",
+            "layout_valign",
+            "layout_ratio",
+            "table_ratio",
+        ] {
             assert!(param_spec(name).is_none());
         }
     }
 
     #[test]
-    fn groups_are_canonical_underscore_prefixes_and_the_shared_layout_group() {
-        let mut prefixes = HashSet::from(["layout"]);
+    fn groups_are_canonical_underscore_prefixes() {
+        let mut prefixes = HashSet::new();
         for spec in KMARK_PARAM_SPECS {
             let mut key = spec.name;
             while let Some((group, _)) = key.rsplit_once('_') {
@@ -2939,7 +2935,6 @@ mod tests {
         assert_eq!(prefixes.len(), super::PARAM_GROUPS.len());
         for group in [
             "3d",
-            "layout",
             "page_number",
             "page_number_font",
             "table_cell_padding",
@@ -2947,6 +2942,7 @@ mod tests {
             assert!(super::is_kmark_group(group), "{group}");
         }
         for invalid in [
+            "layout",
             "",
             "3",
             "w",

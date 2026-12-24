@@ -32,7 +32,6 @@ const groups: Readonly<Record<string, LocalText>> = {
   font: pair("フォント", "Typography", "字体", "글꼴", "Phông chữ"),
   heading: pair("見出し", "Headings", "标题", "제목", "Tiêu đề"),
   heading_number: pair("見出し番号", "Heading numbering", "标题编号", "제목 번호", "Đánh số tiêu đề"),
-  layout: pair("分割方向と比率", "Layout direction and proportions", "分割方向和比例", "분할 방향과 비율", "Hướng và tỷ lệ chia"),
   letter: pair("文字間隔", "Letter spacing", "字间距", "자간", "Giãn ký tự"),
   line: pair("行の高さ", "Line height", "行高", "줄 높이", "Chiều cao dòng"),
   mermaid: pair("Mermaid 図", "Mermaid diagrams", "Mermaid 图表", "Mermaid 도표", "Sơ đồ Mermaid"),
@@ -87,12 +86,12 @@ const categories: readonly HelpTopic[] = [
   },
   {
     id: "category.blocks", parent: "reference", title: pair("段落・表・レイアウト", "Paragraphs, tables and layout", "段落、表格与布局", "문단, 표 및 레이아웃", "Đoạn văn, bảng và bố cục"),
-    body: pair("layout と ratio で領域を分ける。各領域にブロックを置くには block_align と block_valign、ブロック内で内容を揃えるには align と valign を使う。",
-      "Divide the space with layout and ratio. Use block_align and block_valign to position each block in its slot, and align and valign for the content inside it.",
-      "用 layout 和 ratio 划分区域。用 block_align 和 block_valign 定位区域中的块，用 align 和 valign 对齐块内的内容。",
-      "layout과 ratio로 영역을 나눈다. block_align과 block_valign은 각 칸에 블록을 배치하고 align과 valign은 블록 안의 내용을 정렬한다.",
-      "Chia vùng bằng layout và ratio. Dùng block_align và block_valign để đặt khối trong từng vùng, dùng align và valign để căn nội dung trong khối."),
-    related: ["param.align", "param.valign", "param.block_align", "param.block_valign", "param.layout", "param.ratio", "group.table"],
+    body: pair("layout と ratio で領域を分け、gap で枠の間隔を取る。文字は align と valign で揃える。小さいブロックは margin:auto で枠の中央に置ける。",
+      "Divide space with layout and ratio. Set the gap between slots with gap. Use align and valign for text, and margin:auto to center a smaller block.",
+      "用 layout 和 ratio 划分区域，用 gap 设置间距。用 align 和 valign 对齐文字，用 margin:auto 将较小的块居中。",
+      "layout과 ratio로 영역을 나누고 gap으로 간격을 정한다. 글자는 align과 valign으로 정렬하고 작은 블록은 margin:auto로 가운데에 놓는다.",
+      "Chia vùng bằng layout và ratio, đặt khoảng cách bằng gap. Căn chữ bằng align và valign. Dùng margin:auto để đặt khối nhỏ ở giữa ô."),
+    related: ["param.align", "param.valign", "param.margin", "param.padding", "param.layout", "param.ratio", "group.table"],
   },
   {
     id: "category.paper", parent: "reference", title: pair("用紙・目次・見出し番号", "Paper, contents and numbering", "纸张、目录与编号", "용지, 목차 및 번호", "Giấy, mục lục và đánh số"),
@@ -125,7 +124,7 @@ function parent(key: string): string {
 const exampleKeys: Record<string, string> = {
   "3d": "3d_view", "3d_convert": "3d_convert_scale", "3d_camera": "3d_camera_position",
   font: "font_size", page: "page_size", page_header: "page_header_center", page_footer: "page_footer_center",
-  page_number: "page_number_format", heading: "heading_number", table: "table_cell_padding", layout: "ratio",
+  page_number: "page_number_format", heading: "heading_number", table: "table_cell_padding",
 };
 
 /** These prefixes can themselves take a value, separately from their children. */
@@ -135,7 +134,6 @@ const combined: Record<string, string> = {
   "3d_convert": "3d(convert:force(scale:0.5 up:y))",
   "3d_turn_table": "3d(turn(table:true(axis:y speed:1)))",
   heading_number: "heading(number:true(from:2 depth:2))",
-  layout: "layout:row(ratio:1:2)",
   page_footer: 'page(footer:true(right:"Draft"))',
   page_header: 'page(header:true(left:"Report"))',
   page_margin: "page(margin:15mm(top:10mm))",
@@ -156,7 +154,7 @@ function groupTopic(key: string): HelpTopic {
   const flat = tick(spec.name + ":" + value);
   const short = tick(groupedPath(spec, value));
   const links = [...subgroups.map(groupId), ...direct.map(s => paramId(s.name))];
-  if (key === "layout" || key === "table") links.push(paramId("ratio"));
+  if (key === "table") links.push(paramId("ratio"));
   if (params.has(key)) links.unshift(paramId(key));
   const body = (lang: HelpLanguage) => {
     const labels = links.map(id => {
@@ -165,13 +163,7 @@ function groupTopic(key: string): HelpTopic {
       const localized = isGroup ? groups[name][lang] : parameterLocale(name, lang)?.label;
       return "- [" + name + (isGroup ? "(…)" : "") + " · " + localized + "](#" + id + ")";
     });
-    const intro = key === "layout" ? pair(
-      "範囲の開始行で " + short + " と書くと、" + flat + " と同じく領域を左右に分ける。",
-      "On the opening line of a scope, " + short + " splits the width just like " + flat + ".",
-      "在范围起始行写 " + short + " 与 " + flat + " 一样，按比例左右分割区域。",
-      "범위 시작 줄의 " + short + " 표기는 " + flat + " 표기와 같이 너비를 나눈다.",
-      "Trên dòng mở phạm vi, " + short + " chia chiều rộng giống như " + flat + ".",
-    ) : pair(
+    const intro = pair(
       tick(prefix) + " で始まる設定を括弧内にまとめられる。" + short + " と " + flat + " は同じ指定。",
       "Group keys starting with " + tick(prefix) + " in parentheses. " + short + " has the same effect as " + flat + ".",
       "可在括号内合并以 " + tick(prefix) + " 开头的设置。" + short + " 与 " + flat + " 等效。",

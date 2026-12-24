@@ -84,6 +84,81 @@ test("rendered 1:2 grid after 40mm on A4 allocates 72mm and 144mm with one 7mm g
   }
 });
 
+test.each(["nested", "wrap"])("centers six paragraphs in a 3 x 2 %s layout on screen and in print", async mode => {
+  const source = [
+    "<!-- k width:480px height:240px -->",
+    ...(mode === "nested" ? [
+      "<!-- k { layout:col ratio:1:1 align:center valign:center -->",
+      "<!-- k { layout:row ratio:1:1:1 -->", "A", "", "B", "", "C", "<!-- } -->",
+      "<!-- k { layout:row ratio:1:1:1 -->", "D", "", "E", "", "F", "<!-- } -->",
+    ] : [
+      "<!-- k { layout:row ratio:1:1:1 wrap:true align:center valign:center -->",
+      "A", "", "B", "", "C", "", "D", "", "E", "", "F",
+    ]),
+    "<!-- } -->",
+  ].join("\n");
+  const rendered = await renderMarkdownPreview(source, null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const sheet = page(rendered.pages[0].html);
+  const parts = paginateA4RenderedPage(sheet);
+  expect(parts).toHaveLength(1);
+  const check = (root: ParentNode) => {
+    const grid = root.querySelector("[data-kmark-ratio]")!;
+    const bounds = grid.getBoundingClientRect();
+    const blocks = grid.querySelectorAll("p");
+    expect(blocks).toHaveLength(6);
+    blocks.forEach((p, i) => {
+      const rect = p.getBoundingClientRect();
+      expect(rect.width).toBeCloseTo(160, 1);
+      expect(rect.height).toBeCloseTo(120, 1);
+      const range = p.ownerDocument.createRange();
+      range.selectNodeContents(p);
+      const text = range.getBoundingClientRect();
+      expect(Math.abs(text.left + text.width / 2 - bounds.left - (i % 3 + 0.5) * 160)).toBeLessThan(2);
+      expect(Math.abs(text.top + text.height / 2 - bounds.top - (Math.floor(i / 3) + 0.5) * 120)).toBeLessThan(4);
+    });
+  };
+  const host = mountMeasured(parts[0].html);
+  try {
+    check(host);
+    await printMarkdownDocument({ displayMode: "a4", title: "3 x 2", pages: [sheet] }, {
+      async printWindow(frame) { check(frame.document); },
+    });
+  } finally {
+    host.remove();
+  }
+});
+
+test.each(["fixed", "fit"])("a nested column keeps its own %s height rule on repeated paper layout", async mode => {
+  const rendered = await renderMarkdownPreview([
+    "<!-- k width:480px height:360px -->", "<!-- k { layout:row ratio:1:1 -->",
+    ...(mode === "fit" ? ["<!-- k height:fit margin:auto -->"] : []),
+    "<!-- k { layout:col ratio:" + (mode === "fixed" ? "100px:100px" : "1:1") + " -->",
+    "A", "", "B", "<!-- } -->", "", "C", "<!-- } -->",
+  ].join("\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const host = mountMeasured(rendered.pages[0].html);
+  try {
+    const column = host.querySelector('[data-kmark-ratio="column"]')!;
+    const initial = column.getBoundingClientRect().height;
+    for (let pass = 0; pass < 2; pass++) {
+      expect(syncA4PageLayout(host)).toBe(false);
+      const box = column.getBoundingClientRect();
+      const area = column.parentElement!.getBoundingClientRect();
+      if (mode === "fit") {
+        expect(box.height).toBeLessThan(100);
+        expect(box.height).toBeCloseTo(initial, 1);
+        expect(box.top - area.top).toBeCloseTo((area.height - box.height) / 2, 1);
+      } else {
+        expect(box.height).toBeCloseTo(360, 1);
+        expect(column.children[0].getBoundingClientRect().height).toBeCloseTo(100, 1);
+      }
+    }
+  } finally {
+    host.remove();
+  }
+});
+
 test("the first and continuation sheets of a long table retain its fixed and weighted columns", async () => {
   const rows = Array.from({ length: 55 }, (_, i) => "| " + i + " | name | notes |");
   const rendered = await renderMarkdownPreview([
@@ -139,7 +214,7 @@ test("paper reserves the current page remainder and shrinks prose and tables wit
 test("wrapping repeats vertical tracks across columns and preserves alignment after shrinking", async () => {
   for (const align of ["center", "right"]) {
     const rendered = await renderMarkdownPreview(
-      `<!-- k { layout:col ratio:1:2 gap:10px wrap:true block_align:${align} -->\n`
+      `<!-- k { layout:col ratio:1:2 gap:10px wrap:true margin:${align === "center" ? "0 auto" : "0 0 0 auto"} -->\n`
       + "content ".repeat(250) + "\n\nSecond\n\nThird\n<!-- } -->", null, "a4",
     );
     if (rendered.mode !== "a4") throw new Error("Expected paper mode");
@@ -166,7 +241,7 @@ test.each(["row", "col"])("the %s default fills the paper track, while fit cente
   const vertical = axis === "col";
   const size = vertical ? "height" : "width";
   const start = vertical ? "top" : "left";
-  const placement = vertical ? "block_valign:center valign:center" : "block_align:center align:center";
+  const placement = "margin:auto valign:center align:center";
   const rendered = await renderMarkdownPreview([
     `<!-- k { layout:${axis} ratio:1:2 gap:10px ${placement} -->`,
     "<!-- k border_size:1px padding:4px -->", "A", "",
@@ -212,9 +287,10 @@ test.each(["row", "col"])("the %s default fills the paper track, while fit cente
 test.each(["row", "column"])("paper and print anchor each %s block after shrinking and remeasurement", async axis => {
   const slotWidth = axis === "row" ? 255 : 520;
   const rendered = await renderMarkdownPreview([
-    `<!-- k { layout:${axis} ratio:1:1 gap:10px height:${axis === "row" ? 200 : 410}px block(align:right valign:bottom) -->`,
-    "<!-- k width:160px height:400px margin:0 -->", "Tall", "",
-    `<!-- k width:${2 * slotWidth}px height:100px margin:0 block_align:left -->`, "Wide",
+    `<!-- k height:${axis === "row" ? 200 : 410}px -->`,
+    `<!-- k { layout:${axis} ratio:1:1 gap:10px -->`,
+    "<!-- k width:160px height:400px margin:auto 0 0 auto -->", "Tall", "",
+    `<!-- k width:${2 * slotWidth}px height:100px margin:auto 0 0 -->`, "Wide",
     "<!-- } -->",
   ].join("\n"), null, "a4");
   if (rendered.mode !== "a4") throw new Error("Expected paper mode");
@@ -342,7 +418,7 @@ test("fixed overflow with a fitted diagram has stable positive fractional space 
 
 test("fixed tracks account for borders and padding, and wide code fits without horizontal clipping", async () => {
   const rendered = await renderMarkdownPreview(
-    "<!-- k { layout:col ratio:180px:90px gap:10px padding:8px border_size:2px -->\n"
+    "<!-- k padding:8px border_size:2px -->\n<!-- k { layout:col ratio:180px:90px gap:10px -->\n"
     + "\n```text\n" + "wide".repeat(140) + "\n```\n\nTwo\n<!-- } -->", null, "a4",
   );
   if (rendered.mode !== "a4") throw new Error("Expected paper mode");
@@ -364,7 +440,8 @@ test("fixed tracks account for borders and padding, and wide code fits without h
 
 test.each(["row", "column"])("page_fit_contain uses the whole %s slot before right/bottom placement", async axis => {
   const rendered = await renderMarkdownPreview([
-    `<!-- k { layout:${axis} ratio:1:1 height:${axis === "row" ? 100 : 200}px block(align:right valign:bottom) -->`,
+    `<!-- k height:${axis === "row" ? 100 : 200}px -->`,
+    `<!-- k { layout:${axis} ratio:1:1 margin:auto 0 0 auto -->`,
     "<!-- k width:page_fit_contain height:page_fit_contain -->",
     "![](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='80'%20height='40'/%3E)",
     "", "Second", "<!-- } -->",
@@ -433,7 +510,9 @@ test("an image loaded after initial layout is refitted without changing its aspe
       const slot = preview.host.querySelector(".kmark-ratio-slot")!.getBoundingClientRect();
       const bounds = image.getBoundingClientRect();
       expect(bounds.height).toBeCloseTo(slot.height, 0);
-      expect(bounds.width).toBeCloseTo(slot.height / 6, 0);
+      expect(bounds.width).toBeCloseTo(slot.width, 0);
+      expect(image.naturalHeight / image.naturalWidth).toBe(6);
+      expect(getComputedStyle(image).objectFit).toBe("contain");
     });
     // A style-only change does not dispatch another load event.
     image.style.width = "10px";

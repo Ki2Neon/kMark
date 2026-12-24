@@ -1,12 +1,12 @@
 import { collectKmarkDirectiveOccurrences, isKmarkParserReady, parseKmarkBody, parseKmarkParamTokens, visibleKmarkBody, type KmarkDirectiveOccurrence, type KmarkParamToken } from "../../../domain/kmarkScopeSyntax";
-import { isKmarkGroup, isValidKmarkValue, KMARK_PARAM_SPECS } from "../schema/kmarkParamSpecs";
+import { isKmarkGroup, layoutLocalKeys, isValidKmarkValue, KMARK_PARAM_SPECS } from "../schema/kmarkParamSpecs";
 import { coreRatioWarnings } from "../schema/kmarkValueValidator";
 import { kmarkDefinitionName, normalizeKmarkDefinitionName } from "./collectKmarkDefinitions";
 import { applicableParam, bindKmarkDirectives, resolveKmarkSpec } from "./kmarkBindings";
 import { collectKmarkScopeDelimiters } from "./kmarkScopeDelimiters";
 import { type KmarkParamContext, type KmarkValidationWarning } from "./types";
 
-const unsupportedParams = new Set(["3d_shadow", "3d_poster", "layout_align", "layout_valign"]);
+const unsupportedParams = new Set(["3d_shadow", "3d_poster", "layout_align", "layout_valign", "block_align", "block_valign", "layout_ratio", "table_ratio"]);
 
 export function validateKmarkDirective(input: {
   readonly directiveText: string;
@@ -26,6 +26,8 @@ function structuralWarnings({ directiveText, rangeStart }: Pick<KmarkDirectiveOc
   }
   for (const node of body.nodes) {
     if (node.open === undefined || isKmarkGroup(node.key)) continue;
+    // Obsolete layout(...) children get individual diagnostics. Keep layout:row.
+    if (node.key === "layout" && node.close !== undefined && node.close > node.open + 1) continue;
     warnings.push({
       message: `Unknown kmark group: ${node.key}`,
       range: { start: rangeStart + node.nameStart, end: rangeStart + node.nameEnd },
@@ -50,12 +52,13 @@ export function validateKmarkDocument(markdown: string): readonly KmarkValidatio
       range: { start: from, end: from + 1 },
     });
   }
-  for (const { occurrence, tokens, contexts } of bindings) {
+  for (const { occurrence, tokens, contexts, layoutOpening } of bindings) {
     if (!occurrence.closed) {
       warnings.push({ message: "Unclosed kmark comment", range: occurrence.markerRange });
       continue;
     }
     if (contexts !== previousContexts) seen.clear();
+    else if (layoutOpening) for (const key of layoutLocalKeys) seen.delete(key);
     previousContexts = contexts;
     warnings.push(...structuralWarnings(occurrence));
     if (visibleKmarkBody(occurrence.directiveText).trim() === "}") continue;

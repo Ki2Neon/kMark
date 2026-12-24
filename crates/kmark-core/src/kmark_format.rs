@@ -6,7 +6,9 @@ use super::{
     protected_range_at, trim_kmark_quotes,
 };
 use crate::dummy::{Dummy, INLINE_OBJECT};
-use crate::kmark_param_schema::{canonical_name, canonical_value, param_spec, KMARK_PARAM_SPECS};
+use crate::kmark_param_schema::{
+    box_key, canonical_name, canonical_value, layout_local_key, param_spec, KMARK_PARAM_SPECS,
+};
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -296,6 +298,9 @@ pub struct FormatDocument {
     images: Vec<Range<usize>>,
     block_wrappers: BTreeSet<usize>,
     layout_counts: BTreeMap<usize, usize>,
+    // Indexed by opening marker. The adjacent single directives describe
+    // the layout's own box; they must not become child defaults.
+    layout_preludes: BTreeMap<usize, Styles>,
     lines: Vec<Line>,
     markers: Vec<Marker>,
     protected: Vec<Range<usize>>,
@@ -364,6 +369,7 @@ impl FormatDocument {
             images: Vec::new(),
             block_wrappers: BTreeSet::new(),
             layout_counts: BTreeMap::new(),
+            layout_preludes: BTreeMap::new(),
             lines,
             markers: Vec::new(),
             protected: comments.protected,
@@ -920,13 +926,13 @@ impl FormatDocument {
                 pending.clear();
                 group_start = m.span.start;
             }
+            let mut preceding = if m.kind == Kind::Open && !m.inline {
+                std::mem::take(&mut pending)
+            } else {
+                Values::new()
+            };
             for t in &m.tokens {
-                if m.inline
-                    && matches!(
-                        t.key.as_str(),
-                        "align" | "valign" | "block_align" | "block_valign"
-                    )
-                    && m.sample().is_none()
+                if m.inline && matches!(t.key.as_str(), "align" | "valign") && m.sample().is_none()
                 {
                     continue;
                 }
@@ -951,11 +957,39 @@ impl FormatDocument {
                 continue;
             }
             let mut direct = std::mem::take(&mut pending);
-            let mut styles = direct
-                .get("use")
-                .and_then(|name| presets.get(name))
-                .cloned()
-                .unwrap_or_default();
+            let preset = |values: &Values| values.get("use").and_then(|name| presets.get(name));
+            let mut styles = Styles::new();
+            if !preceding.is_empty() {
+                let layout = [&preceding, &direct].into_iter().any(|values| {
+                    ["layout", "ratio", "gap", "wrap"].iter().any(|&key| {
+                        values.contains_key(key)
+                            || preset(values).is_some_and(|s| s.contains_key(key))
+                    })
+                });
+                if layout {
+                    let mut outer = preset(&preceding).cloned().unwrap_or_default();
+                    outer.extend(preceding.into_iter().map(|(k, v)| (k, (v, "direct"))));
+                    styles.extend(outer.iter().filter(|(key, _)| !layout_local_key(key)).map(
+                        |(key, (value, origin))| {
+                            // A prelude is direct on the layout itself, but its
+                            // ratio must not become a table's own column ratio.
+                            let source = if *origin == "direct" {
+                                "scope"
+                            } else {
+                                *origin
+                            };
+                            (key.clone(), (value.clone(), source))
+                        },
+                    ));
+                    self.layout_preludes.insert(i, outer);
+                } else {
+                    preceding.append(&mut direct);
+                    direct = preceding;
+                }
+            }
+            if let Some(local) = preset(&direct) {
+                styles.extend(local.clone());
+            }
             let definition = direct.remove("define");
             // Expose inherited components as effective values without writing
             // implicit child keys to the document or masking explicit overrides.
@@ -1096,8 +1130,20 @@ impl FormatDocument {
             }
         }
         for l in self.layers_at(pos) {
-            if l.styles.contains_key("layout") {
-                result.remove("ratio");
+            if let Some(outer) = self.layout_preludes.get(&l.marker) {
+                if pos < self.markers[l.marker].span.start {
+                    result.extend(outer.clone());
+                    continue;
+                }
+            }
+            if self.markers[l.marker].kind == Kind::Open
+                && ["layout", "gap", "wrap"]
+                    .iter()
+                    .any(|&key| l.styles.contains_key(key))
+            {
+                result.retain(|key, _| {
+                    !box_key(key) && !matches!(key.as_str(), "layout" | "ratio" | "gap" | "wrap")
+                });
             }
             result.extend(l.styles.clone());
         }

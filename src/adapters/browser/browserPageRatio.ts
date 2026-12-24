@@ -1,7 +1,9 @@
 import { resolveA4PageFitAvailableSize, type A4PageFitRect } from "../../domain/a4PageFit";
 
 export const PAGE_COLUMN = '[data-kmark-ratio="column"]';
-export const BOUNDED_GRID = `:is(${PAGE_COLUMN}, [data-kmark-ratio="row"][data-kmark-ratio-height])`;
+const boundedRoot = `:is(${PAGE_COLUMN}, [data-kmark-ratio="row"][data-kmark-ratio-height])`;
+// A nested row inherits both dimensions even without an authored height.
+export const BOUNDED_GRID = `:is(${boundedRoot}, ${boundedRoot} [data-kmark-ratio="row"])`;
 export const BOUNDED_SLOT = `${BOUNDED_GRID} > .kmark-ratio-slot`;
 const SHRINK = "--kmark-ratio-shrink";
 
@@ -10,8 +12,10 @@ function sizeColumn(grid: HTMLElement, bounds: A4PageFitRect, scale: number): bo
   const slot = grid.parentElement?.closest(BOUNDED_SLOT);
   const style = grid.ownerDocument.defaultView!.getComputedStyle(grid);
   const rect = grid.getBoundingClientRect();
+  const area = slot?.getBoundingClientRect() ?? bounds;
   const available = resolveA4PageFitAvailableSize(
-    slot?.getBoundingClientRect() ?? bounds, rect, scale, 0, parseFloat(style.marginBottom) || 0,
+    area, slot && grid.style.marginTop === "auto" ? area : rect,
+    scale, 0, grid.style.marginBottom === "auto" ? 0 : parseFloat(style.marginBottom) || 0,
   ).height;
   const insets = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
     + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
@@ -25,7 +29,9 @@ function sizeColumn(grid: HTMLElement, bounds: A4PageFitRect, scale: number): bo
   const gap = (parseFloat(style.rowGap) || 0) * (style.rowGap.endsWith("%") ? height / 100 : 1);
   const reserved = Number(grid.dataset.kmarkStaticHeight ?? 0) + gap * Math.max(0, tracks - 1);
   const fixed = grid.dataset.kmarkRatioFixed === "true";
-  if (fixed && !explicit) height = Math.min(height, reserved);
+  // Standalone fixed tracks may leave room for following paragraphs.
+  // Inside a slot, they determine the tracks only, not the layout box.
+  if (fixed && !explicit && !slot) height = Math.min(height, reserved);
 
   if (reserved >= height && reserved > 0) {
     // When fixed tracks and gaps alone exhaust the budget, measure the unconstrained
@@ -60,6 +66,13 @@ export function sizePageGrids(body: HTMLElement, bounds: A4PageFitRect, scale: n
   return unplaced;
 }
 
+/** The browser has distributed free space to auto margins before scaling.
+ * Distribute the new space in the same proportions after scaling. */
+function autoMarginShare(start?: string, end?: string): number {
+  if (start !== "auto") return 0;
+  return end === "auto" ? 0.5 : 1;
+}
+
 /** Preserve the laid-out content and aspect ratio. Scale the dedicated wrapper
  * only after any fitted images and generated diagrams have received local bounds. */
 export function fitPageGridContents(body: HTMLElement, scale: number): void {
@@ -76,11 +89,11 @@ export function fitPageGridContents(body: HTMLElement, scale: number): void {
     if (factor < 1) {
       // CSS already placed the unscaled wrapper. Translate only the difference
       // between that origin and the scaled box's anchor, in local CSS pixels.
-      const { kmarkBlockAlign: align, kmarkBlockValign: valign } = slot.dataset;
+      const style = (content.firstElementChild as HTMLElement | null)?.style;
       const freeX = Math.max(0, box.width - factor * width);
       const freeY = Math.max(0, box.height - factor * height);
-      const x = (freeX * (align === "right" ? 1 : align === "center" ? 0.5 : 0) + box.left - rect.left) / scale;
-      const y = (freeY * (valign === "bottom" ? 1 : valign === "center" ? 0.5 : 0) + box.top - rect.top) / scale;
+      const x = (freeX * autoMarginShare(style?.marginLeft, style?.marginRight) + box.left - rect.left) / scale;
+      const y = (freeY * autoMarginShare(style?.marginTop, style?.marginBottom) + box.top - rect.top) / scale;
       content.style.transformOrigin = "top left";
       content.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
     }

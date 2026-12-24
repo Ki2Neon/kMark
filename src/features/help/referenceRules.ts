@@ -103,7 +103,7 @@ function inheritance(spec: KmarkParamSpec): LocalText {
 }
 
 const migration: Record<string, LocalText> = {
-  valign: pair("レイアウト内でもブロック内部の指定。ブロック自体の縦位置は block_valign、用紙内の縦位置は page_valign を使う。", "Even inside a layout, valign aligns content within a block. Use block_valign for the block and page_valign for placement on paper.", "在布局中，valign 仍用于块内对齐。块的垂直位置用 block_valign，页面内的位置用 page_valign。", "레이아웃 안에서도 valign은 블록 내부에 적용된다. 블록 위치에는 block_valign, 용지 내 위치에는 page_valign을 쓴다.", "Trong bố cục, valign vẫn căn nội dung bên trong khối. Dùng block_valign cho khối và page_valign cho vị trí trên giấy."),
+  valign: pair("ブロック内の縦揃え。用紙の本文領域での縦位置には page_valign を使う。", "Align content vertically inside the block. Use page_valign for placement on the page.", "对齐块内的内容。页面内的垂直位置用 page_valign。", "블록 안의 내용을 세로로 정렬한다. 페이지 안의 위치는 page_valign으로 지정한다.", "Căn dọc nội dung bên trong khối. Dùng page_valign để đặt vị trí trên trang."),
   block_background: pair("旧 bg と background は、ブロックなら block_background、文字範囲なら text_background に置き換える。", "Replace bg or background with block_background for blocks and text_background for inline text.", "旧 bg 和 background 在块内改为 block_background，在文字范围内改为 text_background。", "이전 bg와 background는 블록에서는 block_background로, 문자 범위에서는 text_background로 바꾼다.", "Thay bg hoặc background bằng block_background cho khối và text_background cho văn bản trong dòng."),
   text_background: pair("旧 background_color と、文字範囲内の bg または background の移行先。", "Replaces background_color and the inline forms of bg and background.", "替代旧 background_color 及文字范围内的 bg 和 background。", "이전 background_color와 문자 범위 안의 bg, background를 대체한다.", "Thay background_color và các dạng bg, background trong dòng."),
   page_direction: pair("旧 portrait は vertical、landscape は horizontal に置き換える。", "Replace portrait with vertical and landscape with horizontal.", "将 portrait 改为 vertical，将 landscape 改为 horizontal。", "portrait은 vertical로, landscape는 horizontal로 바꾼다.", "Thay portrait bằng vertical và landscape bằng horizontal."),
@@ -117,8 +117,7 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
   const list = (keys: readonly string[], items: Record<string, LocalText>) =>
     keys.flatMap(key => items[key]?.[lang] ? [items[key][lang]] : []).join(lang === "ja" ? "・" : lang === "zh" ? "、" : ", ");
   const flat = tick(spec.name + ":" + copy.value);
-  const short = spec.name === "ratio" ? " / " + tick(groupedPath(spec, copy.value)) + " / " + tick("layout:row(ratio:1:2)") + " / " + tick("table(ratio:1:2)")
-    : spec.path.length > 1 ? " / " + tick(groupedPath(spec, copy.value)) : "";
+  const short = spec.path.length > 1 ? " / " + tick(groupedPath(spec, copy.value)) : "";
   row(pair("書き方", "Syntax", "书写方式", "표기법", "Cú pháp")[lang], flat + short);
   row(pair("許容値", "Values", "允许值", "허용 값", "Giá trị")[lang], values(spec, lang));
   if (spec.units.length) row(pair("単位", "Units", "单位", "단위", "Đơn vị")[lang], spec.units.map(tick).join(" · "));
@@ -135,25 +134,18 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
   row(pair("継承", "Inheritance", "继承", "상속", "Kế thừa")[lang], inheritance(spec)[lang]);
   if (spec.constraints) row(pair("条件", "Conditions", "条件", "조건", "Điều kiện")[lang], labels.constraints);
   if (spec.aliases?.length) {
-    const label = spec.name === "ratio" ? pair("別名", "Aliases", "别名", "별칭", "Bí danh") : pair("旧名", "Legacy names", "旧名称", "이전 이름", "Tên cũ");
+    const label = pair("旧名", "Legacy names", "旧名称", "이전 이름", "Tên cũ");
     row(label[lang], spec.aliases.map(tick).join(" · "));
   }
   if (migration[spec.name]) row(pair("移行", "Migration", "迁移", "이전", "Chuyển đổi")[lang], migration[spec.name][lang]);
   const intro = labels.description;
   const notes: string[] = [];
-  if (["layout", "ratio", "width", "height", "block_align", "block_valign"].includes(spec.name)) notes.push(pair(
-    "ratio で分割すると横並びでは各枠の幅、縦並びでは各枠の高さを使い切る。ブロックごとの寸法指定が優先され、% は各枠を基準にする。内容に合わせるには width:fit または height:fit を使う。",
-    "With ratio, blocks fill the slot width in a row and the slot height in a column. Individual dimensions take precedence. Percentages refer to the slot. Use width:fit or height:fit to size a block to its content.",
-    "用 ratio 分区时，横排的块占满区域宽度，竖排的块占满区域高度。单个块的尺寸设置优先，百分比以它所在的区域为基准。用 width:fit 或 height:fit 可使尺寸适应内容。",
-    "ratio로 나누면 가로 배치에서는 칸의 너비를, 세로 배치에서는 칸의 높이를 채운다. 개별 블록에 지정한 크기가 우선하며 %는 해당 칸을 기준으로 계산한다. 내용에 맞추려면 width:fit 또는 height:fit을 쓴다.",
-    "Với ratio, khối chiếm hết chiều rộng của ô khi xếp ngang và hết chiều cao khi xếp dọc. Kích thước đặt riêng cho khối được ưu tiên. Phần trăm tính theo ô chứa khối. Dùng width:fit hoặc height:fit để vừa với nội dung.",
-  )[lang]);
-  if (spec.name === "block_align" || spec.name === "block_valign") notes.push(pair(
-    "レイアウトの開始行で各ブロックの既定値を指定し、個別に上書きできる。領域内に余白がない方向には移動しない。",
-    "Set a default for children on the opening line of a layout and override it on individual blocks. A block can move only where its slot has space to spare.",
-    "布局起始行设置各块的默认值，可逐块覆盖。块只能沿区域中有剩余空间的方向移动。",
-    "레이아웃 시작 줄에서 각 블록의 기본값을 정하고 블록마다 바꿀 수 있다. 칸 안에 여유가 있는 방향으로만 이동한다.",
-    "Đặt mặc định ở dòng mở bố cục rồi ghi đè cho từng khối. Khối chỉ di chuyển theo chiều còn chỗ trống trong vùng.",
+  if (["layout", "ratio", "width", "height", "margin", "padding", "align", "valign"].includes(spec.name)) notes.push(pair(
+    "ratio で分けた枠は幅と高さの両方を使う。全体の寸法と余白は開始行の直前に、子の共通書式は開始行に書く。% は各枠が基準。width:fit や height:fit で縮めたブロックは margin:auto で中央に置ける。",
+    "Blocks fill both dimensions of a ratio slot. Set the layout size and spacing on the line above the opening, and child defaults on the opening line. Percentages refer to the slot. Use margin:auto to center a block sized with width:fit or height:fit.",
+    "块默认占满 ratio 划分的区域。布局整体的尺寸和边距写在起始行的上一行，子块的默认格式写在起始行。百分比相对于各自区域。使用 width:fit 或 height:fit 缩小块后，可用 margin:auto 居中。",
+    "블록은 ratio로 나눈 칸의 너비와 높이를 채운다. 전체 크기와 여백은 시작 줄 바로 위에, 자식 블록의 기본값은 시작 줄에 쓴다. 백분율은 각 칸을 기준으로 한다. width:fit 또는 height:fit으로 줄인 블록은 margin:auto로 가운데에 놓는다.",
+    "Khối lấp đầy cả chiều rộng và chiều cao của ô do ratio chia. Đặt kích thước và lề của bố cục ngay trên dòng mở, đặt giá trị mặc định của khối con ở dòng mở. Phần trăm tính theo từng ô. Dùng margin:auto để căn giữa khối thu nhỏ bằng width:fit hoặc height:fit.",
   )[lang]);
   if (spec.name === "layout" || spec.name === "ratio") notes.push(pair(
     "範囲で ratio だけを指定すると横並び。layout:col と layout:column は同じ縦並び。用紙では縦並びに ratio を加えると現在ページの残りを上下に分ける。縦分割と height を指定した横分割では、枠を超える内容を縮小してから配置する。",

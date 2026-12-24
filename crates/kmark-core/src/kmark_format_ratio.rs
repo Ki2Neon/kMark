@@ -54,7 +54,7 @@ impl FormatDocument {
             let params = super::super::kmark_bundle_from_pairs(pairs).1.params;
             if params.page.valign.is_some()
                 || params.layout.has_layout_directives()
-                || params.image.has_image_directives()
+                || params.has_image_directives()
             {
                 self.block_wrappers.insert(layer.marker);
             }
@@ -322,18 +322,13 @@ mod tests {
     #[test]
     fn ratio_default_uses_the_local_table_or_direct_layout_items() {
         let table = "| A | B | C |\r\n| - | - | - |";
-        for key in [
-            "ratio¦",
-            "table(ratio¦)",
-            "table_ratio¦",
-            "width:50% ratio¦",
-        ] {
+        for key in ["ratio¦", "width:50% ratio¦"] {
             let source = format!(
                 "📄\r\n<!-- k {{ layout:row ratio:2:3 -->\r\n<!-- k {key} -->\r\n<!-- k color:red -->\r\n{table}\r\n\r\nB\r\n<!-- }} -->"
             );
             assert_eq!(default_at_caret(&source).as_deref(), Some("1:1:1"), "{key}");
         }
-        for key in ["ratio¦", "layout:row ratio¦", "layout:col(ratio¦)"] {
+        for key in ["ratio¦", "layout:row ratio¦", "layout:col ratio¦"] {
             let source = format!(
                 "<!-- k {{ {key} -->\n![](a)\n![](b)\n<!-- k {{ layout:row -->\nA\n\nB\n<!-- }} -->\n<!-- }} -->\nOutside"
             );
@@ -355,6 +350,10 @@ mod tests {
             "// ratio¦",
             "font_family:\"ratio¦\"",
             "font(ratio¦)",
+            "layout:col(ratio¦)",
+            "layout_ratio¦",
+            "table(ratio¦)",
+            "table_ratio¦",
             "define:cols ratio¦",
         ] {
             let source = format!("<!-- k {key} -->\n| A | B |\n| - | - |");

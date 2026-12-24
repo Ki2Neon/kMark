@@ -78,7 +78,7 @@
 
 正規名を `_` で分けた配列を各項目の `path` に、正規名の先頭から各区切りまでを `paramGroups` に出力する。たとえば `page_number_font_size` のグループは `page`、`page_number`、`page_number_font`。ツールバーの分類に使う `group` とは独立している。
 
-- `page(number(font_size:10pt))` と `page_number_font_size:10pt` は同じキーへ展開する。`ratio` は `layout:row(ratio:1:2)` と `table(ratio:1:2)` の両方で共通の正規名へ展開する。
+- `page(number(font_size:10pt))` と `page_number_font_size:10pt` は同じキーへ展開する。`ratio` は `layout:row ratio:1:2` のように独立したキーで指定する。表の直前も同じ書式。
 - `page(margin:15mm(top:10mm))` は親と子の順で `page_margin:15mm page_margin_top:10mm` に展開する。
 - 未知または閉じていないグループ内の指定は描画に使わない。入力途中の位置と未完のグループは補完・警告のため保持する。
 - 文字範囲・段落・用紙などの適用先、重複判定、継承は展開後の正規名を基準にする。
@@ -132,7 +132,7 @@
 | `table_fit:auto` | overflow時 padding縮小後 font縮小 |
 | `table_fit:shrink` | 最小paddingからfont縮小 |
 | 表の `ratio` | 区切り行の列数と一致したとき `colgroup` で幅を指定する |
-| 配置範囲の `ratio` | 直下のブロックが横分割では枠の幅、縦分割では枠の高さを使い切る。個別の寸法指定が優先される。`wrap:true` なら同じ並びを繰り返す |
+| 配置範囲の `ratio` | 直下のブロックが各枠の幅と高さを使う。レイアウト全体の寸法や余白は開始行の直前に指定する。個別の寸法指定が優先される。`wrap:true` なら同じ並びを繰り返す |
 | `layout:col ratio:1:2` | `column` と同じ縦分割。用紙では先行する本文の下に残った領域を分け、収まらない内容を縮小する |
 | 目次ページ列 | 自動改ページ後に見出しを参照。リンクの有無に依存しない |
 | ページ番号 | 用紙表示・用紙印刷で有効。用紙端からの距離は `page_number_margin_*` |

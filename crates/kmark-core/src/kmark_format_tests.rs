@@ -51,8 +51,8 @@ fn details_partition_by_target_in_schema_order() {
     assert!(table.table_ratio);
     let image = inspect("![pic](a.png)", "![pic](a.png)");
     assert!(image.available_groups.contains("image"));
-    assert!(image.available.contains(&"block_align"));
-    assert!(image.available.contains(&"block_valign"));
+    assert!(image.available.contains(&"margin"));
+    assert!(image.available.contains(&"padding"));
     assert!(image.unavailable.contains(&"align"));
     let mixed = inspect("body\n\n![pic](a.png)", "body\n\n![pic](a.png)");
     assert!(!mixed.available_groups.contains("image"));
@@ -1396,15 +1396,16 @@ fn mixed_media_and_grouped_toc_inspect_each_target() {
 }
 
 #[test]
-fn block_and_content_placement_stay_independent_during_edits() {
-    let source = "<!-- k define:item block_valign:bottom -->\n<!-- k { layout:row(ratio:1:1) block_valign:center valign:stretch -->\nA\n\n<!-- k use:item block(align:right valign:top) -->\nB\n<!-- } -->";
+fn layout_box_and_child_values_stay_independent_during_edits() {
+    let source = "<!-- k padding:8mm height:120mm align:right -->\n<!-- k { layout:row ratio:1:1 padding:2mm align:center valign:center -->\nA\n\n<!-- k padding:4mm -->\nB\n<!-- } -->";
     let doc = FormatDocument::new(source.into());
     let a = doc.inspect(&[selected(source, "A")], 0).unwrap();
-    assert_eq!(a.params["block_valign"].value.as_deref(), Some("center"));
-    assert_eq!(a.params["valign"].value.as_deref(), Some("stretch"));
+    assert_eq!(a.params["padding"].value.as_deref(), Some("2mm"));
+    assert_eq!(a.params["align"].value.as_deref(), Some("center"));
+    assert_eq!(a.params["height"].value, None);
     let b = doc.inspect(&[selected(source, "B")], 0).unwrap();
-    assert_eq!(b.params["block_valign"].value.as_deref(), Some("top"));
-    assert_eq!(b.params["valign"].value.as_deref(), Some("stretch"));
+    assert_eq!(b.params["padding"].value.as_deref(), Some("4mm"));
+    assert_eq!(b.params["valign"].value.as_deref(), Some("center"));
 
     let (result, range) = edit(
         source,
@@ -1412,20 +1413,89 @@ fn block_and_content_placement_stay_independent_during_edits() {
         FormatAction::Clear,
         FormatScope::Block,
         &[],
-        &["block_valign"],
+        &["padding"],
     );
-    assert_eq!(result, source.replace(" valign:top", ""));
-    let state = FormatDocument::new(result).inspect(&[range], 0).unwrap();
-    assert_eq!(
-        state.params["block_valign"].value.as_deref(),
-        Some("bottom")
+    let state = FormatDocument::new(result.clone())
+        .inspect(&[range], 0)
+        .unwrap();
+    assert_eq!(state.params["padding"].value.as_deref(), Some("2mm"));
+    let (changed, _) = edit(
+        &result,
+        selected(&result, "A"),
+        FormatAction::Set,
+        FormatScope::Scope,
+        &[("padding", "3mm"), ("gap", "4mm")],
+        &[],
     );
-    assert_eq!(state.params["block_valign"].source, "preset");
+    assert!(
+        changed.starts_with("<!-- k padding:8mm height:120mm align:right -->"),
+        "{changed}"
+    );
+    assert!(
+        changed.lines().nth(1).unwrap().contains("padding:3mm"),
+        "{changed}"
+    );
+    assert!(
+        changed.lines().nth(1).unwrap().contains("gap:4mm"),
+        "{changed}"
+    );
+    for (key, new_value) in [("8mm", "9mm"), ("2mm", "6mm")] {
+        let (edited, _) = edit(
+            source,
+            selected(source, key),
+            FormatAction::Set,
+            FormatScope::Block,
+            &[("padding", new_value)],
+            &[],
+        );
+        assert_eq!(edited, source.replace(key, new_value));
+    }
+}
+
+#[test]
+fn layout_prelude_ratio_stays_with_layout_when_editing_children() {
+    let source =
+        "<!-- k ratio:1:2 -->\n<!-- k { padding:3px -->\n| A | B |\n| --- | --- |\n\nC\n<!-- } -->";
+    let doc = FormatDocument::new(source.into());
+    let state = doc.inspect(&[selected(source, "A")], 0).unwrap();
+    assert_eq!(state.ratio_layout.value.as_deref(), Some("1:2"));
+    assert_eq!(state.ratio_table.unwrap().value, None);
+    assert_eq!(state.params["ratio"].value, None);
+    assert_eq!(state.ratio_layout.source, "scope");
+}
+
+#[test]
+fn clearing_the_last_child_style_preserves_a_layout_declared_above() {
+    let source = "<!-- k ratio:1:2 -->\n<!-- k { padding:3px -->\nA\n\nB\n<!-- } -->";
+    let (result, range) = edit(
+        source,
+        selected(source, "A\n\nB"),
+        FormatAction::Clear,
+        FormatScope::Scope,
+        &[],
+        &["padding"],
+    );
+    let doc = FormatDocument::new(result.clone());
+    let state = doc.inspect(&[range], 0).unwrap();
+    assert_eq!(state.ratio_layout.value.as_deref(), Some("1:2"), "{result}");
+    assert_eq!(state.ratio_layout.count, 2);
+    assert_eq!(state.params["padding"].value, None);
+}
+
+#[test]
+fn nested_layout_consumes_outer_box_without_leaking_it_to_grandchildren() {
+    let source = "<!-- k { layout:col ratio:1:1 padding:3mm align:center -->\n<!-- k { layout:row ratio:1:1 -->\nA\n\nB\n<!-- } -->\n\nC\n<!-- } -->";
+    let doc = FormatDocument::new(source.into());
+    let a = doc.inspect(&[selected(source, "A")], 0).unwrap();
+    assert_eq!(a.params["padding"].value, None);
+    assert_eq!(a.params["align"].value.as_deref(), Some("center"));
+    let c = doc.inspect(&[selected(source, "C")], 0).unwrap();
+    assert_eq!(c.params["padding"].value.as_deref(), Some("3mm"));
 }
 
 #[test]
 fn migration_never_reinterprets_layout_and_content_alignment() {
-    let source = "<!-- k { layout:row(align:right valign:center) layout_align:left layout_valign:bottom valign:top -->\n本文\n<!-- } -->";
+    let source = "<!-- k { layout:row(align:right valign:center) layout_align:left layout_valign:bottom block_align:center block_valign:top layout_ratio:1:2 table_ratio:1:2 valign:top -->\n本文\n<!-- } -->";
     let (result, _) = edit(
         source,
         selected(source, "本文"),

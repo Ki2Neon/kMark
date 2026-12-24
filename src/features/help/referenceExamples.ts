@@ -5,13 +5,11 @@ import type { HelpExample } from "./types";
 
 /** Parentheses abbreviate the canonical path. They never open a formatting scope. */
 export function groupedPath(spec: KmarkParamSpec, value: string): string {
-  if (spec.name === "ratio") return "layout(ratio:" + value + ")";
   return spec.path.reduceRight((child, name) => child ? name + "(" + child + ")" : name + ":" + value, "");
 }
 
 const prerequisites: Readonly<Record<string, string>> = {
   dummy_text_lang: "dummy_text:400",
-  block_align: "width:60% border_size:1px",
   valign: "height:64px border_size:1px",
   object_position: "width:160px height:120px",
   width: "border_size:1px",
@@ -104,9 +102,6 @@ function source(spec: KmarkParamSpec, field: string): string {
     case "style":
       return definition + "\n\n" + directive(name === "use" ? "use:accent color:red" : "use:accent") + "\nSample";
     default:
-      if (name === "block_valign") return scope("layout:row gap:8px",
-        directive("height:80px border_size:1px padding:4px") + "\nA\n\n"
-        + directive(args + " border_size:1px padding:4px") + "\nB");
       if (name === "page_valign") return prefix + "Signature";
       if (name === "line_height") return prefix + "First line  \nSecond line";
       return prefix + "Sample";

@@ -43,7 +43,6 @@ function valueDescription(spec) {
 
 function nameAndPath(spec) {
   if (spec.path.join("_") !== spec.name) throw new Error("Invalid parameter path for " + spec.name);
-  if (spec.name === "ratio") return ["ratio", "layout:row(ratio:値)", "table(ratio:値)"].map(code).join("<br>");
   if (spec.path.length === 1) return code(spec.name);
   const grouped = spec.path.reduceRight((child, key) => child ? key + "(" + child + ")" : key + ":値", "");
   return code(spec.name) + "<br>" + code(grouped);

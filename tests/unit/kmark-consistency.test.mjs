@@ -35,7 +35,7 @@ test("snippets and parameters require both a compatible placement and target", (
   assert.ok(!labels("<!-- k w:32 ¦ -->\n![](a.png)").includes("width"));
   assert.ok(!labels("<!-- k ¦ -->\n<!--k w:32 -->\n![](a.png)").includes("width"));
   assert.ok(labels("<!--k{ bg¦ -->abc<!-- } -->").includes("text_background"));
-  assert.ok(labels("<!--k align¦ -->\n![](a.png)").includes("block_align"));
+  assert.ok(labels("<!--k mar¦ -->\n![](a.png)").includes("margin"));
   assert.deepEqual(labels("<!-- k page_direction:¦ -->"), ["vertical", "horizontal"]);
   assert.ok(labels("<!-- k width:¦ -->\n![](a.png)").includes("50%"));
   assert.ok(labels("<!-- k width:¦ -->\n![](a.png)").includes("page_fit"));
@@ -146,11 +146,11 @@ test("free values are independent from examples and warnings point to complete U
 
 test("align has one meaning in definitions, layouts, paragraphs and tables", () => {
   for (const source of [
-    "<!--k define:box align:right block_align:center block_valign:bottom -->",
+    "<!--k define:box align:right margin:auto valign:bottom -->",
     "<!--k align:center -->\r\n<!--k color:blue -->\r\n<!--k define:box -->",
-    "<!--k align:left -->\n<!--k { block_valign:center -->\nText\n<!-- } -->",
-    "<!--k { layout:row block(align:center valign:bottom) align:right valign:stretch -->\nText\n<!-- } -->",
-    "<!--k block_align:center align:right -->\n| A |\n| - |\n| B |",
+    "<!--k align:left -->\n<!--k { layout:row align:center valign:center -->\nText\n<!-- } -->",
+    "<!--k { layout:row margin:auto align:right valign:stretch -->\nText\n<!-- } -->",
+    "<!--k margin:0 auto align:right -->\n| A |\n| - |\n| B |",
   ]) {
     assert.deepEqual(validateKmarkDocument(source), [], source);
   }
@@ -158,30 +158,51 @@ test("align has one meaning in definitions, layouts, paragraphs and tables", () 
   assert.deepEqual(validateKmarkDocument("<!--k align:right -->\n<!--k define:box align:left -->")
     .map(w => w.message), ["Duplicate parameter: align"]);
   const remaining = labels("<!--k define:box align:left ¦ -->");
-  assert.ok(remaining.includes("block_align") && remaining.includes("block_valign"));
+  assert.ok(!remaining.includes("block_align") && !remaining.includes("block_valign"));
   assert.ok(!remaining.includes("layout_align") && !remaining.includes("layout_valign"));
   assert.ok(!remaining.includes("align"));
   assert.equal(labels("<!--k { align¦:left -->\nText\n<!-- } -->")[0], "align");
   assert.ok(!labels("<!--k ¦ -->\n![](a.png)").includes("align"));
 });
 
-test("block placement and internal alignment have distinct completion and validation", () => {
-  assert.deepEqual(labels("<!--k block_valign:¦ -->\nText").sort(), ["bottom", "center", "top"]);
-  assert.deepEqual(labels("<!--k block(valign:¦) -->\n![](a.png)").sort(), ["bottom", "center", "top"]);
+test("layout and children can set the same box keys independently", () => {
+  const prefix = "<!--k height:120mm padding:8mm align:right -->\n";
+  const children = "<!--k { layout:row ratio:1:2 padding:2mm align:center valign:center -->\nA\n\nB\n<!-- } -->";
+  assert.deepEqual(validateKmarkDocument(prefix + children), []);
+  assert.ok(labels(prefix + children.replace("padding:2mm", "pad¦")).includes("padding"));
+  assert.ok(labels(prefix.replace("padding:8mm", "pad¦") + children).includes("padding"));
+  const duplicates = validateKmarkDocument(prefix + children.replace("padding:2mm", "padding:2mm padding:4mm"));
+  assert.deepEqual(duplicates.map(w => w.message), ["Duplicate parameter: padding"]);
   assert.ok(labels("<!--k valign:¦ -->\nText").includes("stretch"));
-  assert.ok(labels("<!--k { layout:row block(align:left ¦) -->\nText\n<!-- } -->").includes("valign"));
-  const source = "<!--k block(align:center valign:stretch) align:right valign:stretch -->\nText";
-  const warnings = validateKmarkDocument(source);
-  assert.equal(warnings.length, 1);
-  assert.match(warnings[0].message, /Invalid value for block_valign: stretch/u);
+});
+
+test("layout presets separate box fields for both diagnostics and completions", () => {
+  for (const definition of [
+    "<!--k define:grid layout:row ratio:1:2 -->",
+    "<!--k layout:row ratio:1:2 -->\n<!--k define:grid -->",
+  ]) {
+    const source = definition + "\n\n<!--k padding:8px -->\n<!--k { use:grid padding:2px -->\nA\n\nB\n<!-- } -->";
+    assert.deepEqual(validateKmarkDocument(source), []);
+    assert.ok(labels(source.replace("padding:2px", "pad¦")).includes("padding"));
+    assert.ok(labels(source.replace("padding:8px", "pad¦")).includes("padding"));
+  }
+  const plain = "<!--k define:ink color:red -->\n\n<!--k padding:8px -->\n<!--k { use:ink padding:2px -->\nA\n<!-- } -->";
+  assert.deepEqual(validateKmarkDocument(plain).map(w => w.message), ["Duplicate parameter: padding"]);
+});
+
+test("retired placement keys are diagnosed individually without losing block background", () => {
+  for (const args of ["block_align:center block_valign:top", "block(align:center valign:top background:red)"]) {
+    const warnings = validateKmarkDocument("<!--k " + args + " align:right valign:stretch -->\nText");
+    assert.deepEqual(warnings.map(w => w.message), ["Unsupported parameter: block_align", "Unsupported parameter: block_valign"]);
+  }
 });
 
 test("removed layout alignment only warns on the obsolete keys, including nested spellings", () => {
   for (const [body, names] of [
     ["layout:row layout_align:left ratio:1:2 layout_valign:center", ["layout_align", "layout_valign"]],
-    ["layout:row(align:left ratio:1:2 valign:center)", ["align", "valign"]],
+    ["layout:row(align:left valign:center) ratio:1:2", ["align", "valign"]],
   ]) {
-    const source = "<!--k { " + body + " block_valign:bottom align:right -->\nA\n\nB\n<!-- } -->";
+    const source = "<!--k { " + body + " valign:bottom align:right -->\nA\n\nB\n<!-- } -->";
     const warnings = validateKmarkDocument(source);
     assert.deepEqual(warnings.map(w => w.message), [
       "Unsupported parameter: layout_align", "Unsupported parameter: layout_valign",

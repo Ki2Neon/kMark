@@ -235,24 +235,6 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
     overflow: visible;
   }
 
-  .markdown-body .kmark-mermaid-block[data-kmark-mermaid-align="left"] .kmark-mermaid-rendered {
-    justify-content: flex-start;
-  }
-
-  .markdown-body .kmark-mermaid-block[data-kmark-mermaid-align="right"] .kmark-mermaid-rendered {
-    justify-content: flex-end;
-  }
-
-  .markdown-body .kmark-generated-svg-block[data-kmark-generated-svg-align="left"] .kmark-generated-svg-rendered {
-    justify-content: flex-start;
-    justify-items: start;
-  }
-
-  .markdown-body .kmark-generated-svg-block[data-kmark-generated-svg-align="right"] .kmark-generated-svg-rendered {
-    justify-content: flex-end;
-    justify-items: end;
-  }
-
   .markdown-body .kmark-mermaid-rendered svg {
     display: block;
     flex: 0 1 auto;

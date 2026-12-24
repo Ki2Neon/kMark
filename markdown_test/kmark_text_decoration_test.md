@@ -14,26 +14,27 @@
 <!-- kmark color:#900 block_background:#fff3f3 border_size:2px border_color:#c00 radius:4px padding:2mm -->
 この枠線と背景は文字幅に合うこと。
 
-<!-- kmark color:#036 block_background:#eef8ff border_size:2px border_color:#58a radius:4px padding:2mm block_align:right -->
+<!-- kmark color:#036 block_background:#eef8ff border_size:2px border_color:#58a radius:4px padding:2mm margin:0 0 0 auto -->
 右寄せ時も文字幅に合うこと。
 
-<!-- kmark color:#650 block_background:#fff8d8 border_size:2px border_color:#ca0 radius:4px padding:2mm block_align:center -->
+<!-- kmark color:#650 block_background:#fff8d8 border_size:2px border_color:#ca0 radius:4px padding:2mm margin:0 auto -->
 中央寄せ時も文字幅に合うこと。
 
-<!-- kmark width:45mm color:#333 block_background:#f4f4f4 border_size:1px border_color:#999 padding:2mm block_align:center -->
+<!-- kmark width:45mm color:#333 block_background:#f4f4f4 border_size:1px border_color:#999 padding:2mm margin:0 auto -->
 width指定時は明示幅を優先すること。
 
 ## block placement and content alignment
 
 3等分した領域で A は上、B は中央、C は下。C の枠は右の領域の左右中央に置き、文字だけを枠内の右端・上下中央に揃える。
 
-<!-- k { layout:row(ratio:1:1:1) height:60mm gap:4mm block_valign:center -->
-<!-- k block_valign:top -->
+<!-- k height:60mm -->
+<!-- k { layout:row ratio:1:1:1 gap:4mm valign:center -->
+<!-- k valign:top -->
 A
 
 B
 
-<!-- k width:30mm height:20mm block(align:center valign:bottom) align:right valign:center border_size:1px padding:2mm -->
+<!-- k width:30mm height:20mm margin:auto auto 0 align:right valign:center border_size:1px padding:2mm -->
 C
 <!-- } -->
 
@@ -45,23 +46,24 @@ C
 <!-- k border_size:1px align:center -->
 A
 
-<!-- k width:50% block_align:right border_size:1px -->
+<!-- k width:50% margin:0 0 0 auto border_size:1px -->
 B
 <!-- } -->
 
 縦分割では A の枠線は高さ 30 mm で文字が上下中央。B は文字に合わせた高さで下の領域の中央に置かれる。
 
-<!-- k { layout:col ratio:1:1 height:60mm -->
+<!-- k height:60mm -->
+<!-- k { layout:col ratio:1:1 -->
 <!-- k border_size:1px valign:center -->
 A
 
-<!-- k height:fit block_valign:center border_size:1px -->
+<!-- k height:fit margin:auto border_size:1px -->
 B
 <!-- } -->
 
 ## heading visual
 
-<!-- kmark width:40mm height:12mm color:#c00 font_size:12pt font_weight:bold font_family:"Yu Gothic" font_style:normal letter_spacing:0.08em line_height:1.2 border_size:2px border_color:red border_style:solid radius:4px block_background:#fff0f0 opacity:0.8 rotate:-10 shadow:true padding:2mm 4mm margin:2mm block_align:right -->
+<!-- kmark width:40mm height:12mm color:#c00 font_size:12pt font_weight:bold font_family:"Yu Gothic" font_style:normal letter_spacing:0.08em line_height:1.2 border_size:2px border_color:red border_style:solid radius:4px block_background:#fff0f0 opacity:0.8 rotate:-10 shadow:true padding:2mm 4mm margin:2mm 2mm 2mm auto -->
 # 社外秘
 
 次の本文。右寄せが漏れないこと。

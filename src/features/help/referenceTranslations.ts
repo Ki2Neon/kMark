@@ -41,16 +41,6 @@ export const translations: Readonly<Record<string, Entry>> = {
     "블록 안의 가로 정렬", "문단, 제목, 표 셀, 목차 안에서 글자를 가로로 정렬한다.", "Sample이 문단 오른쪽에 맞춰진다.",
     "Căn ngang trong khối", "Căn chữ trong đoạn văn, tiêu đề, ô bảng hoặc mục lục.", "Sample được căn phải.",
   ),
-  block_align: entry(
-    "块的水平位置", "设置整个块在可用宽度内的水平位置。", "宽度为 60% 的方框居中。",
-    "블록 가로 배치", "사용 가능한 너비 안에서 블록 전체의 위치를 정한다.", "너비가 60%인 상자가 가운데에 놓인다.",
-    "Căn ngang khối", "Đặt vị trí ngang của cả khối.", "Khối rộng 60% và nằm giữa.",
-  ),
-  block_valign: entry(
-    "块的垂直位置", "设置整个块在可用高度内的垂直位置。", "较矮的方框 B 与方框 A 底部对齐。",
-    "블록 세로 배치", "사용 가능한 높이 안에서 블록 전체의 세로 위치를 정한다.", "더 낮은 상자 B의 아래쪽이 상자 A의 아래쪽에 맞춰진다.",
-    "Căn dọc khối", "Đặt vị trí dọc của cả khối trong chiều cao có sẵn.", "Khung B thấp hơn và có cạnh dưới thẳng hàng với cạnh dưới của khung A.",
-  ),
   valign: entry(
     "块内垂直对齐", "调整内容在块内的垂直位置。", "文字在高 64 px 的框内垂直居中。",
     "블록 안 세로 정렬", "블록 안에서 내용의 세로 위치를 조절한다.", "높이 64px인 상자의 세로 중앙에 글자가 배치된다.",

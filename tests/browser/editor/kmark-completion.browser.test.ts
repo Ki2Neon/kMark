@@ -107,7 +107,7 @@ test("diagnostics mark only invalid numeric input, preserving quoted colons and 
 });
 
 test("ratio count warning is attached to the nested field and clears after editing the table", async () => {
-  await mount("📄\n<!-- k table(ratio:1,2,3¦) -->\n| A | B |\n| --- | --- |\n| x | y |");
+  await mount("📄\n<!-- k ratio:1,2,3¦ -->\n| A | B |\n| --- | --- |\n| x | y |");
   const warning = () => view.dom.querySelector(".cm-kmarkValidationWarning");
   await vi.waitFor(() => expect(warning()?.textContent).toBe("ratio:1,2,3"));
   const start = view.state.doc.toString().indexOf("| A");
@@ -182,8 +182,8 @@ test("clicking inside true is silent, explicit completion replaces the whole val
 
 test.each([
   ["📄\n<!-- k ra¦ -->\n| A | B | C |\n| --- | --- | --- |", "1:1:1"],
-  ["<!-- k table(ra¦) -->\n| A | B |\n| --- | --- |", "1:1"],
-  ["<!-- k { layout:col(ra¦) -->\n![](a)\n![](b)\n\nText\n<!-- } -->", "1:1:1"],
+  ["<!-- k width:80% ra¦ -->\n| A | B |\n| --- | --- |", "1:1"],
+  ["<!-- k { layout:col ra¦ -->\n![](a)\n![](b)\n\nText\n<!-- } -->", "1:1:1"],
   ["<!-- k { layout:row ra¦ -->\nA\n\nB\n<!-- } -->", "1:1"],
 ])("confirming a new ratio key selects one default per track in %s", async (input, value) => {
   const { at, source } = interactive(input);
@@ -222,7 +222,7 @@ test.each([
 });
 
 test("reopening ratio completion inside a physical length preserves the other tracks and comments", async () => {
-  const { at, source } = interactive("<!-- k { layout:col(ratio:1: /* keep */ 32p¦x:2) -->\nA\n\nB\n\nC\n<!-- k } -->");
+  const { at, source } = interactive("<!-- k { layout:col ratio:1: /* keep */ 32p¦x:2 -->\nA\n\nB\n\nC\n<!-- k } -->");
   moveTo(at);
   await manual();
   await waitForOption("32pt");

@@ -100,7 +100,7 @@ test("replays committed settings across editors and removes individual or all en
 });
 
 test("history restores placement and internal alignment together in one undo step", async () => {
-  const values = { block_align: "center", block_valign: "bottom", align: "right", valign: "top" };
+  const values = { margin: "auto", padding: "4px", align: "right", valign: "top" };
   const entry = { origin: null, item: { kind: "format", scope: "block", values } } as const;
   await changeHistory({ kind: "record", entry });
   expect(await load()).toEqual([entry]);
@@ -108,7 +108,7 @@ test("history restores placement and internal alignment together in one undo ste
   await doc.select(0, 4);
   const [action] = await open(1);
   action.click();
-  await vi.waitFor(() => expect(doc.source()).toContain("block_valign:bottom"));
+  await vi.waitFor(() => expect(doc.source()).toContain("margin:auto"));
   const formatted = doc.source();
   for (const [key, value] of Object.entries(values)) expect(formatted).toContain(" " + key + ":" + value);
   button("元に戻す").click();

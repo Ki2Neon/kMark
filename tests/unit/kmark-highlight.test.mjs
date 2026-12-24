@@ -45,7 +45,7 @@ test("sample parameters and full Markdown directives share typed UTF-16 tokens",
 
 test("numeric tracks, time, units, colors and quoted paths keep their original spelling", () => {
   const body = [
-    "layout:col(ratio:1: 20px: 2)",
+    "layout:col ratio:1: 20px: 2",
     "3d_camera_position:-1,0,1.5e-2",
     "padding:5px /* skip:1 */ 2%",
     'video_poster:"C:/a,b.png" video_poster_time:1:02.25s',

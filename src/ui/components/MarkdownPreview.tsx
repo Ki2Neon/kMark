@@ -887,9 +887,9 @@ function ensureKmarkVideoFrame(video: HTMLVideoElement): HTMLElement {
   const frame = document.createElement("span");
   frame.className = KMARK_VIDEO_FRAME_CLASS_NAME;
   // The poster frame becomes the layout item in place of the video.
-  for (const key of ["kmarkBlockAlign", "kmarkBlockValign"]) {
-    const value = video.dataset[key];
-    if (value) frame.dataset[key] = value;
+  if (video.style.margin) {
+    frame.style.margin = video.style.margin;
+    video.style.margin = "0";
   }
   if (video.parentElement?.classList.contains("kmark-ratio-content") && !video.hasAttribute("data-kmark-page-fit")) {
     frame.style.width = video.style.width;

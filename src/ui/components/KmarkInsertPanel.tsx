@@ -33,11 +33,10 @@ export const toolbarInsertEntries = (["table", "image", "video", "model"] as con
   .map(name => ({ name, label: entries[name] }));
 const sampleTargets = { dummy_text: "text", dummy_image: "image", dummy_movie: "video", dummy_3d: "model" } as const;
 type Sample = keyof typeof sampleTargets;
-const blockPlacement = ["block_align", "block_valign"];
-const mediaOptions = ["width", "height", ...blockPlacement];
+const mediaOptions = ["width", "height", "margin", "padding"];
 const primary: Partial<Record<KmarkParamContext, readonly string[]>> = {
-  table: ["width", "ratio", "table_fit", ...blockPlacement],
-  scope: ["ratio", ...blockPlacement],
+  table: ["width", "ratio", "table_fit", "align", "valign"],
+  scope: ["ratio", "gap", "align", "valign", "padding", "margin"],
   image: mediaOptions,
   video: [...mediaOptions, "video_autoplay", "video_muted", "video_loop", "video_poster_time"],
   model: [...mediaOptions, "3d_view", "3d_projection", "3d_auto_rotate"],

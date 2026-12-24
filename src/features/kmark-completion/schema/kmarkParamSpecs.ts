@@ -5,7 +5,9 @@ import { coreValueValidator } from "./kmarkValueValidator";
 export type KmarkParamSchema = {
   readonly schemaVersion: number;
   readonly colorNames: readonly string[];
-  /** Syntax groups including shared fields, distinct from toolbar categories. */
+  /** Keys which a layout and its direct children can set independently. */
+  readonly layoutLocalKeys: readonly string[];
+  /** Syntax groups, distinct from toolbar categories. */
   readonly paramGroups: readonly string[];
   readonly params: readonly KmarkParamSpec[];
 };
@@ -14,6 +16,7 @@ export const KMARK_PARAM_SCHEMA = kmarkParamSchemaJson as KmarkParamSchema;
 export const KMARK_PARAM_SPECS = KMARK_PARAM_SCHEMA.params;
 export const KMARK_PARAM_GROUPS = KMARK_PARAM_SCHEMA.paramGroups;
 
+export const layoutLocalKeys: ReadonlySet<string> = new Set(KMARK_PARAM_SCHEMA.layoutLocalKeys);
 const paramGroups = new Set(KMARK_PARAM_GROUPS);
 export function isKmarkGroup(name: string): boolean {
   return paramGroups.has(name);

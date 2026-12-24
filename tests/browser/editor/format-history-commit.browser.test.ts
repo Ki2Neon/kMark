@@ -190,7 +190,7 @@ test("a copied media replay promotes its source reference only on commit", () =>
 });
 
 test("a Markdown column edit leaves table ratio, block placement and default cell alignment intact", () => {
-  const original = "<!-- k ratio:2:1 block(align:center valign:bottom) align:right -->\n| A | B |\n| --- | :--- |\n| x | y |";
+  const original = "<!-- k ratio:2:1 margin:auto auto 0 align:right -->\n| A | B |\n| --- | :--- |\n| x | y |";
   const { items, formatting, source, select } = editor(original);
   select(original.indexOf("| A") + 2);
   expect(formatting.alignTable("center")).toBe(true);

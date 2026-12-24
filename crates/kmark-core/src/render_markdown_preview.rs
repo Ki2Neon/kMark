@@ -785,10 +785,9 @@ struct HtmlRenderOutput {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-struct KmarkImageParams {
+struct KmarkBoxParams {
     width: Option<KmarkSizeValue>,
     height: Option<KmarkSizeValue>,
-    position: Option<String>,
     border_size: Option<String>,
     border_color: Option<String>,
     border_style: Option<String>,
@@ -874,13 +873,9 @@ struct KmarkLayoutParams {
     layout: Option<KmarkLayout>,
     align: Option<KmarkAlign>,
     valign: Option<KmarkValign>,
-    block_align: Option<KmarkAlign>,
-    block_valign: Option<KmarkVerticalAlign>,
-    // Set after merging scopes. Only standalone blocks use automatic margins.
-    in_layout: bool,
-    // The nearest enclosing layout owns the divided axis. Its final tracks
-    // are applied only when the emitted child count matches the ratio.
-    grid_axis: Option<KmarkLayout>,
+    // Filled only while resolving a direct child. CSS applies the two-axis
+    // defaults once the emitted child count has been validated.
+    in_ratio_grid: bool,
     gap: Option<String>,
     wrap: Option<bool>,
 }
@@ -942,7 +937,8 @@ enum KmarkHeadingNumberPattern {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct KmarkParams {
     ratio: Option<Ratio>,
-    image: KmarkImageParams,
+    block: KmarkBoxParams,
+    object_position: Option<String>,
     video: KmarkVideoParams,
     model: KmarkModelParams,
     mermaid: KmarkMermaidParams,
@@ -969,9 +965,20 @@ struct KmarkParamLayer {
     direct: KmarkParams,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct KmarkScopeParams {
+    // A preceding single directive owns the layout box. The opening directive
+    // supplies defaults for its direct children, including nested layouts.
+    outer: KmarkBoxParams,
+    align: Option<KmarkAlign>,
+    valign: Option<KmarkValign>,
+    defaults: KmarkParams,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct KmarkScopeContext {
-    layer: Option<KmarkParamLayer>,
+    defaults: KmarkParams,
+    container_depth: usize,
     renders_wrapper: bool,
     ratio_grid: Option<RatioGrid>,
 }
@@ -1003,7 +1010,6 @@ struct ActiveKmarkSingleBlock {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct KmarkRootDecoration {
-    placement: BlockPlacement,
     style: Option<String>,
     page_valign: Option<KmarkVerticalAlign>,
     paper_text: Option<String>,
@@ -1020,7 +1026,6 @@ struct KmarkGeneratedSvgDecoration {
     root: KmarkRootDecoration,
     svg_style: Option<String>,
     position: Option<String>,
-    align: Option<KmarkAlign>,
     has_image_params: bool,
 }
 
@@ -1174,7 +1179,7 @@ impl PendingKmarkScopePrelude {
 #[derive(Clone, Default)]
 struct KmarkInheritedStyles {
     presets: std::sync::Arc<HashMap<String, KmarkParams>>,
-    scopes: Vec<KmarkParamLayer>,
+    scopes: Vec<KmarkScopeParams>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1261,6 +1266,9 @@ struct HtmlEmitter<'a> {
     text_runs: &'a [PageTextRun],
     paper_text: Option<&'a str>,
     tag_depth: usize,
+    // Quotes, lists and tables consume a slot. Their descendants inherit
+    // typography, but must not each receive a second copy of the box.
+    container_depth: usize,
     mixed_list: bool,
     syntax: MarkdownSyntax,
     content: &'a str,
@@ -1303,7 +1311,6 @@ struct HtmlEmitter<'a> {
     pending_kmark_block_style: Option<String>,
     pending_kmark_image_paragraph_style: Option<String>,
     pending_kmark_page_valign: Option<KmarkVerticalAlign>,
-    pending_kmark_placement: BlockPlacement,
     in_code_block: bool,
     active_mermaid_block: Option<ActiveMermaidBlock>,
     active_generated_svg_block: Option<ActiveGeneratedSvgBlock>,
@@ -2908,7 +2915,12 @@ impl PageSplitState {
         }
     }
 
-    fn apply(&mut self, source: &str, pending: &PendingKmarkScopePrelude, open: bool) {
+    fn apply(
+        &mut self,
+        source: &str,
+        pending: &PendingKmarkScopePrelude,
+        opening: Option<KmarkScopeParams>,
+    ) {
         let directive = &pending.bundle.page_directive;
         if self.first_page.is_some()
             && self.pending_boundary.is_none()
@@ -2916,14 +2928,13 @@ impl PageSplitState {
         {
             self.pending_boundary = Some(self.marker(pending.start, pending.start, pending.line));
         }
-        if open {
+        let single = opening.is_none();
+        if let Some(scope) = opening {
             self.parent_pages.push(self.page.clone());
-            self.styles
-                .scopes
-                .push(pending.bundle.layer(&self.styles.presets));
+            self.styles.scopes.push(scope);
         }
         self.page.overlay(directive);
-        if !open && (pending.bundle.toc.enabled == Some(true) || pending.bundle.dummy.is_some()) {
+        if single && (pending.bundle.toc.enabled == Some(true) || pending.bundle.dummy.is_some()) {
             self.content(source);
         }
     }
@@ -2986,7 +2997,7 @@ fn split_markdown_pages(content: &str) -> MarkdownPageSegments {
                     .is_some_and(|p| p.bundle.toc.enabled == Some(true))
             {
                 if let Some(toc) = pending.take() {
-                    state.apply(content, &toc, false);
+                    state.apply(content, &toc, None);
                 }
             }
             match comment {
@@ -3001,7 +3012,7 @@ fn split_markdown_pages(content: &str) -> MarkdownPageSegments {
                     single.bundle.merge(&bundle);
                     // A sample terminates its own prelude. Consecutive samples are distinct blocks.
                     if single.bundle.dummy.is_some() {
-                        state.apply(content, single, false);
+                        state.apply(content, single, None);
                         pending = None;
                     }
                 }
@@ -3015,14 +3026,15 @@ fn split_markdown_pages(content: &str) -> MarkdownPageSegments {
                     let mut opener = pending
                         .take()
                         .unwrap_or_else(|| PendingKmarkScopePrelude::at(span.start, line_index));
+                    let scope = opener.bundle.scope_params(&bundle, &state.styles.presets);
                     opener.bundle.merge(&bundle);
-                    state.apply(content, &opener, true);
+                    state.apply(content, &opener, Some(scope));
                 }
             }
             continue;
         }
         if let Some(directive) = pending.take() {
-            state.apply(content, &directive, false);
+            state.apply(content, &directive, None);
         }
         if is_break {
             explicit_break_lines.push(line_index);
@@ -3035,7 +3047,7 @@ fn split_markdown_pages(content: &str) -> MarkdownPageSegments {
         }
     }
     if let Some(directive) = pending {
-        state.apply(content, &directive, false);
+        state.apply(content, &directive, None);
     }
     state.boundary(content, state.marker(content.len(), content.len(), 0));
     if state.segments.is_empty() {
@@ -3213,6 +3225,7 @@ impl<'a> HtmlEmitter<'a> {
             text_runs: &[],
             paper_text: None,
             tag_depth: 0,
+            container_depth: 0,
             mixed_list: false,
             syntax: context.syntax,
             heading_document: &context.headings,
@@ -3250,7 +3263,6 @@ impl<'a> HtmlEmitter<'a> {
             pending_kmark_block_style: None,
             pending_kmark_image_paragraph_style: None,
             pending_kmark_page_valign: None,
-            pending_kmark_placement: BlockPlacement::default(),
             in_code_block: false,
             active_mermaid_block: None,
             active_generated_svg_block: None,
@@ -3340,12 +3352,15 @@ impl<'a> HtmlEmitter<'a> {
                         );
                     }
                 }
+                let container = is_markdown_container(tag.to_end());
                 self.start_tag(tag, &range);
+                self.container_depth += usize::from(container);
                 self.paper_text = None;
                 self.tag_depth += 1;
             }
             Event::End(tag_end) => {
                 self.tag_depth -= 1;
+                self.container_depth -= usize::from(is_markdown_container(tag_end));
                 self.end_tag(tag_end, &range);
             }
             Event::Text(text) => self.push_text_event(&text, &range),
@@ -3792,13 +3807,9 @@ impl<'a> HtmlEmitter<'a> {
             } => {
                 self.ensure_callout_marker_paragraph_open();
                 self.mark_paragraph_image();
-                let mut source_line_attributes = self.source_line_attributes(range);
+                let source_line_attributes = self.source_line_attributes(range);
                 let single_layer = self.take_pending_kmark_layer_for_image(range.start);
                 let resolved_params = self.take_visual_params(single_layer.as_ref(), range.start);
-                resolved_params
-                    .layout
-                    .placement()
-                    .push_attributes(&mut source_line_attributes);
                 let raw_destination_url = dest_url.to_string();
                 let image_style = if is_model_destination_url(&raw_destination_url) {
                     resolved_params.to_model_style()
@@ -3965,14 +3976,12 @@ impl<'a> HtmlEmitter<'a> {
             generated_svg: KmarkGeneratedSvgDecoration {
                 root: KmarkRootDecoration {
                     style: params.to_mermaid_block_root_style(),
-                    placement: params.layout.placement(),
                     page_valign,
                     paper_text: self.paper_text.map(str::to_owned),
                 },
                 svg_style: params.to_generated_svg_style(params.mermaid.background.is_some()),
-                position: params.image.position.clone(),
-                align: params.layout.block_align,
-                has_image_params: params.image.has_image_directives(),
+                position: params.object_position.clone(),
+                has_image_params: params.has_image_directives(),
             },
             params: params.mermaid.clone(),
         };
@@ -4026,14 +4035,12 @@ impl<'a> HtmlEmitter<'a> {
         let decoration = KmarkGeneratedSvgDecoration {
             root: KmarkRootDecoration {
                 style: params.to_mermaid_block_root_style(),
-                placement: params.layout.placement(),
                 page_valign,
                 paper_text: self.paper_text.map(str::to_owned),
             },
             svg_style: params.to_generated_svg_style(false),
-            position: params.image.position.clone(),
-            align: params.layout.block_align,
-            has_image_params: params.image.has_image_directives(),
+            position: params.object_position.clone(),
+            has_image_params: params.has_image_directives(),
         };
         self.clear_pending_kmark_render_state();
         self.active_generated_svg_block = Some(ActiveGeneratedSvgBlock {
@@ -4814,14 +4821,13 @@ impl<'a> HtmlEmitter<'a> {
                 }
             }
             KmarkComment::ScopeStart(bundle) => {
-                let mut final_bundle = self.take_pending_kmark_bundle().unwrap_or_default();
-                final_bundle.merge(&bundle);
+                let mut preceding = self.take_pending_kmark_bundle().unwrap_or_default();
                 if is_inline_context {
-                    self.start_kmark_inline_scope(final_bundle);
+                    preceding.merge(&bundle);
+                    self.start_kmark_inline_scope(preceding);
                     return;
                 }
-
-                self.start_kmark_block_scope(self.resolve_kmark_bundle_layer(&final_bundle));
+                self.start_kmark_block_scope(preceding.scope_params(&bundle, &self.kmark_presets));
             }
             KmarkComment::ScopeEnd => {
                 self.pending_kmark_params = None;
@@ -4941,7 +4947,7 @@ impl<'a> HtmlEmitter<'a> {
                 let params = self.resolve_kmark_bundle_params(&bundle);
                 // Text normally flows with its neighbors. Only explicit box
                 // settings from the insert dialog need a local container.
-                let box_style = params.image.to_box_style();
+                let box_style = params.block.to_box_style();
                 let alignment = params.layout.to_single_block_style();
                 let boxed = box_style.is_some() || alignment.is_some();
                 if boxed {
@@ -4976,7 +4982,6 @@ impl<'a> HtmlEmitter<'a> {
                 } else {
                     params.to_image_paragraph_root_style()
                 },
-                placement: params.layout.placement(),
                 page_valign: params.page.valign,
             };
             self.push_raw(&format!(
@@ -5050,7 +5055,6 @@ impl<'a> HtmlEmitter<'a> {
         }
         let decoration = KmarkRootDecoration {
             style,
-            placement: resolved_params.layout.placement(),
             page_valign: resolved_params.page.valign,
             paper_text: PageTextRun::at(self.text_runs, pending.start_line).map(str::to_owned),
         };
@@ -5148,27 +5152,25 @@ impl<'a> HtmlEmitter<'a> {
     ) -> KmarkParams {
         let mut final_params = KmarkParams::default();
 
-        for layer in self
-            .kmark_scope_stack
-            .iter()
-            .filter_map(|scope| scope.layer.as_ref())
-        {
-            final_params.merge(&layer.preset);
-            final_params.merge(&layer.direct);
+        for scope in &self.kmark_scope_stack {
+            let direct = self.container_depth == scope.container_depth;
+            if scope.renders_wrapper {
+                final_params.layout.in_ratio_grid = direct && scope.ratio_grid.is_some();
+            }
+            if scope.defaults.is_layout() {
+                // A layout consumes the enclosing box. Only its own direct
+                // children receive the box from this opening directive.
+                final_params.block = if direct {
+                    scope.defaults.block.clone()
+                } else {
+                    KmarkBoxParams::default()
+                };
+                final_params.merge_content(&scope.defaults);
+            } else {
+                final_params.merge(&scope.defaults);
+            }
         }
-        // The containing group owns its own layout and page alignment. A
-        // local colour/size must never turn each child into another flexbox.
-        final_params.layout.in_layout = final_params.layout.has_layout_directives()
-            || final_params.image.has_image_directives();
-        if self
-            .kmark_scope_stack
-            .iter()
-            .rev()
-            .find(|scope| scope.renders_wrapper)
-            .is_some_and(|scope| scope.ratio_grid.is_some())
-        {
-            final_params.layout.grid_axis = final_params.layout.layout;
-        }
+        final_params.ratio = None;
         final_params.layout.layout = None;
         final_params.layout.gap = None;
         final_params.layout.wrap = None;
@@ -5187,7 +5189,6 @@ impl<'a> HtmlEmitter<'a> {
         let params = self.resolve_active_block_params();
         let decoration = KmarkRootDecoration {
             style: params.to_single_block_root_style(),
-            placement: params.layout.placement(),
             page_valign: params.page.valign,
             paper_text: self.paper_text.map(str::to_owned),
         };
@@ -5245,7 +5246,6 @@ impl<'a> HtmlEmitter<'a> {
             self.pending_kmark_image_paragraph_style =
                 resolved_params.to_image_paragraph_root_style();
             self.pending_kmark_page_valign = resolved_params.page.valign;
-            self.pending_kmark_placement = resolved_params.layout.placement();
         }
         self.active_kmark_single_block = Some(ActiveKmarkSingleBlock {
             layer,
@@ -5294,7 +5294,6 @@ impl<'a> HtmlEmitter<'a> {
 
         let decoration = KmarkRootDecoration {
             style: self.pending_kmark_block_style.take(),
-            placement: std::mem::take(&mut self.pending_kmark_placement),
             page_valign: self.pending_kmark_page_valign.take(),
             paper_text: self.paper_text.map(str::to_owned),
         };
@@ -5308,12 +5307,7 @@ impl<'a> HtmlEmitter<'a> {
                 block: self.active_scope_block_decoration(),
                 image_paragraph: KmarkRootDecoration {
                     paper_text: self.paper_text.map(str::to_owned),
-                    style: self
-                        .resolve_active_scope_block_params()
-                        .layout
-                        .block_align
-                        .map(|align| format!("text-align:{}", align.css_text_value())),
-                    placement: BlockPlacement::default(),
+                    style: None,
                     page_valign: None,
                 },
             };
@@ -5322,13 +5316,11 @@ impl<'a> HtmlEmitter<'a> {
         KmarkParagraphDecorations {
             block: KmarkRootDecoration {
                 style: self.pending_kmark_block_style.take(),
-                placement: std::mem::take(&mut self.pending_kmark_placement),
                 page_valign: self.pending_kmark_page_valign,
                 paper_text: self.paper_text.map(str::to_owned),
             },
             image_paragraph: KmarkRootDecoration {
                 style: self.pending_kmark_image_paragraph_style.take(),
-                placement: BlockPlacement::default(),
                 page_valign: self.pending_kmark_page_valign.take(),
                 paper_text: self.paper_text.map(str::to_owned),
             },
@@ -5340,7 +5332,6 @@ impl<'a> HtmlEmitter<'a> {
 
         KmarkRootDecoration {
             style: params.to_single_block_root_style(),
-            placement: params.layout.placement(),
             page_valign: None,
             paper_text: self.paper_text.map(str::to_owned),
         }
@@ -5365,7 +5356,6 @@ impl<'a> HtmlEmitter<'a> {
         let colgroup = params.table_colgroup(self.table_alignments.len());
         let decoration = KmarkRootDecoration {
             style: params.to_table_root_style(),
-            placement: params.layout.placement(),
             page_valign: params.page.valign,
             paper_text: self.paper_text.map(str::to_owned),
         };
@@ -5381,59 +5371,50 @@ impl<'a> HtmlEmitter<'a> {
     }
 
     fn has_pending_kmark_block_decoration(&self) -> bool {
-        self.pending_kmark_block_style.is_some()
-            || self.pending_kmark_page_valign.is_some()
-            || self.pending_kmark_placement != BlockPlacement::default()
+        self.pending_kmark_block_style.is_some() || self.pending_kmark_page_valign.is_some()
     }
 
     fn clear_pending_kmark_render_state(&mut self) {
         self.pending_kmark_block_style = None;
         self.pending_kmark_image_paragraph_style = None;
         self.pending_kmark_page_valign = None;
-        self.pending_kmark_placement = BlockPlacement::default();
     }
 
-    fn start_kmark_block_scope(&mut self, mut layer: KmarkParamLayer) {
-        // A scoped ratio without an axis divides the available width. A
-        // standalone directive still belongs exclusively to table columns.
-        if (layer.direct.ratio.is_some() || layer.preset.ratio.is_some())
-            && layer.direct.layout.layout.is_none()
-            && layer.preset.layout.layout.is_none()
-        {
-            layer.direct.layout.layout = Some(KmarkLayout::Row);
-        }
-        let resolved_params = layer.resolved_params();
-        if !resolved_params.has_directives() {
-            self.kmark_scope_stack.push(KmarkScopeContext {
-                layer: None,
-                renders_wrapper: false,
-                ratio_grid: None,
-            });
-            return;
+    fn start_kmark_block_scope(&mut self, scope: KmarkScopeParams) {
+        let KmarkScopeParams {
+            defaults,
+            outer,
+            align,
+            valign,
+        } = scope;
+        let mut root = KmarkParams {
+            layout: KmarkLayoutParams {
+                layout: defaults.layout.layout,
+                gap: defaults.layout.gap.clone(),
+                wrap: defaults.layout.wrap,
+                align,
+                valign,
+                ..Default::default()
+            },
+            ratio: defaults.ratio.clone(),
+            page: defaults.page.clone(),
+            ..Default::default()
+        };
+        if defaults.is_layout() {
+            root.block = self.resolve_active_scope_block_params().block;
+            root.block.merge(&outer);
+        } else if defaults.page.valign.is_some() {
+            root.block = defaults.block.clone();
         }
 
-        // A nested layout occupies one outer slot. Its opening sets child defaults only.
-        let placement = self.resolve_active_scope_block_params().layout.placement();
-        let ratio_grid = RatioGrid::new(&resolved_params, self.html.len(), placement);
-        for params in [&mut layer.direct, &mut layer.preset] {
-            // Tracks and the grid box belong exclusively to this group.
-            params.ratio = None;
-            if ratio_grid.is_some() {
-                params.image = KmarkImageParams {
-                    position: params.image.position.take(),
-                    ..Default::default()
-                };
-            }
-        }
-        let mut decoration = KmarkRootDecoration {
-            placement: BlockPlacement::default(),
-            style: resolved_params.to_scope_root_style(ratio_grid.is_some()),
-            page_valign: resolved_params.page.valign,
+        let ratio_grid = RatioGrid::new(&root, self.html.len());
+        let decoration = KmarkRootDecoration {
+            style: root.to_scope_root_style(defaults.has_image_directives()),
+            page_valign: root.page.valign,
             paper_text: None,
         };
         let renders_wrapper = !decoration.is_empty();
         if renders_wrapper {
-            decoration.placement = placement;
             self.push_raw(&format!(
                 "<div class=\"kmark-scope{}\"{}>",
                 decoration.class_suffix(),
@@ -5441,7 +5422,8 @@ impl<'a> HtmlEmitter<'a> {
             ));
         }
         self.kmark_scope_stack.push(KmarkScopeContext {
-            layer: Some(layer),
+            defaults,
+            container_depth: self.container_depth,
             renders_wrapper,
             ratio_grid,
         });
@@ -5450,7 +5432,7 @@ impl<'a> HtmlEmitter<'a> {
     fn start_kmark_inline_scope(&mut self, bundle: KmarkParamBundle) {
         let mut params = self.resolve_kmark_bundle_params(&bundle);
         if params.text.background_color.is_none() {
-            params.text.background_color = params.image.background;
+            params.text.background_color = params.block.background;
         }
         self.start_kmark_inline_text(params.text);
     }
@@ -5482,18 +5464,12 @@ impl<'a> HtmlEmitter<'a> {
             .last()
             .map(|c| c.text.clone())
             .unwrap_or_default();
-        for layer in self
-            .kmark_scope_stack
-            .iter()
-            .filter_map(|scope| scope.layer.as_ref())
-            .chain(
-                self.active_kmark_single_block
-                    .iter()
-                    .map(|block| &block.layer),
-            )
-        {
-            text.merge(&layer.preset.text);
-            text.merge(&layer.direct.text);
+        for scope in &self.kmark_scope_stack {
+            text.merge(&scope.defaults.text);
+        }
+        if let Some(block) = self.active_kmark_single_block.as_ref() {
+            text.merge(&block.layer.preset.text);
+            text.merge(&block.layer.direct.text);
         }
         text
     }
@@ -5954,6 +5930,43 @@ fn push_kmark_toc_node_label_content(
 }
 
 impl KmarkParamBundle {
+    /// Resolve both sides of a layout boundary independently, so each side
+    /// can use its own preset. A plain formatting scope keeps its original
+    /// consecutive-directive precedence.
+    fn scope_params(
+        &self,
+        opening: &Self,
+        presets: &HashMap<String, KmarkParams>,
+    ) -> KmarkScopeParams {
+        let mut preceding = self.layer(presets);
+        let local = opening.layer(presets);
+        if !preceding.is_layout() && !local.is_layout() {
+            if opening.preset_use.is_some() {
+                preceding.preset = local.preset;
+            }
+            preceding.direct.merge(&local.direct);
+            return KmarkScopeParams {
+                defaults: preceding.resolved_params(),
+                ..Default::default()
+            };
+        }
+
+        let mut defaults = preceding.resolved_params();
+        let outer = std::mem::take(&mut defaults.block);
+        let align = defaults.layout.align.take();
+        let valign = defaults.layout.valign.take();
+        defaults.merge(&local.resolved_params());
+        if defaults.ratio.is_some() && defaults.layout.layout.is_none() {
+            defaults.layout.layout = Some(KmarkLayout::Row);
+        }
+        KmarkScopeParams {
+            outer,
+            align,
+            valign,
+            defaults,
+        }
+    }
+
     fn layer(&self, presets: &HashMap<String, KmarkParams>) -> KmarkParamLayer {
         let preset = self
             .preset_use
@@ -6032,10 +6045,13 @@ impl KmarkHeadingNumberParams {
 }
 
 impl KmarkParamLayer {
-    fn resolved_params(&self) -> KmarkParams {
-        let mut params = self.preset.clone();
-        params.merge(&self.direct);
-        params
+    fn is_layout(&self) -> bool {
+        self.direct.is_layout() || self.preset.is_layout()
+    }
+
+    fn resolved_params(mut self) -> KmarkParams {
+        self.preset.merge(&self.direct);
+        self.preset
     }
 }
 
@@ -6044,7 +6060,14 @@ impl KmarkParams {
         if other.ratio.is_some() {
             self.ratio.clone_from(&other.ratio);
         }
-        self.image.merge(&other.image);
+        self.block.merge(&other.block);
+        self.merge_content(other);
+    }
+
+    fn merge_content(&mut self, other: &Self) {
+        if other.object_position.is_some() {
+            self.object_position.clone_from(&other.object_position);
+        }
         self.video.merge(&other.video);
         self.model.merge(&other.model);
         self.mermaid.merge(&other.mermaid);
@@ -6054,40 +6077,26 @@ impl KmarkParams {
         self.page.merge(&other.page);
     }
 
-    fn has_directives(&self) -> bool {
-        self.image.has_image_directives()
-            || self.video.has_video_directives()
-            || self.model.has_model_directives()
-            || self.mermaid.has_mermaid_directives()
-            || self.layout.has_layout_directives()
-            || self.layout.align.is_some()
-            || self.layout.block_align.is_some()
-            || self.layout.block_valign.is_some()
-            || self.layout.valign.is_some()
-            || self.text.has_text_directives()
-            || self.table.has_table_directives()
-            || self.page.has_page_directives()
+    fn is_layout(&self) -> bool {
+        self.ratio.is_some() || self.layout.has_layout_directives()
     }
 
-    fn to_scope_root_style(&self, has_ratio_grid: bool) -> Option<String> {
-        let mut rules = Vec::new();
+    fn has_image_directives(&self) -> bool {
+        self.block.has_box_directives() || self.object_position.is_some()
+    }
 
-        if self.page.valign.is_some() || has_ratio_grid {
-            if let Some(image_style) = self.image.to_box_style() {
-                rules.push(image_style);
-            }
+    fn to_scope_root_style(&self, has_child_box: bool) -> Option<String> {
+        let mut style = self.block.to_box_style().unwrap_or_default();
+        if self.layout.has_layout_directives() || has_child_box {
+            style.push_str(&self.layout.to_scope_style());
         }
-        if self.layout.has_layout_directives() || self.image.has_image_directives() {
-            rules.push(self.layout.to_scope_style());
-        }
-
-        (!rules.is_empty()).then(|| rules.join(""))
+        (!style.is_empty()).then_some(style)
     }
 
     fn to_single_block_root_style(&self) -> Option<String> {
         let mut rules = Vec::new();
 
-        if let Some(image_style) = self.image.to_box_style() {
+        if let Some(image_style) = self.block.to_box_style() {
             rules.push(image_style);
         }
         if let Some(width_style) = self.to_text_block_width_style() {
@@ -6108,12 +6117,11 @@ impl KmarkParams {
     }
 
     fn to_generated_svg_style(&self, prefer_engine_background: bool) -> Option<String> {
-        let mut image = self.image.clone();
-        image.position = None;
+        let mut image = self.block.clone();
         if prefer_engine_background {
             image.background = None;
         }
-        let mut style = image.to_style(&self.layout).unwrap_or_default();
+        let mut style = image.to_media_style(None).unwrap_or_default();
 
         // Generated SVG engines emit intrinsic width/height attributes. When Kmark
         // overrides only one axis, the untouched attribute would keep the other
@@ -6131,20 +6139,8 @@ impl KmarkParams {
     fn to_table_root_style(&self) -> Option<String> {
         let mut rules = Vec::new();
 
-        if let Some(image_style) = self.image.to_box_style() {
+        if let Some(image_style) = self.block.to_box_style() {
             rules.push(image_style);
-        }
-        if !self.layout.in_layout && !self.image.has_page_fit_dimension() {
-            match self.layout.block_align {
-                Some(KmarkAlign::Center) => {
-                    rules.push("margin-left:auto;".to_owned());
-                    rules.push("margin-right:auto;".to_owned());
-                }
-                Some(KmarkAlign::Right) => {
-                    rules.push("margin-left:auto;".to_owned());
-                }
-                Some(KmarkAlign::Left) | None => {}
-            }
         }
         if let Some(align) = self.layout.align {
             rules.push(format!("text-align:{};", align.css_text_value()));
@@ -6160,17 +6156,17 @@ impl KmarkParams {
     }
 
     fn to_image_style(&self) -> Option<String> {
-        self.image.to_style(&self.layout)
+        self.block.to_media_style(self.object_position.as_deref())
     }
 
     fn to_model_style(&self) -> Option<String> {
-        let mut image = self.image.clone();
+        let mut image = self.block.clone();
 
-        if image.height.is_none() && self.layout.grid_axis != Some(KmarkLayout::Column) {
+        if image.height.is_none() && !self.layout.in_ratio_grid {
             image.height = Some(KmarkSizeValue::Length("360px".to_owned()));
         }
 
-        let mut style = image.to_style(&self.layout);
+        let mut style = image.to_media_style(self.object_position.as_deref());
         if image
             .width
             .as_ref()
@@ -6183,11 +6179,10 @@ impl KmarkParams {
 
     fn to_text_block_width_style(&self) -> Option<String> {
         let mut rules = Vec::new();
-        // Leave the main-axis default to the containing row. Explicit fit,
-        // lengths and percentages still come from the authored box style.
-        let should_fit_content = self.layout.grid_axis != Some(KmarkLayout::Row)
-            && !self.image.has_explicit_width()
-            && (self.image.has_box_directives() || self.layout.block_align.is_some());
+        // Explicit fit, lengths and percentages still come from the box.
+        let should_fit_content = !self.layout.in_ratio_grid
+            && !self.block.has_explicit_width()
+            && self.block.has_box_directives();
 
         if should_fit_content {
             // An anonymous table cell prevents align-content from moving the text.
@@ -6199,34 +6194,17 @@ impl KmarkParams {
             rules.push("box-sizing:border-box".to_owned());
         }
 
-        if !self.layout.in_layout
-            && self.layout.block_align.is_some()
-            && !self.image.has_page_fit_dimension()
-            && (should_fit_content || self.image.has_explicit_width())
-        {
-            match self.layout.block_align {
-                Some(KmarkAlign::Center) => {
-                    rules.push("margin-left:auto".to_owned());
-                    rules.push("margin-right:auto".to_owned());
-                }
-                Some(KmarkAlign::Right) => {
-                    rules.push("margin-left:auto".to_owned());
-                }
-                Some(KmarkAlign::Left) | None => {}
-            }
-        }
-
         (!rules.is_empty()).then(|| format!("{};", rules.join(";")))
     }
 
     fn to_image_paragraph_root_style(&self) -> Option<String> {
         let mut rules = Vec::new();
 
-        if self.image.has_page_fit_dimension() {
+        if self.block.has_page_fit_dimension() {
             rules.push("margin:0;".to_owned());
         }
         if self.page.valign.is_some() {
-            if let Some(image_style) = self.image.to_box_style() {
+            if let Some(image_style) = self.block.to_box_style() {
                 rules.push(image_style);
             }
         }
@@ -6244,41 +6222,11 @@ impl KmarkPageParams {
             self.valign = Some(valign);
         }
     }
-
-    fn has_page_directives(&self) -> bool {
-        self.valign.is_some()
-    }
-}
-
-/// Physical axes are independent of the track direction. Flattened media
-/// and ordinary block roots expose the same resolved placement to the grid.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct BlockPlacement {
-    horizontal: Option<KmarkAlign>,
-    vertical: Option<KmarkVerticalAlign>,
-}
-
-impl BlockPlacement {
-    fn push_attributes(self, output: &mut String) {
-        push_optional_data_attribute(
-            output,
-            "data-kmark-block-align",
-            self.horizontal.map(KmarkAlign::css_text_value),
-        );
-        push_optional_data_attribute(
-            output,
-            "data-kmark-block-valign",
-            self.vertical.map(KmarkVerticalAlign::name),
-        );
-    }
 }
 
 impl KmarkRootDecoration {
     fn is_empty(&self) -> bool {
-        self.placement == BlockPlacement::default()
-            && self.style.is_none()
-            && self.page_valign.is_none()
-            && self.paper_text.is_none()
+        self.style.is_none() && self.page_valign.is_none() && self.paper_text.is_none()
     }
 
     fn class_suffix(&self) -> String {
@@ -6292,7 +6240,6 @@ impl KmarkRootDecoration {
             .page_valign
             .map(|valign| format!(" data-page-valign=\"{}\"", valign.name()))
             .unwrap_or_default();
-        self.placement.push_attributes(&mut attributes);
         attributes.push_str(&page_fit_data_attribute(
             self.style.as_deref(),
             "data-kmark-page-fit",
@@ -6348,11 +6295,6 @@ impl KmarkMermaidDecoration {
             "data-kmark-mermaid-position",
             self.generated_svg.position.as_deref(),
         );
-        push_optional_data_attribute(
-            &mut attributes,
-            "data-kmark-mermaid-align",
-            self.generated_svg.align.map(KmarkAlign::css_text_value),
-        );
         attributes.push_str(&self.params.data_attributes());
         self.generated_svg.push_data_attributes(&mut attributes);
         attributes
@@ -6389,11 +6331,6 @@ impl KmarkGeneratedSvgDecoration {
             attributes,
             "data-kmark-generated-svg-position",
             self.position.as_deref(),
-        );
-        push_optional_data_attribute(
-            attributes,
-            "data-kmark-generated-svg-align",
-            self.align.map(KmarkAlign::css_text_value),
         );
     }
 }
@@ -6454,22 +6391,6 @@ impl KmarkMermaidParams {
         if let Some(init_merge) = &other.init_merge {
             self.init_merge = Some(init_merge.clone());
         }
-    }
-
-    fn has_mermaid_directives(&self) -> bool {
-        self.font_size.is_some()
-            || self.gantt_font_size.is_some()
-            || self.gantt_section_font_size.is_some()
-            || self.gantt_auto_bar_size.is_some()
-            || self.gantt_bar_height.is_some()
-            || self.gantt_bar_gap.is_some()
-            || self.gantt_text_line_height.is_some()
-            || self.gantt_bar_padding_y.is_some()
-            || self.gantt_min_bar_height.is_some()
-            || self.gantt_max_bar_height.is_some()
-            || self.theme.is_some()
-            || self.background.is_some()
-            || self.init_merge.is_some()
     }
 
     fn data_attributes(&self) -> String {
@@ -6557,26 +6478,9 @@ fn push_optional_data_attribute(output: &mut String, name: &str, value: Option<&
 }
 
 impl KmarkLayoutParams {
-    fn placement(&self) -> BlockPlacement {
-        if self.in_layout {
-            BlockPlacement {
-                horizontal: self.block_align,
-                vertical: self.block_valign,
-            }
-        } else {
-            BlockPlacement::default()
-        }
-    }
-
     fn merge(&mut self, other: &Self) {
         if let Some(layout) = other.layout {
             self.layout = Some(layout);
-        }
-        if let Some(align) = other.block_align {
-            self.block_align = Some(align);
-        }
-        if let Some(valign) = other.block_valign {
-            self.block_valign = Some(valign);
         }
         if let Some(align) = other.align {
             self.align = Some(align);
@@ -6597,14 +6501,39 @@ impl KmarkLayoutParams {
     }
 
     fn to_scope_style(&self) -> String {
-        self.to_flex_style(true)
-            .unwrap_or_else(|| "display:flex;flex-direction:column;".to_owned())
+        let mut style = self.to_flex_style();
+        let row = self.layout == Some(KmarkLayout::Row);
+        if let Some(align) = self.align {
+            let property = if row {
+                "justify-content"
+            } else {
+                "align-items"
+            };
+            style.push_str(&format!("{property}:{};", align.css_position()));
+        }
+        if let Some(valign) = self.valign {
+            let property = if row {
+                "align-items"
+            } else {
+                "justify-content"
+            };
+            style.push_str(&format!("{property}:{};", valign.css_position()));
+        }
+        style
+    }
+
+    /// A preceding alignment applies to the group of tracks, never to the
+    /// position of a smaller block inside an individual track.
+    fn push_grid_alignment(&self, style: &mut String) {
+        if let Some(align) = self.align {
+            style.push_str(&format!("justify-content:{};", align.css_position()));
+        }
+        if let Some(valign) = self.valign {
+            style.push_str(&format!("align-content:{};", valign.css_position()));
+        }
     }
 
     fn to_media_block_style(&self) -> Option<String> {
-        if let Some(align) = self.block_align {
-            return Some(format!("text-align:{}", align.css_text_value()));
-        }
         self.to_content_style(None)
     }
 
@@ -6613,45 +6542,33 @@ impl KmarkLayoutParams {
     }
 
     fn to_content_style(&self, align: Option<KmarkAlign>) -> Option<String> {
-        if self.layout.is_some() || self.gap.is_some() || self.wrap.is_some() {
-            return self.to_flex_style(true);
+        if self.has_layout_directives() {
+            return Some(self.to_flex_style());
         }
         let mut rules = Vec::new();
         if let Some(align) = align {
             rules.push(format!("text-align:{}", align.css_text_value()));
         }
         if let Some(valign) = self.valign {
-            let position = match valign {
-                KmarkValign::Top => "start",
-                KmarkValign::Center => "center",
-                KmarkValign::Bottom => "end",
-                KmarkValign::Stretch => "stretch",
-            };
-            rules.push(format!("align-content:{position}"));
+            rules.push(format!("align-content:{}", valign.css_position()));
         }
         (!rules.is_empty()).then(|| rules.join(";"))
     }
 
-    fn to_flex_style(&self, force_layout: bool) -> Option<String> {
-        let layout = self.layout.or(force_layout.then_some(KmarkLayout::Column));
-        let mut rules = Vec::new();
-
-        if let Some(layout) = layout {
-            rules.push("display:flex".to_owned());
-            rules.push(format!("flex-direction:{}", layout.css_direction()));
-            if let Some(wrap) = self.wrap {
-                rules.push(format!(
-                    "flex-wrap:{}",
-                    if wrap { "wrap" } else { "nowrap" },
-                ));
-            }
+    fn to_flex_style(&self) -> String {
+        let layout = self.layout.unwrap_or(KmarkLayout::Column);
+        let mut style = format!("display:flex;flex-direction:{};", layout.css_direction());
+        if let Some(wrap) = self.wrap {
+            style.push_str(if wrap {
+                "flex-wrap:wrap;"
+            } else {
+                "flex-wrap:nowrap;"
+            });
         }
-
         if let Some(gap) = &self.gap {
-            rules.push(format!("gap:{gap}"));
+            style.push_str(&format!("gap:{gap};"));
         }
-
-        (!rules.is_empty()).then(|| format!("{};", rules.join(";")))
+        style
     }
 }
 
@@ -6699,19 +6616,6 @@ impl KmarkTextParams {
         if let Some(ruby) = &other.ruby {
             self.ruby = Some(ruby.clone());
         }
-    }
-
-    fn has_text_directives(&self) -> bool {
-        self.color.is_some()
-            || self.background_color.is_some()
-            || self.font_size.is_some()
-            || self.font_weight.is_some()
-            || self.font_family.is_some()
-            || self.font_style.is_some()
-            || self.letter_spacing.is_some()
-            || self.line_height.is_some()
-            || self.underline.is_some()
-            || self.strike.is_some()
     }
 
     /// A relative size on the block itself would otherwise resolve against
@@ -6810,13 +6714,6 @@ impl KmarkTableParams {
         }
     }
 
-    fn has_table_directives(&self) -> bool {
-        self.cell_padding_x.is_some()
-            || self.cell_padding_y.is_some()
-            || self.fit.is_some()
-            || self.layout.is_some()
-    }
-
     fn to_style(&self) -> Option<String> {
         let mut rules = Vec::new();
 
@@ -6834,7 +6731,26 @@ impl KmarkTableParams {
     }
 }
 
+impl KmarkValign {
+    fn css_position(self) -> &'static str {
+        match self {
+            Self::Top => "start",
+            Self::Center => "center",
+            Self::Bottom => "end",
+            Self::Stretch => "stretch",
+        }
+    }
+}
+
 impl KmarkAlign {
+    fn css_position(self) -> &'static str {
+        match self {
+            Self::Left => "start",
+            Self::Center => "center",
+            Self::Right => "end",
+        }
+    }
+
     fn css_text_value(self) -> &'static str {
         match self {
             Self::Left => "left",
@@ -6871,6 +6787,13 @@ impl KmarkTableLayout {
             Self::Fixed => "fixed",
         }
     }
+}
+
+fn is_markdown_container(end: TagEnd) -> bool {
+    matches!(
+        end,
+        TagEnd::BlockQuote(_) | TagEnd::List(_) | TagEnd::Table | TagEnd::DefinitionList
+    )
 }
 
 impl KmarkBlockEnd {
@@ -7546,16 +7469,13 @@ impl DocumentPageConfig {
     }
 }
 
-impl KmarkImageParams {
+impl KmarkBoxParams {
     fn merge(&mut self, other: &Self) {
         if let Some(width) = &other.width {
             self.width = Some(width.clone());
         }
         if let Some(height) = &other.height {
             self.height = Some(height.clone());
-        }
-        if let Some(position) = &other.position {
-            self.position = Some(position.clone());
         }
         if let Some(border_size) = &other.border_size {
             self.border_size = Some(border_size.clone());
@@ -7587,22 +7507,6 @@ impl KmarkImageParams {
         if let Some(padding) = &other.padding {
             self.padding = Some(padding.clone());
         }
-    }
-
-    fn has_image_directives(&self) -> bool {
-        self.width.is_some()
-            || self.height.is_some()
-            || self.position.is_some()
-            || self.border_size.is_some()
-            || self.border_color.is_some()
-            || self.border_style.is_some()
-            || self.radius.is_some()
-            || self.background.is_some()
-            || self.opacity.is_some()
-            || self.rotate.is_some()
-            || self.shadow.is_some()
-            || self.margin.is_some()
-            || self.padding.is_some()
     }
 
     fn has_box_directives(&self) -> bool {
@@ -7642,17 +7546,23 @@ impl KmarkImageParams {
                 .is_some_and(KmarkSizeValue::is_page_fit_contain)
     }
 
-    fn to_style(&self, layout: &KmarkLayoutParams) -> Option<String> {
+    fn has_auto_margin(&self) -> bool {
+        self.margin
+            .as_deref()
+            .is_some_and(|s| s.split_whitespace().any(|v| v == "auto"))
+    }
+
+    fn to_media_style(&self, position: Option<&str>) -> Option<String> {
         let mut rules = Vec::new();
 
         self.push_size_style_rules(&mut rules);
-        if self.has_page_fit_dimension() {
+        if self.has_page_fit_dimension() || self.has_auto_margin() {
             rules.push("display:block".to_owned());
         }
         if self.has_page_fit_contain_dimension() {
             rules.push("object-fit:contain".to_owned());
         }
-        if let Some(position) = &self.position {
+        if let Some(position) = position {
             rules.push(format!("object-position:{position}"));
         }
         self.push_decoration_style_rules(&mut rules);
@@ -7664,7 +7574,6 @@ impl KmarkImageParams {
             rules.push("overflow:hidden".to_owned());
         }
         self.push_fit_box_style_rules(&mut rules);
-        self.push_page_fit_align_style_rules(layout, &mut rules);
 
         (!rules.is_empty()).then(|| format!("{};", rules.join(";")))
     }
@@ -7722,7 +7631,7 @@ impl KmarkImageParams {
             rules.push(format!("box-shadow:{shadow}"));
         }
         if let Some(margin) = &self.margin {
-            if !self.has_page_fit_dimension() {
+            if !self.has_page_fit_dimension() || self.has_auto_margin() {
                 rules.push(format!("margin:{margin}"));
             }
         }
@@ -7744,26 +7653,8 @@ impl KmarkImageParams {
             rules.push("box-sizing:border-box".to_owned());
         }
 
-        if self.has_page_fit_dimension() {
+        if self.has_page_fit_dimension() && !self.has_auto_margin() {
             rules.push("margin:0".to_owned());
-        }
-    }
-
-    fn push_page_fit_align_style_rules(&self, layout: &KmarkLayoutParams, rules: &mut Vec<String>) {
-        if layout.in_layout || !self.has_page_fit_dimension() {
-            return;
-        }
-
-        match layout.block_align {
-            Some(KmarkAlign::Center) => {
-                rules.push("margin-left:auto".to_owned());
-                rules.push("margin-right:auto".to_owned());
-            }
-            Some(KmarkAlign::Right) => {
-                rules.push("margin-left:auto".to_owned());
-                rules.push("margin-right:0".to_owned());
-            }
-            Some(KmarkAlign::Left) | None => {}
         }
     }
 }
@@ -7785,14 +7676,6 @@ impl KmarkVideoParams {
         if let Some(poster_time_seconds) = &other.poster_time_seconds {
             self.poster_time_seconds = Some(poster_time_seconds.clone());
         }
-    }
-
-    fn has_video_directives(&self) -> bool {
-        self.autoplay.is_some()
-            || self.muted.is_some()
-            || self.loop_playback.is_some()
-            || self.poster.is_some()
-            || self.poster_time_seconds.is_some()
     }
 }
 
@@ -7888,39 +7771,6 @@ impl KmarkModelParams {
         if let Some(axes) = other.axes {
             self.axes = Some(axes);
         }
-    }
-
-    fn has_model_directives(&self) -> bool {
-        self.view.is_some()
-            || self.projection.is_some()
-            || self.fov.is_some()
-            || self.camera_yaw.is_some()
-            || self.camera_pitch.is_some()
-            || self.camera_distance.is_some()
-            || self.camera_position.is_some()
-            || self.camera_target.is_some()
-            || self.camera_zoom.is_some()
-            || self.light_preset.is_some()
-            || self.controls.is_some()
-            || self.rotate.is_some()
-            || self.zoom.is_some()
-            || self.pan.is_some()
-            || self.auto_rotate.is_some()
-            || self.auto_rotate_speed.is_some()
-            || self.turn_table.is_some()
-            || self.turn_table_speed.is_some()
-            || self.turn_table_axis.is_some()
-            || self.background.is_some()
-            || self.loading.is_some()
-            || self.poster.is_some()
-            || self.convert.is_some()
-            || self.convert_force.is_some()
-            || self.convert_scale.is_some()
-            || self.convert_up.is_some()
-            || self.convert_center.is_some()
-            || self.shadow.is_some()
-            || self.grid.is_some()
-            || self.axes.is_some()
     }
 }
 
@@ -8773,42 +8623,42 @@ fn kmark_bundle_from_pairs(pairs: Vec<(String, String)>) -> (Option<String>, Kma
             }
             "w" | "width" => {
                 if let Some(width) = parse_kmark_size_value(value) {
-                    bundle.params.image.width = Some(width);
+                    bundle.params.block.width = Some(width);
                 }
             }
             "h" | "height" => {
                 if let Some(height) = parse_kmark_size_value(value) {
-                    bundle.params.image.height = Some(height);
+                    bundle.params.block.height = Some(height);
                 }
             }
             "pos" | "object_position" => {
                 if let Some(position) = parse_kmark_position_value(value) {
-                    bundle.params.image.position = Some(position);
+                    bundle.params.object_position = Some(position);
                 }
             }
             "border_size" => {
                 if let Some(border_size) = parse_kmark_border_size_value(value) {
-                    bundle.params.image.border_size = Some(border_size);
+                    bundle.params.block.border_size = Some(border_size);
                 }
             }
             "border_color" => {
                 if let Some(border_color) = parse_kmark_border_color_value(value) {
-                    bundle.params.image.border_color = Some(border_color);
+                    bundle.params.block.border_color = Some(border_color);
                 }
             }
             "border_style" => {
                 if let Some(border_style) = parse_kmark_border_style_value(value) {
-                    bundle.params.image.border_style = Some(border_style);
+                    bundle.params.block.border_style = Some(border_style);
                 }
             }
             "radius" => {
                 if let Some(radius) = parse_kmark_radius_value(value) {
-                    bundle.params.image.radius = Some(radius);
+                    bundle.params.block.radius = Some(radius);
                 }
             }
             "bg" | "background" | "block_background" => {
                 if let Some(background) = parse_kmark_background_value(value) {
-                    bundle.params.image.background = Some(background);
+                    bundle.params.block.background = Some(background);
                 }
             }
             "background_color" | "text_background" => {
@@ -8818,27 +8668,27 @@ fn kmark_bundle_from_pairs(pairs: Vec<(String, String)>) -> (Option<String>, Kma
             }
             "opacity" => {
                 if let Some(opacity) = parse_kmark_opacity_value(value) {
-                    bundle.params.image.opacity = Some(opacity);
+                    bundle.params.block.opacity = Some(opacity);
                 }
             }
             "rotate" => {
                 if let Some(rotate) = parse_kmark_rotate_value(value) {
-                    bundle.params.image.rotate = Some(rotate);
+                    bundle.params.block.rotate = Some(rotate);
                 }
             }
             "shadow" => {
                 if let Some(shadow) = parse_kmark_shadow_value(value) {
-                    bundle.params.image.shadow = Some(shadow);
+                    bundle.params.block.shadow = Some(shadow);
                 }
             }
             "margin" => {
                 if let Some(margin) = parse_kmark_margin_value(value) {
-                    bundle.params.image.margin = Some(margin);
+                    bundle.params.block.margin = Some(margin);
                 }
             }
             "padding" => {
                 if let Some(padding) = parse_kmark_padding_value(value) {
-                    bundle.params.image.padding = Some(padding);
+                    bundle.params.block.padding = Some(padding);
                 }
             }
             "video_autoplay" => {
@@ -9175,16 +9025,6 @@ fn kmark_bundle_from_pairs(pairs: Vec<(String, String)>) -> (Option<String>, Kma
             "align" => {
                 if let Some(align) = parse_kmark_align_value(value) {
                     bundle.params.layout.align = Some(align);
-                }
-            }
-            "block_align" => {
-                if let Some(align) = parse_kmark_align_value(value) {
-                    bundle.params.layout.block_align = Some(align);
-                }
-            }
-            "block_valign" => {
-                if let Some(valign) = parse_kmark_vertical_align_value(value) {
-                    bundle.params.layout.block_valign = Some(valign);
                 }
             }
             "valign" => {
@@ -11509,11 +11349,11 @@ mod tests {
     #[test]
     fn consistency_table_cell_alignment_respects_explicit_overrides() {
         let html = render_markdown_preview(
-            "<!-- k align:left block_align:right valign:center -->\n| A |\n| -: |\n| B |",
+            "<!-- k align:left margin:0 0 0 auto valign:center -->\n| A |\n| -: |\n| B |",
         )
         .html;
         for rule in [
-            "margin-left:auto",
+            "margin:0px 0px 0px auto",
             "text-align:left",
             "vertical-align: middle",
         ] {
@@ -11547,12 +11387,10 @@ mod tests {
 
     #[test]
     fn consistency_quoted_aliases_match_canonical_rendering() {
-        let original = render_markdown_preview("<!-- k page_size:\"16:9\" orientation:\"landscape\" -->\n<!-- k { layout:\"row\" block(align:right valign:top) -->\n<!-- k w:\"60mm\" h:80 bg:blue -->\n![](a.png)\n<!-- } -->");
-        let canonical = render_markdown_preview("<!-- k page_size:16:9 page_direction:horizontal -->\n<!-- k { layout:row block_align:right block_valign:top -->\n<!-- k width:60mm height:80 block_background:blue -->\n![](a.png)\n<!-- } -->");
+        let original = render_markdown_preview("<!-- k page_size:\"16:9\" orientation:\"landscape\" -->\n<!-- k { layout:\"row\" margin:0 0 0 auto -->\n<!-- k w:\"60mm\" h:80 bg:blue -->\n![](a.png)\n<!-- } -->");
+        let canonical = render_markdown_preview("<!-- k page_size:16:9 page_direction:horizontal -->\n<!-- k { layout:row margin:0 0 0 auto -->\n<!-- k width:60mm height:80 block_background:blue -->\n![](a.png)\n<!-- } -->");
         assert_eq!(original.pages, canonical.pages);
-        assert!(original
-            .html
-            .contains("data-kmark-block-align=\"right\" data-kmark-block-valign=\"top\""));
+        assert!(original.html.contains("margin:0px 0px 0px auto"));
         assert_eq!(original.html.matches("display:flex").count(), 1);
     }
 
@@ -11568,7 +11406,7 @@ mod tests {
     #[test]
     fn ratio_grid_counts_images_and_nested_layouts_without_inheriting_sizes() {
         let html = render_markdown_preview(
-            "<!-- k { layout:col ratio:1,2,3 gap:5mm height:180mm -->\n\
+            "<!-- k height:180mm -->\n<!-- k { layout:col ratio:1,2,3 gap:5mm -->\n\
              ![](a.png)\n![](b.png)\n\n\
              <!-- k { layout:row ratio:1,1 -->\nA\n\nB\n<!-- } -->\n<!-- } -->",
         )
@@ -11599,7 +11437,7 @@ mod tests {
     #[test]
     fn ratio_mismatched_grid_keeps_box_without_affecting_nested_table() {
         let html = render_markdown_preview(
-            "<!-- k { layout:row ratio:2,1 width:240px height:10mm -->\n\
+            "<!-- k width:240px height:10mm -->\n<!-- k { layout:row ratio:2,1 -->\n\
              | A | B |\n| - | - |\n<!-- } -->",
         )
         .html;
@@ -11778,16 +11616,94 @@ mod tests {
     }
 
     #[test]
-    fn align_is_internal_in_scopes_presets_and_tables() {
-        let html = render_markdown_preview(
-            "<!-- k define:inner align:right -->\n<!-- k { use:inner layout:row block_valign:center -->\nA\n\n<!-- k align:left -->\nB\n<!-- } -->",
+    fn layout_boxes_are_applied_once_to_markdown_containers() {
+        for body in [
+            "> First\n>\n> Second",
+            "- First\n\n- Second",
+            "> ![](inside.png)",
+        ] {
+            let html = render_markdown_preview(&format!(
+                "<!-- k {{ layout:row ratio:1:1 padding:7px border_size:1px align:center -->\n{body}\n\nB\n<!-- }} -->"
+            )).html;
+            assert_eq!(
+                html.matches("class=\"kmark-ratio-slot\"").count(),
+                2,
+                "{html}"
+            );
+            assert_eq!(html.matches("padding:7px").count(), 2, "{html}");
+            assert_eq!(html.matches("border-width:1px").count(), 2, "{html}");
+        }
+    }
+
+    #[test]
+    fn layout_box_and_child_defaults_are_separate_with_or_without_tracks() {
+        for tracks in ["", " ratio:1:2"] {
+            let html = render_markdown_preview(&format!(
+                "<!-- k padding:8mm height:120mm block_background:red -->\n\
+                 <!-- k {{ layout:row{tracks} gap:12px padding:2mm block_background:blue -->\n\
+                 A\n\n<!-- k padding:4mm -->\nB\n<!-- k }} -->"
+            ))
+            .html;
+            let root = html.split_once('>').unwrap().0;
+            assert!(
+                root.contains("padding:8mm") && root.contains("height:120mm"),
+                "{html}"
+            );
+            assert!(
+                root.contains("background:red") && !root.contains("padding:2mm"),
+                "{html}"
+            );
+            assert_eq!(html.matches("height:120mm").count(), 1, "{html}");
+            assert_eq!(html.matches("background:blue").count(), 2, "{html}");
+            assert_eq!(html.matches("padding:2mm").count(), 1, "{html}");
+            assert_eq!(html.matches("padding:4mm").count(), 1, "{html}");
+        }
+    }
+
+    #[test]
+    fn layout_presets_are_independent_while_plain_scopes_keep_one_preset() {
+        let source = "<!-- k define:frame padding:8px block_background:red -->\n\
+                      <!-- k define:child padding:1px block_background:blue -->\n\n\
+                      <!-- k use:frame height:120px -->\n\
+                      <!-- k { use:child valign:center -->\nA\n\nB\n<!-- } -->";
+        let plain = render_markdown_preview(source).html;
+        assert!(!plain.contains("background:red"), "{plain}");
+        assert_eq!(plain.matches("height:120px").count(), 2, "{plain}");
+        assert_eq!(plain.matches("background:blue").count(), 2, "{plain}");
+
+        let grid = render_markdown_preview(
+            &source.replace("define:child", "define:child layout:row ratio:1:2"),
         )
         .html;
-        assert_eq!(
-            html.matches("data-kmark-block-valign=\"center\"").count(),
-            2,
-            "{html}"
+        let root = grid.split_once('>').unwrap().0;
+        assert!(
+            root.contains("background:red") && root.contains("padding:8px"),
+            "{grid}"
         );
+        assert_eq!(grid.matches("height:120px").count(), 1, "{grid}");
+        assert_eq!(grid.matches("background:blue").count(), 2, "{grid}");
+        assert_eq!(grid.matches("padding:1px").count(), 2, "{grid}");
+    }
+
+    #[test]
+    fn layout_box_defaults_stop_at_nested_layout_while_text_alignment_continues() {
+        let html = render_markdown_preview(
+            "<!-- k { layout:col ratio:1:1 padding:7px align:center valign:center -->\n\
+             <!-- k { layout:row ratio:1:1 -->\nA\n\nB\n<!-- } -->\n\nC\n<!-- } -->",
+        )
+        .html;
+        assert_eq!(html.matches("padding:7px").count(), 2, "{html}");
+        assert_eq!(html.matches("text-align:center").count(), 3, "{html}");
+        assert_eq!(html.matches("align-content:center").count(), 3, "{html}");
+        assert!(!html.contains("fit-content"), "{html}");
+    }
+
+    #[test]
+    fn align_is_internal_in_scopes_presets_and_tables() {
+        let html = render_markdown_preview(
+            "<!-- k define:inner align:right -->\n<!-- k { use:inner layout:row -->\nA\n\n<!-- k align:left -->\nB\n<!-- } -->",
+        )
+        .html;
         assert!(html.contains("text-align:right\">A"), "{html}");
         assert!(html.contains("text-align:left\">B"), "{html}");
 
@@ -11800,38 +11716,39 @@ mod tests {
     }
 
     #[test]
-    fn placement_resolves_per_slot_without_reinterpreting_content_alignment() {
-        let html = render_markdown_preview(
-            "<!-- k define:low block(align:right valign:bottom) -->\n\
-             <!-- k { layout:row(ratio:1:1:1) use:low block_valign:center align:left valign:stretch -->\n\
-             A\n\n<!-- k use:low -->\nB\n\n<!-- k block_valign:top use:low -->\nC\n<!-- } -->",
-        ).html;
-        let slots: Vec<_> = html.split("class=\"kmark-ratio-slot\"").skip(1).collect();
-        assert_eq!(slots.len(), 3, "{html}");
-        for (slot, expected) in slots.iter().zip(["center", "bottom", "top"]) {
-            assert!(
-                slot.starts_with(&format!(
-                    " data-kmark-block-align=\"right\" data-kmark-block-valign=\"{expected}\""
-                )),
-                "{slot}"
-            );
-            assert!(
-                slot.contains("text-align:left;align-content:stretch"),
-                "{slot}"
-            );
-            assert!(!slot.contains("margin-left:auto"), "{slot}");
+    fn obsolete_keys_are_ignored_without_changing_content_or_sibling_keys() {
+        let render = |args: &str| {
+            render_markdown_preview(&format!(
+                "<!-- k {{ layout:row ratio:1:2 {args} -->\nA\n\nB\n<!-- }} -->"
+            ))
+            .html
+        };
+        let expected = render("align:left valign:stretch block_background:red");
+        for args in [
+            "block_align:right block_valign:top align:left valign:stretch block_background:red",
+            "block(align:right valign:bottom background:red) align:left valign:stretch",
+        ] {
+            assert_eq!(render(args), expected);
         }
-        let ordinary = render_markdown_preview("<!-- k block_valign:bottom -->\nA").html;
-        assert_eq!(ordinary, render_markdown_preview("<!-- k -->\nA").html);
+        for old in [
+            "layout_ratio:1:2",
+            "layout(ratio:1:2)",
+            "table_ratio:1:2",
+            "table(ratio:1:2)",
+        ] {
+            let table =
+                render_markdown_preview(&format!("<!-- k {old} -->\n| A | B |\n| - | - |")).html;
+            assert!(!table.contains("colgroup"), "{table}");
+        }
     }
 
     #[test]
-    fn a_track_supplies_only_its_own_axis_default() {
+    fn a_track_supplies_both_axis_defaults_only_to_its_own_children() {
         let row = render_markdown_preview(
-            "<!-- k { layout:row ratio:1:1:1 block_align:right -->\n\
+            "<!-- k { layout:row ratio:1:1:1 -->\n\
              <!-- k border_size:1px -->\nA\n\n\
              <!-- k width:fit -->\nB\n\n\
-             <!-- k { layout:column block_align:center -->\nC\n<!-- } -->\n<!-- } -->",
+             <!-- k { layout:column border_size:1px -->\nC\n<!-- } -->\n<!-- } -->",
         )
         .html;
         let slots: Vec<_> = row.split("class=\"kmark-ratio-slot\"").skip(1).collect();
@@ -11860,12 +11777,18 @@ mod tests {
         assert_eq!(expected.matches("kmark-ratio-slot").count(), 2);
         assert_eq!(expected.matches("align-content:end").count(), 2);
         assert!(!expected.contains("data-kmark-block-valign"));
-        assert_eq!(render("layout(ratio:1:2) valign:bottom"), expected);
-        assert_eq!(render("layout:row(align:right ratio:1:2 valign:top) layout_align:center layout_valign:bottom valign:bottom"), expected);
+        assert_eq!(render("ratio:1:2 valign:bottom"), expected);
+        let natural = render("layout:row valign:bottom");
+        assert_eq!(render("layout:row(align:right ratio:1:2 valign:top) layout_align:center layout_valign:bottom valign:bottom"), natural);
+        assert_eq!(render("layout:row layout_ratio:1:2 valign:bottom"), natural);
+        assert_eq!(
+            render("layout(ratio:1:2) valign:bottom"),
+            render("valign:bottom")
+        );
     }
 
     #[test]
-    fn every_layout_target_exposes_placement_on_its_own_root() {
+    fn every_layout_target_gets_its_own_slot_and_box_style() {
         for target in [
             "# Title",
             "| A |\n| -: |\n| B |",
@@ -11877,9 +11800,15 @@ mod tests {
             "<!-- k toc:true -->",
         ] {
             let html = render_markdown_preview(&format!(
-                "<!-- k {{ layout:row ratio:1:1 block(align:right valign:bottom) -->\n{target}\n\n# Next\n<!-- }} -->"
-            )).html;
-            assert_eq!(html.matches("class=\"kmark-ratio-slot\" data-kmark-block-align=\"right\" data-kmark-block-valign=\"bottom\"").count(), 2, "{target}: {html}");
+                "<!-- k {{ layout:row ratio:1:1 padding:7px -->\n{target}\n\n# Next\n<!-- }} -->"
+            ))
+            .html;
+            assert_eq!(
+                html.matches("class=\"kmark-ratio-slot\"").count(),
+                2,
+                "{target}: {html}"
+            );
+            assert!(html.matches("padding:7px").count() >= 2, "{target}: {html}");
         }
     }
 
@@ -11900,12 +11829,12 @@ mod tests {
 
     #[test]
     fn consistency_canonical_names_and_independent_alignments() {
-        let html = render_markdown_preview("<!-- k block_align:right align:left width:60mm block_background:blue text_background:yellow -->\nA").html;
+        let html = render_markdown_preview("<!-- k margin:0 0 0 auto align:left width:60mm block_background:blue text_background:yellow -->\nA").html;
         for expected in [
             "width:60mm",
             "background:blue",
             "background-color:yellow",
-            "margin-left:auto",
+            "margin:0px 0px 0px auto",
             "text-align:left",
         ] {
             assert!(html.contains(expected), "{html}");
@@ -12988,7 +12917,7 @@ mod tests {
     fn keeps_separated_scope_block_params_across_page_breaks() {
         let rendered_preview = render_markdown_preview(
             "<!-- kmark w:200 -->\n\
-             <!-- kmark layout:column block_align:right -->\n\
+             <!-- kmark layout:column padding:8px -->\n\
              <!-- kmark { -->\n\
              ![](a.png)\n\
              <!-- --- -->\n\
@@ -12998,7 +12927,8 @@ mod tests {
 
         assert_eq!(rendered_preview.pages.len(), 2);
         for page in &rendered_preview.pages {
-            assert!(page.html.contains("data-kmark-block-align=\"right\""));
+            assert_eq!(page.html.matches("padding:8px").count(), 1);
+            assert!(!page.html.contains("<img style=\"width:200px;"));
             assert!(page.html.contains("width:200px;"));
         }
     }
@@ -13049,7 +12979,7 @@ mod tests {
         let rendered_preview = render_markdown_preview(
             "<!-- kmark { page_size:A4 page_direction:vertical page_font_size:11pt -->\n\
              # Normal\n\
-             <!-- kmark { page_direction:horizontal page_font_size:9pt layout:column block_align:center -->\n\
+             <!-- kmark { page_direction:horizontal page_font_size:9pt layout:column align:center -->\n\
              # Wide\n\
              <!-- kmark } -->\n\
              # Back",
@@ -13066,9 +12996,7 @@ mod tests {
             rendered_preview.pages[1].text_style.font_size.as_str(),
             "9pt"
         );
-        assert!(rendered_preview.pages[1]
-            .html
-            .contains("data-kmark-block-align=\"center\""));
+        assert!(rendered_preview.pages[1].html.contains("text-align:center"));
         assert_eq!(rendered_preview.pages[2].page_style.width.as_str(), "210mm");
         assert_eq!(
             rendered_preview.pages[2].text_style.font_size.as_str(),
@@ -13079,7 +13007,7 @@ mod tests {
     #[test]
     fn keeps_scope_page_style_and_block_decoration_across_explicit_page_break() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark { page_direction:horizontal page_font_size:9pt layout:column block_align:center -->\n\
+            "<!-- kmark { page_direction:horizontal page_font_size:9pt layout:column align:center -->\n\
              # Wide 1\n\
              <!-- --- -->\n\
              # Wide 2\n\
@@ -13091,7 +13019,7 @@ mod tests {
             assert_eq!(page.page_style.width.as_str(), "297mm");
             assert_eq!(page.page_style.height.as_str(), "210mm");
             assert_eq!(page.text_style.font_size.as_str(), "9pt");
-            assert!(page.html.contains("data-kmark-block-align=\"center\""));
+            assert!(page.html.contains("text-align:center"));
         }
     }
 
@@ -13158,7 +13086,7 @@ mod tests {
     #[test]
     fn renders_plantuml_and_dot_fences_as_generated_svg_placeholders() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark w:200 pos:top_right block_align:right -->\n```PlantUML title=sample\n@startuml\nAlice -> Bob: <unsafe>\n@enduml\n```\n\n```puml\n@startuml\n@enduml\n```",
+            "<!-- kmark w:200 pos:top_right -->\n```PlantUML title=sample\n@startuml\nAlice -> Bob: <unsafe>\n@enduml\n```\n\n```puml\n@startuml\n@enduml\n```",
         );
 
         assert!(rendered_preview.html.contains("class=\"kmark-generated-svg-block kmark-persistent-generated-svg-block kmark-plantuml-block kmark-persistent-generated-svg-block--image-params\""));
@@ -13168,9 +13096,9 @@ mod tests {
         assert!(rendered_preview
             .html
             .contains("data-kmark-generated-svg-position=\"top right\""));
-        assert!(rendered_preview
+        assert!(!rendered_preview
             .html
-            .contains("data-kmark-generated-svg-align=\"right\""));
+            .contains("data-kmark-generated-svg-align"));
         assert!(rendered_preview
             .html
             .contains("Alice -&gt; Bob: &lt;unsafe&gt;"));
@@ -13179,7 +13107,7 @@ mod tests {
             .contains("<code class=\"language-puml\">"));
 
         let dot_preview = render_markdown_preview(
-            "<!-- kmark w:180 block_align:center -->\n```DOT title=sample\ndigraph G {\n  A -> B [label=\"<unsafe>\"]\n}\n```\n\n```graphviz\ndigraph G {}\n```",
+            "<!-- kmark w:180 -->\n```DOT title=sample\ndigraph G {\n  A -> B [label=\"<unsafe>\"]\n}\n```\n\n```graphviz\ndigraph G {}\n```",
         );
         assert!(dot_preview.html.contains("class=\"kmark-generated-svg-block kmark-persistent-generated-svg-block kmark-dot-block kmark-persistent-generated-svg-block--image-params\""));
         assert!(dot_preview
@@ -13188,9 +13116,7 @@ mod tests {
         assert!(dot_preview
             .html
             .contains("data-kmark-generated-svg-style=\"width:180px;height:auto;\""));
-        assert!(dot_preview
-            .html
-            .contains("data-kmark-generated-svg-align=\"center\""));
+        assert!(!dot_preview.html.contains("data-kmark-generated-svg-align"));
         assert!(dot_preview
             .html
             .contains("A -&gt; B [label=&quot;&lt;unsafe&gt;&quot;]"));
@@ -13222,7 +13148,7 @@ mod tests {
     #[test]
     fn applies_single_kmark_box_and_layout_params_to_mermaid_blocks() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark w:200 h:120 block_align:center radius:4px font_size:20pt color:red -->\n\
+            "<!-- kmark w:200 h:120 radius:4px font_size:20pt color:red -->\n\
              ```mermaid\nflowchart TD\n  A --> B\n```",
         );
 
@@ -13230,7 +13156,7 @@ mod tests {
             .html
             .contains("class=\"kmark-mermaid-block kmark-mermaid-block--image-params kmark-generated-svg-block\""));
         assert!(rendered_preview.html.contains(
-            "style=\"text-align:center\" data-kmark-mermaid-svg-style=\"width:200px;height:120px;border-radius:4px;overflow:hidden;\" data-kmark-mermaid-align=\"center\""
+            "data-kmark-mermaid-svg-style=\"width:200px;height:120px;border-radius:4px;overflow:hidden;\""
         ));
         assert!(!rendered_preview.html.contains("font-size:20pt"));
         assert!(!rendered_preview.html.contains("color:red"));
@@ -13318,7 +13244,7 @@ mod tests {
     #[test]
     fn emits_all_image_visual_params_for_mermaid_svg() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark w:40mm h:12mm pos:top_right border_size:2px border_color:#123456 border_style:dashed radius:4px bg:#fff0f0 opacity:0.8 rotate:-10 shadow:sm margin:2mm padding:2mm 4mm block_align:right -->\n\
+            "<!-- kmark w:40mm h:12mm pos:top_right border_size:2px border_color:#123456 border_style:dashed radius:4px bg:#fff0f0 opacity:0.8 rotate:-10 shadow:sm margin:2mm padding:2mm 4mm -->\n\
              ```mermaid\nflowchart TD\n  A --> B\n```",
         );
 
@@ -13331,9 +13257,7 @@ mod tests {
         assert!(rendered_preview
             .html
             .contains("data-kmark-mermaid-position=\"top right\""));
-        assert!(rendered_preview
-            .html
-            .contains("data-kmark-mermaid-align=\"right\""));
+        assert!(!rendered_preview.html.contains("data-kmark-mermaid-align"));
         assert!(!rendered_preview
             .html
             .contains(" style=\"width:40mm;height:12mm"));
@@ -13342,12 +13266,12 @@ mod tests {
     #[test]
     fn emits_page_fit_contain_params_for_mermaid_svg() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark w:page_fit_contain h:page_fit_contain pos:bottom_left block_align:center -->\n\
+            "<!-- kmark w:page_fit_contain h:page_fit_contain pos:bottom_left margin:auto -->\n\
              ```mermaid\nflowchart TD\n  A --> B\n```",
         );
 
         assert!(rendered_preview.html.contains(
-            "data-kmark-mermaid-svg-style=\"max-width:var(--kmark-page-fit-width,100%);width:var(--kmark-page-fit-contain-width,auto);max-height:var(--kmark-page-fit-height,none);height:var(--kmark-page-fit-contain-height,auto);display:block;object-fit:contain;box-sizing:border-box;margin:0;margin-left:auto;margin-right:auto;\""
+            "data-kmark-mermaid-svg-style=\"max-width:var(--kmark-page-fit-width,100%);width:var(--kmark-page-fit-contain-width,auto);max-height:var(--kmark-page-fit-height,none);height:var(--kmark-page-fit-contain-height,auto);display:block;object-fit:contain;margin:auto;box-sizing:border-box;\""
         ));
         assert!(rendered_preview
             .html
@@ -13796,19 +13720,13 @@ mod tests {
     #[test]
     fn renders_page_valign_on_scope_root() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark { page_valign:bottom layout:column block_align:right } -->\n作成者: 山口\n\n承認者: ________\n<!-- kmark } -->",
+            "<!-- kmark { page_valign:bottom layout:column align:right } -->\n作成者: 山口\n\n承認者: ________\n<!-- kmark } -->",
         );
 
         assert!(rendered_preview.html.contains(
             "<div class=\"kmark-scope kmark-page-valign kmark-page-valign--bottom\" data-page-valign=\"bottom\" style=\"display:flex;flex-direction:column;\">"
         ));
-        assert_eq!(
-            rendered_preview
-                .html
-                .matches("data-kmark-block-align=\"right\"")
-                .count(),
-            2
-        );
+        assert_eq!(rendered_preview.html.matches("text-align:right").count(), 2);
         assert!(rendered_preview.html.contains(">作成者: 山口</p>"));
         assert!(rendered_preview.html.contains(">承認者: ________</p>"));
     }
@@ -14443,15 +14361,15 @@ mod tests {
     #[test]
     fn keeps_table_layout_when_text_decoration_is_applied() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark color:#333 font_size:12pt block_align:center -->\n\
+            "<!-- kmark color:#333 font_size:12pt margin:0 auto -->\n\
              | ピン番号 | 名称 | 1 | MOSFETリレー 1 COM |\n\
              | --- | --- | ---: | --- |\n\
              |  |  | 2 | MOSFETリレー 1 OUT |",
         );
 
-        assert!(rendered_preview.html.contains(
-            "<table style=\"margin-left:auto;margin-right:auto;color:#333;font-size:12pt;\">"
-        ));
+        assert!(rendered_preview
+            .html
+            .contains("<table style=\"margin:0px auto;color:#333;font-size:12pt;\">"));
         assert!(!rendered_preview.html.contains("width:fit-content"));
         assert!(!rendered_preview.html.contains("text-align:center\"><thead"));
     }
@@ -14612,14 +14530,14 @@ mod tests {
     }
 
     #[test]
-    fn applies_align_to_page_fit_contain_image() {
+    fn preserves_auto_margins_on_page_fit_contain_image() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark h:page_fit_contain block_align:center -->\n![](image.png)",
+            "<!-- kmark h:page_fit_contain margin:auto -->\n![](image.png)",
         );
 
         assert_eq!(
             rendered_preview.html,
-            "<p data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"margin:0;text-align:center\"><img src=\"image.png\" alt=\"\" data-source-line-start=\"1\" data-source-line-end=\"1\" data-kmark-page-fit=\"contain\" style=\"max-height:var(--kmark-page-fit-height,none);height:var(--kmark-page-fit-contain-height,auto);display:block;object-fit:contain;box-sizing:border-box;margin:0;margin-left:auto;margin-right:auto;\" /></p>"
+            "<p data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"margin:0;\"><img src=\"image.png\" alt=\"\" data-source-line-start=\"1\" data-source-line-end=\"1\" data-kmark-page-fit=\"contain\" style=\"max-height:var(--kmark-page-fit-height,none);height:var(--kmark-page-fit-contain-height,auto);display:block;object-fit:contain;margin:auto;box-sizing:border-box;\" /></p>"
         );
     }
 
@@ -14711,12 +14629,12 @@ mod tests {
     #[test]
     fn renders_kmark_scope_layout_styles() {
         let rendered_preview = render_markdown_preview(
-            "<!-- kmark { layout:row gap:16 block_valign:top wrap:true w:200 -->\n\n![](a.png)\n![](b.png)\n\n<!-- kmark } -->",
+            "<!-- kmark { layout:row gap:16 wrap:true w:200 -->\n\n![](a.png)\n![](b.png)\n\n<!-- kmark } -->",
         );
 
         assert_eq!(
             rendered_preview.html,
-            "<div class=\"kmark-scope\" style=\"display:flex;flex-direction:row;flex-wrap:wrap;gap:16px;\"><p data-source-line-start=\"2\" data-source-line-end=\"3\" style=\"display:contents\"><img src=\"a.png\" alt=\"\" data-source-line-start=\"2\" data-source-line-end=\"2\" data-kmark-block-valign=\"top\" style=\"width:200px;\" /><img src=\"b.png\" alt=\"\" data-source-line-start=\"3\" data-source-line-end=\"3\" data-kmark-block-valign=\"top\" style=\"width:200px;\" /></p></div>"
+            "<div class=\"kmark-scope\" style=\"display:flex;flex-direction:row;flex-wrap:wrap;gap:16px;\"><p data-source-line-start=\"2\" data-source-line-end=\"3\" style=\"display:contents\"><img src=\"a.png\" alt=\"\" data-source-line-start=\"2\" data-source-line-end=\"2\" style=\"width:200px;\" /><img src=\"b.png\" alt=\"\" data-source-line-start=\"3\" data-source-line-end=\"3\" style=\"width:200px;\" /></p></div>"
         );
     }
 
@@ -14728,18 +14646,18 @@ mod tests {
 
         assert_eq!(
             rendered_preview.html,
-            "<div class=\"kmark-scope\" style=\"display:flex;flex-direction:row;gap:24px;\"><div class=\"kmark-scope\" style=\"display:flex;flex-direction:column;gap:8px;\"><p data-source-line-start=\"3\" data-source-line-end=\"3\" style=\"display:contents\"><img src=\"a.png\" alt=\"\" data-source-line-start=\"3\" data-source-line-end=\"3\" style=\"width:300px;height:100px;\" /></p></div><p data-source-line-start=\"6\" data-source-line-end=\"6\" style=\"display:contents\"><img src=\"b.png\" alt=\"\" data-source-line-start=\"6\" data-source-line-end=\"6\" style=\"width:200px;height:100px;\" /></p></div>"
+            "<div class=\"kmark-scope\" style=\"display:flex;flex-direction:row;gap:24px;\"><div class=\"kmark-scope\" style=\"width:200px;height:100px;display:flex;flex-direction:column;gap:8px;\"><p data-source-line-start=\"3\" data-source-line-end=\"3\" style=\"display:contents\"><img src=\"a.png\" alt=\"\" data-source-line-start=\"3\" data-source-line-end=\"3\" style=\"width:300px;\" /></p></div><p data-source-line-start=\"6\" data-source-line-end=\"6\" style=\"display:contents\"><img src=\"b.png\" alt=\"\" data-source-line-start=\"6\" data-source-line-end=\"6\" style=\"width:200px;height:100px;\" /></p></div>"
         );
     }
 
     #[test]
-    fn applies_single_block_alignment_comment_without_wrapper() {
+    fn ignores_a_retired_alignment_key_while_retaining_the_media_width() {
         let rendered_preview =
             render_markdown_preview("<!-- kmark block_align:right w:300 -->\n![](image.png)");
 
         assert_eq!(
             rendered_preview.html,
-            "<p data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"text-align:right\"><img src=\"image.png\" alt=\"\" data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"width:300px;\" /></p>"
+            "<p data-source-line-start=\"1\" data-source-line-end=\"1\"><img src=\"image.png\" alt=\"\" data-source-line-start=\"1\" data-source-line-end=\"1\" style=\"width:300px;\" /></p>"
         );
     }
 

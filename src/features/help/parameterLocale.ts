@@ -7,7 +7,6 @@ type ParameterText = { readonly label: string; readonly description: string; rea
 const constraintText: Readonly<Record<string, Record<"en" | "zh" | "ko" | "vi", string>>> = {
   dummy_text: { en: "Use 1–100,000 characters. The default language follows kMark.", zh: "1–100000 个字符。默认采用 kMark 的界面语言。", ko: "1~100000자. 기본 언어는 kMark 표시 언어를 따른다.", vi: "Dùng 1–100.000 ký tự. Mặc định theo ngôn ngữ kMark." },
   dummy_text_lang: { en: "Use together with dummy_text.", zh: "与 dummy_text 搭配使用。", ko: "dummy_text와 함께 사용한다.", vi: "Dùng cùng dummy_text." },
-  block_valign: { en: "The slot must be taller than the block.", zh: "仅在分配的区域比块更高时生效。", ko: "칸의 높이가 블록보다 커야 한다.", vi: "Vùng chứa phải cao hơn khối." },
   valign: { en: "The block needs extra height for vertical alignment to be visible.", zh: "仅在块内有额外高度时生效。", ko: "블록 안에 남는 높이가 있어야 한다.", vi: "Khối cần có chiều cao dư để thấy hiệu ứng căn dọc." },
   page_valign: { en: "Placement is relative to the current sheet’s text area.", zh: "相对于当前纸张的正文区定位。", ko: "현재 용지의 본문 영역을 기준으로 한다.", vi: "Vị trí tính theo vùng văn bản của trang hiện tại." },
   toc: { en: "Only headings after the directive are included.", zh: "只收录指令之后的标题。", ko: "지시문 다음에 있는 제목만 포함한다.", vi: "Chỉ gồm các tiêu đề sau chỉ thị." },

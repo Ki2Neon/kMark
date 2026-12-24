@@ -1,10 +1,12 @@
 import { visibleKmarkBody, type KmarkDirectiveOccurrence, type KmarkParamToken } from "../../../domain/kmarkScopeSyntax";
 import { findKmarkParamSpec } from "../schema/kmarkParamSpecs";
+import { kmarkDefinitionName, normalizeKmarkDefinitionName } from "./collectKmarkDefinitions";
 import { parseKmarkDirectiveFragment } from "./parseKmarkDirectiveFragment";
 import { type KmarkParamContext, type KmarkParamSpec } from "./types";
 
 type KmarkBinding = {
   readonly occurrence: KmarkDirectiveOccurrence;
+  readonly layoutOpening: boolean;
   readonly tokens: readonly KmarkParamToken[];
   /** Shared by the individual comments in a consecutive directive. */
   readonly contexts: readonly KmarkParamContext[];
@@ -62,6 +64,8 @@ export function bindKmarkDirectives(
   let contexts: KmarkParamContext[] = [];
   let previous: KmarkDirectiveOccurrence | undefined;
   let hasToc = false;
+  let hasLayout = false;
+  const layoutPresets = new Set<string>();
   for (const occurrence of occurrences) {
     if (!occurrence.executable) continue;
     const text = visibleKmarkBody(occurrence.directiveText).trim();
@@ -71,8 +75,14 @@ export function bindKmarkDirectives(
       || !/^[ \t]*(?:\r?\n[ \t]*)?$/u.test(markdown.slice(previous.commentEnd, occurrence.commentStart))) {
       contexts = [];
       hasToc = false;
+      hasLayout = false;
     }
-    bindings.push({ occurrence, tokens, contexts });
+    // Before a colon is typed, the parser still includes the next key in
+    // "use:grid pad". Preset names cannot contain whitespace.
+    hasLayout ||= tokens.some(token => token.name === "use"
+      ? layoutPresets.has(normalizeKmarkDefinitionName(token.value.trim().split(/\s+/u, 1)[0]) ?? "")
+      : findKmarkParamSpec(token.name)?.group === "layout");
+    bindings.push({ occurrence, tokens, contexts, layoutOpening: !occurrence.inline && hasScopeOpen && hasLayout });
     contexts.length = 0;
     previous = undefined;
     if (text === "}") continue;
@@ -92,6 +102,11 @@ export function bindKmarkDirectives(
     } else if (hasScopeOpen) {
       contexts.push("scope", "page");
     } else if (usedParamNames.has("define")) {
+      const name = kmarkDefinitionName(occurrence, tokens);
+      if (name !== null) {
+        if (hasLayout) layoutPresets.add(name);
+        else layoutPresets.delete(name);
+      }
       contexts.push("definition");
     } else {
       previous = occurrence;

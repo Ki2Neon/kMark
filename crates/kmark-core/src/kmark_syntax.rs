@@ -235,13 +235,6 @@ impl DirectiveSyntax {
                     let name = begin..i;
                     let parent = stack.last().copied();
                     let key = match parent {
-                        // The same ratio key can be nested in either group.
-                        Some(id)
-                            if matches!(self.nodes[id].key.as_str(), "layout" | "table")
-                                && &text[name.clone()] == "ratio" =>
-                        {
-                            "ratio".to_owned()
-                        }
                         Some(id) if self.nodes[id].key.len() < 128 => {
                             format!("{}_{}", self.nodes[id].key, &text[name.clone()])
                         }
@@ -249,7 +242,8 @@ impl DirectiveSyntax {
                         None => text[name.clone()].to_owned(),
                     };
                     let value = if b.get(i) == Some(&b':') {
-                        let span = self.value_at(text, i + 1, is_kmark_group(&key));
+                        let span =
+                            self.value_at(text, i + 1, is_kmark_group(&key) || key == "layout");
                         i = span.end;
                         Some(span)
                     } else {
@@ -306,7 +300,11 @@ impl DirectiveSyntax {
             if n.name.start < skip_to {
                 return None;
             }
-            if n.open.is_some() && (n.close.is_none() || !is_kmark_group(&n.key)) {
+            // Keep the axis in legacy layout:row(...) while its retired
+            // child keys remain visible only to diagnostics.
+            if n.open.is_some()
+                && (n.close.is_none() || (!is_kmark_group(&n.key) && n.key != "layout"))
+            {
                 skip_to = n.end;
                 return None;
             }
@@ -377,32 +375,37 @@ mod tests {
         );
     }
     #[test]
-    fn ratio_has_one_key_in_layout_and_table_groups() {
+    fn ratio_is_a_standalone_key_only() {
         check(
-            "layout:col(ratio:1: 80px: 2)",
+            "layout:col ratio:1: 80px: 2",
             &[("layout", "col"), ("ratio", "1: 80px: 2")],
         );
-        check("layout(ratio:1:2)", &[("ratio", "1:2")]);
-        check("table(ratio:1, /* disabled */ 2)", &[("ratio", "1, 2")]);
-        check("table(ratio:1: /* disabled */ 2)", &[("ratio", "1: 2")]);
-        check("font(ratio:1,1)", &[]);
+        check("ratio:1, /* disabled */ 2", &[("ratio", "1, 2")]);
+        check("ratio:1: /* disabled */ 2", &[("ratio", "1: 2")]);
+        check(
+            "layout:col(ratio:1:2) gap:4px",
+            &[("layout", "col"), ("gap", "4px")],
+        );
+        for source in ["layout(ratio:1:2)", "table(ratio:1:2)", "font(ratio:1:2)"] {
+            check(source, &[]);
+        }
+        check("table(ratio:1:2 fit:page)", &[("table_fit", "page")]);
     }
 
     #[test]
     fn obsolete_layout_fields_are_visible_for_diagnostics_but_inactive() {
-        let source = "layout:row(align:left ratio:1:2 valign:top) block(align:right valign:bottom)";
+        let source = "layout:row(align:left ratio:1:2 valign:top) block(align:right valign:bottom background:red)";
         let tree = parse_kmark_directive(source);
-        assert!(tree.nodes.iter().any(|node| node.key == "layout_align"));
-        assert!(tree.nodes.iter().any(|node| node.key == "layout_valign"));
-        check(
-            source,
-            &[
-                ("layout", "row"),
-                ("ratio", "1:2"),
-                ("block_align", "right"),
-                ("block_valign", "bottom"),
-            ],
-        );
+        for key in [
+            "layout_align",
+            "layout_valign",
+            "layout_ratio",
+            "block_align",
+            "block_valign",
+        ] {
+            assert!(tree.nodes.iter().any(|node| node.key == key));
+        }
+        check(source, &[("layout", "row"), ("block_background", "red")]);
     }
 
     #[test]

@@ -31,7 +31,7 @@ function expectWidths(table: HTMLTableElement, expected: number[]) {
 }
 
 test("mixed lengths reserve a fixed column, then split the remainder without disturbing merged cells or alignment", async () => {
-  const table = await renderTable("table(ratio:80px:1:3)");
+  const table = await renderTable("ratio:80px:1:3");
   expect(getComputedStyle(table).tableLayout).toBe("fixed");
   expectWidths(table, [80, 100, 300]);
   body.style.width = "640px";
@@ -52,7 +52,7 @@ test("fixed tracks size the table in CSS pixels and pure weights scale to the av
 
 test("a table moves as one block without changing its column ratios or alignment", async () => {
   const preview = await renderMarkdownPreview([
-    "<!-- k { layout:row ratio:1:1 height:220px block_align:right block_valign:bottom -->",
+    "<!-- k height:220px -->", "<!-- k { layout:row ratio:1:1 height:fit margin:auto 0 0 auto -->",
     "<!-- k width:240px ratio:1:2:1 align:left valign:top -->",
     "| A | B | C |", "| --- | :---: | ---: |", "| x | y | z |", "",
     "Next", "<!-- } -->",

@@ -23,7 +23,7 @@ Select the image line and set width and alignment in **More**. Set just the widt
     related: ["writing.insert", "media.samples", "media.video", "media.models", "media.diagrams", "param.width", "paper.portable"],
     examples: [
       {
-        code: `<!-- kmark width:68mm block_align:center radius:2mm shadow:sm -->
+        code: `<!-- kmark width:68mm margin:0 auto radius:2mm shadow:sm -->
 ![Front panel](<photos/front panel.png>)`,
         result: {
           ja: "photos フォルダーに画像を置くと幅68 mm、角丸と影付きで中央に表示。",
@@ -214,7 +214,7 @@ Choose **Regenerate PlantUML** to refresh a diagram. If it uses external resourc
     related: ["writing.code", "param.mermaid_theme", "param.mermaid_gantt_bar_gap", "paper.portable"],
     examples: [
       {
-        code: `<!-- kmark width:100mm block_align:center -->
+        code: `<!-- kmark width:100mm margin:0 auto -->
 \`\`\`mermaid
 flowchart LR
   A[Draft] --> B{Approved?}

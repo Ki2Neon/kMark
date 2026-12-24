@@ -325,6 +325,34 @@ impl FormatDocument {
                     continue;
                 }
             }
+            // Editing on a layout's prelude or opening line targets the
+            // corresponding level rather than the first paragraph inside it.
+            if !wrap
+                && !page
+                && !layout
+                && matches!(scope, FormatScope::Auto | FormatScope::Block)
+                && remove.iter().all(|key| layout_local_key(key))
+            {
+                if let Some(index) = self.lines[self.line(r.start)].marker {
+                    let marker = &self.markers[index];
+                    let opening = self.group_end(marker);
+                    if r.end <= marker.span.end
+                        && self.lines[opening.line]
+                            .marker
+                            .is_some_and(|id| self.layout_counts.contains_key(&id))
+                    {
+                        let target = if marker.kind == Kind::Open {
+                            index
+                        } else {
+                            self.lines[opening.line - 1].marker.unwrap_or(index)
+                        };
+                        if handled.insert((target, 0)) {
+                            self.update_group(target, &remove, &args, &mut patches);
+                        }
+                        continue;
+                    }
+                }
+            }
             let first = self.target_line(self.line(r.start));
             let last = self.line(r.end.saturating_sub(1).max(r.start)).max(first);
             let block_only = self.lines[first].standalone
@@ -942,9 +970,26 @@ impl FormatDocument {
             .filter_map(|n| self.lines[n].marker.filter(|&i| self.markers[i].line == n))
             .collect();
         group.push(index);
+        let separate = self.layout_preludes.contains_key(&index);
+        let outer_remove;
+        let preceding_keys = if separate {
+            outer_remove = remove
+                .iter()
+                .filter(|key| !layout_local_key(key))
+                .cloned()
+                .collect();
+            &outer_remove
+        } else {
+            remove
+        };
         if group.len() == 1 || args.is_empty() {
             for i in group {
-                self.update_marker(i, remove, args, patches);
+                self.update_marker(
+                    i,
+                    if i == index { remove } else { preceding_keys },
+                    args,
+                    patches,
+                );
             }
             return;
         }
@@ -955,6 +1000,7 @@ impl FormatDocument {
             let owner = group
                 .iter()
                 .copied()
+                .filter(|&i| !separate || i == index || !layout_local_key(&key))
                 .max_by_key(|&i| {
                     let item = &self.markers[i];
                     if item.tokens.iter().any(|t| t.key == key) {
@@ -973,7 +1019,7 @@ impl FormatDocument {
         for i in group {
             self.update_marker(
                 i,
-                remove,
+                if i == index { remove } else { preceding_keys },
                 &per_marker.remove(&i).unwrap_or_default().join(" "),
                 patches,
             );

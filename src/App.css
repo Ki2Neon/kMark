@@ -1915,30 +1915,6 @@ input:focus-visible,
   display: block;
 }
 
-/* A natural flex line has spare room only across its direction. Keep
-   image-only paragraphs transparent, including after ratio fallback. */
-.markdown-body [data-kmark-block-align="left"] { --kmark-block-x: start; }
-.markdown-body [data-kmark-block-align="center"] { --kmark-block-x: center; }
-.markdown-body [data-kmark-block-align="right"] { --kmark-block-x: end; }
-.markdown-body [data-kmark-block-valign="top"] { --kmark-block-y: start; }
-.markdown-body [data-kmark-block-valign="center"] { --kmark-block-y: center; }
-.markdown-body [data-kmark-block-valign="bottom"] { --kmark-block-y: end; }
-
-.markdown-body[data-kmark-measuring-slots] .kmark-ratio-slot {
-  --kmark-block-x: start;
-  --kmark-block-y: start;
-}
-
-.markdown-body .kmark-scope[style*="flex-direction:row"] > [data-kmark-block-valign],
-.markdown-body .kmark-scope[style*="flex-direction:row"] > [style*="display:contents"] > [data-kmark-block-valign] {
-  align-self: safe var(--kmark-block-y);
-}
-
-.markdown-body .kmark-scope[style*="flex-direction:column"] > [data-kmark-block-align],
-.markdown-body .kmark-scope[style*="flex-direction:column"] > [style*="display:contents"] > [data-kmark-block-align] {
-  align-self: safe var(--kmark-block-x);
-}
-
 /* The track owns its geometry. Keep intrinsic media/table sizes out of grid
    minimums and measure a whole child independently for paper pagination. */
 .markdown-body .kmark-ratio-slot,
@@ -1948,30 +1924,20 @@ input:focus-visible,
   overflow-wrap: anywhere;
 }
 
+/* Each completed slot supplies a definite basis on both axes. The inner
+   row may grow to fit long content so paper fitting can measure it. */
 .markdown-body .kmark-ratio-content {
-  display: flow-root;
-}
-
-/* Only a completed grid supplies a default dimension. Child styles (fit,
-   percentages and lengths) take precedence, including inside nested grids. */
-.markdown-body .kmark-ratio-content > :first-child {
-  box-sizing: border-box;
-}
-
-.markdown-body [data-kmark-ratio="row"] > .kmark-ratio-slot > .kmark-ratio-content > :first-child {
-  width: 100%;
-  width: stretch;
-}
-
-/* Give column children a definite percentage basis. The inner track may
-   outgrow the slot so paper fitting can still measure the whole block. */
-.markdown-body [data-kmark-ratio="column"] > .kmark-ratio-slot > .kmark-ratio-content {
   height: 100%;
   display: grid;
   grid-template: 1fr / minmax(0, 1fr);
 }
 
-.markdown-body [data-kmark-ratio="column"] > .kmark-ratio-slot > .kmark-ratio-content > :first-child {
+/* Stretch the margin box. An authored length, percentage, auto or fit
+   overrides only its own axis, including on a nested layout. */
+.markdown-body .kmark-ratio-content > :first-child {
+  box-sizing: border-box;
+  width: 100%;
+  width: stretch;
   height: 100%;
   height: stretch;
 }
@@ -1982,7 +1948,7 @@ input:focus-visible,
   min-height: 0;
 }
 
-.markdown-body [data-kmark-ratio="column"] > .kmark-ratio-slot > .kmark-ratio-content > .kmark-model-viewer {
+.markdown-body .kmark-ratio-content > .kmark-model-viewer {
   aspect-ratio: 220 / 360;
 }
 
@@ -1991,22 +1957,6 @@ input:focus-visible,
 .markdown-body .kmark-ratio-content > .kmark-video-frame > video:not([data-kmark-page-fit]) {
   width: 100% !important;
   height: 100% !important;
-}
-
-.markdown-body [data-kmark-ratio="column"] > .kmark-ratio-slot[data-kmark-block-valign] > .kmark-ratio-content {
-  align-items: safe var(--kmark-block-y);
-}
-
-.markdown-body [data-kmark-ratio="row"] > .kmark-ratio-slot[data-kmark-block-valign] {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  align-items: safe var(--kmark-block-y);
-}
-
-.markdown-body .kmark-ratio-slot[data-kmark-block-align] > .kmark-ratio-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: safe var(--kmark-block-x);
 }
 
 .markdown-body .kmark-ratio-content > :first-child {
@@ -2410,24 +2360,6 @@ input:focus-visible,
   max-width: 100%;
   min-width: 0;
   overflow: visible;
-}
-
-.markdown-body .kmark-mermaid-block[data-kmark-mermaid-align="left"] .kmark-mermaid-rendered {
-  justify-content: flex-start;
-}
-
-.markdown-body .kmark-mermaid-block[data-kmark-mermaid-align="right"] .kmark-mermaid-rendered {
-  justify-content: flex-end;
-}
-
-.markdown-body .kmark-generated-svg-block[data-kmark-generated-svg-align="left"] .kmark-generated-svg-rendered {
-  justify-content: flex-start;
-  justify-items: start;
-}
-
-.markdown-body .kmark-generated-svg-block[data-kmark-generated-svg-align="right"] .kmark-generated-svg-rendered {
-  justify-content: flex-end;
-  justify-items: end;
 }
 
 .markdown-body .kmark-mermaid-rendered svg {

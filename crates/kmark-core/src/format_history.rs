@@ -225,22 +225,29 @@ mod tests {
         assert_eq!(entries[0], size(34).normalized().unwrap());
     }
     #[test]
-    fn block_and_content_placement_survive_recording_and_restore() {
+    fn restores_content_alignment_but_rejects_retired_keys() {
         let entry = Entry {
             item: Operation::Format {
                 scope: "block".into(),
                 values: Values::from([
                     ("align".into(), "right".into()),
                     ("valign".into(), "stretch".into()),
-                    ("block_align".into(), "center".into()),
-                    ("block_valign".into(), "top".into()),
+                    ("margin".into(), "auto".into()),
                 ]),
             },
             origin: None,
         };
         let mut list = History::default();
         list.record(entry.clone());
-        for key in ["layout_align", "layout_valign", "define"] {
+        for key in [
+            "layout_align",
+            "layout_valign",
+            "block_align",
+            "block_valign",
+            "layout_ratio",
+            "table_ratio",
+            "define",
+        ] {
             list.record(Entry {
                 item: Operation::Format {
                     scope: "scope".into(),

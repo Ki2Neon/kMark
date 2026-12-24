@@ -40,7 +40,7 @@ test("all spellings have a single owner, allowed defaults and valid presets", ()
   }
 });
 
-test("groups cover canonical paths and the shared layout ratio", () => {
+test("groups cover only canonical paths", () => {
   const prefixes = new Set();
   for (const spec of KMARK_PARAM_SPECS) {
     assert.deepEqual(spec.path, spec.name.split("_"));
@@ -50,13 +50,14 @@ test("groups cover canonical paths and the shared layout ratio", () => {
       prefixes.add(name);
     }
   }
-  assert.ok(findKmarkParamSpec("ratio").aliases.includes("layout_ratio"));
-  prefixes.add("layout");
+  assert.deepEqual(findKmarkParamSpec("ratio").aliases, []);
+  assert.equal(findKmarkParamSpec("layout").name, "layout");
+  assert.ok(!isKmarkGroup("layout"));
   assert.deepEqual(KMARK_PARAM_GROUPS, [...prefixes].sort());
   for (const name of ["3d", "3d_camera", "page_number_font", "mermaid_gantt_section_font"]) {
     assert.ok(isKmarkGroup(name), name);
   }
-  for (const name of ["layout", "page_number", "table_cell_padding", "3d_convert", "toc"]) {
+  for (const name of ["page_number", "table_cell_padding", "3d_convert", "toc"]) {
     assert.equal(findKmarkParamSpec(name).name, name);
     assert.ok(isKmarkGroup(name), name);
   }

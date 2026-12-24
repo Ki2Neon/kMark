@@ -16,18 +16,18 @@
 <!-- kmark color:#7a0000 block_background:#fff0f0 border_size:2px border_color:#cc0000 radius:4px padding:2mm -->
 短い文字幅にだけ背景と枠線が付くこと。
 
-<!-- kmark color:#004b7a block_background:#eef8ff border_size:2px border_color:#2f8fbd radius:4px padding:2mm block_align:right -->
+<!-- kmark color:#004b7a block_background:#eef8ff border_size:2px border_color:#2f8fbd radius:4px padding:2mm margin:0 0 0 auto -->
 右寄せでも文字幅にだけ背景と枠線が付くこと。
 
-<!-- kmark color:#5b3d00 block_background:#fff8d8 border_size:2px border_color:#c9a227 radius:4px padding:2mm block_align:center -->
+<!-- kmark color:#5b3d00 block_background:#fff8d8 border_size:2px border_color:#c9a227 radius:4px padding:2mm margin:0 auto -->
 中央寄せでも文字幅にだけ背景と枠線が付くこと。
 
-<!-- kmark width:45mm color:#333 block_background:#f4f4f4 border_size:1px border_color:#999 padding:2mm block_align:center -->
+<!-- kmark width:45mm color:#333 block_background:#f4f4f4 border_size:1px border_color:#999 padding:2mm margin:0 auto -->
 width指定時は明示幅を優先すること。
 
 ## 2 heading
 
-<!-- kmark color:#0b3d91 font_size:18pt font_weight:900 letter_spacing:0.08em block_background:#eef5ff border_size:2px border_color:#0b3d91 radius:4px padding:2mm block_align:center -->
+<!-- kmark color:#0b3d91 font_size:18pt font_weight:900 letter_spacing:0.08em block_background:#eef5ff border_size:2px border_color:#0b3d91 radius:4px padding:2mm margin:0 auto -->
 # CONFIDENTIAL heading
 
 ## 3 list

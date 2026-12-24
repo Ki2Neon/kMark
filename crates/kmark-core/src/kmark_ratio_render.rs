@@ -1,8 +1,7 @@
 //! Ratio presentation is resolved only once the number of actual targets
 //! is known. Invalid counts leave the normal table or flex markup intact.
 use super::{
-    parse_kmark_align_value, parse_kmark_vertical_align_value, push_optional_data_attribute,
-    BlockPlacement, KmarkLayout, KmarkParams, KmarkRootDecoration, KmarkSizeValue,
+    push_optional_data_attribute, KmarkLayout, KmarkParams, KmarkRootDecoration, KmarkSizeValue,
     KmarkTableLayout,
 };
 use quick_xml::{events::Event, Reader};
@@ -16,7 +15,7 @@ impl KmarkParams {
         };
         self.table.layout = Some(KmarkTableLayout::Fixed);
         if let Some(width) = ratio.fixed_sum() {
-            self.image.width = Some(KmarkSizeValue::Length(width));
+            self.block.width = Some(KmarkSizeValue::Length(width));
         }
         let mut html = String::from("<colgroup>");
         for width in ratio.column_widths() {
@@ -36,11 +35,7 @@ pub(super) struct RatioGrid {
 }
 
 impl RatioGrid {
-    pub(super) fn new(
-        params: &KmarkParams,
-        start: usize,
-        placement: BlockPlacement,
-    ) -> Option<Self> {
+    pub(super) fn new(params: &KmarkParams, start: usize) -> Option<Self> {
         let ratio = params.ratio.as_ref()?;
         let layout = params.layout.layout?;
         let wrap = params.layout.wrap == Some(true);
@@ -56,11 +51,11 @@ impl RatioGrid {
         if let Some(gap) = &params.layout.gap {
             write!(style, "gap:calc({gap} * var(--kmark-ratio-shrink,1));").unwrap();
         }
-        if let Some(box_style) = params.image.to_box_style() {
+        params.layout.push_grid_alignment(&mut style);
+        if let Some(box_style) = params.block.to_box_style() {
             style.push_str(&box_style);
         }
         let decoration = KmarkRootDecoration {
-            placement,
             style: Some(style),
             page_valign: params.page.valign,
             paper_text: None,
@@ -78,11 +73,12 @@ impl RatioGrid {
         if wrap {
             opening.push_str(" data-kmark-ratio-wrap=\"true\"");
         }
-        if let Some(KmarkSizeValue::Length(height)) = &params.image.height {
-            if height != "auto" {
-                push_optional_data_attribute(&mut opening, "data-kmark-ratio-height", Some(height));
-            }
-        }
+        let height = match &params.block.height {
+            Some(KmarkSizeValue::Length(height)) if height != "auto" => Some(height.as_str()),
+            Some(KmarkSizeValue::Fit) if layout == KmarkLayout::Column => Some("fit-content"),
+            _ => None,
+        };
+        push_optional_data_attribute(&mut opening, "data-kmark-ratio-height", height);
         opening.push_str(&decoration.data_and_style_attributes());
         opening.push('>');
         Some(Self {
@@ -108,46 +104,23 @@ impl RatioGrid {
         }
         let mut grid = self.opening;
         for item in items {
-            grid.push_str("<div class=\"kmark-ratio-slot\"");
-            item.placement.push_attributes(&mut grid);
-            grid.push_str("><div class=\"kmark-ratio-content\">");
-            grid.push_str(item.html);
+            grid.push_str("<div class=\"kmark-ratio-slot\"><div class=\"kmark-ratio-content\">");
+            grid.push_str(item);
             grid.push_str("</div></div>");
         }
         html.replace_range(self.start.., &grid);
     }
 }
 
-struct GridItem<'a> {
-    html: &'a str,
-    placement: BlockPlacement,
-}
-
-fn placement(tag: &quick_xml::events::BytesStart<'_>) -> BlockPlacement {
-    let mut block = BlockPlacement::default();
-    for attr in tag.attributes().flatten() {
-        let Ok(value) = std::str::from_utf8(&attr.value) else {
-            continue;
-        };
-        match attr.key.as_ref() {
-            b"data-kmark-block-align" => block.horizontal = parse_kmark_align_value(value),
-            b"data-kmark-block-valign" => block.vertical = parse_kmark_vertical_align_value(value),
-            _ => {}
-        }
-    }
-    block
-}
-
 /// Slice the emitter's own escaped XHTML without reserializing or losing
 /// source positions. Image-only paragraphs use display:contents, so their
 /// direct images are independent slots. Nested grids remain a single slot.
-fn grid_items(body: &str) -> Option<Vec<GridItem<'_>>> {
+fn grid_items(body: &str) -> Option<Vec<&str>> {
     let mut reader = Reader::from_str(body);
     let mut items = Vec::new();
     let mut depth: usize = 0;
     let mut item_depth = 0;
     let mut start = 0;
-    let mut block = BlockPlacement::default();
     loop {
         let before = reader.buffer_position() as usize;
         let event = reader.read_event().ok()?;
@@ -161,7 +134,6 @@ fn grid_items(body: &str) -> Option<Vec<GridItem<'_>>> {
                     item_depth = 1;
                 } else if depth == item_depth {
                     start = before;
-                    block = placement(&tag);
                 }
                 depth += 1;
             }
@@ -170,16 +142,10 @@ fn grid_items(body: &str) -> Option<Vec<GridItem<'_>>> {
                 if depth < item_depth {
                     item_depth = 0;
                 } else if depth == item_depth {
-                    items.push(GridItem {
-                        html: body.get(start..after)?,
-                        placement: block,
-                    });
+                    items.push(body.get(start..after)?);
                 }
             }
-            Event::Empty(tag) if depth == item_depth => items.push(GridItem {
-                html: body.get(before..after)?,
-                placement: placement(&tag),
-            }),
+            Event::Empty(_) if depth == item_depth => items.push(body.get(before..after)?),
             Event::Eof => return (depth == 0).then_some(items),
             _ if depth == item_depth && !body.get(before..after)?.trim().is_empty() => return None,
             _ => {}

@@ -238,7 +238,8 @@ mod tests {
 
     #[test]
     fn moves_images_and_preserves_units_groups_and_notes() {
-        let source = "📄\n<!-- k { layout:row(ratio:20mm:2:3) /* 注 */ -->\n![](a) ![](b) ![](c)\n<!-- } -->";
+        let source =
+            "📄\n<!-- k { layout:row ratio:20mm:2:3 /* 注 */ -->\n![](a) ![](b) ![](c)\n<!-- } -->";
         let moved = source.replace("![](a) ![](b) ![](c)", "![](b) ![](c) ![](a)");
         assert_eq!(
             replace_body(source, &moved),
@@ -249,6 +250,13 @@ mod tests {
             replace_body(source, &added),
             added.replace("20mm:2:3", "20mm:1:2:3")
         );
+    }
+
+    #[test]
+    fn layout_ratio_stays_above_the_opener_when_a_child_is_added() {
+        let source = "<!-- k padding:4px ratio:3:2 -->\n<!-- k { layout:row padding:1px -->\nA\n\nB\n<!-- } -->";
+        let after = source.replace("A\n\nB", "A\n\nX\n\nB");
+        assert_eq!(replace_body(source, &after), after.replace("3:2", "3:1:2"));
     }
 
     #[test]
@@ -265,7 +273,7 @@ mod tests {
 
     #[test]
     fn table_headers_can_move_or_disappear_without_losing_other_fields() {
-        let source = "<!-- k width:80% table(ratio:2,3,40pt) -->\n| A | B | C |\n| - | - | - |";
+        let source = "<!-- k width:80% ratio:2,3,40pt -->\n| A | B | C |\n| - | - | - |";
         let moved = source.replace("A | B | C", "C | A | B");
         assert_eq!(
             replace_body(source, &moved),

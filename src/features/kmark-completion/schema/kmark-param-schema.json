@@ -1,7 +1,8 @@
 {
-  "schemaVersion": 28,
+  "schemaVersion": 29,
   "colorNames": ["aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black", "blanchedalmond", "blue", "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral", "cornflowerblue", "cornsilk", "crimson", "currentcolor", "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkgrey", "darkkhaki", "darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen", "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise", "darkviolet", "deeppink", "deepskyblue", "dimgray", "dimgrey", "dodgerblue", "firebrick", "floralwhite", "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "gold", "goldenrod", "gray", "green", "greenyellow", "grey", "honeydew", "hotpink", "indianred", "indigo", "ivory", "khaki", "lavender", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue", "lightcoral", "lightcyan", "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey", "lightpink", "lightsalmon", "lightseagreen", "lightskyblue", "lightslategray", "lightslategrey", "lightsteelblue", "lightyellow", "lime", "limegreen", "linen", "magenta", "maroon", "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple", "mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue", "mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange", "orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff", "peru", "pink", "plum", "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown", "salmon", "sandybrown", "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray", "slategrey", "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "tomato", "transparent", "turquoise", "violet", "wheat", "white", "whitesmoke", "yellow", "yellowgreen"],
-  "paramGroups": ["3d", "3d_auto", "3d_auto_rotate", "3d_camera", "3d_convert", "3d_light", "3d_turn", "3d_turn_table", "block", "border", "dummy", "dummy_text", "font", "heading", "heading_number", "layout", "letter", "line", "mermaid", "mermaid_font", "mermaid_gantt", "mermaid_gantt_auto", "mermaid_gantt_auto_bar", "mermaid_gantt_bar", "mermaid_gantt_bar_padding", "mermaid_gantt_font", "mermaid_gantt_max", "mermaid_gantt_max_bar", "mermaid_gantt_min", "mermaid_gantt_min_bar", "mermaid_gantt_section", "mermaid_gantt_section_font", "mermaid_gantt_text", "mermaid_gantt_text_line", "mermaid_init", "object", "page", "page_font", "page_footer", "page_footer_border", "page_footer_font", "page_header", "page_header_border", "page_header_font", "page_heading", "page_heading_font", "page_margin", "page_number", "page_number_font", "page_number_margin", "table", "table_cell", "table_cell_padding", "text", "toc", "toc_min", "video", "video_poster"],
+  "paramGroups": ["3d", "3d_auto", "3d_auto_rotate", "3d_camera", "3d_convert", "3d_light", "3d_turn", "3d_turn_table", "block", "border", "dummy", "dummy_text", "font", "heading", "heading_number", "letter", "line", "mermaid", "mermaid_font", "mermaid_gantt", "mermaid_gantt_auto", "mermaid_gantt_auto_bar", "mermaid_gantt_bar", "mermaid_gantt_bar_padding", "mermaid_gantt_font", "mermaid_gantt_max", "mermaid_gantt_max_bar", "mermaid_gantt_min", "mermaid_gantt_min_bar", "mermaid_gantt_section", "mermaid_gantt_section_font", "mermaid_gantt_text", "mermaid_gantt_text_line", "mermaid_init", "object", "page", "page_font", "page_footer", "page_footer_border", "page_footer_font", "page_header", "page_header_border", "page_header_font", "page_heading", "page_heading_font", "page_margin", "page_number", "page_number_font", "page_number_margin", "table", "table_cell", "table_cell_padding", "text", "toc", "toc_min", "video", "video_poster"],
+  "layoutLocalKeys": ["align", "valign", "width", "height", "border_size", "border_color", "border_style", "radius", "block_background", "opacity", "rotate", "shadow", "margin", "padding", "use"],
   "params": [
     {
       "name": "align",
@@ -20,44 +21,6 @@
       "insertText": "align:",
       "description": "段落・見出し・表のセル・目次の中で文字を左右または中央に揃える",
       "examples": ["<!-- kmark align:right -->\n本文"],
-      "priority": 100
-    },
-    {
-      "name": "block_align",
-      "path": ["block", "align"],
-      "aliases": [],
-      "label": "ブロックの横配置",
-      "group": "paragraph",
-      "control": "select",
-      "rule": "enum",
-      "effects": ["preview", "print"],
-      "units": [],
-      "constraints": "",
-      "type": "enum",
-      "contexts": ["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
-      "values": ["left", "center", "right"],
-      "insertText": "block_align:",
-      "description": "領域内でブロック全体を左右または中央に配置する",
-      "examples": ["<!-- kmark block_align:center -->\n本文"],
-      "priority": 100
-    },
-    {
-      "name": "block_valign",
-      "path": ["block", "valign"],
-      "aliases": [],
-      "label": "ブロックの縦配置",
-      "group": "paragraph",
-      "control": "select",
-      "rule": "enum",
-      "effects": ["preview", "print"],
-      "units": [],
-      "constraints": "領域内に高さの余裕がある場合に有効",
-      "type": "enum",
-      "contexts": ["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
-      "values": ["top", "center", "bottom"],
-      "insertText": "block_valign:",
-      "description": "領域内でブロック全体を上端・中央・下端に配置する",
-      "examples": ["<!-- kmark { layout:row ratio:1:1 height:60mm block_valign:center -->\n本文A\n\n<!-- kmark block_valign:bottom -->\n本文B\n<!-- kmark } -->"],
       "priority": 100
     },
     {
@@ -1602,14 +1565,14 @@
       "contexts": ["scope", "definition"],
       "values": ["row", "column", "col"],
       "insertText": "layout:",
-      "description": "スコープ内の要素配置を指定する",
+      "description": "直下のブロックを横または縦に並べる。全体の寸法と余白は開始行の直前、各ブロックの共通書式は開始行に書く",
       "examples": ["<!-- kmark { layout:row -->\n本文A\n\n本文B\n<!-- kmark } -->"],
       "priority": 100
     },
     {
       "name": "ratio",
       "path": ["ratio"],
-      "aliases": ["layout_ratio", "table_ratio"],
+      "aliases": [],
       "label": "分割比率",
       "group": "layout",
       "control": "text",
@@ -1621,7 +1584,7 @@
       "contexts": ["single", "scope", "definition", "table"],
       "values": ["1:1", "1:1:1", "1:2", "2:1", "80px:1:2"],
       "insertText": "ratio:",
-      "description": "表の列幅、横並びの幅、縦並びの高さを比率と固定寸法で指定する",
+      "description": "表の列幅、横並びの幅、縦並びの高さを比率と固定寸法で指定する。分割した各枠は、寸法を省略したブロックの幅と高さの基準になる",
       "examples": ["<!-- kmark ratio:1:2 -->\n| 項目 | 値 |\n| --- | --- |\n| A | B |", "<!-- kmark { layout:row ratio:1:2 -->\n左\n\n右\n<!-- kmark } -->", "<!-- kmark { layout:col ratio:1:2 -->\n上\n\n下\n<!-- kmark } -->"],
       "priority": 95
     },
@@ -1639,7 +1602,7 @@
       "type": "length",
       "contexts": ["scope", "definition"],
       "insertText": "gap:",
-      "description": "スコープ内の要素間隔を指定する",
+      "description": "隣接する枠の間だけに余白を取る。残りの幅または高さを ratio で分割する",
       "examples": ["<!-- kmark { layout:row gap:8 -->\n本文A\n\n本文B\n<!-- kmark } -->"],
       "priority": 85
     },

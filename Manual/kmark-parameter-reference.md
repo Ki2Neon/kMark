@@ -10,7 +10,7 @@
 
 これは<!-- k { font_weight:bold text_background:#fff2c4 -->重要<!-- } -->な条件。
 
-<!-- kmark block_align:center width:70mm -->
+<!-- kmark margin:0 auto width:70mm -->
 ![寸法図](part.png)
 <!-- kmark } -->
 ```
@@ -39,11 +39,7 @@
 | `page(header(font(size:10pt)))` | `page_header_font_size:10pt` |
 | `page(header_font_size:10pt)` | `page_header_font_size:10pt` |
 | `page(margin:15mm(top:10mm bottom:20mm))` | `page_margin:15mm page_margin_top:10mm page_margin_bottom:20mm` |
-| `block(align:center valign:bottom)` | `block_align:center block_valign:bottom` |
-| `layout(ratio:1:2)` | `ratio:1:2`（範囲の開始行では横並び） |
-| `layout:row(ratio:1:2)` | `layout:row ratio:1:2` |
-| `layout:col(ratio:1:2)` | `layout:column ratio:1:2` |
-| `table(ratio:80px:1:1)` | `ratio:80px:1:1` |
+| `block(background:#eef)` | `block_background:#eef` |
 | `table(cell(padding:1mm(x:2mm)))` | `table_cell_padding:1mm table_cell_padding_x:2mm` |
 | `3d(camera(position:1,2,3 target:0,0,0))` | `3d_camera_position:1,2,3 3d_camera_target:0,0,0` |
 
@@ -57,9 +53,9 @@
 
 編集欄ではキー、値の種類、数値と単位、括弧の深さが色分けされる。`color:#1769aa` のような固定色は色見本でも確認できる。[設定の色分けと色見本を読む](kmark-user-manual.md#設定の色分けと色見本を読む) を参照。
 
-`ratio` は [表の列幅](kmark-user-manual.md#表の列幅と揃え方を変える) または [レイアウトの各枠の幅・高さ](kmark-user-manual.md#画像や表を比率で並べる) をコロン区切りで指定する。旧文書のカンマ区切りも使える。`layout_ratio` と `table_ratio` は同じキーの別名。範囲に `ratio` だけを書くと横並びになる。`layout:col` は [用紙の残りを上下に分ける](kmark-user-manual.md#用紙の残りを上下に分ける) 場合に使える。
+`ratio` は [表の列幅](kmark-user-manual.md#表の列幅と揃え方を変える) または [レイアウトの各枠の幅・高さ](kmark-user-manual.md#画像や表を比率で並べる) をコロン区切りで指定する。旧文書のカンマ区切りも使える。`ratio` は表の直前、配置範囲の開始行、またはその直前の単独行に書く。範囲に `ratio` だけを書くと横並びになる。`layout:col` は [用紙の残りを上下に分ける](kmark-user-manual.md#用紙の残りを上下に分ける) 場合に使える。
 
-`ratio` で分割すると、直下のブロックは `layout:row` なら枠の幅いっぱい、`layout:col`・`layout:column` なら枠の高さいっぱいに広がる。[ブロックごとの寸法指定](kmark-user-manual.md#枠ごとにブロックの位置を変える) が優先され、`%` は各枠を基準にする。内容に合わせるには `width:fit`・`height:fit` を使う。
+`ratio` で分割すると、直下のブロックは並べる方向にかかわらず枠の幅と高さの両方を使う。[ブロックごとの寸法指定](kmark-user-manual.md#枠ごとにブロックの位置を変える) が優先され、`%` は各枠を基準にする。内容に合わせるには `width:fit`・`height:fit` を使う。
 
 表の直前や配置範囲の開始行で `ratio` の候補を確定するか、`ratio:` と入力すると、列数や直下の項目数に合わせて `1` が入る。新しい列や項目には `1` を追加し、移動・削除時は対応する比率も更新する。`wrap:true` の繰り返し、共有定義、変更前から個数が合わない指定は維持する。
 
@@ -95,7 +91,9 @@
 
 - 旧 `text_align` と `text(align:値)` は廃止。ブロック内では横揃えに `align`、縦揃えに `valign` を使う。レイアウト内でも同じ。
 - `layout_align`、`layout_valign` と `layout:row(align:center valign:bottom)` の括弧内の配置指定は廃止。該当する項目だけを警告して無視し、方向や `ratio` などの有効な指定と本文は残す。
-- 各枠に対するブロックの位置は `block_align` と `block_valign` で指定する。並び全体は左上から始まる。全体の位置を調整するには外側の領域を使う。用紙の本文領域内での縦位置には `page_valign` を使う。[配置の指定例](kmark-user-manual.md#枠ごとにブロックの位置を変える) を参照。
+- `block_align`、`block_valign` と `block(align:… valign:…)` は廃止。内容を揃えるには `align` と `valign`、小さいブロックの配置には `margin:auto` を使う。用紙内の縦位置は `page_valign` で決める。
+- `layout_ratio`、`table_ratio`、`layout(ratio:…)`、`layout:row(ratio:…)`、`table(ratio:…)` は廃止。通常の `ratio:1:2` を使う。旧指定は警告して無視する。
+- レイアウト全体の寸法・余白・装飾は開始行の直前に書く。開始行の書式は直下の子に適用される。`ratio` を指定した枠ではブロックが既定で幅と高さの両方を使う。[配置の指定例](kmark-user-manual.md#枠ごとにブロックの位置を変える) を参照。
 
 旧キー `3d_poster` と `3d_shadow` には描画機能がない。公開項目から除外し、入力時は警告する。文字色や下線だけの指定では段落幅は変わらない。内容幅に合わせる場合は `width:fit` を指定する。
 
@@ -107,7 +105,7 @@
 
 <!-- generated-parameters -->
 
-定義バージョン 28　公開パラメータ 152 件　グループ 58 件
+定義バージョン 29　公開パラメータ 150 件　グループ 57 件
 
 ### 文字
 
@@ -129,8 +127,6 @@
 | 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `align` | ブロック内の横揃え | `left` `center` `right` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
-| `block_align`<br>`block(align:値)` | ブロックの横配置 | `left` `center` `right` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
-| `block_valign`<br>`block(valign:値)` | ブロックの縦配置 | `top` `center` `bottom` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | 領域内に高さの余裕がある場合に有効 |
 | `valign` | ブロック内の縦揃え | `top` `center` `bottom` `stretch` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | ブロック内に高さの余裕がある場合に有効 |
 | `page_valign`<br>`page(valign:値)` | 用紙内の縦配置 | `top` `center` `bottom` | — | 単発・範囲・定義 → 全ブロック | 用紙表示・印刷 | 現在の用紙の本文領域内で配置 |
 | `width` | 幅 | 寸法 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
@@ -152,7 +148,7 @@
 | 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `layout` | 並べ方 | `row` `column` `col` | — | 範囲・定義 | 表示・印刷 | スコープ全体に適用 |
-| `ratio`<br>`layout:row(ratio:値)`<br>`table(ratio:値)` | 分割比率 | 正の整数または固定長をコロン区切り | — | 単発・範囲・定義 → 表の列・配置範囲直下のブロック | 表示・印刷 | 正整数または固定寸法をコロン区切りで指定 |
+| `ratio` | 分割比率 | 正の整数または固定長をコロン区切り | — | 単発・範囲・定義 → 表の列・配置範囲直下のブロック | 表示・印刷 | 正整数または固定寸法をコロン区切りで指定 |
 | `gap` | 要素間の余白 | 長さ | — | 範囲・定義 | 表示・印刷 | スコープ内の要素間隔 |
 | `wrap` | 折り返し | `true` / `false` | `false` | 範囲・定義 | 表示・印刷 | レイアウトの折り返し |
 
@@ -351,7 +347,7 @@
 ```markdown
 <!-- kmark define:photo width:60mm radius:2mm shadow:sm -->
 
-<!-- kmark { use:photo layout:row block_valign:top gap:6mm -->
+<!-- kmark { use:photo layout:row gap:6mm -->
 ![A](a.png)
 ![B](b.png)
 <!-- kmark } -->
@@ -371,7 +367,7 @@
 ### 図と3Dモデル
 
 ````markdown
-<!-- kmark width:120mm block_align:center mermaid_theme:kmark_clean mermaid_background:paper -->
+<!-- kmark width:120mm margin:0 auto mermaid_theme:kmark_clean mermaid_background:paper -->
 ```mermaid
 flowchart TD
   A --> B

@@ -6,10 +6,10 @@ import { warningText } from "../../src/features/kmark-completion/adapter/kmarkWa
 
 test("ratio syntax and track count warnings preserve UTF-16 ranges and locale", () => {
   const table = "\r\n| A | B |\r\n| --- | --- |\r\n| x | y |";
-  assert.deepEqual(validateKmarkDocument("<!--k table(ratio:1, 80px) -->" + table), []);
-  assert.deepEqual(validateKmarkDocument("<!--k { layout:col(ratio:1:2) -->\nA\n\nB\n<!--k } -->"), []);
+  assert.deepEqual(validateKmarkDocument("<!--k ratio:1, 80px -->" + table), []);
+  assert.deepEqual(validateKmarkDocument("<!--k { layout:col ratio:1:2 -->\nA\n\nB\n<!--k } -->"), []);
   for (const source of [
-    "📄\r\n<!--k table(ratio:1:1:1) -->" + table,
+    "📄\r\n<!--k ratio:1:1:1 -->" + table,
     "📄\n<!--k { layout:col ratio:1:1:1 -->\nA\n\nB\n<!--k } -->",
   ]) {
     const warnings = validateKmarkDocument(source);
@@ -27,15 +27,19 @@ test("ratio syntax and track count warnings preserve UTF-16 ranges and locale", 
   assert.match(invalid[0].message, /Invalid value for ratio/u);
 });
 
-test("standalone ratio applies only to a table and all grouped forms share the same key", () => {
-  for (const directive of ["ratio:1:2", "table(ratio:1:2)", "layout(ratio:1:2)", "table_ratio:1:2", "layout_ratio:1:2"]) {
-    const source = "<!-- k " + directive + " -->\nBody";
-    const warnings = validateKmarkDocument(source);
-    assert.equal(warnings.length, 1, source);
-    assert.match(warnings[0].message, /Parameter not applicable here/u);
-    assert.match(source.slice(warnings[0].range.start, warnings[0].range.end), /ratio$/u);
+test("only plain ratio applies to tables and layouts", () => {
+  const table = "\n| A | B |\n| - | - |";
+  assert.match(validateKmarkDocument("<!-- k ratio:1:2 -->\nBody")[0].message, /Parameter not applicable here/u);
+  for (const group of ["table", "layout"]) {
+    for (const directive of [group + "(ratio:1:2)", group + "_ratio:1:2"]) {
+      const source = "<!-- k " + directive + " -->" + table;
+      const warnings = validateKmarkDocument(source);
+      assert.deepEqual(warnings.map(w => w.message), ["Unsupported parameter: " + group + "_ratio"], source);
+      const range = warnings[0].range;
+      assert.match(source.slice(range.start, range.end), /ratio$/u);
+    }
   }
-  const duplicates = validateKmarkDocument("<!-- k table(ratio:1:1) ratio:1:2 -->\n| A | B |\n| - | - |");
+  const duplicates = validateKmarkDocument("<!-- k ratio:1:1 ratio:1:2 -->" + table);
   assert.deepEqual(duplicates.map(w => w.message), ["Duplicate parameter: ratio"]);
   assert.deepEqual(validateKmarkDocument("<!-- k /* ratio:1:1 */ -->\nBody"), []);
 });

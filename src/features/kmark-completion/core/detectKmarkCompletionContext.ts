@@ -2,6 +2,7 @@ import {
   collectKmarkDirectiveOccurrences, isKmarkParserReady, kmarkDirectiveAt, parseKmarkBody, visibleKmarkBody,
   type KmarkDirectiveOccurrence, type KmarkParsedNode,
 } from "../../../domain/kmarkScopeSyntax";
+import { layoutLocalKeys } from "../schema/kmarkParamSpecs";
 import { collectKmarkDefinitionsFromOccurrences } from "./collectKmarkDefinitions";
 import { bindKmarkDirectives, resolveKmarkSpec } from "./kmarkBindings";
 import { type KmarkCompletionContext, type KmarkParamContext } from "./types";
@@ -11,7 +12,7 @@ const INACTIVE: KmarkCompletionContext = {
   contexts: [], replaceRange: { start: 0, end: 0 }, usedParamNames: new Set(), suffixAfterCursor: "",
 };
 
-/** Resolve only the consecutive comment chain, even for very large documents. */
+/** Only the active chain and definitions it can reference need binding. */
 function activeBindings(markdown: string, active: KmarkDirectiveOccurrence) {
   const all = collectKmarkDirectiveOccurrences(markdown);
   const index = all.indexOf(active);
@@ -21,10 +22,25 @@ function activeBindings(markdown: string, active: KmarkDirectiveOccurrence) {
     while (first > 0 && !all[first - 1].inline && all[first - 1].endLineNumber + 1 >= all[first].lineNumber) first--;
     while (last + 1 < all.length && !all[last + 1].inline && all[last].endLineNumber + 1 >= all[last + 1].lineNumber) last++;
   }
-  const chain = bindKmarkDirectives(markdown, all.slice(first, last + 1));
+  const relevant = all.slice(first, last + 1);
+  const prior = markdown.lastIndexOf("define", active.commentStart) === -1 ? []
+    : all.slice(0, index).filter(item => item.directiveText.includes("define"));
+  const definitions = collectKmarkDefinitionsFromOccurrences(prior);
+  // A named layout can span several consecutive comments. Include those
+  // lines when resolving use: so parent and child keys stay independent.
+  const presets: KmarkDirectiveOccurrence[] = [];
+  if (prior.length && relevant.some(item => item.directiveText.includes("use"))) {
+    for (let i = first - 1; i >= 0; i--) {
+      if (!all[i].directiveText.includes("define")) continue;
+      presets.push(all[i]);
+      while (i > 0 && !all[i - 1].inline && all[i - 1].endLineNumber + 1 >= all[i].lineNumber) {
+        presets.push(all[--i]);
+      }
+    }
+    presets.reverse();
+  }
+  const chain = bindKmarkDirectives(markdown, presets.concat(relevant));
   const binding = chain.find(entry => entry.occurrence === active);
-  const definitions = markdown.lastIndexOf("define", active.commentStart) === -1 ? []
-    : collectKmarkDefinitionsFromOccurrences(all.slice(0, index).filter(item => item.directiveText.includes("define")));
   return { binding, chain, definitions };
 }
 
@@ -122,7 +138,9 @@ export function detectKmarkCompletionContext(input: {
     if (entry.contexts !== binding.contexts) continue;
     for (const token of entry.tokens) {
       if (token.nameStart === start) continue;
-      usedParamNames.add(resolveKmarkSpec(token.name, contexts)?.name ?? token.name);
+      const key = resolveKmarkSpec(token.name, contexts)?.name ?? token.name;
+      if (entry.layoutOpening !== binding.layoutOpening && layoutLocalKeys.has(key)) continue;
+      usedParamNames.add(key);
     }
   }
 

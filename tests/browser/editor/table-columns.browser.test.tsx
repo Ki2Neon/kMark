@@ -16,7 +16,7 @@ afterEach(() => dispose());
 const table = "| Key | Label | Rate |\n| :--- | ----- | ---: |\n| X | Y | Z |";
 
 test("manual table edits wait for a valid separator, preserve nested ratios and undo with the source", async () => {
-  const input = "📄\n<!-- k { layout:row ratio:3:2 -->\nA\n\n<!-- k table(ratio:80px:2:5) -->\n" + table + "\n<!-- } -->";
+  const input = "📄\n<!-- k { layout:row ratio:3:2 -->\nA\n\n<!-- k ratio:80px:2:5 -->\n" + table + "\n<!-- } -->";
   const { view, text } = await mount(input);
   view.dispatch({ changes: { from: text().indexOf("Label"), insert: "New | " }, userEvent: "input.type" });
   expect(text()).toBe(input.replace("Label", "New | Label"));
@@ -33,17 +33,17 @@ test("manual table edits wait for a valid separator, preserve nested ratios and 
 });
 
 test("layout ratios follow inserted, reordered and removed blocks without changing other groups", async () => {
-  const start = "<!-- k { layout:col(ratio:2:30mm:4) -->\n";
+  const start = "<!-- k { layout:col ratio:2:30mm:4 -->\n";
   const input = start + "A\n\nB\n\nC\n<!-- } -->";
   const { view, text } = await mount(input);
   view.dispatch({changes: {from: text().indexOf("B"), insert: "追加\n\n"}, userEvent: "input.paste"});
-  expect(text()).toContain("layout:col(ratio:2:1:30mm:4)");
+  expect(text()).toContain("layout:col ratio:2:1:30mm:4");
   expect(undo(view)).toBe(true);
   expect(text()).toBe(input);
   view.dispatch({changes: {from: start.length, to: text().indexOf("C") + 1, insert: "B\n\nC\n\nA"}, userEvent: "move"});
-  expect(text()).toContain("layout:col(ratio:30mm:4:2)");
+  expect(text()).toContain("layout:col ratio:30mm:4:2");
   view.dispatch({changes: {from: text().indexOf("C"), to: text().indexOf("A")}, userEvent: "delete"});
-  expect(text()).toContain("layout:col(ratio:30mm:2)");
+  expect(text()).toContain("layout:col ratio:30mm:2");
 });
 
 test.each(["ratio:1:2 wrap:true", "ratio:9:2:3", "ratio:1:0", "use:split"])("layout edits preserve %s", async params => {
@@ -198,11 +198,11 @@ test.each([
   ["table.deleteColumn", "1:40pt", ["X", "Z"], "Z"],
   ["table.moveColumnLeft", "2:1:40pt", ["Y", "X", "Z"], "Y"],
 ] as const)("%s edits the table ratio in one undo step", async (command, ratio, cells, selected) => {
-  const input = "<!-- kmark table(ratio:1,2,40pt) -->\n" + table;
+  const input = "<!-- kmark ratio:1,2,40pt -->\n" + table;
   const { view, select, text } = await mount(input);
   select([input.indexOf("Y"), input.indexOf("Y")]);
   expect(markdownTableCommands[command](view)).toBe(true);
-  expect(text()).toContain("table(ratio:" + ratio + ")");
+  expect(text()).toContain("ratio:" + ratio + " -->");
   expect(view.state.doc.line(4).text.split("|").slice(1, -1).map(cell => cell.trim())).toEqual(cells);
   const { from, to } = view.state.selection.main;
   expect(view.state.sliceDoc(from, to)).toBe(selected);

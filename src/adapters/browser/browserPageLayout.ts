@@ -127,12 +127,19 @@ function syncPageFit(
     }
     const rect = element.getBoundingClientRect();
     const computed = element.ownerDocument.defaultView?.getComputedStyle(element);
+    const area = slot?.getBoundingClientRect() ?? bounds;
+    // Auto margins distribute the space left after fitting. Their previous
+    // offsets must not reduce the next measurement.
     const available = resolveA4PageFitAvailableSize(
-      slot?.getBoundingClientRect() ?? bounds,
-      rect,
+      area,
+      {
+        left: slot && style.marginLeft === "auto" ? area.left : rect.left,
+        top: slot && style.marginTop === "auto" ? area.top : rect.top,
+        right: rect.right, bottom: rect.bottom,
+      },
       scale,
-      cssPx(computed?.marginRight ?? ""),
-      cssPx(computed?.marginBottom ?? ""),
+      style.marginRight === "auto" ? 0 : cssPx(computed?.marginRight ?? ""),
+      style.marginBottom === "auto" ? 0 : cssPx(computed?.marginBottom ?? ""),
     );
     if (isGeneratedSvg && !slot && (available.width === 0 || available.height === 0)) {
       hasUnplacedGeneratedSvg = true;
@@ -207,18 +214,10 @@ export function syncA4PageLayout(root: ParentNode): boolean {
 
     const targets = pageFitElements(body);
     resetPageValignSpacers(body);
-    // Fitted media and nested grids need the whole slot, independent of
-    // where a previous size placed their top/left edges.
-    const placed = body.querySelector(".kmark-ratio-slot:is([data-kmark-block-align],[data-kmark-block-valign])");
-    if (placed) body.setAttribute("data-kmark-measuring-slots", "");
-    try {
-      syncPageFit(targets, geometry.bounds, geometry.scale, "measure");
-      if (sizePageGrids(body, geometry.bounds, geometry.scale)) unplaced = true;
-      syncPageValign(body, geometry.bounds, geometry.scale);
-      if (syncPageFit(targets, geometry.bounds, geometry.scale, "place")) unplaced = true;
-    } finally {
-      if (placed) body.removeAttribute("data-kmark-measuring-slots");
-    }
+    syncPageFit(targets, geometry.bounds, geometry.scale, "measure");
+    if (sizePageGrids(body, geometry.bounds, geometry.scale)) unplaced = true;
+    syncPageValign(body, geometry.bounds, geometry.scale);
+    if (syncPageFit(targets, geometry.bounds, geometry.scale, "place")) unplaced = true;
     fitPageGridContents(body, geometry.scale);
   }
   return unplaced;

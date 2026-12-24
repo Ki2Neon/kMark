@@ -17,14 +17,85 @@ async function render(markdown: string) {
     slot => slot.getBoundingClientRect());
 }
 
-test.each(["col", "column", "row"])("%s fills only the divided axis and respects fit and percentages", async axis => {
+test.each(["col", "row"])("a 3 x 2 layout with outer %s centers every paragraph in its allocated box", async outer => {
+  const columns = outer === "row";
+  const groups = columns ? 3 : 2;
+  await render([
+    "<!-- k width:600px height:360px -->",
+    `<!-- k { layout:${outer} ratio:${columns ? "1:1:1" : "1:1"} align:center valign:center -->`,
+    ...Array.from({ length: groups }, (_, index) => [
+      `<!-- k { layout:${columns ? "col" : "row"} ratio:${columns ? "1:1" : "1:1:1"} -->`,
+      Array.from({ length: 6 / groups }, (_, item) => `${index}-${item}`).join("\n\n"),
+      "<!-- } -->",
+    ]).flat(),
+    "<!-- } -->",
+  ].join("\n"));
+  const blocks = body.querySelectorAll("p");
+  expect(blocks).toHaveLength(6);
+  const grid = body.firstElementChild!.getBoundingClientRect();
+  blocks.forEach((p, i) => {
+    const rect = p.getBoundingClientRect();
+    const left = grid.left + (columns ? Math.floor(i / 2) : i % 3) * 200;
+    const top = grid.top + (columns ? i % 2 : Math.floor(i / 3)) * 180;
+    expect(rect.width).toBeCloseTo(200, 1);
+    expect(rect.height).toBeCloseTo(180, 1);
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    const text = range.getBoundingClientRect();
+    expect(Math.abs(text.left + text.width / 2 - left - 100)).toBeLessThan(2);
+    expect(Math.abs(text.top + text.height / 2 - top - 90)).toBeLessThan(4);
+  });
+});
+
+test("layout insets and gaps precede the split, then each margin and padding apply once", async () => {
+  for (const preceding of [true, false]) {
+    const slots = await render([
+      "<!-- k width:320px height:140px border_size:2px padding:8px" + (preceding ? " ratio:1:2" : "") + " -->",
+      "<!-- k { layout:row" + (preceding ? "" : " ratio:1:2") + " gap:12px margin:4px padding:6px -->",
+      "A", "", "<!-- k padding:2px -->", "B", "<!-- } -->",
+    ].join("\n"));
+    expect(slots.map(slot => slot.width)).toEqual([96, 192]);
+    expect(slots[1].left - slots[0].right).toBeCloseTo(12, 1);
+    expect(slots[0].left - body.getBoundingClientRect().left).toBeCloseTo(10, 1);
+    body.querySelectorAll("p").forEach((block, index) => {
+      const box = block.getBoundingClientRect();
+      expect(box.width).toBeCloseTo(slots[index].width - 8, 1);
+      expect(box.height).toBeCloseTo(112, 1);
+      expect(box.left - slots[index].left).toBeCloseTo(4, 1);
+      expect(box.top - slots[index].top).toBeCloseTo(4, 1);
+      expect(getComputedStyle(block).paddingLeft).toBe(index === 0 ? "6px" : "2px");
+    });
+  }
+});
+
+test.each(["row", "col"])("%s centers fixed tracks separately from a smaller child", async axis => {
+  const horizontal = axis === "row";
+  const slots = await render([
+    "<!-- k width:300px height:300px " + (horizontal ? "align:center" : "valign:center") + " -->",
+    "<!-- k { layout:" + axis + " ratio:100px:100px width:60px height:60px margin:auto -->",
+    "A", "", "B", "<!-- } -->",
+  ].join("\n"));
+  const grid = body.firstElementChild!.getBoundingClientRect();
+  const start = horizontal ? "left" : "top";
+  expect(slots[0][start] - grid[start]).toBeCloseTo(50, 1);
+  expect(slots[1][start] - grid[start]).toBeCloseTo(150, 1);
+  body.querySelectorAll("p").forEach((p, index) => {
+    const rect = p.getBoundingClientRect();
+    expect(rect[start] - slots[index][start]).toBeCloseTo(20, 1);
+    expect(rect.width).toBeCloseTo(60, 1);
+    expect(rect.height).toBeCloseTo(60, 1);
+  });
+});
+
+test.each(["col", "column", "row"])("%s fills both axes and respects fit and percentages", async axis => {
   const vertical = axis !== "row";
   const size = vertical ? "height" : "width";
   const start = vertical ? "top" : "left";
   const end = vertical ? "bottom" : "right";
-  const placement = vertical ? "block_valign:bottom valign:center" : "block_align:right align:center";
+  const placement = "margin:auto 0 0 auto align:center valign:center";
   const slots = await render([
-    `<!-- k { layout:${axis} ratio:1:1:1:1:1 height:640px gap:10px ${placement} -->`,
+    "<!-- k height:640px -->",
+    `<!-- k { layout:${axis} ratio:1:1:1:1:1 gap:10px ${placement} -->`,
     "A", "",
     "<!-- k block_background:#ddd border_size:2px padding:6px -->", "B", "",
     `<!-- k ${size}:fit -->`, "C", "",
@@ -40,6 +111,7 @@ test.each(["col", "column", "row"])("%s fills only the divided axis and respects
     const box = block.getBoundingClientRect();
     expect(slot[size]).toBeCloseTo(120, 1);
     expect(box[end]).toBeCloseTo(slot[end], 1);
+    expect(box[vertical ? "width" : "height"]).toBeCloseTo(640, 1);
     if (index === 2) {
       expect(box[size]).toBeGreaterThan(0);
       expect(box[size]).toBeLessThan(slot[size] / 2);
@@ -56,8 +128,8 @@ test.each(["col", "column", "row"])("%s fills only the divided axis and respects
 
 test("a nested layout fills its outer track and sizes its own children on the inner axis", async () => {
   await render([
-    "<!-- k { layout:col ratio:1:2 height:310px gap:10px -->",
-    "<!-- k { layout:row ratio:1:3 block_align:right -->",
+    "<!-- k height:310px -->", "<!-- k { layout:col ratio:1:2 gap:10px -->",
+    "<!-- k { layout:row ratio:1:3 -->",
     "A", "", "B", "<!-- } -->", "",
     "C", "<!-- } -->",
   ].join("\n"));
@@ -66,16 +138,17 @@ test("a nested layout fills its outer track and sizes its own children on the in
   const [a, b, c] = Array.from(body.querySelectorAll("p"), block => block.getBoundingClientRect());
   expect(a.width).toBeCloseTo(160, 1);
   expect(b.width).toBeCloseTo(480, 1);
-  expect(a.height).toBeLessThan(50);
+  expect(a.height).toBeCloseTo(100, 1);
+  expect(b.height).toBeCloseTo(100, 1);
   expect(c.height).toBeCloseTo(200, 1);
 });
 
 test("each block uses its own vertical position in a row, with the scope default between overrides", async () => {
   const slots = await render([
-    "<!-- k { layout:row ratio:1:1:1 height:60mm gap:4mm block_valign:center -->",
-    "<!-- k block_valign:top -->", "A", "",
+    "<!-- k height:60mm -->", "<!-- k { layout:row ratio:1:1:1 gap:4mm height:fit margin:auto 0 -->",
+    "<!-- k margin:0 -->", "A", "",
     "B", "",
-    "<!-- k block(valign:bottom) -->", "C",
+    "<!-- k margin:auto 0 0 -->", "C",
     "<!-- } -->",
   ].join("\n"));
   expect(slots).toHaveLength(3);
@@ -91,10 +164,10 @@ test("each block uses its own vertical position in a row, with the scope default
 
 test("natural rows align vertically without consuming horizontal space and columns align horizontally", async () => {
   await render([
-    "<!-- k { layout:row width:90px gap:12px margin:0 block_align:right block_valign:bottom -->",
+    "<!-- k { layout:row width:90px gap:12px margin:auto 0 0 -->",
     "<!-- k height:40px -->", "A", "",
     "<!-- k height:120px -->", "B", "",
-    "<!-- k height:40px block_valign:center -->", "C",
+    "<!-- k height:40px margin:auto 0 -->", "C",
     "<!-- } -->",
   ].join("\n"));
   const row = Array.from(body.querySelectorAll("p"), p => p.getBoundingClientRect());
@@ -108,9 +181,9 @@ test("natural rows align vertically without consuming horizontal space and colum
   expect(row[2].top - row[1].top).toBeCloseTo(40, 1);
 
   await render([
-    "<!-- k { layout:column width:90px height:40px gap:12px margin:0 block_align:right block_valign:bottom -->",
+    "<!-- k { layout:column width:90px height:40px gap:12px margin:0 0 0 auto -->",
     "A", "",
-    "<!-- k block_align:center -->", "B",
+    "<!-- k margin:0 auto -->", "B",
     "<!-- } -->",
   ].join("\n"));
   const [first, second] = Array.from(body.querySelectorAll("p"), p => p.getBoundingClientRect());
@@ -122,8 +195,8 @@ test("natural rows align vertically without consuming horizontal space and colum
 
 test("an inner layout occupies one outer slot and sets defaults only for its own children", async () => {
   await render([
-    "<!-- k { layout:row(ratio:1:1) height:240px block(align:right valign:bottom) -->",
-    "<!-- k { layout:column(ratio:1:1) width:180px height:120px block(align:left valign:top) -->",
+    "<!-- k height:240px -->", "<!-- k { layout:row ratio:1:1 margin:auto 0 0 auto -->",
+    "<!-- k width:180px height:120px -->", "<!-- k { layout:column ratio:1:1 -->",
     "<!-- k width:80px height:32px -->", "A", "",
     "<!-- k width:80px height:32px -->", "B",
     "<!-- } -->", "",
@@ -153,7 +226,7 @@ test("an inner layout occupies one outer slot and sets defaults only for its own
 test("fixed tracks pack at the start and internal alignment stays inside the placed block", async () => {
   for (const axis of ["row", "column"]) {
     const slots = await render([
-      `<!-- k { layout:${axis} ratio:180px:180px height:400px gap:10px block(align:right valign:bottom) -->`,
+      "<!-- k height:400px -->", `<!-- k { layout:${axis} ratio:180px:180px gap:10px margin:auto 0 0 auto -->`,
       "<!-- k width:140px height:100px align:left valign:top -->", "A", "",
       "<!-- k height:100px valign:bottom -->", "B",
       "<!-- } -->",
@@ -183,7 +256,7 @@ test("a poster frame keeps the video's physical position in a natural column", a
   const preview = mountPreview();
   try {
     const rendered = await renderMarkdownPreview([
-      "<!-- k { layout:column block_align:right -->",
+      "<!-- k { layout:column margin:0 0 0 auto -->",
       "<!-- k width:120px height:60px video_poster:poster.png -->",
       "![](demo.mp4)", "<!-- } -->",
     ].join("\n"), null, "standard");
@@ -203,7 +276,7 @@ test("video metadata keeps the track height and an explicit poster frame size", 
   const preview = mountPreview();
   try {
     const rendered = await renderMarkdownPreview([
-      "<!-- k { layout:col ratio:1:1 height:200px -->",
+      "<!-- k height:200px -->", "<!-- k { layout:col ratio:1:1 -->",
       "![](first.mp4)", "",
       "<!-- k width:80px height:50% video_poster:poster.png -->", "![](second.mp4)", "<!-- } -->",
     ].join("\n"), null, "standard");
@@ -229,20 +302,23 @@ test("image-only paragraphs reserve fixed tracks and divide the remaining width 
   const slots = await render("<!-- k { ratio:60pt:1:2 gap:10px -->\n" + [image, image, image].join("\n") + "\n<!-- } -->");
   expect(slots.map(slot => slot.width)).toEqual([80, 180, 360]);
   await Promise.all([...body.querySelectorAll("img")].map(element => element.decode()));
-  expect([...body.querySelectorAll("img")].map(img => [img.width, img.height])).toEqual([[80,40],[180,90],[360,180]]);
+  const images = [...body.querySelectorAll("img")];
+  expect(images.map(img => [img.width, img.height])).toEqual([[80,180],[180,180],[360,180]]);
+  for (const img of images) expect(getComputedStyle(img).objectFit).toBe("contain");
 });
 
 test("the track includes margins and bounds intrinsic media on its own axis", async () => {
   const image = "![](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='300'/%3E)";
   const slots = await render([
-    "<!-- k { layout:col ratio:1:1:1 height:300px -->",
+    "<!-- k height:300px -->", "<!-- k { layout:col ratio:1:1:1 -->",
     image, "", "![](scene.obj)", "",
     "<!-- k margin:5px border_size:1px padding:2px -->", "A", "<!-- } -->",
   ].join("\n"));
   const img = body.querySelector("img")!;
   await img.decode();
   expect(img.getBoundingClientRect().height).toBeCloseTo(slots[0].height, 1);
-  expect(img.getBoundingClientRect().width).toBeCloseTo(slots[0].height / 3, 1);
+  expect(img.getBoundingClientRect().width).toBeCloseTo(slots[0].width, 1);
+  expect(getComputedStyle(img).objectFit).toBe("contain");
   expect(body.querySelector(".kmark-model-viewer")!.getBoundingClientRect().height).toBeCloseTo(slots[1].height, 1);
   const p = body.querySelector("p")!.getBoundingClientRect();
   expect(p.top - slots[2].top).toBeCloseTo(5, 1);
@@ -250,7 +326,7 @@ test("the track includes margins and bounds intrinsic media on its own axis", as
 });
 
 test("vertical grids use authored height or natural height with fractional tracks", async () => {
-  const fixed = await render("<!-- k { layout:col ratio:1:2 gap:10px height:400px -->\nA\n\nB\n<!-- } -->");
+  const fixed = await render("<!-- k height:400px -->\n<!-- k { layout:col ratio:1:2 gap:10px -->\nA\n\nB\n<!-- } -->");
   expect(fixed.map(slot => slot.height)).toEqual([130,260]);
   const natural = await render("<!-- k { layout:column ratio:1:2 -->\nA\n\nB\n<!-- } -->");
   expect(natural[0].height).toBeGreaterThan(0);

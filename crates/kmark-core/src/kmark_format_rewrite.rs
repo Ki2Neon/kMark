@@ -202,9 +202,20 @@ pub(super) fn rewrite(
             let raw = &doc.text[marker.span.clone()];
             raw.contains("//") || raw.contains("/*")
         };
+        // The opening marker still bounds the layout when its remaining
+        // properties are on the preceding lines.
+        let keep_layout = m.kind == Kind::Open
+            && doc.lines[m.line]
+                .marker
+                .and_then(|id| doc.layout_preludes.get(&id))
+                .is_some_and(|outer| {
+                    outer
+                        .keys()
+                        .any(|key| layout_local_key(key) || !remove.contains(key))
+                });
         // Deleting the last active field must not discard notes on the scope
         // opener or its closing marker.
-        if !(annotated(m) || m.pair.is_some_and(|i| annotated(&doc.markers[i]))) {
+        if !(keep_layout || annotated(m) || m.pair.is_some_and(|i| annotated(&doc.markers[i]))) {
             return None;
         }
     }

@@ -100,7 +100,7 @@ function createParamNameSuggestions(context: KmarkCompletionContext, language: H
       }
     }
   }
-  const available = KMARK_PARAM_SPECS.filter(spec => (spec.name.startsWith(parent) || spec.aliases?.includes(parent + spec.name))
+  const available = KMARK_PARAM_SPECS.filter(spec => spec.name.startsWith(parent)
     && (applicableParam(spec, context.contexts) || (spec.name === "toc" && context.contexts.includes("single") && !context.contexts.includes("inline")))
     && (!context.usedParamNames.has(spec.name) || spec.allowMultiple));
   const items: KmarkCompletionItem[] = [];
@@ -127,14 +127,6 @@ function createParamNameSuggestions(context: KmarkCompletionContext, language: H
       for (let count = (context.group?.split("_").length ?? 0) + 1; count < spec.path.length; count++) {
         const key = spec.path.slice(0, count).join("_");
         if (!groups.has(key)) groups.set(key, spec);
-      }
-      // Shared fields such as ratio can be the only children of a group.
-      for (const alias of spec.aliases ?? []) {
-        if (!alias.endsWith("_" + spec.name)) continue;
-        const key = alias.slice(0, -spec.name.length - 1);
-        if (!key.startsWith(parent) || !isKmarkGroup(key) || groups.has(key)) continue;
-        const owner = findKmarkParamSpec(key);
-        if (!owner || applicableParam(owner, context.contexts)) groups.set(key, spec);
       }
     }
     for (const [key, spec] of groups) {
@@ -403,7 +395,7 @@ function withOptionalTrailingSpace(value: string, context: KmarkCompletionContex
 }
 
 function sectionForSpec(spec: KmarkParamSpec, context: KmarkCompletionContext): KmarkCompletionSection {
-  if (spec.name === "ratio" && (context.contexts.includes("table") || context.group === "table")) return "table";
+  if (spec.name === "ratio" && context.contexts.includes("table")) return "table";
   if (spec.group === "layout") return "scope";
   if (spec.group !== "paragraph") return spec.group;
   if (context.contexts.includes("image")) return "image";
