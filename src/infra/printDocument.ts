@@ -106,6 +106,10 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
     list-style-type: none;
   }
 
+  .markdown-body li.kmark-li-continuation > :is(ul, ol):first-child {
+    margin-top: 0;
+  }
+
   .markdown-body > :first-child {
     margin-top: 0;
   }
@@ -596,11 +600,13 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
     visibility: hidden;
   }
 
+  .markdown-body :is(ul, ol):has(> li.kmark-task-continuation),
   .markdown-body :is(ul, ol):has(> li > .markdown-task-checkbox),
   .markdown-body :is(ul, ol):has(> li > p:first-child > .markdown-task-checkbox) {
     padding-left: 0;
   }
 
+  .markdown-body li.kmark-task-continuation,
   .markdown-body li:has(> .markdown-task-checkbox),
   .markdown-body li:has(> p:first-child > .markdown-task-checkbox) {
     position: relative;

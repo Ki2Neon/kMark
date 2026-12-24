@@ -123,6 +123,38 @@ test("relative sizes use the local base and a list keeps its numbering across ch
   });
 });
 
+test("a blank line adds space only between list blocks in preview and print", async () => {
+  const pairs = [
+    ["- A\n- B", "- C\n- D"],
+    ["1. A\n2. B", "3. C\n4. D"],
+    ["- [x] A\n- [ ] B", "- [ ] C\n- [x] D"],
+    ["- A\n  - B", "- C\n  - D"],
+  ];
+  const sources = pairs.flatMap(items => ["\n", "\n\n"].map(gap =>
+    ["<!-- k { font_size:1.1em -->", items.join(gap), "<!-- } -->"].join("\n")));
+  const rendered = await renderMarkdownPreview(sources.join("\n<!-- --- -->\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  await onPaper(rendered.pages.map(p => ({ ...p, pageStyle })), root => {
+    const bodies = [...root.querySelectorAll<HTMLElement>(".markdown-body--a4")];
+    expect(bodies).toHaveLength(sources.length);
+    function itemTops(body: HTMLElement) {
+      const rect = body.getBoundingClientRect();
+      const scale = rect.width / body.offsetWidth;
+      return [...body.querySelectorAll("li")].map(li => (li.getBoundingClientRect().top - rect.top) / scale);
+    }
+    for (let i = 0; i < bodies.length; i += 2) {
+      const tight = itemTops(bodies[i]);
+      const split = itemTops(bodies[i + 1]);
+      expect(bodies[i + 1].querySelectorAll(":scope > :is(ul,ol)")).toHaveLength(2);
+      expect(split).toHaveLength(4);
+      expect(split[0]).toBeCloseTo(tight[0], 1);
+      expect(split[1] - split[0]).toBeCloseTo(tight[1] - tight[0], 1);
+      expect(split[2] - split[1]).toBeGreaterThan(tight[2] - tight[1]);
+      expect(split[3] - split[2]).toBeCloseTo(tight[3] - tight[2], 1);
+    }
+  });
+});
+
 test("inactive paper fields do not split the sheet and remain available when shown", async () => {
   const markdown = [
     "A", "<!-- k page_header_font_size:12pt page_footer_font_color:red page_number_font_size:9pt -->",

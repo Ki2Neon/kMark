@@ -763,13 +763,21 @@ enum BlockQuoteRenderKind {
     Callout,
 }
 
+/// A synthetic close/reopen at a blank retains the task gutter without
+/// rendering another checkbox for the same item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Continuation {
+    None,
+    Block,
+    TaskItem,
+}
+
 #[derive(Debug, Clone)]
 struct OwnedEvent {
     event: Event<'static>,
     range: Range<usize>,
     source_line_range: Option<(usize, usize)>,
-    /// Synthetic close or reopen at a blank inside a Markdown container.
-    continuation: bool,
+    continuation: Continuation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1634,7 +1642,7 @@ fn collect_markdown_events(content: &str) -> Vec<OwnedEvent> {
             event: restore_escaped_definition_markers_in_event(event.into_static()),
             range: normalize_source_range(parser_content.as_ref(), range),
             source_line_range: None,
-            continuation: false,
+            continuation: Continuation::None,
         })
         .collect()
 }
@@ -1706,7 +1714,7 @@ fn push_preprocessed_event_with_inline_directives(
                 event: Event::Text(text[text_cursor..split_offset].to_owned().into()),
                 range: text_start..directive.offset,
                 source_line_range: event.source_line_range,
-                continuation: false,
+                continuation: Continuation::None,
             });
         }
 
@@ -1725,7 +1733,7 @@ fn push_preprocessed_event_with_inline_directives(
             event: Event::Text(text[text_cursor..].to_owned().into()),
             range: text_start..event.range.end,
             source_line_range: event.source_line_range,
-            continuation: false,
+            continuation: Continuation::None,
         });
     }
 }
@@ -1905,7 +1913,7 @@ fn kmark_directive_to_event(directive: &PreprocessedKmarkDirective) -> OwnedEven
         },
         range: directive.offset..directive.offset,
         source_line_range: Some((directive.source_line_start, directive.source_line_end)),
-        continuation: false,
+        continuation: Continuation::None,
     }
 }
 
@@ -3404,7 +3412,7 @@ impl<'a> HtmlEmitter<'a> {
             Event::End(tag_end) => {
                 self.tag_depth -= 1;
                 self.container_depth -= usize::from(is_markdown_container(tag_end));
-                self.end_tag(tag_end, &range, continuation);
+                self.end_tag(tag_end, &range, continuation != Continuation::None);
             }
             Event::Text(text) => self.push_text_event(&text, &range),
             Event::Code(text) => self.push_code_event(&text, &range),
@@ -3511,7 +3519,7 @@ impl<'a> HtmlEmitter<'a> {
         ));
     }
 
-    fn start_tag(&mut self, tag: Tag<'static>, range: &Range<usize>, continuation: bool) {
+    fn start_tag(&mut self, tag: Tag<'static>, range: &Range<usize>, continuation: Continuation) {
         if self.is_collecting_image_alt_text() {
             if matches!(tag, Tag::Image { .. }) {
                 self.image_stack.push(ImageContext {
@@ -3681,9 +3689,13 @@ impl<'a> HtmlEmitter<'a> {
             }
             Tag::Item => {
                 let mut attributes = self.source_line_attributes(range);
-                if continuation {
-                    attributes.push_str(" class=\"kmark-li-continuation\"");
-                }
+                attributes.push_str(match continuation {
+                    Continuation::None => "",
+                    Continuation::Block => " class=\"kmark-li-continuation\"",
+                    Continuation::TaskItem => {
+                        " class=\"kmark-li-continuation kmark-task-continuation\""
+                    }
+                });
                 let mut decoration = KmarkRootDecoration {
                     paper_text: self.paper_text.map(str::to_owned),
                     ..Default::default()
@@ -3731,7 +3743,7 @@ impl<'a> HtmlEmitter<'a> {
                     });
                 let source_line_attributes = self.source_line_attributes(range);
                 let decoration = self.take_pending_kmark_block_decoration();
-                if continuation {
+                if continuation != Continuation::None {
                     self.push_raw(&format!(
                         "<div class=\"footnote-definition{}\"{}{}>",
                         decoration.class_suffix(),

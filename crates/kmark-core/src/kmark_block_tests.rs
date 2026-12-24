@@ -149,6 +149,48 @@ fn blanks_split_loose_lists_and_quotes_with_continuous_order_and_source_lines() 
 }
 
 #[test]
+fn a_blank_splits_lists_without_adding_paragraphs_to_their_items() {
+    for body in [
+        "- A\n- B\n\n- C\n- D",
+        "1. A\n2. B\n \t\n3. C\n4. D",
+        "- [x] A\n- [ ] B\n\n- [x] C\n- [ ] D",
+        "- A\n  - B\n\n- C\n  - D",
+        "- A\n  - B\n\n  - C\n- D",
+        "> - A\n> - B\n>\n> - C\n> - D",
+        "- A\n  ~~~\n  code\n  ~~~\n  end\n- B\n\n- C",
+    ] {
+        let html = checked_grid(body, 2);
+        assert!(!html.contains("<p "), "{body}\n{html}");
+    }
+    let html =
+        render_markdown_preview("<!-- k { font_size:1.5em -->\n- A\n- B\n\n- C\n- D\n<!-- } -->")
+            .html;
+    assert_eq!(html.matches("font-size:").count(), 2, "{html}");
+}
+
+#[test]
+fn task_continuations_keep_the_gutter_without_repeating_the_checkbox() {
+    let html = checked_grid("- [x] Parent\n  - A\n\n  - B\n\n  Detail\n- [ ] Next", 3);
+    assert_eq!(html.matches("kmark-task-continuation").count(), 2, "{html}");
+    assert_eq!(html.matches("markdown-task-checkbox").count(), 2, "{html}");
+    assert_eq!(html.matches("data-checked=\"true\"").count(), 1, "{html}");
+    assert!(html.contains(">Detail</li>"), "{html}");
+}
+
+#[test]
+fn split_lists_keep_quoted_and_explicitly_styled_paragraphs() {
+    let html = checked_grid(
+        "- First\n  > Quote\n- **Strong**\n  <!-- k color:red -->\n  Detail\n\n- Last",
+        2,
+    );
+    assert!(html.contains(">Quote</p></blockquote>"), "{html}");
+    assert!(html.contains("<strong>Strong</strong>"), "{html}");
+    assert!(html.contains("style=\"color:red;\">Detail</p>"), "{html}");
+    assert_eq!(html.matches("color:red").count(), 1, "{html}");
+    assert!(html.contains(">Last</li>"), "{html}");
+}
+
+#[test]
 fn literal_empty_lines_and_hidden_notes_are_not_slots() {
     let body = concat!(
         "<!-- an ordinary note\n\nwith a second line -->\n\n",

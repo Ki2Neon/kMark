@@ -52,6 +52,20 @@ test.each(["col", "row"])("a 3 x 2 layout with outer %s centers content-sized pa
   });
 });
 
+test.each(["- Next", "- [x] Next"])("a nested list resumes at the top of its slot before %s", async next => {
+  const slots = await render([
+    "<!-- k { layout:row ratio:1:1 -->",
+    "- [ ] Parent", "  - A", "", "  - B", next,
+    "<!-- } -->",
+  ].join("\n"));
+  expect(slots).toHaveLength(2);
+  const children = body.querySelectorAll("ul ul > li");
+  expect(children).toHaveLength(2);
+  const [first, second] = Array.from(children, li => li.getBoundingClientRect());
+  expect(second.top).toBeCloseTo(slots[1].top, 1);
+  expect(second.left - slots[1].left).toBeCloseTo(first.left - slots[0].left, 1);
+});
+
 test("a bare paragraph fits its text, padding and border enlarge the box, and margins stay outside", async () => {
   const slots = await render([
     "<!-- k width:300px height:120px -->",

@@ -6,6 +6,7 @@ struct Container {
     tag: Tag<'static>,
     end: usize,
     items: u64,
+    continuation: Continuation,
 }
 
 // CommonMark emits a quote even for a standalone ">" line. A separator
@@ -62,6 +63,7 @@ impl BlockIndex {
         let mut depth = 0;
         let mut current = None;
         let mut reopen = false;
+        let mut tight_item_paragraph = false;
         let clip = |id: Option<usize>, range: &mut Range<usize>| {
             if let Some(id) = id {
                 let last = emitter.line_offset + self.blocks[id].last;
@@ -85,7 +87,7 @@ impl BlockIndex {
                                 event: Event::End(c.tag.to_end()),
                                 range: end..end,
                                 source_line_range: None,
-                                continuation: true,
+                                continuation: Continuation::Block,
                             },
                         );
                     }
@@ -104,7 +106,7 @@ impl BlockIndex {
                         clip(id, &mut range);
                         result.push(OwnedEvent {
                             source_line_range: None,
-                            continuation: true,
+                            continuation: c.continuation,
                             event: Event::Start(tag),
                             range,
                         });
@@ -116,6 +118,32 @@ impl BlockIndex {
                 }
             }
             match &event.event {
+                Event::TaskListMarker(_) => {
+                    if let Some(item) = stack.last_mut().filter(|c| matches!(c.tag, Tag::Item)) {
+                        item.continuation = Continuation::TaskItem;
+                    }
+                }
+                // One blank makes CommonMark wrap the text of every item in
+                // a paragraph. The split above already accounts for that gap.
+                // Keep counting the original depth, but emit ordinary item
+                // text as in a tight list. An explicit directive still needs
+                // its own paragraph to receive the local style.
+                Event::Start(Tag::Paragraph)
+                    if depth == stack.len()
+                        && stack.last().is_some_and(|c| matches!(c.tag, Tag::Item))
+                        && !result
+                            .last()
+                            .is_some_and(|e| matches!(e.event, Event::Html(_))) =>
+                {
+                    tight_item_paragraph = true;
+                    depth += 1;
+                    continue;
+                }
+                Event::End(TagEnd::Paragraph) if tight_item_paragraph => {
+                    tight_item_paragraph = false;
+                    depth -= 1;
+                    continue;
+                }
                 Event::Start(tag) => {
                     if depth == stack.len() && splittable(tag) {
                         if matches!(tag, Tag::Item) {
@@ -127,6 +155,7 @@ impl BlockIndex {
                             tag: tag.clone(),
                             end: event.range.end,
                             items: 0,
+                            continuation: Continuation::Block,
                         });
                         clip(current, &mut event.range);
                     }
