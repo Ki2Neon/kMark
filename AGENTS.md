@@ -69,5 +69,8 @@ Use revision/state-based waits with bounded timeouts and explanatory errors; do 
 
 ## リリースタグ
 
+- テストと性能測定はローカルで完結する。通常の push・PR・定期実行では GitHub Actions を起動しない。Git フックによる自動実行も行わない。
+- リリース対象のコミットで Windows 上の `pnpm test:ci` を実行し、成功を確認する。性能測定も行う場合は `pnpm test:all` に含まれる機能検証を使う。停止時は `artifacts/browser/stall-*.json` を確認する。
 - `vX.Y.Z` をプッシュする前に、タグが指すコミットの `CHANGELOG.md` に `## vX.Y.Z` を作成する。利用者向けの変更を `### 追加`、`### 変更`、`### 修正`、`### 削除`、`### セキュリティ` の該当項目へ箇条書きで記載する。
 - リリースタグのプッシュには `pnpm release:push vX.Y.Z` を使う。対象コミットのチェンジログの検証に成功すると、そのタグを `origin` へ送信する。Release workflow は同じ項目別の記録を公開する。
+- GitHub ではタグのソースから共通の Web 成果物を1回作成する。OS 別ビルドと配布物検査を完了して GitHub Releases を公開し、同じ版の Web 成果物に Graphviz の対応ソースを加えて GitHub Pages を更新する。

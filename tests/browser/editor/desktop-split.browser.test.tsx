@@ -19,7 +19,16 @@ afterEach(async () => {
   dispose();
   vi.restoreAllMocks();
   const storage = await navigator.storage.getDirectory();
-  await storage.removeEntry(sandbox.name, { recursive: true });
+  // Chromium can still hold an OPFS writer after unmount. Only retry a busy directory.
+  await vi.waitUntil(async () => {
+    try {
+      await storage.removeEntry(sandbox.name, { recursive: true });
+      return true;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NoModificationAllowedError") return false;
+      throw error;
+    }
+  }, { timeout: 5_000 });
 });
 
 const wait = (check: () => void | Promise<void>) => vi.waitFor(check, { timeout: 10000 });

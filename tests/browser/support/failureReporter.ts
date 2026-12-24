@@ -1,13 +1,25 @@
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { type Reporter, type TestCase } from "vitest/node";
+import type { Reporter, TestCase, TestModule } from "vitest/node";
+
+function progress(module: TestModule, phase: string, test?: string) {
+  const file = module.relativeModuleId;
+  if (phase === "start" || phase === "end") console.log(`[browser] ${phase} ${file}`);
+  process.send?.({ type: "kmark-browser", phase, file, test });
+}
 
 function safeName(value: string): string {
   return value.replace(/[^a-z0-9._-]+/giu, "-").replace(/^-|-$/gu, "").slice(0, 100);
 }
 
 export default class BrowserFailureReporter implements Reporter {
+  onTestModuleQueued(module: TestModule) { progress(module, "queued"); }
+  onTestModuleStart(module: TestModule) { progress(module, "start"); }
+  onTestModuleEnd(module: TestModule) { progress(module, "end"); }
+  onTestCaseReady(test: TestCase) { progress(test.module, "running", test.fullName); }
+
   async onTestCaseResult(testCase: TestCase): Promise<void> {
+    progress(testCase.module, "finished", testCase.fullName);
     const result = testCase.result();
     if (result.state !== "failed") return;
 

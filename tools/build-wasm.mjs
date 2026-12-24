@@ -6,7 +6,8 @@ import { join } from "node:path";
 
 const repoRoot = process.cwd();
 const workspaceHash = createHash("sha1").update(repoRoot).digest("hex").slice(0, 10);
-const cargoTargetDir = join(tmpdir(), `kmark-wasm-${workspaceHash}`);
+// The release job keeps the wasm32 cache under its own workspace.
+const cargoTargetDir = process.env.KMARK_WASM_TARGET_DIR || join(tmpdir(), `kmark-wasm-${workspaceHash}`);
 
 mkdirSync(cargoTargetDir, { recursive: true });
 

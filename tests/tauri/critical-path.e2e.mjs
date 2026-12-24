@@ -462,6 +462,8 @@ async function verifyTemplateCapture(before) {
     await $('.template-dialog[open]').waitForDisplayed();
     if (!checkedSamples) {
       await $('.template-list [data-template="proposal"]').click();
+      // The library starts in the editor's preview mode. Physical sheets require paper mode.
+      await $('.template-preview-title [data-preview-mode="a4"]').click();
       await waitForDom('The sales pitch did not render as five landscape slides', () => {
         const sheets = document.querySelectorAll('.template-paper [data-kmark-a4-pagination-ready="true"] .preview-section__page-frame');
         return sheets.length === 5 && [...sheets].every(sheet =>
@@ -494,7 +496,7 @@ async function verifyTemplateCapture(before) {
   const bytes = readFileSync(join(before.appConfigDir, 'templates', 'library.zip'));
   assert.equal(bytes.readUInt32LE(0), 0x04034b50);
   await open();
-  await $('.template-preview-title button').click();
+  await $('.template-preview-title').$('button=Markdown').click();
   await waitForDom('Reopened template did not capture the unsaved Rust revision', () =>
     document.querySelector('.template-sheet pre')?.textContent?.startsWith('# Diagram fixture!'));
   await close();
@@ -763,6 +765,8 @@ describe('real Tauri critical path', () => {
     const savedFile = await $('.library-files .template-list button');
     assert.equal(await savedFile.getAttribute('title'), documentPath);
     await savedFile.click();
+    // The recent-files tab shares the library mode selected for the template slides.
+    await $('.library-files [data-preview-mode="standard"]').click();
     await waitForDom('Recent document did not render', () =>
       document.querySelector('.library-files .template-sheet')?.textContent.includes('OVERWRITE-'));
     assert.equal((await waitForState('Preview changed the editor', state => state.sessionId === closed.sessionId)).activeDocument, null);

@@ -2,7 +2,8 @@
   "$schema": "https://schema.tauri.app/config/2",
   "identifier": "com.accou.kmark.e2e",
   "build": {
-    "beforeBuildCommand": "pnpm run build:web"
+    "beforeBuildCommand": "pnpm run bundle:e2e",
+    "frontendDist": "../target/e2e/frontend"
   },
   "app": {
     "withGlobalTauri": true,

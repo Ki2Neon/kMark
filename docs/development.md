@@ -83,9 +83,22 @@ pnpm check:docs           # README 全言語の相互リンク、図版とパラ
 pnpm typecheck
 pnpm lint
 pnpm check:contracts
+pnpm test:ci              # Windows でリリース前の機能検証を一括実行
+pnpm test:all             # 上記の機能検証に Browser と Tauri の性能測定を追加
 ```
 
 テスト環境、全コマンド、失敗時の成果物は [テスト基盤](testing.md)。Rust の公開 Contract から TypeScript DTO を更新するときは `pnpm generate:contracts` を使う。
+
+## リリースと Web 版の公開
+
+1. [リリースタグ手順](../AGENTS.md#リリースタグ) に従い、変更履歴を含むコミットを用意する。
+2. 対象コミットで `pnpm test:ci` を実行する。性能も測る場合は `pnpm test:all` を使う。通常の push、PR、夜間にテストは自動実行されない。
+3. 検証済みコミットに正式タグを作成し、`pnpm release:push vX.Y.Z` の `vX.Y.Z` を作成したタグ名に置き換えて実行する。このコマンドは変更履歴を検証してタグを送信する。テスト結果の確認は開発者が行う。
+4. [リリース処理](../.github/workflows/release.yml) で4対象の配布物と GitHub Pages の公開結果を確認する。ブランチを更新しただけでは Web 版は更新されない。
+
+配布用の WASM と Vite 成果物は GitHub 上で一度生成し、各 OS で同じ成果物からアプリとインストーラーを作成する。OS 別の処理は MCP の生成、ネイティブビルド、パッケージ化、配布物検査、下書きへの添付を行う。インストールや起動のテストは含まない。
+
+Pages は `github-pages` 環境で正式タグのデプロイを許可し、公開済みの最新リリースに限り更新する。Pages だけが失敗した場合は、成果物の保持期間（7日間）内に同じ実行の失敗ジョブを再実行する。公開前の下書きから復旧する場合は、既存のタグを指定して既定ブランチから手動実行できる。
 
 ## 書式・ショートカット・説明書を更新する
 

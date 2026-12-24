@@ -38,10 +38,12 @@ No real Tauri E2E test may mock IPC, desktop Rust, or filesystem. Browser tests 
 | `pnpm test:perf` | Fresh WASM build, then Node and headless Browser performance measurements |
 | `pnpm build:web && node tests/perf/code-startup.mjs` | Cold editor startup, lazy syntax worker assets, 100 TypeScript blocks, typing latency and renderer JavaScript heap in a fresh Chromium profile with external requests blocked |
 | `pnpm test:perf:tauri` | E2E-feature desktop build, then WebView2/IPC performance measurements |
-| `pnpm test:ci` | Fresh WASM build, typecheck, lint, Rust fmt/Clippy, unit, Browser, Tauri smoke |
+| `pnpm test:ci` | Local release checks on Windows including formatting, typecheck, lint, contracts, docs, Clippy, Rust workspace, Unit, Browser, portable export, production handbook and syntax, Tauri smoke |
 | `pnpm test:all` | Functional, Browser performance and Tauri performance suites |
 
-Windows prerequisites: Rust stable with `wasm32-unknown-unknown`, `wasm-pack`, Node 24, pnpm 10, Microsoft Edge WebView2 Runtime and the Tauri Windows build prerequisites. Install dependencies with `pnpm install --frozen-lockfile`; install the managed browser with `pnpm exec playwright install chromium`. `test:browser` deliberately rebuilds `src/wasm/pkg` from the checked-out Rust source before running. CI does not accept an unavailable browser or desktop driver as a skip.
+Windows requires Rust stable with `wasm32-unknown-unknown`, `wasm-pack`, Node 24, pnpm 10, Microsoft Edge WebView2 Runtime and the Tauri Windows build prerequisites. Install dependencies with `pnpm install --frozen-lockfile` and Chromium with `pnpm exec playwright install chromium`. Browser or desktop driver launch failures fail the run.
+
+Standalone `test:browser` builds WASM from the checked-out Rust source. Each aggregate run builds WASM and the host MCP sidecar once. The production checks use `dist/`. The E2E build enables WebDriver only in `target/e2e/frontend/`. Smoke and performance runs share a binary and use separate temporary workspaces.
 
 ## Choose a test layer
 
@@ -69,14 +71,16 @@ Use state/revision-based waits with a bounded timeout and a diagnostic error. Fu
 
 ## Failure artifacts
 
-Browser tests write screenshot, frontend log, state, machine-readable result and Playwright trace on failure under `artifacts/browser/`. Desktop E2E writes artifacts below `artifacts/tauri/<test-name>/`, including screenshot, frontend and backend logs, a read-only state snapshot and machine-readable result. Inspect `state.json` with `frontend.log` and `backend.log` before rerunning; keep the original failure evidence. CI uploads artifacts from failed runs. `artifacts/` is local output and is excluded from Git.
+Browser tests save screenshots, frontend logs, state, machine-readable results and Playwright traces on failure under `artifacts/browser/`. Desktop E2E writes artifacts below `artifacts/tauri/<test-name>/`, including screenshots, frontend and backend logs, a read-only state snapshot and machine-readable results. Inspect `state.json` with `frontend.log` and `backend.log` before rerunning. Keep the original evidence locally. Git excludes `artifacts/`.
+
+The functional browser runner logs file starts and completions. An independent Node process tracks Vitest file and case events from startup through shutdown. After five minutes without progress it writes `artifacts/browser/stall-<timestamp>.json`, terminates the test process tree and exits with an error. Inspect `lastEvent` and `pending` to distinguish files awaiting collection from running tests. A pending file alone does not establish the cause of a hang.
 
 Performance output belongs under `artifacts/perf/`. Browser timings describe headless Chromium with the Browser adapter. They do not measure WebView2, desktop Rust or real IPC. The Tauri benchmark has a separate result file and label. No benchmark timing currently fails a PR by crossing an absolute threshold.
 
 Metric boundaries: `initialCommitMs` / `updateCommitMs` measure synchronous React `flushSync` render and effects; `initialPaginationReadyMs` / `updatePaginationReadyMs` measure through the physical-page DOM commit, including the scheduled pagination delay. `a4-one-source-overflow` separately measures direct Browser pagination for one source page that produces at least 20 or 200 physical pages. `scrollHeightReadMs` measures the A4 viewport `scrollHeight` read, which does not guarantee a forced layout; `updateTwoFramesMs` measures through two animation frames. `wasmInitialMs` / `wasmEditMs` measure the Rust WASM Markdown-to-HTML call; `plantumlInitialMs` / `plantumlUpdateMs` include local `@plantuml/core` SVG rendering and finalization. Tauri `editToRustRevisionMs` and `editToPreviewDomMs` begin at the WebDriver edit command and include driver overhead through the observed state or DOM condition. These values are not interchangeable.
 
-## CI
+## Local verification and release
 
-`.github/workflows/test.yml` runs on PRs and main on Windows: fresh WASM build → typecheck/lint → Rust checks and Unit → Browser integration → real Tauri/WebView2 smoke. Browser or Tauri launch failure fails the job. `.github/workflows/performance.yml` records Browser and Tauri benchmarks nightly and on demand; PRs do not wait on those measurements.
+Run `pnpm test:ci` on the release revision before pushing the tag. Use `pnpm test:all` for a single run that also measures performance. No push hook, branch workflow, PR workflow or scheduled job runs these checks. The [release workflow](../.github/workflows/release.yml) builds and verifies the distribution for a version tag, publishes all desktop bundles and deploys the matching Web build to GitHub Pages. Manual dispatch is reserved for release recovery.
 
 The four runners are intentional: Rust `cargo test`, Vitest Unit, Vitest Browser with Playwright, and WebdriverIO Tauri. Do not add a second Browser control harness or a custom CDP launcher.
