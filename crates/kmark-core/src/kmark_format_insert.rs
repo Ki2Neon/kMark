@@ -1,6 +1,7 @@
 //! Single-operation inserts. Fields are decoded editor input, never raw HTML.
 use super::*;
 use crate::kmark_ratio::Ratio;
+use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BlockInsert {
@@ -31,6 +32,7 @@ const BAD_DIMENSIONS: &str = "行数と列数は1～20で指定";
 const BAD_RATIO: &str = "比率の個数が枠数と一致しない";
 const BAD_VALUE: &str = "指定値または単位が不正";
 const BAD_SELECTION: &str = "ブロック全体を選択してください";
+const SCOPE_END: &str = "<!-- kmark } -->";
 
 fn valid_size(rows: usize, columns: usize) -> bool {
     (1..=20).contains(&rows) && (1..=20).contains(&columns)
@@ -146,73 +148,110 @@ impl FormatDocument {
     fn layout_items(
         &self,
         selection: Range<usize>,
-    ) -> Result<(Range<usize>, Vec<&str>), &'static str> {
-        let mut line = self.line(selection.start);
+        grid: &LayoutGrid,
+    ) -> Result<(Range<usize>, Vec<Cow<'_, str>>), &'static str> {
+        let first = self.line(selection.start);
         let last = self.line(selection.end - 1);
-        let first = self.lines[line].first;
-        line = self.chain(first).start;
-        let start = self.lines[line].start;
-        let end = self.lines[last].last;
-        let mut items = Vec::new();
-        let mut pending = None;
-        let mut finish = self.lines[end].end;
-        while line <= end {
-            let l = &self.lines[line];
-            if l.page_break {
+        let start = self.blocks.at(first).map_or(first, |b| b.start);
+        let end = self.blocks.at(last).map_or(last, |b| b.last);
+        // Keep paired, transparent formatting scopes around their original
+        // contents. Refuse a selection crossing a scope or page boundary.
+        let mut scopes = Vec::new();
+        for n in start..=end {
+            let line = &self.lines[n];
+            if line.page_break {
                 return Err(BAD_SELECTION);
             }
-            let content = self.text[l.start..l.end].trim();
-            if content.is_empty() {
-                line += 1;
-                continue;
-            }
-            let mut from = *pending.get_or_insert(l.start);
-            let to = if let Some(i) = l.marker {
-                let marker = &self.markers[i];
-                match marker.kind {
-                    Kind::Open => {
-                        let pair = marker.pair.ok_or(BAD_SELECTION)?;
-                        if self.markers[pair].last_line > end {
+            if let Some(i) = line.marker {
+                let m = &self.markers[i];
+                if m.line < start || m.last_line > end {
+                    return Err(BAD_SELECTION);
+                }
+                match m.kind {
+                    Kind::Open | Kind::Close => {
+                        let pair = &self.markers[m.pair.ok_or(BAD_SELECTION)?];
+                        if pair.line < start || pair.last_line > end {
                             return Err(BAD_SELECTION);
                         }
-                        self.markers[pair].last_line
+                        if m.kind == Kind::Open && m.line == n {
+                            scopes.push((m, pair.line));
+                        }
                     }
-                    Kind::Single if l.standalone => l.last,
-                    Kind::Single if !marker.page() => {
-                        line = marker.last_line + 1;
-                        continue;
-                    }
+                    Kind::Single if !m.page() => {}
                     _ => return Err(BAD_SELECTION),
                 }
-            } else {
-                let last = l.last.max(l.block_last);
-                let images = self.image_slots(line, last);
-                if images.is_empty() {
-                    last
-                } else {
-                    // Preserve direct formatting on the first image. Do not
-                    // consume soft-wrapped images after the selected lines.
-                    let mut to = last.min(end).max(l.last);
-                    for pair in images.windows(2) {
-                        if pair[1].start >= self.lines[to].end {
-                            break;
-                        }
-                        items.push(&self.text[from..pair[0].end]);
-                        from = pair[1].start;
-                        to = to.max(self.line(pair[1].end - 1));
-                    }
-                    to
-                }
-            };
-            finish = finish.max(self.lines[to].end);
-            items.push(&self.text[from..self.lines[to].end]);
-            pending = None;
-            line = to + 1;
+            }
         }
-        if pending.is_some() {
+        let mut items = Vec::<Cow<'_, str>>::new();
+        let mut cursor = start;
+        for block in self.blocks.runs(start..end + 1) {
+            if items.len() == grid.groups * grid.tracks {
+                return Err("選択ブロックがマス数を超えています");
+            }
+            if block.start < start || block.last > end {
+                return Err(BAD_SELECTION);
+            }
+            while cursor < block.start
+                && self.lines[cursor].marker.is_none()
+                && self.text[self.lines[cursor].start..self.lines[cursor].end]
+                    .trim()
+                    .is_empty()
+            {
+                cursor += 1;
+            }
+            let mut to = block.last;
+            let mut next = to + 1;
+            while next <= end {
+                let line = &self.lines[next];
+                if self.text[line.start..line.end].trim().is_empty() {
+                    next += 1;
+                    continue;
+                }
+                let Some(i) = line.marker else {
+                    break;
+                };
+                let closing = &self.markers[i];
+                if closing.kind != Kind::Close {
+                    break;
+                }
+                to = closing.last_line;
+                next = to + 1;
+            }
+            let text = &self.text[self.lines[cursor].start..self.lines[to].end];
+            // Each inner row/column must close its own scope. A transparent
+            // text range may straddle that boundary. Close it first and
+            // resume its original directives inside the next row/column.
+            let mut resume = String::new();
+            let new_group = grid.has_inner() && items.len().is_multiple_of(grid.tracks);
+            if let Some(previous) = items.last_mut().filter(|_| new_group) {
+                for &(open, close) in &scopes {
+                    if open.line < cursor && cursor <= close {
+                        let previous = previous.to_mut();
+                        previous.push_str(self.eol);
+                        previous.push_str(SCOPE_END);
+                        let first = self.chain(open.line).start.max(start);
+                        resume.push_str(
+                            &self.text[self.lines[first].start..self.lines[open.last_line].end],
+                        );
+                        resume.push_str(self.eol);
+                    }
+                }
+            }
+            items.push(if resume.is_empty() {
+                Cow::Borrowed(text)
+            } else {
+                resume.push_str(text);
+                Cow::Owned(resume)
+            });
+            cursor = to + 1;
+        }
+        if self.lines[cursor..=end]
+            .iter()
+            .any(|line| !self.text[line.start..line.end].trim().is_empty())
+        {
             return Err(BAD_SELECTION);
         }
-        Ok((start..finish, items))
+        Ok((self.lines[start].start..self.lines[end].end, items))
     }
 
     /// One UTF-16 edit and post-edit selection shared by Web and desktop.
@@ -276,7 +315,11 @@ impl FormatDocument {
         } else if blank {
             line.start..line.end
         } else {
-            let at = self.lines[line.last.max(line.block_last)].end;
+            let last = self
+                .blocks
+                .at(self.line(selected.end))
+                .map_or(line.last, |b| b.last);
+            let at = self.lines[last].end;
             at..at
         };
         let mut highlight = None;
@@ -324,19 +367,16 @@ impl FormatDocument {
                 label,
             } => {
                 check_grid(rows, columns, &label)?;
+                let grid = LayoutGrid::new(rows, columns, vertical);
                 let mut items = vec![];
                 if !selected.is_empty() {
-                    (replace, items) = self.layout_items(selected)?;
-                }
-                if items.len() > rows * columns {
-                    return Err("選択ブロックがマス数を超えています");
+                    (replace, items) = self.layout_items(selected, &grid)?;
                 }
                 let (outer, inner) = if vertical {
                     ("row", "col")
                 } else {
                     ("col", "row")
                 };
-                let grid = LayoutGrid::new(rows, columns, vertical);
                 let custom = ratio(values.remove("ratio").as_ref(), grid.ratio_count())?;
                 // A two-dimensional insert creates a layout for each row or
                 // column. Its direct children are the user's blocks. Putting
@@ -345,7 +385,6 @@ impl FormatDocument {
                 let (outer_values, inner_values): (Values, Values) = values
                     .into_iter()
                     .partition(|(key, _)| grid.groups > 1 && (!grid.has_inner() || !box_key(key)));
-                let close = "<!-- kmark } -->";
                 if grid.groups > 1 {
                     let outer_ratio = if grid.has_inner() {
                         RatioTarget::equal_value(grid.groups)
@@ -382,12 +421,12 @@ impl FormatDocument {
                     }
                     if grid.has_inner() {
                         body.push_str(eol);
-                        body.push_str(close);
+                        body.push_str(SCOPE_END);
                     }
                 }
                 if grid.groups > 1 {
                     body.push_str(eol);
-                    body.push_str(close);
+                    body.push_str(SCOPE_END);
                 }
             }
             BlockInsert::Sample {
@@ -614,6 +653,42 @@ mod tests {
             assert!(FormatDocument::new(start.clone())
                 .ratio_warnings()
                 .is_empty());
+        }
+    }
+
+    #[test]
+    fn grid_boundaries_preserve_nested_text_scopes_without_styling_placeholders() {
+        let source = concat!(
+            "<!-- k color:red -->\r\n<!-- k { font_weight:bold -->\r\n",
+            "# Heading\r\nA\r\n\r\n<!-- k { font_style:italic -->\r\nB\r\n\r\nC\r\n\r\n",
+            "<!-- } -->\r\n<!-- } -->"
+        );
+        for vertical in [true, false] {
+            let edit = insert(
+                source,
+                0..source.len(),
+                layout(2, 2, vertical),
+                Values::new(),
+            )
+            .unwrap();
+            let text = &edit.changes[0].insert;
+            assert!(
+                FormatDocument::new(text.clone())
+                    .ratio_warnings()
+                    .is_empty(),
+                "{text}"
+            );
+            let html = crate::render_markdown_preview(text).html;
+            assert_eq!(
+                html.matches("data-kmark-ratio=").count(),
+                3,
+                "{text}\n{html}"
+            );
+            assert_eq!(html.matches("color:red").count(), 4, "{html}");
+            assert_eq!(html.matches("font-style:italic").count(), 2, "{html}");
+            let placeholder = html.rsplit_once("<p ").unwrap().1;
+            assert!(placeholder.contains(">項目4</p>"), "{html}");
+            assert!(!placeholder.contains("style="), "{html}");
         }
     }
 

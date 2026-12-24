@@ -138,6 +138,10 @@ export async function verifyOffline(browser: Browser, url: string) {
     });
     await page.goto(url);
     assert.equal(await page.title(), "Portable");
+    const block = page.locator("main.markdown-body > .kmark-block:has(> #portable)");
+    assert.equal(await block.locator("p").textContent(), "Shared caption");
+    assert.equal(await block.evaluate(node => getComputedStyle(node).borderTopWidth), "2px");
+    assert.equal(await block.locator("[style*='border-width']").count(), 0);
     await checkToolbar(page);
     const heights = await page.locator("main.markdown-body table tbody tr").evaluateAll(rows =>
       rows.map(row => row.getBoundingClientRect().height));

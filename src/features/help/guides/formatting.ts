@@ -256,26 +256,31 @@ Với tài liệu cũ, vào **Thêm** → **Chuyển đổi chữ nghiêng kiể
     title: { ja: "文字・ブロック・範囲を指定する", en: "Target text, blocks and ranges", zh: "指定文本、块和范围", ko: "문자, 블록, 범위 지정", vi: "Định dạng chữ, khối và phạm vi" },
     body: {
       ja: `- **単発**　対象の直前の行に \`<!-- kmark キー:値 -->\`。連続する指定は結合され、空行で失効する。対象外の指定が次のブロックに繰り越されることはない。
+- 空行なしで続く見出し・本文・画像・表などは1ブロック。先頭の指定は枠全体と全テキストに、途中の指定は直後の要素だけに効く。リスト・引用の途中も空行で分かれる。
 - **複数ブロック**　開始行に \`<!-- kmark { … -->\`、終了行に \`<!-- kmark } -->\`。入れ子の終了後は外側の設定に戻る。
 - **文字**　文中の文字を \`<!-- k { … -->\` と \`<!-- } -->\` で挟む。\`ruby\` はこの範囲で読みを付ける。
 
 \`k\` は \`kmark\` の略。コード内の記法はそのまま表示される。同じキーは対象に近い指定、同じ階層の直接指定同士なら最後の有効値を使う。[用紙の範囲](#paper.scope)には別の規則がある。`,
       en: `- **One block** — Put \`<!-- kmark key:value -->\` directly above the block. Adjacent directives combine. A blank line cancels a pending directive. An inapplicable setting does not move to the next block.
+- Headings, text, images and tables without a blank line form one block. The first directive styles the whole box and all its text. A directive inside the block overrides only the next element. Blank lines also split lists and quotes.
 - **Several blocks** — Use \`<!-- kmark { … -->\` and \`<!-- kmark } -->\` on separate lines. Closing a nested range restores the outer settings.
 - **Text** — Surround a phrase with \`<!-- k { … -->\` and \`<!-- } -->\`. Use \`ruby\` here for a pronunciation guide.
 
 \`k\` abbreviates \`kmark\`. Code displays these marks literally. The closest setting wins. Among direct settings at the same level, the last valid value wins. See [page scopes](#paper.scope) for paper settings.`,
       zh: `- **单块**　在目标的上一行写 \`<!-- kmark 键:值 -->\`。相邻的指令合并，空行使待应用的指令失效。不适用的设置不会转移给后一个块。
+- 没有空行分隔的标题、正文、图片和表格等属于同一块。开头的指令设置整个外框和所有文字，中间的指令只覆盖紧接着的元素。列表和引用中的空行也会分块。
 - **多块**　分别用独立的 \`<!-- kmark { … -->\` 和 \`<!-- kmark } -->\` 行包围。嵌套范围结束后恢复外层设置。
 - **局部文字**　用 \`<!-- k { … -->\` 和 \`<!-- } -->\` 包住短语。可在这里用 \`ruby\` 标注读音。
 
 \`k\` 是 \`kmark\` 的简写。代码内的标记按原样显示。离目标最近的设置优先，同层直接设置取最后一个有效值。纸张设置参见 [纸张范围](#paper.scope)。`,
       ko: `- **한 블록**　대상 바로 윗줄에 \`<!-- kmark 키:값 -->\`을 쓴다. 연속 지시문은 합쳐지고 빈 줄을 만나면 대기 중인 지정이 취소된다. 대상에 맞지 않는 키는 다음 블록으로 넘어가지 않는다.
+- 빈 줄 없이 이어지는 제목, 본문, 이미지, 표는 한 블록이다. 첫 지시문은 전체 테두리와 모든 글자에 적용되고 중간 지시문은 바로 다음 요소에만 적용된다. 목록과 인용문도 빈 줄에서 나뉜다.
 - **여러 블록**　\`<!-- kmark { … -->\`와 \`<!-- kmark } -->\`를 각각 한 줄에 쓴다. 중첩 범위를 닫으면 바깥 설정이 복원된다.
 - **문자**　문구를 \`<!-- k { … -->\`와 \`<!-- } -->\`로 감싼다. \`ruby\`로 읽는 법을 달 수 있다.
 
 \`k\`는 \`kmark\`의 줄임말이다. 코드 안에서는 기호가 그대로 표시된다. 가까운 설정이 우선하며 같은 단계에서 직접 지정한 값은 마지막 유효 값이 적용된다. [용지 범위](#paper.scope)도 참조한다.`,
       vi: `- Đặt \`<!-- kmark key:value -->\` ngay trên khối cần định dạng.
+- Tiêu đề, văn bản, ảnh và bảng liền nhau tạo thành một khối. Chỉ thị đầu khối áp dụng cho cả khung và toàn bộ chữ. Chỉ thị ở giữa chỉ thay đổi phần tử ngay sau đó. Dòng trống cũng tách khối trong danh sách và trích dẫn.
 - Đặt nội dung giữa \`<!-- kmark { color:green -->\` và \`<!-- kmark } -->\` để định dạng nhiều khối. Kiểm tra dấu đóng để tránh ảnh hưởng đoạn sau.
 - Chọn một đoạn chữ rồi dùng thanh công cụ để định dạng trong dòng. Xem [Phạm vi trang](#paper.scope).`,
     },

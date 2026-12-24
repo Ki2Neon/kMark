@@ -153,42 +153,38 @@ impl RatioGrid {
     }
 }
 
-/// Slice the emitter's own escaped XHTML without reserializing or losing
-/// source positions. Image-only paragraphs use display:contents, so their
-/// direct images are independent slots. Nested grids remain a single slot.
+/// The emitter has already grouped the source blocks. Slice each root once
+/// without reserializing it. A transparent media paragraph contributes its
+/// entire contents to that same slot, including a surrounding link.
 fn grid_items(body: &str) -> Option<Vec<&str>> {
     let mut reader = Reader::from_str(body);
     let mut items = Vec::new();
     let mut depth: usize = 0;
-    let mut item_depth = 0;
     let mut start = 0;
+    let mut transparent = false;
     loop {
         let before = reader.buffer_position() as usize;
         let event = reader.read_event().ok()?;
         let after = reader.buffer_position() as usize;
         match event {
             Event::Start(tag) => {
-                if depth == 0
-                    && tag.name().as_ref() == b"p"
-                    && body.get(before..after)?.contains("display:contents")
-                {
-                    item_depth = 1;
-                } else if depth == item_depth {
-                    start = before;
+                if depth == 0 {
+                    transparent = tag.name().as_ref() == b"p"
+                        && body.get(before..after)?.contains("display:contents");
+                    start = if transparent { after } else { before };
                 }
                 depth += 1;
             }
             Event::End(_) => {
                 depth = depth.checked_sub(1)?;
-                if depth < item_depth {
-                    item_depth = 0;
-                } else if depth == item_depth {
-                    items.push(body.get(start..after)?);
+                if depth == 0 {
+                    let end = if transparent { before } else { after };
+                    items.push(body.get(start..end)?.trim());
                 }
             }
-            Event::Empty(_) if depth == item_depth => items.push(body.get(before..after)?),
+            Event::Empty(_) if depth == 0 => items.push(body.get(before..after)?),
             Event::Eof => return (depth == 0).then_some(items),
-            _ if depth == item_depth && !body.get(before..after)?.trim().is_empty() => return None,
+            _ if depth == 0 && !body.get(before..after)?.trim().is_empty() => return None,
             _ => {}
         }
     }

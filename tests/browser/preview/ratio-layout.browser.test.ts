@@ -26,7 +26,7 @@ test.each(["col", "row"])("a 3 x 2 layout with outer %s centers content-sized pa
     ...Array.from({ length: groups }, (_, index) => [
       `<!-- k { layout:${columns ? "col" : "row"} ratio:${columns ? "1:1" : "1:1:1"} -->`,
       Array.from({ length: 6 / groups }, (_, item) => `${index}-${item}`).join("\n\n"),
-      "<!-- } -->",
+      "<!-- } -->", "",
     ]).flat(),
     "<!-- } -->",
   ].join("\n"));
@@ -473,9 +473,48 @@ test("video metadata keeps the track height and an explicit poster frame size", 
   }
 });
 
+test("slot placement and content alignment remain independent for adjacent mixed elements", async () => {
+  const slots = await render([
+    "<!-- k width:600px height:320px -->",
+    "<!-- k { layout:row ratio:1:1 layout_align:right layout_valign:bottom padding:5px border_size:2px -->",
+    "<!-- k width:210px align:left color:red -->",
+    "# A", "First", "<!-- k color:blue -->", "Second", "| Key | Value |", "| --- | --- |", "| A | B |",
+    "", "Right", "<!-- } -->",
+  ].join("\n"));
+  expect(slots).toHaveLength(2);
+  const root = body.querySelector<HTMLElement>(".kmark-ratio-content > .kmark-block")!;
+  const box = root.getBoundingClientRect();
+  expect(box.width).toBeCloseTo(210, 1);
+  expect(box.right).toBeCloseTo(slots[0].right, 1);
+  expect(box.bottom).toBeCloseTo(slots[0].bottom, 1);
+  expect(root.style.padding).toBe("5px");
+  expect(root.style.borderWidth).toBe("2px");
+  expect(root.querySelectorAll("[style*='padding'],[style*='--kmark-slot-']")).toHaveLength(0);
+  expect([...root.children].map(node => node.tagName)).toEqual(["H1", "P", "P", "TABLE"]);
+  expect([...root.children].map(node => getComputedStyle(node).color))
+    .toEqual(["rgb(255, 0, 0)", "rgb(255, 0, 0)", "rgb(0, 0, 255)", "rgb(255, 0, 0)"]);
+  expect(getComputedStyle(root.querySelector("p")!).textAlign).toBe("left");
+});
+
+test("multiple images on one or successive lines stay in one slot with their line break", async () => {
+  const image = "![](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='35'%20height='25'/%3E)";
+  const slots = await render([
+    "<!-- k { layout:row ratio:1:1 -->", image + " " + image, image, "", "Caption", "<!-- } -->",
+  ].join("\n"));
+  expect(slots).toHaveLength(2);
+  const images = [...body.querySelectorAll(".kmark-block img")] as HTMLImageElement[];
+  expect(images).toHaveLength(3);
+  await Promise.all(images.map(image => image.decode()));
+  const [a, b, c] = images.map(image => image.getBoundingClientRect());
+  expect(a.top).toBeCloseTo(b.top, 1);
+  expect(b.left).toBeGreaterThanOrEqual(a.right);
+  expect(c.top).toBeGreaterThanOrEqual(a.bottom);
+  expect(c.left).toBeCloseTo(a.left, 1);
+});
+
 test("image-only paragraphs reserve fixed tracks and divide the remaining width after gaps", async () => {
   const image = "![](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='900'%20height='450'/%3E)";
-  const slots = await render("<!-- k { ratio:60pt:1:2 gap:10px -->\n" + [image, image, image].join("\n") + "\n<!-- } -->");
+  const slots = await render("<!-- k { ratio:60pt:1:2 gap:10px -->\n" + [image, image, image].join("\n\n") + "\n<!-- } -->");
   expect(slots.map(slot => slot.width)).toEqual([80, 180, 360]);
   await Promise.all([...body.querySelectorAll("img")].map(element => element.decode()));
   const images = [...body.querySelectorAll("img")];

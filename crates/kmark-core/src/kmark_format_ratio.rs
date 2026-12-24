@@ -41,30 +41,18 @@ impl FormatDocument {
     /// Text-only scopes are transparent in the rendered tree. Count the
     /// renderer's wrappers once per revision, never on every cursor move.
     pub(super) fn index_layout_counts(&mut self) {
-        let mut layouts = Vec::new();
         for layer in &self.layers {
-            let m = &self.markers[layer.marker];
-            if m.kind != Kind::Open || m.inline || layer.styles.is_empty() {
+            let marker = layer.marker;
+            let m = &self.markers[marker];
+            if m.kind != Kind::Open
+                || m.inline
+                || !self.blocks.opens(m.line)
+                || !["layout", "gap", "wrap"]
+                    .iter()
+                    .any(|&key| layer.styles.contains_key(key))
+            {
                 continue;
             }
-            let pairs = layer
-                .styles
-                .iter()
-                .map(|(k, (v, _))| (k.clone(), v.clone()))
-                .collect();
-            let params = super::super::kmark_bundle_from_pairs(pairs).1.params;
-            // The renderer also creates a layout for gap or wrap alone.
-            let is_layout = params.is_layout();
-            if is_layout {
-                layouts.push(layer.marker);
-            }
-            if is_layout || params.page.valign.is_some() || params.block.has_box_directives() {
-                self.block_wrappers.insert(layer.marker);
-            }
-        }
-        // Count only after all nested wrappers are known.
-        for marker in layouts {
-            let m = &self.markers[marker];
             let end = m.pair.map_or(self.lines.len(), |j| self.markers[j].line);
             self.layout_counts
                 .insert(marker, self.slot_count(m.last_line + 1, end));
@@ -123,73 +111,13 @@ impl FormatDocument {
         Some(RatioTarget::new(layer, count, false))
     }
 
-    /// Only bare images (or their links) separated by whitespace can be split.
-    /// Captions, lists and other markup must stay with the entire paragraph.
-    pub(super) fn image_slots(&self, first: usize, last: usize) -> &[Range<usize>] {
-        let mut cursor = self.lines[first].start;
-        let end = self.lines[last].end;
-        let start = self.images.partition_point(|image| image.start < cursor);
-        let images = &self.images[start..];
-        let images = &images[..images.partition_point(|image| image.start < end)];
-        if images.len() < 2 {
-            return &[];
-        }
-        for image in images {
-            if image.end > end || !self.text[cursor..image.start].trim().is_empty() {
-                return &[];
-            }
-            cursor = image.end;
-        }
-        if self.text[cursor..end].trim().is_empty() {
-            images
-        } else {
-            &[]
-        }
-    }
-
     fn slot_count(&self, line: usize, end: usize) -> usize {
-        let mut count = 0;
-        self.visit_slots(line, end, |_| count += 1);
-        count
+        self.blocks.runs(line..end).count()
     }
 
-    pub(super) fn visit_slots(
-        &self,
-        mut line: usize,
-        end: usize,
-        mut visit: impl FnMut(Range<usize>),
-    ) {
-        while line < end {
-            let l = &self.lines[line];
-            if let Some(i) = l.marker {
-                let m = &self.markers[i];
-                if self.block_wrappers.contains(&i) {
-                    line = m.pair.map_or(end, |j| self.markers[j].last_line + 1);
-                    visit(l.start..self.lines[line - 1].end);
-                } else {
-                    if l.standalone && line == l.first {
-                        visit(m.span.clone());
-                    }
-                    line = m.last_line + 1;
-                }
-                continue;
-            }
-            let text = self.text[l.start..l.end].trim();
-            if l.page_break
-                || text.is_empty()
-                || super::super::standalone_html_comment_line(text).is_some()
-            {
-                line += 1;
-                continue;
-            }
-            let last = l.block_last.min(end - 1);
-            let images = self.image_slots(line, last);
-            if images.is_empty() {
-                visit(l.start..self.lines[last].end);
-            } else {
-                images.iter().cloned().for_each(&mut visit);
-            }
-            line = last + 1;
+    pub(super) fn visit_slots(&self, line: usize, end: usize, mut visit: impl FnMut(Range<usize>)) {
+        for block in self.blocks.runs(line..end) {
+            visit(self.lines[block.first].start..self.lines[block.last].end);
         }
     }
 
@@ -332,7 +260,7 @@ mod tests {
         }
         for key in ["ratio¦", "layout:row ratio¦", "layout:col ratio¦"] {
             let source = format!(
-                "<!-- k {{ {key} -->\n![](a)\n![](b)\n<!-- k {{ layout:row -->\nA\n\nB\n<!-- }} -->\n<!-- }} -->\nOutside"
+                "<!-- k {{ {key} -->\n![](a)\n\n![](b)\n\n<!-- k {{ layout:row -->\nA\n\nB\n<!-- }} -->\n<!-- }} -->\nOutside"
             );
             assert_eq!(default_at_caret(&source).as_deref(), Some("1:1:1"), "{key}");
         }
@@ -373,7 +301,7 @@ mod tests {
 
     #[test]
     fn implicit_row_counts_direct_rendered_items_only() {
-        let s = "<!-- k { ratio:1,1,1 -->\n<!-- k { color:blue -->\nA\n\nB\n<!-- } -->\n<!-- k { layout:col ratio:1,2 -->\n![](a)\n![](b)\n<!-- } -->\n<!-- } -->";
+        let s = "<!-- k { ratio:1,1,1 -->\n<!-- k { color:blue -->\nA\n\nB\n<!-- } -->\n\n<!-- k { layout:col ratio:1,2 -->\n![](a)\n\n![](b)\n<!-- } -->\n<!-- } -->";
         let doc = FormatDocument::new(s.to_owned());
         let layout = doc.layout_ratio(&(0..0));
         assert_eq!(layout.direction.as_deref(), Some("row"));
@@ -388,9 +316,11 @@ mod tests {
     }
 
     #[test]
-    fn soft_breaks_split_image_only_paragraphs_but_keep_captions_together() {
+    fn only_blank_lines_split_media_and_captions() {
         for (body, count) in [
-            ("![](a)\n![](b)", 2),
+            ("![](a)\n![](b)", 1),
+            ("![](a) ![](b)", 1),
+            ("![](a)\n  \t\n![](b)", 2),
             ("![](a)\ncaption", 1),
             ("![](a) ![](b)\ncaption", 1),
         ] {

@@ -5,7 +5,6 @@
 # Paint the coast in one sentence
 
 <!-- kmark dummy_image:true width:100% -->
-
 Can a reader picture the scene without seeing it?
 
 **Goal** Write one sentence that shows location and movement.
@@ -17,7 +16,6 @@ Can a reader picture the scene without seeing it?
 ## What moved?
 
 <!-- kmark dummy_movie:true width:100% video_poster_time:0.7s video_loop:true -->
-
 Watch again. Follow the boat and the lighthouse.
 
 **Observe** Name one thing that moved and one that stayed still.

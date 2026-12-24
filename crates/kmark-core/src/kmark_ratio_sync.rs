@@ -56,6 +56,19 @@ impl RatioSource {
         if self.slots.len() == next.slots.len() && !available.is_empty() {
             return None;
         }
+        // A split or merge changes the identity of the leading part. Keep
+        // its mapped weight after reserving unmodified and moved blocks.
+        if !self.table {
+            for (index, &(at, _)) in next.slots.iter().enumerate() {
+                if order[index].is_none() {
+                    if let Some(&i) = at.and_then(|pos| by_position.get(&pos)) {
+                        if available.remove(&i) {
+                            order[index] = Some(i);
+                        }
+                    }
+                }
+            }
+        }
         let reordered = order
             .into_iter()
             .map(|old| {
@@ -68,27 +81,6 @@ impl RatioSource {
 }
 
 impl FormatDocument {
-    /// During "![](" the Markdown parser temporarily groups all the images
-    /// into one paragraph. Do not discard the other weights at that point.
-    fn partial_image(&self, span: &Range<usize>) -> bool {
-        let first = self
-            .images
-            .partition_point(|image| image.start < span.start);
-        let mut at = span.start;
-        for image in self.images[first..]
-            .iter()
-            .take_while(|image| image.end <= span.end)
-        {
-            let gap = self.text[at..image.start].trim();
-            if !gap.is_empty() {
-                return gap == "!" || gap.starts_with("![");
-            }
-            at = image.end;
-        }
-        let tail = self.text[at..span.end].trim();
-        at > span.start && (tail == "!" || tail.starts_with("!["))
-    }
-
     fn ratio_source(&self, layer: &Layer) -> Option<(RatioSource, usize)> {
         let (value, origin) = layer.styles.get("ratio")?;
         let owner = &self.markers[layer.marker];
@@ -141,14 +133,9 @@ impl FormatDocument {
             let end = owner
                 .pair
                 .map_or(self.lines.len(), |close| self.markers[close].line);
-            let mut partial = false;
             self.visit_slots(owner.last_line + 1, end, |span| {
-                partial |= self.partial_image(&span);
                 push(span.start, &self.text[span]);
             });
-            if partial {
-                slots.clear();
-            }
         }
         Some((
             RatioSource {
@@ -239,13 +226,13 @@ mod tests {
     #[test]
     fn moves_images_and_preserves_units_groups_and_notes() {
         let source =
-            "📄\n<!-- k { layout:row ratio:20mm:2:3 /* 注 */ -->\n![](a) ![](b) ![](c)\n<!-- } -->";
-        let moved = source.replace("![](a) ![](b) ![](c)", "![](b) ![](c) ![](a)");
+            "📄\n<!-- k { layout:row ratio:20mm:2:3 /* 注 */ -->\n![](a)\n\n![](b)\n\n![](c)\n<!-- } -->";
+        let moved = source.replace("![](a)\n\n![](b)\n\n![](c)", "![](b)\n\n![](c)\n\n![](a)");
         assert_eq!(
             replace_body(source, &moved),
             moved.replace("20mm:2:3", "2:3:20mm")
         );
-        let added = source.replace("![](b)", "![](d) ![](b)");
+        let added = source.replace("![](b)", "![](d)\n\n![](b)");
         assert_eq!(
             replace_body(source, &added),
             added.replace("20mm:2:3", "20mm:1:2:3")

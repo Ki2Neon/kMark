@@ -16,6 +16,8 @@ type PageMeasure = {
   readonly root: HTMLElement;
   readonly frame: HTMLElement;
   readonly body: HTMLElement;
+  /** Open source blocks, recreated on each continuation sheet. */
+  readonly blocks: HTMLElement[];
   readonly height: number;
   readonly html: string[];
   readonly needsPageLayout: boolean;
@@ -48,7 +50,7 @@ function createMeasure(page: RenderedPreviewPage): PageMeasure {
   const style = getComputedStyle(frame);
   const height = frame.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
   const needsPageLayout = /data-kmark-page-fit|data-kmark-generated-svg-page-fit|data-page-valign|data-kmark-ratio="column"|data-kmark-ratio-height/u.test(page.html);
-  return { root, frame, body, height, html: [], needsPageLayout };
+  return { root, frame, body, blocks: [], height, html: [], needsPageLayout };
 }
 
 function contentHeight(body: HTMLElement): number {
@@ -84,7 +86,29 @@ function hasContent(element: Element): boolean {
   ));
 }
 
+/** Attach a shell lazily. Moving the first child to a fresh sheet must
+ * leave neither an empty border nor an extra page in the output. */
+function appendToPage(measure: PageMeasure, ...nodes: Node[]): void {
+  let parent = measure.body;
+  for (const block of measure.blocks) {
+    if (block.parentNode !== parent) parent.append(block);
+    parent = block;
+  }
+  parent.append(...nodes);
+}
+
 function commit(measure: PageMeasure): void {
+  for (let i = measure.blocks.length - 1; i >= 0; i -= 1) {
+    const block = measure.blocks[i];
+    if (!block.parentNode) continue;
+    if (!hasContent(block)) {
+      block.remove();
+      continue;
+    }
+    const next = block.cloneNode(false) as HTMLElement;
+    next.removeAttribute("id");
+    measure.blocks[i] = next;
+  }
   if (!hasContent(measure.body)) {
     measure.body.replaceChildren();
     return;
@@ -97,7 +121,7 @@ function commit(measure: PageMeasure): void {
 
 function appendWhole(measure: PageMeasure, node: Node): boolean {
   const clone = node.cloneNode(true);
-  measure.body.append(clone);
+  appendToPage(measure, clone);
   if (!overflowing(measure)) {
     return true;
   }
@@ -202,7 +226,7 @@ function appendUnits(
   for (const unit of units) {
     if (shell === null) {
       shell = makeShell(continuation);
-      measure.body.append(shell.root);
+      appendToPage(measure, shell.root);
     }
     const clone = unit.cloneNode(true);
     shell.slot.append(clone);
@@ -220,7 +244,7 @@ function appendUnits(
       commit(measure);
     }
     shell = makeShell(continuation);
-    measure.body.append(shell.root);
+    appendToPage(measure, shell.root);
     shell.slot.append(clone);
     if (overflowing(measure)) {
       // An indivisible unit larger than a page must remain visible once.
@@ -283,7 +307,7 @@ function* splitParagraph(measure: PageMeasure, element: HTMLElement): Generator<
   yield* splitInline(measure, element, continuation => {
     const root = element.cloneNode(false) as HTMLElement;
     if (continuation) root.removeAttribute("id");
-    measure.body.append(root);
+    appendToPage(measure, root);
     return root;
   }, () => commit(measure));
 }
@@ -308,7 +332,7 @@ function* splitList(measure: PageMeasure, element: HTMLElement): Generator<void>
       root.removeAttribute("id");
     }
     if (root.tagName === "OL" && (continuation || reversed)) root.setAttribute("start", String(number));
-    measure.body.append(root);
+    appendToPage(measure, root);
     activeList = root;
     return root;
   };
@@ -380,11 +404,11 @@ function splitTable(measure: PageMeasure, table: HTMLElement): void {
   }
   appendUnits(measure, rows, (continuation) => tableShell(table, continuation));
   if (footers.length === 0) return;
-  const activeTable = measure.body.lastElementChild;
+  const activeTable = (measure.blocks[measure.blocks.length - 1] ?? measure.body).lastElementChild;
   if (activeTable?.tagName !== "TABLE") {
     const footerTable = table.cloneNode(false) as HTMLElement;
     for (const footer of footers) footerTable.append(footer.cloneNode(true));
-    measure.body.append(footerTable);
+    appendToPage(measure, footerTable);
     return;
   }
   for (const footer of footers) activeTable.append(footer.cloneNode(true));
@@ -393,7 +417,7 @@ function splitTable(measure: PageMeasure, table: HTMLElement): void {
     commit(measure);
     const footerTable = table.cloneNode(false) as HTMLElement;
     for (const footer of footers) footerTable.append(footer.cloneNode(true));
-    measure.body.append(footerTable);
+    appendToPage(measure, footerTable);
   }
 }
 
@@ -471,7 +495,7 @@ function splitToc(measure: PageMeasure, toc: HTMLElement): void {
 }
 
 function splitContainer(measure: PageMeasure, element: HTMLElement): void {
-  const children = Array.from(element.childNodes).filter((node) => node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim()));
+  const children = contentNodes(element);
   appendUnits(measure, children, (continuation) => {
     const root = element.cloneNode(false) as HTMLElement;
     if (continuation) root.removeAttribute("id");
@@ -481,7 +505,7 @@ function splitContainer(measure: PageMeasure, element: HTMLElement): void {
 
 function appendAtomic(measure: PageMeasure, node: Node): void {
   if (hasContent(measure.body)) commit(measure);
-  measure.body.append(node.cloneNode(true));
+  appendToPage(measure, node.cloneNode(true));
   if (overflowing(measure)) commit(measure);
 }
 
@@ -493,6 +517,11 @@ function* appendNode(measure: PageMeasure, node: Node): Generator<void> {
   }
   if (node.classList.contains("kmark-generated-svg-block") || node.matches(BOUNDED_GRID)) {
     appendAtomic(measure, node);
+  } else if (node.classList.contains("kmark-block")) {
+    measure.blocks.push(node.cloneNode(false) as HTMLElement);
+    yield* appendNodes(measure, contentNodes(node));
+    const shell = measure.blocks.pop();
+    if (shell && !hasContent(shell)) shell.remove();
   } else if (node.classList.contains("kmark-toc")) {
     splitToc(measure, node);
   } else if (node.tagName === "P") {
@@ -512,6 +541,11 @@ function* appendNode(measure: PageMeasure, node: Node): Generator<void> {
 
 function minimumNextNode(node: Node): Node {
   if (!(node instanceof HTMLElement)) return node.cloneNode(true);
+  if (node.classList.contains("kmark-block") && node.firstElementChild) {
+    const shell = node.cloneNode(false);
+    shell.appendChild(minimumNextNode(node.firstElementChild));
+    return shell;
+  }
   if (node.tagName === "P") {
     const shell = node.cloneNode(false);
     const first = inlineBreaks(node).next().value;
@@ -545,12 +579,37 @@ function headingNeedsNextPage(measure: PageMeasure, heading: HTMLElement, next: 
   if (next instanceof HTMLElement && next.matches(PAGE_COLUMN)) return false;
   const headingClone = heading.cloneNode(true);
   const nextClone = minimumNextNode(next);
-  measure.body.append(headingClone, nextClone);
+  appendToPage(measure, headingClone, nextClone);
   const needsNextPage = overflowing(measure);
   headingClone.parentNode?.removeChild(headingClone);
   nextClone.parentNode?.removeChild(nextClone);
   measure.body.querySelectorAll("[data-kmark-page-layout-spacer]").forEach((spacer) => spacer.remove());
   return needsNextPage;
+}
+
+function contentNodes(parent: ParentNode): ChildNode[] {
+  return Array.from(parent.childNodes)
+    .filter((node) => node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim()));
+}
+
+function* appendNodes(measure: PageMeasure, nodes: readonly Node[]): Generator<void> {
+  for (let index = 0; index < nodes.length; index += 1) {
+    const node = nodes[index];
+    if (node === undefined) continue;
+    const next = nodes[index + 1];
+    if (node instanceof HTMLElement && HEADING.test(node.tagName.toLowerCase())
+      && next !== undefined && headingNeedsNextPage(measure, node, next)) {
+      commit(measure);
+    }
+    yield* appendNode(measure, node);
+    yield;
+    const valign = node instanceof HTMLElement ? node.dataset.pageValign : undefined;
+    const nextValign = next instanceof HTMLElement ? next.dataset.pageValign : undefined;
+    if ((valign === "center" || valign === "bottom")
+      && !(valign === "center" && nextValign === "bottom")) {
+      commit(measure);
+    }
+  }
 }
 
 /**
@@ -567,32 +626,15 @@ export function* measureA4RenderedPage(
     template.innerHTML = page.html;
     const restoreVideos = prepareVideoMeasurements(template, viewport);
     if (page.html.includes("kmark-toc")) prepareA4TocRows(template.content);
-    const nodes = Array.from(template.content.childNodes)
-      .filter((node) => node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim()));
+    const nodes = contentNodes(template.content);
     if (template.content.querySelector("table")) {
       // Persist the fit of the whole table before measuring any row. Fitting
       // separate fragments would change their font size and page breaks.
-      measure.body.append(template.content);
+      appendToPage(measure, template.content);
       fitPreviewTables(measure.body);
       measure.body.replaceChildren();
     }
-    for (let index = 0; index < nodes.length; index += 1) {
-      const node = nodes[index];
-      if (node === undefined) continue;
-      const next = nodes[index + 1];
-      if (node instanceof HTMLElement && HEADING.test(node.tagName.toLowerCase())
-        && next !== undefined && headingNeedsNextPage(measure, node, next)) {
-        commit(measure);
-      }
-      yield* appendNode(measure, node);
-      yield;
-      const valign = node instanceof HTMLElement ? node.dataset.pageValign : undefined;
-      const nextValign = next instanceof HTMLElement ? next.dataset.pageValign : undefined;
-      if ((valign === "center" || valign === "bottom")
-        && !(valign === "center" && nextValign === "bottom")) {
-        commit(measure);
-      }
-    }
+    yield* appendNodes(measure, nodes);
     commit(measure);
     const pages = measure.html.length > 0 ? measure.html : [""];
     return pages.map((html, index) => ({

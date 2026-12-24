@@ -183,7 +183,7 @@ test("clicking inside true is silent, explicit completion replaces the whole val
 test.each([
   ["📄\n<!-- k ra¦ -->\n| A | B | C |\n| --- | --- | --- |", "1:1:1"],
   ["<!-- k width:80% ra¦ -->\n| A | B |\n| --- | --- |", "1:1"],
-  ["<!-- k { layout:col ra¦ -->\n![](a)\n![](b)\n\nText\n<!-- } -->", "1:1:1"],
+  ["<!-- k { layout:col ra¦ -->\n![](a)\n![](b)\n\nText\n<!-- } -->", "1:1"],
   ["<!-- k { layout:row ra¦ -->\nA\n\nB\n<!-- } -->", "1:1"],
 ])("confirming a new ratio key selects one default per track in %s", async (input, value) => {
   const { at, source } = interactive(input);

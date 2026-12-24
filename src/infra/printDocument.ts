@@ -87,6 +87,25 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
     color: #111111;
   }
 
+  .markdown-body .kmark-block {
+    display: flow-root;
+    min-width: 0;
+    box-sizing: border-box;
+    margin-bottom: 16px;
+  }
+
+  .markdown-body .kmark-block > :first-child {
+    margin-top: 0;
+  }
+
+  .markdown-body .kmark-block > :last-child {
+    margin-bottom: 0;
+  }
+
+  .markdown-body li.kmark-li-continuation {
+    list-style-type: none;
+  }
+
   .markdown-body > :first-child {
     margin-top: 0;
   }

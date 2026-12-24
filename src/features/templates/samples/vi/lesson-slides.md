@@ -5,7 +5,6 @@
 # Tả biển trong một câu
 
 <!-- kmark dummy_image:true width:100% -->
-
 Người đọc có thể hình dung cảnh này không?
 
 **Mục tiêu** Viết một câu tả vị trí và chuyển động.
@@ -17,7 +16,6 @@ Người đọc có thể hình dung cảnh này không?
 ## Vật gì di chuyển?
 
 <!-- kmark dummy_movie:true width:100% video_poster_time:0.7s video_loop:true -->
-
 Xem lại. Chú ý thuyền và hải đăng.
 
 **Quan sát** Kể tên một vật chuyển động và một vật đứng yên.

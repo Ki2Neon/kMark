@@ -89,7 +89,7 @@ test.each(["nested", "wrap"])("centers six paragraphs in a 3 x 2 %s layout on sc
     "<!-- k width:480px height:240px -->",
     ...(mode === "nested" ? [
       "<!-- k { layout:col ratio:1:1 -->",
-      "<!-- k { layout:row(align:center valign:center) ratio:1:1:1 -->", "A", "", "B", "", "C", "<!-- } -->",
+      "<!-- k { layout:row(align:center valign:center) ratio:1:1:1 -->", "A", "", "B", "", "C", "<!-- } -->", "",
       "<!-- k { layout:row ratio:1:1:1 layout_align:center layout_valign:center -->", "D", "", "E", "", "F", "<!-- } -->",
     ] : [
       "<!-- k { layout:row ratio:1:1:1 wrap:true layout(align:center valign:center) -->",

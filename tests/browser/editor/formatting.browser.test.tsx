@@ -507,6 +507,31 @@ test("details applies consecutive edits without losing focus or accepting a late
   await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).toBeNull());
 });
 
+test("the panel edits one mixed block from an image caret with a single undo and redo", async () => {
+  const source = [
+    "<!-- k { layout:row ratio:1:1 -->", "<!-- k width:80mm color:red -->",
+    "# Heading", "Text", "<!-- k color:blue -->", "Local", "![pic](a.png)", "", "Other", "<!-- } -->",
+  ].join("\n");
+  const { button, select, handle, transactions } = await mount(source);
+  const at = source.indexOf("pic");
+  select([at, at]);
+  await userEvent.click(button("詳細設定"));
+  selectOption("書式の分類", "paragraph");
+  selectOption("パラメータ", "width");
+  const field = document.querySelector<HTMLInputElement>('.kmark-field__value input[type="text"]')!;
+  expect(field.value).toBe("80mm");
+  changeField(field, "60mm");
+  pick(".kmark-field__apply");
+  const edited = source.replace("80mm", "60mm");
+  await vi.waitFor(() => expect(handle.getSnapshot()).toBe(edited));
+  expect(transactions).toHaveLength(1);
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(button("元に戻す"));
+  expect(handle.getSnapshot()).toBe(source);
+  await userEvent.click(button("やり直す"));
+  expect(handle.getSnapshot()).toBe(edited);
+});
+
 test("the layout category can place one paragraph without editing its siblings or content", async () => {
   const opening = "<!-- k { layout:row(align:center valign:center) ratio:1:1 align:left -->";
   const source = opening + "\nA\n\nB\n<!-- } -->";
@@ -1183,10 +1208,10 @@ test("editing an existing page group through the panel preserves nested values, 
   expect(handle.getSnapshot()).toBe(input);
 });
 
-test("layout panel counts image slots and creates one vertical grid with a single undo", async () => {
-  const input = "![](a.png)\n![](b.png)\n\nAfter";
+test("layout panel counts blank-separated image blocks and creates one vertical grid with a single undo", async () => {
+  const input = "![](a.png)\n\n![](b.png)\n\nAfter";
   const { select, button, handle, transactions } = await mount(input);
-  select([0, input.indexOf("\n\n")]);
+  select([0, input.lastIndexOf("\n\n")]);
   button("詳細設定").click();
   await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).not.toBeNull());
   selectOption("書式の分類", "layout");
@@ -1198,7 +1223,7 @@ test("layout panel counts image slots and creates one vertical grid with a singl
   const preset = [...panel.querySelectorAll("button")].find(b => b.textContent === "1:2")!;
   flushSync(() => preset.click());
   panel.querySelector<HTMLButtonElement>(".kmark-field__apply")!.click();
-  expect(handle.getSnapshot()).toMatch(/layout:column ratio:1:2 -->\n!\[\]\(a.png\)\n!\[\]\(b.png\)\n<!-- kmark \} -->\n\nAfter/u);
+  expect(handle.getSnapshot()).toMatch(/layout:column ratio:1:2 -->\n!\[\]\(a.png\)\n\n!\[\]\(b.png\)\n<!-- kmark \} -->\n\nAfter/u);
   expect(transactions).toHaveLength(1);
   await vi.waitFor(() => expect(button("元に戻す").disabled).toBe(false));
   button("元に戻す").click();

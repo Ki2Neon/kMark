@@ -5,7 +5,6 @@
 # 用一句话描绘海边
 
 <!-- kmark dummy_image:true width:100% -->
-
 没看过这幅图的人，能想象出同样的景色吗？
 
 **学习目标** 写出一句能体现位置和动作的话。
@@ -17,7 +16,6 @@
 ## 什么动了？
 
 <!-- kmark dummy_movie:true width:100% video_poster_time:0.7s video_loop:true -->
-
 注意灯塔和帆船，再看一遍短片。
 
 **观察** 说出一样移动的事物和一样静止的事物。

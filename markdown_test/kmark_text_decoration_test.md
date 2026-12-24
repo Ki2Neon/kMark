@@ -38,6 +38,24 @@ B
 C
 <!-- } -->
 
+## 空行で分けた2枠
+
+左は見出し・本文・表、右は見出し・ダミー画像・説明を1つの枠に収める。左の本文だけ青く、見出しと表は赤くなる。
+
+<!-- k { layout:row ratio:1:1 gap:4mm border_size:1px padding:2mm -->
+<!-- k color:red -->
+### 製品A
+<!-- k color:blue -->
+説明A
+| 項目 | 値 |
+| --- | --- |
+| 重量 | 100g |
+
+### 製品B
+<!-- k dummy_image:true width:100% -->
+説明B
+<!-- } -->
+
 ## ratio and block size
 
 横分割では A の枠線は文字の幅に合う。B は右枠の半分の幅で右端に寄る。

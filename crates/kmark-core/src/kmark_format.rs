@@ -205,8 +205,6 @@ struct Line {
     next: usize,
     first: usize,
     last: usize,
-    // Unlike the editor target, a rendered paragraph may span several images.
-    block_last: usize,
     target: &'static str,
     // A standalone directive is a block itself, never a prelude to the next line.
     standalone: bool,
@@ -272,6 +270,12 @@ fn text_key(key: &str) -> bool {
         && param_spec(key).is_some_and(|s| s.group != "dummy" && s.contexts.contains(&"inline"))
 }
 
+/// Box, placement and text directives at the head apply to the entire
+/// source block. Media, table, dummy and TOC controls stay on their target.
+fn block_key(key: &str) -> bool {
+    layout_local_key(key) || text_key(key) || key == "page_valign"
+}
+
 fn scan_tokens(body: &str, offset: usize, inline: bool) -> Vec<Token> {
     let syntax = crate::parse_kmark_directive(body);
     syntax
@@ -314,9 +318,7 @@ pub struct FormatDocument {
     text: String,
     syntax: crate::MarkdownSyntax,
     table_columns: BTreeMap<usize, usize>,
-    // Non-overlapping source spans, including any surrounding image link.
-    images: Vec<Range<usize>>,
-    block_wrappers: BTreeSet<usize>,
+    blocks: super::BlockIndex,
     layout_counts: BTreeMap<usize, usize>,
     // Indexed by opening marker. The adjacent single directives describe
     // the layout's own box; they must not become child defaults.
@@ -350,7 +352,6 @@ impl FormatDocument {
                 next: l.end,
                 first: n,
                 last: n,
-                block_last: n,
                 target: "text",
                 standalone: false,
                 marker: None,
@@ -365,7 +366,6 @@ impl FormatDocument {
                 next: text.len(),
                 first: n,
                 last: n,
-                block_last: n,
                 target: "text",
                 standalone: false,
                 marker: None,
@@ -382,12 +382,12 @@ impl FormatDocument {
         }
         let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
         let comments = markdown_comment_index(&text);
+        let blocks = super::BlockIndex::new(&text, &comments, &Default::default());
         let mut doc = Self {
             text,
             syntax,
             table_columns: BTreeMap::new(),
-            images: Vec::new(),
-            block_wrappers: BTreeSet::new(),
+            blocks,
             layout_counts: BTreeMap::new(),
             layout_preludes: BTreeMap::new(),
             lines,
@@ -405,6 +405,19 @@ impl FormatDocument {
         };
         doc.index_markers(&comments.standalone);
         doc.index_markdown();
+        // Loose lists and quotes may contain several source blocks. Keep
+        // element-specific targets local to the portion between blank lines.
+        for (n, line) in doc.lines.iter_mut().enumerate() {
+            if line.marker.is_none() {
+                if let Some(block) = doc.blocks.at(n) {
+                    line.first = line.first.max(block.first);
+                    line.last = line.last.min(block.last);
+                } else {
+                    line.first = n;
+                    line.last = n;
+                }
+            }
+        }
         doc.index_layers();
         doc.index_layout_counts();
         doc
@@ -647,7 +660,7 @@ impl FormatDocument {
             offset + if i == 0 { 0 } else { gaps[i - 1].1 }
         };
         let mut bound = None;
-        let mut link: Option<Range<usize>> = None;
+        let mut image_end = 0;
         let mut underlines = super::UnderlinePairs::default();
         for (event, range) in Parser::new_ext(&plain, markdown_options()).into_offset_iter() {
             if let Some([open, close]) = underlines.observe(&event, &range) {
@@ -730,23 +743,31 @@ impl FormatDocument {
                 }
                 Event::Start(Tag::CodeBlock(_)) => Some("code"),
                 Event::Start(Tag::Paragraph | Tag::List(_) | Tag::BlockQuote(_)) => Some("text"),
+                Event::Start(Tag::Item) => {
+                    // An intervening directive can target one item inside
+                    // a list that the Markdown parser kept intact.
+                    if first > 0
+                        && self.lines[first - 1]
+                            .marker
+                            .is_some_and(|i| self.markers[i].kind == Kind::Single)
+                    {
+                        for line in &mut self.lines[first..=last] {
+                            line.first = first;
+                            line.last = last;
+                        }
+                    }
+                    None
+                }
                 Event::Start(Tag::Image { dest_url, .. }) => {
                     self.non_text.push(start..end);
                     // An inline illustration in a cell must not turn the row into an image block.
                     if self.lines[first].target == "table" {
                         continue;
                     }
-                    if self.images.last().is_some_and(|image| start < image.end) {
+                    if start < image_end {
                         continue;
                     }
-                    let image = link
-                        .as_ref()
-                        .filter(|r| {
-                            r.start + 1 == start && end < r.end && self.text.as_bytes()[end] == b']'
-                        })
-                        .cloned()
-                        .unwrap_or(start..end);
-                    self.images.push(image);
+                    image_end = end;
                     let kind = if is_video_destination_url(dest_url) {
                         "video"
                     } else if is_model_destination_url(dest_url) {
@@ -761,7 +782,6 @@ impl FormatDocument {
                     None
                 }
                 Event::Start(Tag::Link { .. }) => {
-                    link = Some(start..end);
                     self.non_text.push(start..end);
                     None
                 }
@@ -783,20 +803,8 @@ impl FormatDocument {
                         if from < m.span.start {
                             self.runs.push(from..m.span.start);
                         }
-                        if m.inline {
-                            match m.sample() {
-                                Some(Dummy::Text(_)) => self.runs.push(m.span.clone()),
-                                Some(_)
-                                    if self.lines[m.line].target != "table"
-                                        && self
-                                            .images
-                                            .last()
-                                            .is_none_or(|image| image.end <= m.span.start) =>
-                                {
-                                    self.images.push(m.span.clone());
-                                }
-                                _ => {}
-                            }
+                        if m.inline && matches!(m.sample(), Some(Dummy::Text(_))) {
+                            self.runs.push(m.span.clone());
                         }
                         from = m.span.end;
                     }
@@ -815,7 +823,6 @@ impl FormatDocument {
                 for line in &mut self.lines[first..=last] {
                     line.first = first;
                     line.last = last;
-                    line.block_last = last;
                     line.target = kind;
                 }
             }
@@ -946,7 +953,17 @@ impl FormatDocument {
                 pending.clear();
                 group_start = m.span.start;
             }
-            let mut preceding = if m.kind == Kind::Open && !m.inline {
+            let head = self
+                .blocks
+                .at(m.line)
+                .filter(|b| b.start == self.line(group_start));
+            let compound_target = head.filter(|b| {
+                b.first == m.line
+                    && b.last > m.pair.map_or(m.last_line, |i| self.markers[i].last_line)
+                    && (m.kind == Kind::Open || self.lines[m.line].standalone)
+            });
+            let mut preceding = if (m.kind == Kind::Open || compound_target.is_some()) && !m.inline
+            {
                 std::mem::take(&mut pending)
             } else {
                 Values::new()
@@ -979,6 +996,35 @@ impl FormatDocument {
             let mut direct = std::mem::take(&mut pending);
             let preset = |values: &Values| values.get("use").and_then(|name| presets.get(name));
             let mut styles = Styles::new();
+            if let Some(b) = compound_target.filter(|_| !preceding.is_empty()) {
+                // A layout or dummy at the head has its own local fields.
+                // Only the separate prelude may decorate the surrounding run.
+                let mut shared = preset(&preceding).cloned().unwrap_or_default();
+                expand_box_sides(&mut shared, &preceding);
+                shared.extend(
+                    preceding
+                        .iter()
+                        .map(|(k, v)| (k.clone(), (v.clone(), "direct"))),
+                );
+                // Resolving a preset for its shared fields must not discard
+                // a ratio, media options or other fields on its first target.
+                shared.retain(|key, value| {
+                    let common = block_key(key);
+                    if !common && value.1 == "preset" {
+                        styles.insert(key.clone(), value.clone());
+                    }
+                    common
+                });
+                preceding.retain(|key, _| !block_key(key));
+                if !shared.is_empty() {
+                    self.layers.push(Layer {
+                        range: group_start..self.lines[b.last].end + 1,
+                        marker: i.saturating_sub(1),
+                        styles: shared,
+                        page: false,
+                    });
+                }
+            }
             if !preceding.is_empty() {
                 let layout = [&preceding, &direct].into_iter().any(|values| {
                     ["layout", "ratio", "gap", "wrap"].iter().any(|&key| {
@@ -1111,6 +1157,27 @@ impl FormatDocument {
                 scope.push(i);
             }
             let start = if m.inline { m.span.end } else { group_start };
+            if m.kind == Kind::Single && !m.inline {
+                if let Some(block) = head.filter(|b| !target.standalone && b.last > target.last) {
+                    let mut shared = Styles::new();
+                    styles.retain(|key, value| {
+                        if block_key(key) {
+                            shared.insert(key.clone(), value.clone());
+                            false
+                        } else {
+                            true
+                        }
+                    });
+                    if !shared.is_empty() {
+                        self.layers.push(Layer {
+                            range: start..self.lines[block.last].end + 1,
+                            marker: i,
+                            styles: shared,
+                            page: false,
+                        });
+                    }
+                }
+            }
             if start <= end && (m.kind == Kind::Open || !styles.is_empty()) {
                 self.layers.push(Layer {
                     range: start..end,
@@ -1306,6 +1373,17 @@ impl FormatDocument {
                 }
             }
         }
+        let text_in_block = sample.is_none()
+            && selected.iter().all(|range| {
+                let first = self.line(range.start);
+                let last = self.line(range.end.saturating_sub(1).max(range.start));
+                self.blocks.runs(first..last + 1).all(|b| {
+                    self.lines[b.first..=b.last].iter().any(|line| {
+                        (line.marker.is_none() || line.standalone)
+                            && matches!(line.target, "text" | "heading" | "table" | "code" | "toc")
+                    })
+                })
+            });
         let params = KMARK_PARAM_SPECS
             .iter()
             .map(|spec| {
@@ -1317,6 +1395,9 @@ impl FormatDocument {
                         || self.lines[self.target_line(self.line(primary))].standalone)
                     && (spec.contexts.contains(&"page")
                         || matches!(spec.group, "style" | "layout" | "toc")
+                        || (text_in_block
+                            && text_key(spec.name)
+                            && spec.contexts.contains(&"text"))
                         || targets.iter().all(|target| {
                             spec.contexts.contains(target)
                                 || (*target == "code" && spec.contexts.contains(&"text"))

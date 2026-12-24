@@ -227,8 +227,12 @@ impl FormatDocument {
         }
         // A single table owns its columns, even when placed inside a grid.
         // An explicit scope edit always addresses the outer grid instead.
-        let table_ratio = remove.len() == 1
-            && remove.contains("ratio")
+        let table_ratio = remove.contains("ratio")
+            && remove.iter().all(|key| {
+                key == "ratio"
+                    || block_key(key)
+                    || param_spec(key).is_some_and(|spec| spec.group == "table")
+            })
             && matches!(scope, FormatScope::Auto | FormatScope::Block)
             && inspection.targets.len() == 1
             && inspection.targets.contains("table");
@@ -307,6 +311,24 @@ impl FormatDocument {
                 result.with_applied(scope, &values)
             });
         }
+        let is_toc = remove.iter().any(|k| k == "toc" || k.starts_with("toc_"));
+        let shared = remove.iter().any(|key| block_key(key)) && !is_toc;
+        // A single panel transaction may contain both box fields and e.g.
+        // video options. Write them together only if the media is the head.
+        let split = if shared && !page && !layout && remove.iter().any(|key| !block_key(key)) {
+            let (outer, local): (BTreeSet<_>, BTreeSet<_>) =
+                remove.iter().cloned().partition(|k| block_key(k));
+            let (box_values, element_values): (Values, Values) =
+                values.clone().into_iter().partition(|(k, _)| block_key(k));
+            Some((
+                outer,
+                encode_values(&box_values)?,
+                local,
+                encode_values(&element_values)?,
+            ))
+        } else {
+            None
+        };
         let mut handled = BTreeSet::new();
         let mut inline = Vec::new();
         for r in &selected {
@@ -438,7 +460,61 @@ impl FormatDocument {
                 }
                 continue;
             }
-            let is_toc = remove.iter().any(|k| k == "toc" || k.starts_with("toc_"));
+            let from = self.line(r.start);
+            // A caret on an explicit override continues to edit that marker.
+            // From the content, target the leading directive once per block,
+            // skipping nested layouts when the selection includes their owner.
+            if shared {
+                if let Some(index) = self.lines[from].marker {
+                    let marker = &self.markers[index];
+                    if marker.kind == Kind::Single
+                        && r.end <= marker.span.end
+                        && self.blocks.at(from).is_some_and(|b| from > b.first)
+                    {
+                        if handled.insert((index, 0)) {
+                            self.update_group(index, &remove, &args, &mut patches);
+                        }
+                        continue;
+                    }
+                }
+                let through = self.line(r.end.saturating_sub(1).max(r.start));
+                let mut found = false;
+                let (remove, args) = split
+                    .as_ref()
+                    .map_or((&remove, &args), |(keys, args, ..)| (keys, args));
+                for block in self.blocks.runs(from..through + 1) {
+                    if split.is_some() && (first..=last).contains(&block.first) {
+                        // The native target below owns both sets of fields.
+                        continue;
+                    }
+                    found = true;
+                    if !handled.insert((block.first, 2)) {
+                        continue;
+                    }
+                    let head = &self.lines[block.first];
+                    if block.start < block.first {
+                        if let Some(i) = self.lines[block.first - 1].marker {
+                            self.update_group(i, remove, args, &mut patches);
+                            continue;
+                        }
+                    }
+                    if head.standalone && head.last == block.last {
+                        if let Some(i) = head.marker {
+                            self.update_marker(i, remove, args, &mut patches);
+                            continue;
+                        }
+                    }
+                    if !args.is_empty() {
+                        patches.push(Patch::before(
+                            head.start,
+                            format!("<!-- kmark {args} -->{}", self.eol),
+                        ));
+                    }
+                }
+                if found && split.is_none() {
+                    continue;
+                }
+            }
             for n in first..=last {
                 let line = &self.lines[n];
                 if line.page_break
@@ -448,6 +524,14 @@ impl FormatDocument {
                 {
                     continue;
                 }
+                let (remove, args) = match &split {
+                    Some((_, _, keys, args))
+                        if self.blocks.at(n).is_some_and(|b| b.first != line.first) =>
+                    {
+                        (keys, args)
+                    }
+                    _ => (&remove, &args),
+                };
                 if is_toc && line.target != "toc" {
                     if !args.is_empty() {
                         let prefix = if values.contains_key("toc") {
@@ -471,9 +555,9 @@ impl FormatDocument {
                         }
                         self.update_marker(
                             id,
-                            &remove,
+                            remove,
                             if l.start == self.lines[line.last].start {
-                                &args
+                                args
                             } else {
                                 ""
                             },
@@ -489,7 +573,7 @@ impl FormatDocument {
                         m.kind == Kind::Single && !self.lines[m.line].standalone && !m.has("toc")
                     })
                 {
-                    self.update_group(index, &remove, &args, &mut patches);
+                    self.update_group(index, remove, args, &mut patches);
                 } else if !args.is_empty() {
                     let pos = self.lines[line.first].start;
                     patches.push(Patch::before(
@@ -590,7 +674,10 @@ impl FormatDocument {
     }
 
     fn block_start(&self, pos: usize) -> usize {
-        self.chain(self.target_line(self.line(pos))).start
+        let n = self.line(pos);
+        self.blocks
+            .at(n)
+            .map_or_else(|| self.chain(self.target_line(n)).start, |b| b.start)
     }
 
     /// Whole-block direct formatting is removable when the entire visible block
@@ -612,7 +699,12 @@ impl FormatDocument {
             if self.markers[i].kind != Kind::Single || self.lines[first - 1].standalone {
                 continue;
             }
-            let span = self.lines[first].start..self.lines[self.lines[first].last].end;
+            let last = self
+                .blocks
+                .at(first)
+                .filter(|b| b.first == first)
+                .map_or(self.lines[first].last, |b| b.last);
+            let span = self.lines[first].start..self.lines[last].end;
             let selected = &parts[parts.partition_point(|p| p.start < span.start)
                 ..parts.partition_point(|p| p.start < span.end)];
             if self.visible(&span) != selected {
@@ -809,8 +901,11 @@ impl FormatDocument {
         layout: bool,
     ) -> (usize, usize, Option<usize>) {
         let mut first = self.block_start(r.start);
-        let mut last = self.lines[self.line(r.end.saturating_sub(1).max(r.start))]
-            .last
+        let n = self.line(r.end.saturating_sub(1).max(r.start));
+        let mut last = self
+            .blocks
+            .at(n)
+            .map_or(self.lines[n].last, |b| b.last)
             .max(first);
         match scope {
             FormatScope::Section => {

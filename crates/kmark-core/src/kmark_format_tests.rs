@@ -94,46 +94,206 @@ fn apply(s: &str, edit: &FormatEdit) -> String {
 }
 
 #[test]
-fn layout_insertion_and_preview_share_image_slots() {
-    for (source, expected) in [
-        (
-            "![絵😀](<a (1).png>) ![B](b.png)",
-            "![絵😀](<a (1).png>)\n\n![B](b.png)",
+fn edits_from_mixed_content_share_the_head_but_keep_local_directives() {
+    let source = "<!-- k width:80mm color:red -->\n# 見出し\n本文A\n<!-- k color:blue -->\n本文B\n![](x.png)\n## 次\n\n最後";
+    let doc = FormatDocument::new(source.into());
+    for word in ["見出し", "本文A", "本文B", "x.png", "次"] {
+        let selection = selected(source, word);
+        let caret = FormatRange {
+            anchor: selection.anchor,
+            head: selection.anchor,
+        };
+        let state = doc.inspect(&[caret], 0).unwrap();
+        assert_eq!(
+            state.params["width"].value.as_deref(),
+            Some("80mm"),
+            "{word}"
+        );
+        assert!(state.params["color"].applicable);
+        if word != "x.png" {
+            let color = if word == "本文B" { "blue" } else { "red" };
+            assert_eq!(state.params["color"].value.as_deref(), Some(color));
+        }
+        let (text, _) = edit(
+            source,
+            caret,
+            FormatAction::Set,
+            FormatScope::Block,
+            &[("width", "45mm")],
+            &[],
+        );
+        assert_eq!(text, source.replace("80mm", "45mm"), "{word}");
+    }
+    let (local, _) = edit(
+        source,
+        selected(source, "color:blue"),
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("color", "green")],
+        &[],
+    );
+    assert_eq!(local, source.replace("blue", "green"));
+    let (both, _) = edit(
+        source,
+        selected(
+            source,
+            "見出し\n本文A\n<!-- k color:blue -->\n本文B\n![](x.png)\n## 次\n\n最後",
         ),
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("padding", "2mm")],
+        &[],
+    );
+    assert_eq!(both.matches("padding:2mm").count(), 2, "{both}");
+    assert!(both.contains("color:blue -->\n本文B"));
+    let (clear, _) = edit(
+        source,
+        selected(source, "本文B"),
+        FormatAction::Clear,
+        FormatScope::Block,
+        &[],
+        &["width"],
+    );
+    assert_eq!(clear, source.replace("width:80mm ", ""));
+}
+
+#[test]
+fn layout_selection_expands_to_an_entire_adjacent_block_including_nested_layout() {
+    let content = "<!-- k color:red -->\r\n# A\r\n<!-- k { layout:row ratio:2:3 -->\r\n左\r\n\r\n右\r\n<!-- } -->\r\n説明";
+    let source = format!("前\r\n\r\n{content}\r\n\r\n後");
+    let doc = FormatDocument::new(source.clone());
+    let output = doc
+        .insert_block(
+            &[selected(&source, "説明")],
+            BlockInsert::Layout {
+                rows: 1,
+                columns: 2,
+                vertical: false,
+                label: "項目".into(),
+            },
+            Values::new(),
+        )
+        .unwrap();
+    let edited = apply(&source, &output);
+    assert_eq!(edited, format!("前\r\n\r\n<!-- kmark {{ layout:row ratio:1:1 -->\r\n{content}\r\n\r\n項目2\r\n<!-- kmark }} -->\r\n\r\n後"));
+    assert!(FormatDocument::new(edited).ratio_warnings().is_empty());
+    let (text, _) = edit(
+        &source,
+        selected(&source, "説明"),
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("color", "green")],
+        &[],
+    );
+    assert_eq!(text, source.replace("red", "green"));
+    let (inner, _) = edit(
+        &source,
+        selected(&source, "左"),
+        FormatAction::Set,
+        FormatScope::Block,
+        &[("width", "25mm")],
+        &[],
+    );
+    assert_eq!(
+        inner,
+        source.replace("左", "<!-- kmark width:25mm -->\r\n左")
+    );
+}
+
+#[test]
+fn table_and_media_controls_stay_local_in_a_decorated_block() {
+    let source = "<!-- k width:80mm -->\n# 見出し\n![](video.mp4)\n| A | B |\n| - | - |\n| 1 | 2 |";
+    for (at, key, value, line) in [
+        ("A", "ratio", "2:3", "| A | B |"),
+        ("video.mp4", "video_loop", "true", "![](video.mp4)"),
+    ] {
+        let (text, _) = edit(
+            source,
+            selected(source, at),
+            FormatAction::Set,
+            FormatScope::Block,
+            &[(key, value)],
+            &[],
+        );
+        assert_eq!(
+            text,
+            source.replace(line, &format!("<!-- kmark {key}:{value} -->\n{line}"))
+        );
+        let html = crate::render_markdown_preview(&text).html;
+        assert_eq!(html.matches("width:80mm").count(), 1, "{html}");
+        assert_eq!(html.matches("class=\"kmark-block\"").count(), 1, "{html}");
+        assert!(
+            html.contains(if key == "ratio" {
+                "<colgroup>"
+            } else {
+                " loop"
+            }),
+            "{html}"
+        );
+
+        let (text, _) = edit(
+            source,
+            selected(source, at),
+            FormatAction::Set,
+            FormatScope::Block,
+            &[("width", "44mm"), (key, value)],
+            &[],
+        );
+        assert_eq!(
+            text,
+            source
+                .replace("80mm", "44mm")
+                .replace(line, &format!("<!-- kmark {key}:{value} -->\n{line}"))
+        );
+    }
+}
+
+#[test]
+fn inserting_a_table_after_a_caret_does_not_split_the_current_source_block() {
+    let source = "# A\nB\n![](x.png)\n\nLast";
+    let doc = FormatDocument::new(source.into());
+    let result = doc
+        .insert_block(
+            &[FormatRange { anchor: 2, head: 2 }],
+            BlockInsert::Table {
+                rows: 2,
+                columns: 2,
+                label: "Col".into(),
+            },
+            Values::new(),
+        )
+        .unwrap();
+    let text = apply(source, &result);
+    assert!(text.starts_with("# A\nB\n![](x.png)\n\n|"), "{text}");
+    assert!(text.ends_with("\n\nLast"));
+}
+
+#[test]
+fn layout_insertion_and_preview_share_source_blocks() {
+    for (source, count) in [
+        ("![絵😀](<a (1).png>) ![B](b.png)", 1),
+        ("![](a.png)\ncaption\n\nParagraph", 2),
+        ("![](a.png) ![](b.png)\ncaption\n\nC", 2),
+        ("<!-- k width:5mm -->\n![](a.png) ![](b.png)", 1),
+        ("[![](a.png)](x) [![](b.png)](y)", 1),
+        ("<!-- k width:5mm -->\n<!-- k dummy_image:true -->\n\nB", 2),
+        ("<!-- k dummy_image:true --> <!-- k dummy_movie:true -->", 1),
+        ("![A](a.png) <!-- k dummy_3d:true -->", 1),
         (
-            "![](a.png)\ncaption\n\nParagraph",
-            "![](a.png)\ncaption\n\nParagraph",
-        ),
-        (
-            "![](a.png) ![](b.png)\ncaption\n\nC",
-            "![](a.png) ![](b.png)\ncaption\n\nC",
-        ),
-        (
-            "<!-- k width:5mm -->\n![](a.png) ![](b.png)",
-            "<!-- k width:5mm -->\n![](a.png)\n\n![](b.png)",
-        ),
-        (
-            "[![](a.png)](x) [![](b.png)](y)",
-            "[![](a.png)](x)\n\n[![](b.png)](y)",
-        ),
-        (
-            "<!-- k width:5mm -->\n<!-- k dummy_image:true -->\n\nB",
-            "<!-- k width:5mm -->\n<!-- k dummy_image:true -->\n\nB",
-        ),
-        (
-            "<!-- k dummy_image:true --> <!-- k dummy_movie:true -->",
-            "<!-- k dummy_image:true -->\n\n<!-- k dummy_movie:true -->",
-        ),
-        (
-            "![A](a.png) <!-- k dummy_3d:true -->",
-            "![A](a.png)\n\n<!-- k dummy_3d:true -->",
+            "# A\n![](a.png)\nCaption\n|a|b|\n|-|-|\n\n# B\n![](b.png)",
+            2,
         ),
     ] {
+        let expected = if count == 1 {
+            format!("{source}\n\n項目2")
+        } else {
+            source.to_owned()
+        };
         let doc = FormatDocument::new(source.into());
         let ranges = [selected(source, source)];
         assert_eq!(
             doc.inspect(&ranges, 0).unwrap().ratio_layout.count,
-            2,
+            count,
             "{source}"
         );
         let result = doc
@@ -1182,7 +1342,7 @@ fn dummy_text_can_be_formatted_alongside_authored_text() {
 }
 
 #[test]
-fn dummy_targets_are_editable_and_isolated_from_adjacent_blocks() {
+fn dummy_fields_stay_local_while_content_edits_target_the_shared_block() {
     let source = "<!-- k dummy_image:true width:20mm -->\n<!-- k dummy_movie:true video_loop:true -->\nAfter";
     let doc = FormatDocument::new(source.to_owned());
     let video = selected(source, "dummy_movie");
@@ -1212,7 +1372,7 @@ fn dummy_targets_are_editable_and_isolated_from_adjacent_blocks() {
         &[],
     );
     assert!(
-        changed.ends_with("<!-- kmark color:red -->\nAfter"),
+        changed == format!("<!-- kmark color:red -->\n{source}"),
         "{changed}"
     );
 }
@@ -2102,4 +2262,21 @@ fn updating_multiline_group_reuses_indent_and_keeps_disabled_scope() {
         result.contains("// 保存対象") && result.contains("// おわり"),
         "{result}"
     );
+}
+
+#[test]
+fn a_preset_on_a_nested_layout_keeps_the_ratio_and_styles_the_outer_block() {
+    let source = "<!-- k define:pair width:120px color:red ratio:2:3 -->\n\n<!-- k use:pair -->\n<!-- k { -->\nA\n\nB\n<!-- } -->\nCaption";
+    let doc = FormatDocument::new(source.into());
+    let child = doc.inspect(&[selected(source, "A")], 0).unwrap();
+    assert_eq!(child.ratio_layout.value.as_deref(), Some("2:3"));
+    assert_eq!(child.ratio_layout.count, 2);
+    assert_eq!(child.ratio_layout.source, "preset");
+    let caption = doc.inspect(&[selected(source, "Caption")], 0).unwrap();
+    assert_eq!(caption.params["width"].value.as_deref(), Some("120px"));
+    assert_eq!(caption.params["color"].value.as_deref(), Some("red"));
+    assert_eq!(caption.ratio_layout.value, None);
+    let html = crate::render_markdown_preview(source).html;
+    assert_eq!(html.matches("width:120px").count(), 1);
+    assert!(html.contains("data-kmark-tracks=\"2:3\""));
 }

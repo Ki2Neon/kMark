@@ -14,7 +14,7 @@ declare module "vitest/browser" {
 test.each(["local", "dummy"])("a moved portable HTML opens offline with %s media, diagrams, links and attachments", async kind => {
   await initializeKmarkWeb();
   const source = [
-    "# Portable",
+    "<!-- k border_size:2px -->\n# Portable\nShared caption",
     ...(kind === "dummy" ? [
       "<!-- kmark dummy_text:32(lang:en) -->",
       "<!-- kmark dummy_image:true -->",

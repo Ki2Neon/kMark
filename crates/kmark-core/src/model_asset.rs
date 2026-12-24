@@ -285,7 +285,14 @@ mod tests {
             .skip(1)
             .map(|image| image.split_once('>').unwrap().0.contains("width:122px"))
             .collect();
-        assert_eq!(widths, [true, false, false], "{}", rendered.html);
+        assert_eq!(widths, [false, false, false], "{}", rendered.html);
+        assert_eq!(
+            rendered
+                .html
+                .matches("class=\"kmark-block\" style=\"width:122px;")
+                .count(),
+            2
+        );
     }
 
     #[test]

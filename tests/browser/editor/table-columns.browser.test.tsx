@@ -75,13 +75,36 @@ test("a Japanese block updates the layout only after composition commit, with a 
   expect(text()).toBe(input);
 });
 
-test("typing a third image keeps the existing image weights through incomplete Markdown", async () => {
-  const input = "<!-- k { layout:row ratio:2:3 -->\n![](a) ![](b)\n<!-- } -->";
+test("adjacent media keep one weight through incomplete Markdown", async () => {
+  const input = "<!-- k { layout:row ratio:2:3 -->\n![](a)\n\n![](b)\n<!-- } -->";
   const { view, text } = await mount(input);
   for (const ch of " ![](c)") {
     view.dispatch({changes: {from: text().indexOf("\n<!-- }"), insert: ch}, userEvent: "input.type"});
-    expect(text()).toContain(ch === ")" ? "ratio:2:3:1" : "ratio:2:3 -->");
+    expect(text()).toContain("ratio:2:3 -->");
   }
+});
+
+test("adding and removing a blank line synchronizes the block weights in one undo step", async () => {
+  const input = "<!-- k { layout:row ratio:20mm:3 -->\n# Title\n![](a)\nCaption\n\nLast\n<!-- } -->";
+  const { view, text } = await mount(input);
+  const split = input.replace("20mm:3", "20mm:1:3").replace("\nCaption", "\n\nCaption");
+  view.dispatch({changes: {from: input.indexOf("Caption"), insert: "\n"}, userEvent: "input.type"});
+  expect(text()).toBe(split);
+  expect(undo(view)).toBe(true);
+  expect(text()).toBe(input);
+  expect(redo(view)).toBe(true);
+  expect(text()).toBe(split);
+  const start = text().indexOf("Caption") - 1;
+  view.dispatch({changes: {from: start, to: start + 1}, userEvent: "delete"});
+  expect(text()).toBe(input);
+});
+
+test("an old image ratio stays untouched on open and unrelated edits", async () => {
+  const input = "<!-- k { ratio:2:3 -->\n![](a)\n![](b)\n<!-- } -->";
+  const { view, text } = await mount(input);
+  expect(text()).toBe(input);
+  view.dispatch({changes: {from: input.indexOf("![](b)"), insert: "Caption\n"}, userEvent: "input.type"});
+  expect(text()).toBe(input.replace("![](b)", "Caption\n![](b)"));
 });
 
 test("a layout running to the end of the document also follows edits", async () => {

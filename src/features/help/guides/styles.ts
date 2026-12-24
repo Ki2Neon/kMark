@@ -140,7 +140,7 @@ B
 
 ## 横幅と列幅
 1. [表](#writing.tables) の直前や配置範囲の開始行で \`ratio\` の候補を確定すると、列数や項目数に合わせて \`1\` が入る。3列なら \`<!-- kmark ratio:1:1:1 -->\`。セル結合前の列数で数える。\`ratio:\` を手入力すると、補った値が選択され、そのまま打ち替えられる。
-2. 画像や段落を左右に並べるには、範囲に \`layout:row ratio:1:2\` を指定する。範囲の開始行を \`<!-- k { ratio:1:2 -->\` とだけ書いても横並びになる。各枠には直下のブロックが1つずつ入る。入れ子の表や配置の比率は別に指定する。
+2. 画像や段落を左右に並べるには、範囲に \`layout:row ratio:1:2\` を指定する。範囲の開始行を \`<!-- k { ratio:1:2 -->\` とだけ書いても横並びになる。空行で分けたブロックが1枠ずつ入る。画像や動画も同じ行や連続した行ならまとめて1枠。旧原稿で枠数が合わなければ警告を表示し、原稿は変更しない。入れ子の表や配置の比率は別に指定する。
 3. 単位なしの正の整数は比率。固定長なら正の数に \`px\`、\`pt\`、\`pc\`、\`mm\`、\`cm\`、\`in\` を付ける。\`10.5mm\` のように小数も使える。\`gap\` と固定長を除いた残りを比率で分ける。
 
 比率の個数が合っていれば、列や項目の移動・削除に合わせて比率も変わる。追加分は \`1\`。共有スタイルや \`wrap:true\` の繰り返しは維持する。
@@ -156,7 +156,7 @@ B
 
 ## Divide a row or table
 1. Accept the \`ratio\` suggestion just above a [table](#writing.tables) or in a layout’s opening comment. Each column or item gets a weight of \`1\`. Three columns before merging give \`<!-- kmark ratio:1:1:1 -->\`. Typing \`ratio:\` also selects the inserted values so you can replace them.
-2. Put \`layout:row ratio:1:2\` on a scope to arrange images or paragraphs side by side. A scope opened with \`<!-- k { ratio:1:2 -->\` defaults to a horizontal row. Each direct child gets one slot. Set ratios separately for tables and layouts inside a slot.
+2. Put \`layout:row ratio:1:2\` on a scope to arrange images or paragraphs side by side. A scope opened with \`<!-- k { ratio:1:2 -->\` defaults to a horizontal row. Each block separated by a blank line gets one slot. Images and videos on the same or consecutive lines share a slot. If an older document has a different number of weights, a warning appears and the source stays unchanged. Set ratios separately for tables and layouts inside a slot.
 3. Positive integers are weights. For fixed lengths, add \`px\`, \`pt\`, \`pc\`, \`mm\`, \`cm\` or \`in\` to a positive number, such as \`10.5mm\`. The weights divide the space left after \`gap\` and fixed lengths.
 
 When the counts match, moving or deleting columns or items also moves or deletes their weights. New entries get \`1\`. Shared styles and repeating patterns with \`wrap:true\` stay unchanged.
@@ -172,7 +172,7 @@ Check that the number of entries matches the columns or blocks. Avoid zero, nega
 
 ## 分配横向空间和列宽
 1. 在[表格](#writing.tables)正上方或布局范围的起始注释里确认 \`ratio\` 候选项，每列或每项都会自动填入 \`1\`。合并单元格前有三列时，结果为 \`<!-- kmark ratio:1:1:1 -->\`。手动输入 \`ratio:\` 后，自动填入的值会被选中，可直接改写。
-2. 在范围内指定 \`layout:row ratio:1:2\`，即可左右并排放置图片或段落。范围起始行只写 \`<!-- k { ratio:1:2 -->\` 时默认为横排。每个直接子块占一个位置。嵌套的表格和布局需要单独设置比例。
+2. 在范围内指定 \`layout:row ratio:1:2\`，即可左右并排放置图片或段落。范围起始行只写 \`<!-- k { ratio:1:2 -->\` 时默认为横排。用空行分隔各块，每块占一格。同一行或连续行的图片和视频共用一格。旧文档的比例数量不匹配时会显示警告，原文保持不变。嵌套的表格和布局需要单独设置比例。
 3. 无单位的正整数表示比例。固定长度为正数加 \`px\`、\`pt\`、\`pc\`、\`mm\`、\`cm\` 或 \`in\`，可以带小数，如 \`10.5mm\`。扣除 \`gap\` 和固定长度后，按比例分配剩余空间。
 
 比例项数与列数或布局项数一致时，移动或删除列或布局项会同步调整比例。新增项的比例为 \`1\`。共享样式和 \`wrap:true\` 的重复模式保持不变。
@@ -188,7 +188,7 @@ Check that the number of entries matches the columns or blocks. Avoid zero, nega
 
 ## 가로 공간과 열 너비 나누기
 1. [표](#writing.tables) 바로 위나 레이아웃 시작 주석에서 \`ratio\` 후보를 확정하면 열이나 항목마다 \`1\`이 들어간다. 셀 병합 전 열이 3개면 \`<!-- kmark ratio:1:1:1 -->\`이 된다. \`ratio:\`를 직접 입력하면 자동으로 채운 값이 선택되어 바로 바꿀 수 있다.
-2. 범위에 \`layout:row ratio:1:2\`를 지정하면 이미지나 단락을 좌우로 놓을 수 있다. 범위 시작 줄에 \`<!-- k { ratio:1:2 -->\`만 써도 가로로 배치된다. 바로 아래 블록 하나당 한 칸을 쓴다. 중첩된 표와 레이아웃은 비율을 따로 지정한다.
+2. 범위에 \`layout:row ratio:1:2\`를 지정하면 이미지나 단락을 좌우로 놓을 수 있다. 범위 시작 줄에 \`<!-- k { ratio:1:2 -->\`만 써도 가로로 배치된다. 빈 줄로 나눈 블록마다 한 칸을 쓴다. 같은 줄이나 연속된 줄의 이미지와 동영상은 한 칸을 공유한다. 기존 문서의 비율 개수가 맞지 않으면 경고를 표시하고 원문은 유지한다. 중첩된 표와 레이아웃은 비율을 따로 지정한다.
 3. 단위 없는 양의 정수는 비율이다. 고정 길이는 양수 뒤에 \`px\`, \`pt\`, \`pc\`, \`mm\`, \`cm\`, \`in\`을 붙인다. \`10.5mm\`처럼 소수도 쓸 수 있다. \`gap\`과 고정 길이를 제외한 나머지를 비율대로 나눈다.
 
 비율 개수와 열 또는 항목 수가 같으면 열이나 항목을 이동하거나 삭제할 때 비율도 함께 바뀐다. 추가한 항목의 비율은 \`1\`이다. 공유 스타일과 \`wrap:true\`의 반복 패턴은 그대로 유지된다.
@@ -208,6 +208,8 @@ Khi chọn gợi ý \`ratio\` ngay trên bảng hoặc trong chú thích mở b�
 Khi số giá trị khớp với số cột hoặc mục, tỷ lệ thay đổi theo thao tác di chuyển hoặc xóa. Mục mới nhận giá trị \`1\`. Kiểu dùng chung và mẫu lặp với \`wrap:true\` được giữ nguyên.
 
 ## Chia chiều rộng và chiều cao
+Mỗi khối cách nhau bằng dòng trống chiếm một ô. Ảnh và video trên cùng một dòng hoặc các dòng liên tiếp dùng chung một ô. Nếu số tỷ lệ trong tài liệu cũ không khớp, ứng dụng cảnh báo và giữ nguyên văn bản gốc.
+
 Dùng trọng số nguyên dương hoặc độ dài cố định, phân cách bằng dấu hai chấm. Với \`layout:column\`, thêm \`ratio\` để chia chiều cao còn lại của trang sau khi trừ khoảng cách. Xem [Bảng](#writing.tables) và [In](#paper.print).`,
     },
     keywords: ["ratio", "layout:row", "layout:col", "layout:column", "wrap", "gap", "分割比率", "列幅", "均等", "縮小", "column width", "weights", "列宽", "비율"],

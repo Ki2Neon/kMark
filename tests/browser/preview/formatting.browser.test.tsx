@@ -86,7 +86,7 @@ test("paper typography changes in place, restores nested styles and leaves conti
   expect(rendered.pages).toHaveLength(1);
   await onPaper(rendered.pages, (root) => {
     expect(root.querySelectorAll(".preview-section__page-frame")).toHaveLength(1);
-    const blocks = [...root.querySelectorAll<HTMLElement>(".markdown-body--a4 > :is(p,h1,h2)")];
+    const blocks = [...root.querySelectorAll<HTMLElement>(".markdown-body--a4 > .kmark-block > :is(p,h1,h2)")];
     const styles = blocks.map(block => block.ownerDocument.defaultView!.getComputedStyle(block));
     expect(blocks.map(block => block.textContent)).toEqual(["Before", "Body", "Heading", "Direct", "Second", "Restored", "After"]);
     expect(styles.map(s => s.fontSize)).toEqual(["14px", "16px", "40px", "12px", "24px", "16px", "14px"]);
@@ -117,7 +117,7 @@ test("relative sizes use the local base and a list keeps its numbering across ch
   await onPaper(rendered.pages, root => {
     const sizes = (selector: string) => [...root.querySelectorAll(selector)]
       .map(el => el.ownerDocument.defaultView!.getComputedStyle(el).fontSize);
-    expect(sizes(".markdown-body--a4 > p")).toEqual(["14px", "24px", "12px"]);
+    expect(sizes(".markdown-body--a4 > .kmark-block > p")).toEqual(["14px", "24px", "12px"]);
     expect(root.querySelectorAll("ol")).toHaveLength(1);
     expect(sizes("ol > li")).toEqual(["16px", "20px", "16px"]);
   });
@@ -145,6 +145,71 @@ test("inactive paper fields do not split the sheet and remain available when sho
   });
 });
 
+test("a decorated run uses the first sheet's remaining space and keeps all continuations in print", async () => {
+  const words = "word ".repeat(210).trim();
+  const rows = Array.from({length: 26}, (_, i) => "row-" + i);
+  const lines = Array.from({length: 30}, (_, i) => "line-" + i).join("\n") + "\n";
+  const source = [
+    "Before", "",
+    "<!-- k width:290px padding:6px border_size:2px block_background:#fefeee color:red -->",
+    "# Heading", words, "| Test |", "| --- |", ...rows.map(row => "| " + row + " |"),
+    "~~~text", lines.trimEnd(), "~~~", "Last",
+    "<!-- --- -->", "After",
+  ].join("\n");
+  const rendered = await renderMarkdownPreview(source, null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  expect(rendered.pages).toHaveLength(2);
+  const pages = rendered.pages.map(p => ({...p, pageStyle}));
+  await onPaper(pages, root => {
+    const bodies = [...root.querySelectorAll<HTMLElement>(".markdown-body--a4")];
+    expect(bodies.length).toBeGreaterThan(5);
+    expect(bodies[0].querySelector("p")?.textContent).toBe("Before");
+    expect(bodies[0].querySelector(".kmark-block > h1")?.textContent).toBe("Heading");
+    expect(bodies[0].querySelector(".kmark-block > p")?.textContent).toContain("word");
+    expect(root.querySelectorAll("#heading")).toHaveLength(1);
+    expect(bodies[bodies.length - 1].textContent).toBe("After");
+    for (const body of bodies.slice(0, -1)) {
+      const shells = body.querySelectorAll<HTMLElement>(":scope > .kmark-block");
+      expect(shells).toHaveLength(1);
+      const shell = shells[0];
+      expect(shell.textContent?.trim()).not.toBe("");
+      expect(shell.style.borderWidth).toBe("2px");
+      expect(shell.style.padding).toBe("6px");
+      expect(shell.style.width).toBe("290px");
+      expect(shell.style.backgroundColor).toBe("rgb(254, 254, 238)");
+      const scale = body.getBoundingClientRect().width / body.offsetWidth;
+      expect((shell.getBoundingClientRect().bottom - body.getBoundingClientRect().top) / scale).toBeLessThanOrEqual(201);
+    }
+    const text = (selector: string) => [...root.querySelectorAll(selector)].map(node => node.textContent);
+    expect(text(".kmark-block > p").join("")).toBe(words + "Last");
+    expect(text(".kmark-block tbody td")).toEqual(rows);
+    expect(text(".kmark-block pre code").join("")).toBe(lines);
+  });
+});
+
+test("a height-bounded slot shrinks a mixed block as a whole in preview and print", async () => {
+  const long = "内容".repeat(160);
+  const rendered = await renderMarkdownPreview([
+    "<!-- k height:140px -->",
+    "<!-- k { layout:row ratio:1:1 padding:4px border_size:1px layout_align:center -->",
+    "# H", long, "", "Right", "<!-- } -->",
+  ].join("\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  await onPaper(rendered.pages.map(p => ({...p, pageStyle})), root => {
+    expect(root.querySelectorAll(".markdown-body--a4")).toHaveLength(1);
+    const slots = root.querySelectorAll(".kmark-ratio-slot");
+    expect(slots).toHaveLength(2);
+    const content = slots[0].querySelector<HTMLElement>(".kmark-ratio-content")!;
+    expect(content.style.transform).toContain("scale(");
+    expect(content.childElementCount).toBe(1);
+    const block = content.querySelector<HTMLElement>(".kmark-block")!;
+    expect(block.style.borderWidth).toBe("1px");
+    expect(block.querySelector("p")?.textContent).toBe(long);
+    expect(block.querySelectorAll("[style*='border-width']")).toHaveLength(0);
+    expect(block.getBoundingClientRect().bottom).toBeLessThanOrEqual(slots[0].getBoundingClientRect().bottom + 1);
+  });
+});
+
 test("local paper text survives overflow and retains splittable block roots", async () => {
   const long = "Word ".repeat(450).trim();
   const markdown = [
@@ -157,10 +222,10 @@ test("local paper text survives overflow and retains splittable block roots", as
   expect(rendered.pages).toHaveLength(1);
   await onPaper(rendered.pages, (root) => {
     expect(root.querySelectorAll(".preview-section__page-frame").length).toBeGreaterThan(1);
-    const fragments = [...root.querySelectorAll<HTMLElement>(".markdown-body--a4 > p[data-kmark-paper-text]")];
+    const fragments = [...root.querySelectorAll<HTMLElement>(".markdown-body--a4 > .kmark-block > p[data-kmark-paper-text]")];
     expect(fragments.length).toBeGreaterThan(1);
     expect(fragments.map(p => p.textContent).join("")).toBe(long);
-    for (const block of [...fragments, root.querySelector(".markdown-body--a4 > ul")!, root.querySelector(".markdown-body--a4 > table")!]) {
+    for (const block of [...fragments, root.querySelector(".markdown-body--a4 > ul")!, root.querySelector(".markdown-body--a4 > .kmark-block > table")!]) {
       expect(block.ownerDocument.defaultView!.getComputedStyle(block).fontSize).toBe("16px");
     }
     const paragraphs = root.querySelectorAll("p");

@@ -107,7 +107,7 @@ mod tests {
             assert!(preview.html.contains(&lang.excerpt(8)), "{}", preview.html);
             assert!(preview.html.contains(&Language::Korean.excerpt(8)));
             assert!(preview.html.contains("color:red"));
-            assert!(preview.html.ends_with("End</p>"), "{}", preview.html);
+            assert!(preview.html.ends_with("End</p></div>"), "{}", preview.html);
         }
         assert!(render_markdown_preview("<!-- k dummy_text:8 -->")
             .html
@@ -186,7 +186,7 @@ mod tests {
     #[test]
     fn dummy_inline_media_keep_direct_and_inherited_visual_settings() {
         let source = concat!(
-            "<!-- k { layout:row ratio:1:1 -->\n",
+            "<!-- k { layout:row ratio:1 -->\n",
             "<!-- k dummy_image:true width:30px --> <!-- k dummy_movie:true width:40px -->\n",
             "<!-- } -->\n\n",
             "1. First\n<!-- k width:120px -->\n2. <!-- k dummy_movie:true -->\n3. Last",
@@ -197,7 +197,7 @@ mod tests {
             .is_empty());
         assert_eq!(
             html.matches("class=\"kmark-ratio-slot\"").count(),
-            2,
+            1,
             "{html}"
         );
         for style in ["width:30px", "width:40px", "width:120px"] {
@@ -221,7 +221,7 @@ mod tests {
 
     #[test]
     fn dummy_media_have_real_layout_slots_and_no_filesystem_references() {
-        let source = "<!-- k { layout:row ratio:1:1:1 -->\n<!-- k dummy_image:true width:40mm -->\n<!-- k dummy_movie:true video_loop:true -->\n<!-- k dummy_3d:true 3d_view:iso -->\n<!-- } -->";
+        let source = "<!-- k { layout:row ratio:1:1:1 -->\n<!-- k dummy_image:true width:40mm -->\n\n<!-- k dummy_movie:true video_loop:true -->\n\n<!-- k dummy_3d:true 3d_view:iso -->\n<!-- } -->";
         let preview = render_markdown_preview_with_syntax(
             source,
             Some("C:/docs/test.md"),
