@@ -35,6 +35,7 @@ const valueTypes: Record<string, LocalText> = {
   physicalLength: pair("単位付きの非負の長さ", "Nonnegative length with a unit", "带单位的非负长度", "단위가 있는 음이 아닌 길이", "Độ dài không âm kèm đơn vị"),
   angle: pair("角度。単位なしは度", "Angle. A bare number means degrees.", "角度。省略单位时使用度", "각도. 단위가 없으면 도 단위로 해석한다.", "Góc. Số không có đơn vị được tính bằng độ."),
   margin: pair(boxes.ja + "。auto も可", boxes.en + " Each side also accepts auto.", boxes.zh + "。也允许 auto", boxes.ko + " auto도 허용한다.", boxes.vi + " Mỗi cạnh cũng nhận auto."),
+  marginSide: pair("非負の長さ 1 個または auto", "One nonnegative length or auto", "一个非负长度或 auto", "음이 아닌 길이 하나 또는 auto", "Một độ dài không âm hoặc auto"),
   padding: boxes,
   tablePadding: pair("長さを 1 個または 2 個。全辺、または上下・左右", "One length for all sides, or vertical followed by horizontal", "1 或 2 个长度。四边统一或分别设置上下和左右", "길이 1개로 전체를 지정하거나 2개로 상하와 좌우를 지정한다.", "Một độ dài cho mọi cạnh hoặc chiều dọc rồi chiều ngang"),
   time: pair("秒数または時刻。5s、01:23.5、01:02:03", "Nonnegative seconds or a time such as 5s, 01:23.5 or 01:02:03", "秒数或时间，如 5s、01:23.5、01:02:03", "초 단위 또는 5s, 01:23.5, 01:02:03 형식의 시간", "Số giây không âm hoặc mốc thời gian như 5s, 01:23.5 hoặc 01:02:03"),
@@ -56,7 +57,6 @@ function values(spec: KmarkParamSpec, lang: HelpLanguage): string {
   switch (spec.rule) {
     case "enum": case "boolean": return options;
     case "enumIgnoreCase": return options + pair("（大文字・小文字を区別しない）", " (case-insensitive)", "（不区分大小写）", " (대소문자 무시)", " (không phân biệt chữ hoa và chữ thường)")[lang];
-    case "position": return options + pair(" など。空白区切りも可", " or positions separated by a space", "，也可以空格分隔", " 또는 공백으로 구분한 위치", " hoặc các vị trí phân cách bằng dấu cách")[lang];
     case "integer": case "number": case "numberOrAuto": {
       const kind = spec.rule === "integer" ? pair("整数", "Integer", "整数", "정수", "Số nguyên") : pair("有限数", "Finite number", "有限数", "유한수", "Số hữu hạn");
       const min = spec.min === undefined ? "" : (spec.minExclusive ? " > " : " ≥ ") + spec.min;

@@ -505,13 +505,6 @@
   padding-inline: 7px;
 }
 
-.kmark-field__choices[data-grid] {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: 164px;
-  margin-inline: auto;
-}
-
 .kmark-format-panel[data-details] {
   width: min(680px, calc(100vw - 12px));
 }

@@ -6,7 +6,7 @@ import { applicableParam, bindKmarkDirectives, resolveKmarkSpec } from "./kmarkB
 import { collectKmarkScopeDelimiters } from "./kmarkScopeDelimiters";
 import { type KmarkParamContext, type KmarkValidationWarning } from "./types";
 
-const unsupportedParams = new Set(["3d_shadow", "3d_poster", "layout_align", "layout_valign", "block_align", "block_valign", "layout_ratio", "table_ratio"]);
+const unsupportedParams = new Set(["3d_shadow", "3d_poster", "layout_align", "layout_valign", "block_align", "block_valign", "layout_ratio", "table_ratio", "object_position", "pos"]);
 
 export function validateKmarkDirective(input: {
   readonly directiveText: string;

@@ -887,9 +887,13 @@ function ensureKmarkVideoFrame(video: HTMLVideoElement): HTMLElement {
   const frame = document.createElement("span");
   frame.className = KMARK_VIDEO_FRAME_CLASS_NAME;
   // The poster frame becomes the layout item in place of the video.
-  if (video.style.margin) {
-    frame.style.margin = video.style.margin;
-    video.style.margin = "0";
+  // CSSStyleDeclaration.margin is empty when only one edge was set.
+  for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
+    const key = `margin${side}` as const;
+    if (video.style[key]) {
+      frame.style[key] = video.style[key];
+      video.style[key] = "0";
+    }
   }
   if (video.parentElement?.classList.contains("kmark-ratio-content") && !video.hasAttribute("data-kmark-page-fit")) {
     frame.style.width = video.style.width;
@@ -1166,6 +1170,14 @@ function prepareKmarkVideoPosterImage(video: HTMLVideoElement): () => void {
     posterImage.decoding = "async";
     posterImage.setAttribute("aria-hidden", "true");
     frame.appendChild(posterImage);
+  }
+  // The overlay covers the video border box. Keep its content at the same
+  // inset and anchor so that playback does not shift the picture.
+  for (const key of [
+    "objectPosition", "borderWidth", "borderStyle", "borderColor", "borderRadius",
+    "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+  ] as const) {
+    posterImage.style[key] = video.style[key];
   }
   if (posterImage.getAttribute("src") !== posterUrl) {
     posterImage.src = posterUrl;

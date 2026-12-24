@@ -465,6 +465,43 @@ test.each(["row", "column"])("page_fit_contain uses the whole %s slot before rig
   }
 });
 
+test("page_fit subtracts individual media margins and keeps its alignment in print", async () => {
+  const rendered = await renderMarkdownPreview([
+    "<!-- k height:180px -->",
+    "<!-- k { layout:row ratio:1:1 align:right valign:top -->",
+    "<!-- k width:page_fit height:page_fit margin(top:7px right:13px bottom:11px left:5px) padding_left:4px -->",
+    "![](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='80'%20height='40'/%3E)",
+    "", "Second", "<!-- } -->",
+  ].join("\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const sheet = page(rendered.pages[0].html);
+  const host = mountMeasured(sheet.html);
+  function check(root: ParentNode) {
+    const slot = root.querySelector(".kmark-ratio-slot")!.getBoundingClientRect();
+    const img = root.querySelector("img")!;
+    const box = img.getBoundingClientRect();
+    for (const [actual, expected] of [
+      [box.left - slot.left, 5], [box.top - slot.top, 7],
+      [slot.right - box.right, 13], [slot.bottom - box.bottom, 11],
+    ]) expect(actual).toBeCloseTo(expected, 0);
+    const style = img.ownerDocument.defaultView!.getComputedStyle(img);
+    expect(style.objectPosition).toBe("100% 0%");
+    expect(style.paddingLeft).toBe("4px");
+  }
+  try {
+    await host.querySelector("img")!.decode();
+    for (let pass = 0; pass < 3; pass++) {
+      expect(syncA4PageLayout(host)).toBe(false);
+      check(host);
+    }
+    await printMarkdownDocument({ displayMode: "a4", title: "Image insets", pages: [sheet] }, {
+      async printWindow(frame) { check(frame.document); },
+    });
+  } finally {
+    host.remove();
+  }
+});
+
 test("page_fit_contain follows its slot in both live preview and the print document", async () => {
   const source = page(before(120) + column([svg, "second"]));
   const preview = mountPreview();

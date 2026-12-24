@@ -53,7 +53,13 @@ fn details_partition_by_target_in_schema_order() {
     assert!(image.available_groups.contains("image"));
     assert!(image.available.contains(&"margin"));
     assert!(image.available.contains(&"padding"));
-    assert!(image.unavailable.contains(&"align"));
+    let video = inspect("![clip](a.mp4)", "![clip](a.mp4)");
+    for target in [&image, &video] {
+        for key in ["align", "valign", "margin_left", "padding_bottom"] {
+            assert!(target.available.contains(&key), "{key}");
+        }
+        assert!(!target.available.contains(&"object_position"));
+    }
     let mixed = inspect("body\n\n![pic](a.png)", "body\n\n![pic](a.png)");
     assert!(!mixed.available_groups.contains("image"));
     assert!(mixed.available.contains(&"width"));
@@ -1393,6 +1399,60 @@ fn mixed_media_and_grouped_toc_inspect_each_target() {
         doc.inspect(&[selected(toc, "Heading")], 0).unwrap().params["toc_ordered"].source,
         "direct"
     );
+}
+
+#[test]
+fn spacing_edges_inspect_edit_and_clear_without_changing_the_parent() {
+    for field in ["margin", "padding"] {
+        let source = format!("<!-- k {field}:10mm(left:6mm) -->\n<!-- k {{ layout:row ratio:1:2 {field}:1px 2px 3px -->\nA\n\nB\n<!-- }} -->");
+        let left = format!("{field}_left");
+        let inspect = |text: &str, at: &str| {
+            FormatDocument::new(text.into())
+                .inspect(&[selected(text, at)], 0)
+                .unwrap()
+        };
+        let state = inspect(&source, "A");
+        for (side, expected) in [
+            ("top", "1px"),
+            ("right", "2px"),
+            ("bottom", "3px"),
+            ("left", "2px"),
+        ] {
+            let edge = &state.params[format!("{field}_{side}").as_str()];
+            assert_eq!(edge.value.as_deref(), Some(expected));
+            assert_eq!(edge.source, "parent");
+        }
+        assert_eq!(
+            inspect(&source, "6mm").params[left.as_str()]
+                .value
+                .as_deref(),
+            Some("6mm")
+        );
+        let (changed, _) = edit(
+            &source,
+            selected(&source, "2px"),
+            FormatAction::Set,
+            FormatScope::Block,
+            &[(&left, "5mm")],
+            &[],
+        );
+        assert_eq!(changed, source.replace("3px", "3px(left:5mm)"));
+        assert_eq!(
+            inspect(&changed, "B").params[left.as_str()]
+                .value
+                .as_deref(),
+            Some("5mm")
+        );
+        let (cleared, _) = edit(
+            &changed,
+            selected(&changed, "5mm"),
+            FormatAction::Clear,
+            FormatScope::Block,
+            &[],
+            &[&left],
+        );
+        assert_eq!(cleared, source);
+    }
 }
 
 #[test]

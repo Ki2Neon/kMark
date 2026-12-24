@@ -347,6 +347,7 @@ function valuesForParamSpec(spec: KmarkParamSpec, context: KmarkCompletionContex
   } else if (spec.name.endsWith("font_size")) {
     kmarkFontSizePresets(spec.name).forEach(value => values.add(value));
   } else if (spec.type === "length") {
+    if (spec.rule === "margin" || spec.rule === "marginSide") values.add("auto");
     const presets = spec.name === "width" || spec.name === "height"
       ? KMARK_SIZE_VALUE_PRESETS
       : spec.group === "page" ? KMARK_PAGE_LENGTH_VALUE_PRESETS : KMARK_LENGTH_VALUE_PRESETS;

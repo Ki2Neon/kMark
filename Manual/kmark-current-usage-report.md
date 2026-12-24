@@ -128,6 +128,8 @@
 | --- | --- |
 | `page_fit` | A4 frame CSS variableから本文領域幅/高を解決 |
 | `page_fit_contain` | max幅/高 + contain |
+| `align`・`valign` | 画像・動画は縦横比を保って枠内で揃える。動画のポスターも同じ位置と余白を使う |
+| `margin_*`・`padding_*` | `top`・`right`・`bottom`・`left` で一辺を上書き。同じ階層の一括指定より優先 |
 | `page_valign` | A4 paginationでspacer挿入し上/中央/下配置 |
 | `table_fit:auto` | overflow時 padding縮小後 font縮小 |
 | `table_fit:shrink` | 最小paddingからfont縮小 |

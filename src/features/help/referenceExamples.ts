@@ -11,7 +11,6 @@ export function groupedPath(spec: KmarkParamSpec, value: string): string {
 const prerequisites: Readonly<Record<string, string>> = {
   dummy_text_lang: "dummy_text:400",
   valign: "height:64px border_size:1px",
-  object_position: "width:160px height:120px",
   width: "border_size:1px",
   height: "border_size:1px",
   border_color: "border_size:2px",
@@ -38,6 +37,7 @@ const prerequisites: Readonly<Record<string, string>> = {
 
 function setup(name: string): string {
   if (name in prerequisites) return prerequisites[name];
+  if (name.startsWith("margin_") || name.startsWith("padding_")) return "border_size:1px";
   if (name.startsWith("toc_")) return "toc:true";
   if (name.startsWith("heading_number_")) return "heading_number:true";
   if (name.startsWith("page_number_")) return "page_number:bottom-center";

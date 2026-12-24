@@ -149,6 +149,7 @@ flowchart LR
 表の直前や配置範囲の開始行で `ratio` の候補を確定するか、`ratio:` と入力すると、列や項目ごとに `1` が入る。構成を変えても既存の比率を保ち、追加分だけ `1` になる。`wrap:true` では指定した比率を繰り返す。
 
 - [表の列幅](../Manual/kmark-user-manual.md#表の列幅と揃え方を変える) は直前の `<!-- kmark ratio:1:1:1 -->` で3等分。`ratio:80px:1:2` は先頭を 80 px に固定して残りを1対2に分ける。ツールバーの配置ボタンは選択列の Markdown 区切り行を編集する。
+- [画像・動画を枠内で揃える](../Manual/kmark-user-manual.md#画像動画を枠内で揃える) には `align:right valign:top` などを使う。[四辺の余白](../Manual/kmark-user-manual.md#四辺の余白を個別に指定する) は `margin_left:auto` や `padding:2mm(top:4mm)` で調整できる。
 - [画像の横並び](../Manual/kmark-user-manual.md#画像や表を比率で並べる) は範囲に `layout:row ratio:1:2` を指定。`layout:col ratio:1:2` にすると [現在の用紙の残りを上下に分ける](../Manual/kmark-user-manual.md#用紙の残りを上下に分ける)。入りきらない表や文章は自動縮小する。
 - [枠内の文字を上下左右中央に揃える](../Manual/kmark-user-manual.md#枠ごとにブロックの位置を変える) には、開始行に `layout:row ratio:1:2 gap:12px align:center valign:center` と書く。全体の高さや余白は開始行のすぐ上に `<!-- k height:60mm padding:4mm -->` と書く。
 

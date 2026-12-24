@@ -47,6 +47,35 @@ test.each(["col", "row"])("a 3 x 2 layout with outer %s centers every paragraph 
   });
 });
 
+test("image and video alignment applies to content inside the slot and keeps its aspect ratio", async () => {
+  await render([
+    "<!-- k width:400px height:120px -->",
+    "<!-- k { layout:row ratio:1:1 align:right valign:top -->",
+    "![](a.png)", "", "<!-- k valign:bottom -->", "![](a.mp4)", "<!-- } -->",
+  ].join("\n"));
+  const media = Array.from(body.querySelectorAll<HTMLElement>("img, video"));
+  expect(media.map(el => getComputedStyle(el).objectPosition)).toEqual(["100% 0%", "100% 100%"]);
+  for (const el of media) {
+    expect(getComputedStyle(el).objectFit).toBe("contain");
+    expect(el.getBoundingClientRect().width).toBe(200);
+    expect(el.getBoundingClientRect().height).toBe(120);
+  }
+});
+
+test("each layout and child edge can override shorthand without double counting", async () => {
+  const boxes = await render([
+    "<!-- k width:320px height:160px padding:5px(left:15px) -->",
+    "<!-- k { layout:row ratio:1:2 gap:12px margin:4px margin_top:6px padding:5px padding_left:12px -->",
+    "A", "", "<!-- k margin(right:8px) padding(bottom:9px) -->", "B", "<!-- } -->",
+  ].join("\n"));
+  expect(boxes.map(box => [box.width, box.height])).toEqual([[96, 150], [192, 150]]);
+  const [a, b] = Array.from(body.querySelectorAll("p"));
+  expect([a.offsetWidth, b.offsetWidth, b.offsetHeight]).toEqual([88, 180, 140]);
+  expect(getComputedStyle(a).padding).toBe("5px 5px 5px 12px");
+  expect(getComputedStyle(b).padding).toBe("5px 5px 9px 12px");
+  expect(getComputedStyle(b).margin).toBe("6px 8px 4px 4px");
+});
+
 test("layout insets and gaps precede the split, then each margin and padding apply once", async () => {
   for (const preceding of [true, false]) {
     const slots = await render([
@@ -256,14 +285,22 @@ test("a poster frame keeps the video's physical position in a natural column", a
   const preview = mountPreview();
   try {
     const rendered = await renderMarkdownPreview([
-      "<!-- k { layout:column margin:0 0 0 auto -->",
-      "<!-- k width:120px height:60px video_poster:poster.png -->",
+      "<!-- k { layout:column margin_left:auto align:right valign:bottom -->",
+      "<!-- k width:120px height:60px padding_left:5px border_size:2px video_poster:poster.png -->",
       "![](demo.mp4)", "<!-- } -->",
     ].join("\n"), null, "standard");
     preview.render(rendered);
     await vi.waitFor(() => {
       const frame = preview.host.querySelector(".kmark-video-frame")!;
       const grid = frame.closest(".kmark-scope")!.getBoundingClientRect();
+      expect((frame as HTMLElement).style.marginLeft).toBe("auto");
+      const video = frame.querySelector("video")!;
+      const poster = frame.querySelector(".kmark-video-poster-image")!;
+      for (const el of [video, poster]) {
+        expect(getComputedStyle(el).objectPosition).toBe("100% 100%");
+        expect(getComputedStyle(el).paddingLeft).toBe("5px");
+        expect(getComputedStyle(el).borderLeftWidth).toBe("2px");
+      }
       expect(frame.getBoundingClientRect().right).toBeCloseTo(grid.right, 0);
       expect(frame.getBoundingClientRect().width).toBeLessThan(grid.width);
     });

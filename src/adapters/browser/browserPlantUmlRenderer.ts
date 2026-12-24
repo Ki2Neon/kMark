@@ -145,7 +145,7 @@ function createStatus(ownerDocument: Document, className: string, message: strin
 function presentationFor(block: HTMLElement) {
   return {
     rootStyle: block.dataset.kmarkGeneratedSvgStyle ?? null,
-    position: block.dataset.kmarkGeneratedSvgPosition ?? null,
+    position: null,
   };
 }
 

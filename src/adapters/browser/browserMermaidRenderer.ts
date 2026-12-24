@@ -41,7 +41,6 @@ type KmarkMermaidBlockParams = {
   readonly background?: string;
   readonly initMerge?: MermaidInitMergeMode;
   readonly svgStyle?: string;
-  readonly position?: string;
 };
 
 type KmarkMermaidGanttResolvedSize = {
@@ -206,7 +205,6 @@ function resolveBlockParams(block: HTMLElement): KmarkMermaidBlockParams {
     background: block.dataset.kmarkMermaidBackground,
     initMerge: resolveMermaidInitMerge(block.dataset.kmarkMermaidInitMerge),
     svgStyle: block.dataset.kmarkGeneratedSvgStyle ?? block.dataset.kmarkMermaidSvgStyle,
-    position: block.dataset.kmarkGeneratedSvgPosition ?? block.dataset.kmarkMermaidPosition,
   };
 }
 
@@ -1299,7 +1297,7 @@ async function renderMermaidBlock(
       rawSvg: new XMLSerializer().serializeToString(svgElement),
       presentation: {
         rootStyle: block.dataset.kmarkGeneratedSvgStyle ?? block.dataset.kmarkMermaidSvgStyle ?? null,
-        position: block.dataset.kmarkGeneratedSvgPosition ?? block.dataset.kmarkMermaidPosition ?? null,
+        position: null,
       },
       httpsHosts: [...httpsHosts],
     });

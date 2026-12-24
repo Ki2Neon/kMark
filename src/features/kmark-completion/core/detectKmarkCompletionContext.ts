@@ -83,7 +83,7 @@ function editingRange(body: string, cursor: number, nodes: readonly KmarkParsedN
       const before = raw.slice(0, -partial.length).trimEnd();
       const finished = /^['"]/u.test(raw)
         ? before.length > 1 && before.endsWith(raw[0])
-        : raw.includes("(") ? before.endsWith(")") : !["shadow", "position", "vector3"].includes(rule ?? "");
+        : raw.includes("(") ? before.endsWith(")") : !["shadow", "vector3"].includes(rule ?? "");
       if (finished) return { from: to - partial.length, to };
     }
     const outerQuote = /^["']/u.test(raw) && (cursor === from || (cursor === to && raw.endsWith(raw[0])));

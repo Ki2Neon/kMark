@@ -77,7 +77,7 @@ pub(crate) fn accepts_kmark_value(spec: &KmarkParamSpec, raw: &str) -> bool {
         "enumIgnoreCase" => spec.values.iter().any(|v| v.eq_ignore_ascii_case(value)),
         "boolean" => parse_kmark_bool_value(value).is_some(),
         "vector3" => parse_kmark_model_vector_value(value).is_some(),
-        "position" => parse_kmark_position_value(value).is_some(),
+        "marginSide" => parse_css_length_value(value, true).is_some(),
         "angle" => parse_kmark_rotate_value(value).is_some(),
         "font" => parse_kmark_font_family_value(value).is_some(),
         "lineHeight" => parse_kmark_line_height_value(value).is_some(),

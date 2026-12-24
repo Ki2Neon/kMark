@@ -242,6 +242,8 @@ mod tests {
         for key in [
             "layout_align",
             "layout_valign",
+            "object_position",
+            "pos",
             "block_align",
             "block_valign",
             "layout_ratio",

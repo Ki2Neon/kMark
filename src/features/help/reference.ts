@@ -51,7 +51,8 @@ const groups: Readonly<Record<string, LocalText>> = {
   mermaid_gantt_text: pair("バー内の文字", "Text in bars", "任务条内文字", "막대 안의 글자", "Chữ trong thanh"),
   mermaid_gantt_text_line: pair("バー内の行高", "Line height in bars", "任务条内行高", "막대 안의 줄 높이", "Chiều cao dòng trong thanh"),
   mermaid_init: pair("初期設定", "Initialization", "初始设置", "초기 설정", "Khởi tạo"),
-  object: pair("画像と動画の枠内配置", "Media in a frame", "图片和视频的框内位置", "이미지와 동영상의 프레임 안 위치", "Phương tiện trong khung"),
+  margin: pair("外側の余白", "Margins", "外边距", "바깥 여백", "Lề ngoài"),
+  padding: pair("内側の余白", "Padding", "内边距", "안쪽 여백", "Khoảng đệm"),
   page: pair("用紙", "Paper", "纸张", "용지", "Giấy"),
   page_font: pair("用紙の本文書式", "Body type on paper", "纸张正文字体", "용지 본문 글꼴", "Phông chữ nội dung trên giấy"),
   page_footer: pair("フッター", "Footer", "页脚", "바닥글", "Chân trang"),
@@ -86,11 +87,11 @@ const categories: readonly HelpTopic[] = [
   },
   {
     id: "category.blocks", parent: "reference", title: pair("段落・表・レイアウト", "Paragraphs, tables and layout", "段落、表格与布局", "문단, 표 및 레이아웃", "Đoạn văn, bảng và bố cục"),
-    body: pair("layout と ratio で領域を分け、gap で枠の間隔を取る。文字は align と valign で揃える。小さいブロックは margin:auto で枠の中央に置ける。",
-      "Divide space with layout and ratio. Set the gap between slots with gap. Use align and valign for text, and margin:auto to center a smaller block.",
-      "用 layout 和 ratio 划分区域，用 gap 设置间距。用 align 和 valign 对齐文字，用 margin:auto 将较小的块居中。",
-      "layout과 ratio로 영역을 나누고 gap으로 간격을 정한다. 글자는 align과 valign으로 정렬하고 작은 블록은 margin:auto로 가운데에 놓는다.",
-      "Chia vùng bằng layout và ratio, đặt khoảng cách bằng gap. Căn chữ bằng align và valign. Dùng margin:auto để đặt khối nhỏ ở giữa ô."),
+    body: pair("layout と ratio で領域を分け、gap で枠の間隔を取る。文字・画像・動画は align と valign で揃える。小さいブロックは margin:auto で枠の中央に置ける。",
+      "Divide space with layout and ratio. Set the gap between slots with gap. Use align and valign for text, images and videos, and margin:auto to center a smaller block.",
+      "用 layout 和 ratio 划分区域，用 gap 设置间距。用 align 和 valign 对齐文字、图片和视频，用 margin:auto 将较小的块居中。",
+      "layout과 ratio로 영역을 나누고 gap으로 간격을 정한다. 글자, 이미지, 동영상은 align과 valign으로 정렬하고 작은 블록은 margin:auto로 가운데에 놓는다.",
+      "Chia vùng bằng layout và ratio, đặt khoảng cách bằng gap. Căn chữ, ảnh và video bằng align và valign. Dùng margin:auto để đặt khối nhỏ ở giữa ô."),
     related: ["param.align", "param.valign", "param.margin", "param.padding", "param.layout", "param.ratio", "group.table"],
   },
   {
@@ -105,12 +106,12 @@ const categories: readonly HelpTopic[] = [
     body: pair("画像・動画・3D は同じ Markdown の画像記法を使い、ファイル形式に応じて設定が適用される。図はコードブロックの直前に指定を置く。",
       "Images, videos and models share Markdown image syntax. File type determines which settings apply. Place diagram settings just above the code fence.", "图片、视频和模型都使用 Markdown 图片语法。文件类型决定适用的设置。图表设置写在代码块前一行。", "이미지, 동영상, 모델은 모두 Markdown 이미지 문법을 사용한다. 파일 형식에 따라 설정이 적용된다. 도표 설정은 코드 블록 바로 앞에 둔다.",
       "Ảnh, video và mô hình dùng chung cú pháp ảnh Markdown. Thiết lập áp dụng tùy loại tệp. Đặt thiết lập sơ đồ ngay trước khối mã."),
-    related: ["param.width", "param.height", "group.object", "group.video", "group.3d", "group.mermaid"],
+    related: ["param.width", "param.height", "param.align", "param.valign", "group.video", "group.3d", "group.mermaid"],
   },
 ];
 
 function category(key: string): string {
-  if (["3d", "mermaid", "object", "video", "dummy"].includes(key)) return "category.media";
+  if (["3d", "mermaid", "video", "dummy"].includes(key)) return "category.media";
   if (["page", "heading", "toc"].includes(key)) return "category.paper";
   if (["font", "text", "letter", "ruby", "color", "underline", "strike", "use", "define"].includes(key)) return "category.text";
   return "category.blocks";
@@ -136,6 +137,8 @@ const combined: Record<string, string> = {
   heading_number: "heading(number:true(from:2 depth:2))",
   page_footer: 'page(footer:true(right:"Draft"))',
   page_header: 'page(header:true(left:"Report"))',
+  margin: "margin:2mm(left:auto)",
+  padding: "padding:2mm(left:4mm)",
   page_margin: "page(margin:15mm(top:10mm))",
   page_number: 'page(number:bottom-center(format:"{page} / {total}"))',
   table_cell_padding: "table(cell(padding:1mm(x:2mm)))",

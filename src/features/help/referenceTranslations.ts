@@ -10,6 +10,21 @@ function entry(zh: string, zhDescription: string, zhResult: string, ko: string, 
   };
 }
 
+function spacingSide(side: string, zh: string, ko: string, vi: string): Record<string, Entry> {
+  return {
+    ["margin_" + side]: entry(
+      zh + "外边距", "只覆盖 margin 的" + zh + "侧值。", zh + "侧外边距为 8 px。",
+      ko + " 바깥 여백", "margin의 " + ko + " 값만 덮어쓴다.", ko + " 바깥 여백이 8px로 설정된다.",
+      "Lề " + vi, "Chỉ thay giá trị margin ở cạnh " + vi + ".", "Lề " + vi + " là 8 px.",
+    ),
+    ["padding_" + side]: entry(
+      zh + "内边距", "只覆盖 padding 的" + zh + "侧值。", zh + "侧内边距为 8 px。",
+      ko + " 안쪽 여백", "padding의 " + ko + " 값만 덮어쓴다.", ko + " 안쪽 여백이 8px로 설정된다.",
+      "Khoảng đệm " + vi, "Chỉ thay giá trị padding ở cạnh " + vi + ".", "Khoảng đệm " + vi + " là 8 px.",
+    ),
+  };
+}
+
 export const translations: Readonly<Record<string, Entry>> = {
   dummy_text: entry(
     "示例文本", "循环显示内置的示例文本，直至达到指定字数。", "以界面语言显示 400 个字符。",
@@ -37,14 +52,14 @@ export const translations: Readonly<Record<string, Entry>> = {
     "Mô hình 3D mẫu", "Chèn một cặp bánh răng.", "Có thể xoay mô hình hai bánh răng.",
   ),
   align: entry(
-    "块内水平对齐", "设置段落、标题、单元格或目录内文字的水平对齐方式。", "Sample 靠段落右边缘对齐。",
-    "블록 안의 가로 정렬", "문단, 제목, 표 셀, 목차 안에서 글자를 가로로 정렬한다.", "Sample이 문단 오른쪽에 맞춰진다.",
-    "Căn ngang trong khối", "Căn chữ trong đoạn văn, tiêu đề, ô bảng hoặc mục lục.", "Sample được căn phải.",
+    "块内水平对齐", "设置块内文字、图片或视频的水平对齐方式。", "Sample 靠段落右边缘对齐。",
+    "블록 안의 가로 정렬", "블록 안에서 글자, 이미지, 동영상을 가로로 정렬한다.", "Sample이 문단 오른쪽에 맞춰진다.",
+    "Căn ngang trong khối", "Căn ngang chữ, ảnh hoặc video trong khối.", "Sample được căn phải.",
   ),
   valign: entry(
-    "块内垂直对齐", "调整内容在块内的垂直位置。", "文字在高 64 px 的框内垂直居中。",
-    "블록 안 세로 정렬", "블록 안에서 내용의 세로 위치를 조절한다.", "높이 64px인 상자의 세로 중앙에 글자가 배치된다.",
-    "Căn dọc", "Đặt vị trí nội dung theo chiều dọc trong khối.", "Chữ nằm giữa khối cao 64 px.",
+    "块内垂直对齐", "调整内容在块内的垂直位置。图片和视频使用 stretch 时保持宽高比并居中。", "文字在高 64 px 的框内垂直居中。",
+    "블록 안 세로 정렬", "블록 안에서 내용의 세로 위치를 조절한다. 이미지와 동영상에서 stretch는 비율을 유지하고 가운데 정렬한다.", "높이 64px인 상자의 세로 중앙에 글자가 배치된다.",
+    "Căn dọc", "Căn dọc nội dung trong khối. Với ảnh và video, stretch giữ tỷ lệ và căn giữa.", "Chữ nằm giữa khối cao 64 px.",
   ),
   page_valign: entry(
     "页面垂直位置", "将块放在当前页正文区域内指定的高度。", "纸张视图中签名位于正文区底部。",
@@ -111,11 +126,6 @@ export const translations: Readonly<Record<string, Entry>> = {
     "높이", "블록 높이를 정한다. fit은 내용, page_fit은 본문 아래쪽까지 남은 공간, page_fit_contain은 비율을 유지한 최대 크기에 맞춘다.", "Sample이 들어 있는 상자의 높이가 64px이다.",
     "Chiều cao", "Đặt chiều cao khối. fit theo nội dung, page_fit đến lề dưới, page_fit_contain giữ tỷ lệ.", "Khung Sample cao 64 px.",
   ),
-  object_position: entry(
-    "框内位置", "指定图片或视频在外框内的对齐点。", "图片对齐外框左上角。",
-    "프레임 안 위치", "이미지나 동영상을 프레임 안의 어느 지점에 맞출지 정한다.", "이미지가 왼쪽 위 모서리에 맞춰진다.",
-    "Vị trí trong khung", "Chọn điểm neo ảnh hoặc video trong khung.", "Ảnh neo ở góc trên trái.",
-  ),
   border_size: entry(
     "边框粗细", "设置块周围边框的线宽。", "边框宽 2 px。",
     "테두리 두께", "블록 외곽선의 두께를 정한다.", "블록에 두께 2px의 테두리가 생긴다.",
@@ -166,6 +176,10 @@ export const translations: Readonly<Record<string, Entry>> = {
     "안쪽 여백", "내용과 테두리 사이에 여백을 둔다.", "안쪽 여백이 위아래 8px, 좌우 16px로 설정된다.",
     "Khoảng đệm", "Đặt khoảng trống trong khối.", "Nội dung cách trên dưới 8 px và hai bên 16 px.",
   ),
+  ...spacingSide("top", "上", "위쪽", "trên"),
+  ...spacingSide("right", "右", "오른쪽", "phải"),
+  ...spacingSide("bottom", "下", "아래쪽", "dưới"),
+  ...spacingSide("left", "左", "왼쪽", "trái"),
   video_autoplay: entry(
     "自动播放", "请求在视频加载后自动播放。", "浏览器允许时，视频会静音播放。",
     "자동 재생", "동영상을 불러오면 자동으로 재생하도록 요청한다.", "브라우저에서 허용하면 음소거 상태로 재생된다.",

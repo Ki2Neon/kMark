@@ -22,6 +22,7 @@ const names = (keys, table) => keys.map(key => table[key]).filter(Boolean).join(
 const rules = {
   ratio: "正の整数または固定長をコロン区切り",
   physicalLength: "物理長", size: "寸法", length: "長さ", angle: "角度", shadow: "影",
+  marginSide: "長さまたは `auto`",
   margin: "長さまたは `auto` を1〜4個", padding: "長さを1〜4個", tablePadding: "長さを1〜2個",
   time: "秒数または時刻", color: "色", vector3: "`x,y,z`", font: "フォント名",
   optionalText: "文字列（空も可）", string: "文字列", ruby: "読み仮名", path: "画像パス",
@@ -29,7 +30,7 @@ const rules = {
 };
 
 function valueDescription(spec) {
-  if (["enum", "enumIgnoreCase", "position"].includes(spec.rule)) return spec.values.map(code).join(" ");
+  if (["enum", "enumIgnoreCase"].includes(spec.rule)) return spec.values.map(code).join(" ");
   if (spec.rule === "color" && spec.values?.length) return ["色", ...spec.values.map(code)].join(" ");
   if (["integer", "number", "numberOrAuto"].includes(spec.rule)) {
     const quantity = spec.rule === "integer" ? "整数" : "数値";

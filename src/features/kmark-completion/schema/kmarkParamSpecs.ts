@@ -132,7 +132,7 @@ export function matchesKmarkSchema(spec: KmarkParamSpec, decoded: string): boole
       const coordinates = value.split(",");
       return coordinates.length === 3 && coordinates.every(v => finiteNumber(v.trim()));
     }
-    case "position": return /^(?:left|right|top|bottom|center)(?:[_\s]+(?:left|right|top|bottom|center))?$/u.test(value);
+    case "marginSide": return value.toLowerCase() === "auto" || validLength(value, spec);
     case "color": return spec.values?.includes(value) === true || validColor(value);
     case "shadow": return spec.values?.includes(value) === true || validShadow(value);
     case "length": case "physicalLength": return validLength(value, spec);

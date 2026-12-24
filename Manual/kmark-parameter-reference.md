@@ -39,6 +39,8 @@
 | `page(header(font(size:10pt)))` | `page_header_font_size:10pt` |
 | `page(header_font_size:10pt)` | `page_header_font_size:10pt` |
 | `page(margin:15mm(top:10mm bottom:20mm))` | `page_margin:15mm page_margin_top:10mm page_margin_bottom:20mm` |
+| `margin:2mm(left:auto)` | `margin:2mm margin_left:auto` |
+| `padding(top:3mm right:4mm)` | `padding_top:3mm padding_right:4mm` |
 | `block(background:#eef)` | `block_background:#eef` |
 | `table(cell(padding:1mm(x:2mm)))` | `table_cell_padding:1mm table_cell_padding_x:2mm` |
 | `3d(camera(position:1,2,3 target:0,0,0))` | `3d_camera_position:1,2,3 3d_camera_target:0,0,0` |
@@ -52,6 +54,8 @@
 ## 値の規則
 
 編集欄ではキー、値の種類、数値と単位、括弧の深さが色分けされる。`color:#1769aa` のような固定色は色見本でも確認できる。[設定の色分けと色見本を読む](kmark-user-manual.md#設定の色分けと色見本を読む) を参照。
+
+外側の `margin`・内側の `padding` は上・右・下・左の順で1〜4個の値を取る。一辺だけを変える場合は [四辺の余白](kmark-user-manual.md#四辺の余白を個別に指定する) を参照。同じ階層では記述順にかかわらず辺の指定が優先される。
 
 `ratio` は [表の列幅](kmark-user-manual.md#表の列幅と揃え方を変える) または [レイアウトの各枠の幅・高さ](kmark-user-manual.md#画像や表を比率で並べる) をコロン区切りで指定する。旧文書のカンマ区切りも使える。`ratio` は表の直前、配置範囲の開始行、またはその直前の単独行に書く。範囲に `ratio` だけを書くと横並びになる。`layout:col` は [用紙の残りを上下に分ける](kmark-user-manual.md#用紙の残りを上下に分ける) 場合に使える。
 
@@ -81,7 +85,6 @@
 | 旧表記 | 新しい指定 |
 | --- | --- |
 | `w` / `h` | `width` / `height` |
-| `pos` | `object_position` |
 | `bg` / `background` | ブロックでは `block_background`、文字範囲では `text_background` |
 | `background_color` | `text_background` |
 | `3d_bg` | `3d_background` |
@@ -91,6 +94,7 @@
 
 - 旧 `text_align` と `text(align:値)` は廃止。ブロック内では横揃えに `align`、縦揃えに `valign` を使う。レイアウト内でも同じ。
 - `layout_align`、`layout_valign` と `layout:row(align:center valign:bottom)` の括弧内の配置指定は廃止。該当する項目だけを警告して無視し、方向や `ratio` などの有効な指定と本文は残す。
+- `object_position`・`pos`・`object(position:…)` は廃止。画像・動画の `pos:top_right` は `align:right valign:top` に書き換える。旧指定は警告して無視し、原稿は自動変更しない。
 - `block_align`、`block_valign` と `block(align:… valign:…)` は廃止。内容を揃えるには `align` と `valign`、小さいブロックの配置には `margin:auto` を使う。用紙内の縦位置は `page_valign` で決める。
 - `layout_ratio`、`table_ratio`、`layout(ratio:…)`、`layout:row(ratio:…)`、`table(ratio:…)` は廃止。通常の `ratio:1:2` を使う。旧指定は警告して無視する。
 - レイアウト全体の寸法・余白・装飾は開始行の直前に書く。開始行の書式は直下の子に適用される。`ratio` を指定した枠ではブロックが既定で幅と高さの両方を使う。[配置の指定例](kmark-user-manual.md#枠ごとにブロックの位置を変える) を参照。
@@ -105,7 +109,7 @@
 
 <!-- generated-parameters -->
 
-定義バージョン 29　公開パラメータ 150 件　グループ 57 件
+定義バージョン 30　公開パラメータ 157 件　グループ 58 件
 
 ### 文字
 
@@ -126,8 +130,8 @@
 
 | 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `align` | ブロック内の横揃え | `left` `center` `right` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
-| `valign` | ブロック内の縦揃え | `top` `center` `bottom` `stretch` | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | ブロック内に高さの余裕がある場合に有効 |
+| `align` | ブロック内の横揃え | `left` `center` `right` | — | 単発・範囲・定義 → 本文・見出し・表・目次・画像・動画 | 表示・印刷 | — |
+| `valign` | ブロック内の縦揃え | `top` `center` `bottom` `stretch` | — | 単発・範囲・定義 → 本文・見出し・表・目次・画像・動画 | 表示・印刷 | ブロック内に高さの余裕がある場合に有効 |
 | `page_valign`<br>`page(valign:値)` | 用紙内の縦配置 | `top` `center` `bottom` | — | 単発・範囲・定義 → 全ブロック | 用紙表示・印刷 | 現在の用紙の本文領域内で配置 |
 | `width` | 幅 | 寸法 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `height` | 高さ | 寸法 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
@@ -140,7 +144,15 @@
 | `rotate` | 回転角 | 角度 | `0` | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `shadow` | 影 | 影 | `none` | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `margin` | 外側の余白 | 長さまたは `auto` を1〜4個 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `margin_top`<br>`margin(top:値)` | 上の外側余白 | 長さまたは `auto` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `margin_right`<br>`margin(right:値)` | 右の外側余白 | 長さまたは `auto` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `margin_bottom`<br>`margin(bottom:値)` | 下の外側余白 | 長さまたは `auto` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `margin_left`<br>`margin(left:値)` | 左の外側余白 | 長さまたは `auto` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `padding` | 内側の余白 | 長さを1〜4個 | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `padding_top`<br>`padding(top:値)` | 上の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `padding_right`<br>`padding(right:値)` | 右の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `padding_bottom`<br>`padding(bottom:値)` | 下の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
+| `padding_left`<br>`padding(left:値)` | 左の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `line_height`<br>`line(height:値)` | 行間 | `normal`・倍率・長さ | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
 
 ### レイアウト
@@ -186,7 +198,6 @@
 
 | 正規名・グループ記法 | 操作 | 許容値 | 既定値 | 指定方法 → 対象 | 反映先 | 条件 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `object_position`<br>`object(position:値)` | 画像内の位置 | `center` `top` `bottom` `left` `right` `top_left` `top_right` `bottom_left` `bottom_right` | — | 単発・範囲・定義 → 画像・動画 | 表示・印刷 | — |
 
 ### 動画
 

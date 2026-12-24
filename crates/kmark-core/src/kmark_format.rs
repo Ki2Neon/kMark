@@ -7,7 +7,8 @@ use super::{
 };
 use crate::dummy::{Dummy, INLINE_OBJECT};
 use crate::kmark_param_schema::{
-    box_key, canonical_name, canonical_value, layout_local_key, param_spec, KMARK_PARAM_SPECS,
+    box_key, canonical_name, canonical_value, layout_local_key, param_spec, BOX_SIDES,
+    KMARK_PARAM_SPECS,
 };
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,6 +31,21 @@ mod tests;
 
 type Values = BTreeMap<String, String>;
 type Styles = BTreeMap<String, (String, &'static str)>;
+
+/// Show effective sides in the inspector without adding fields to the source.
+/// Insert before explicit keys so a local side always takes precedence.
+fn expand_box_sides(styles: &mut Styles, direct: &Values) {
+    for field in ["margin", "padding"] {
+        if let Some(value) = direct.get(field) {
+            for (side, part) in BOX_SIDES
+                .into_iter()
+                .zip(super::kmark_box_spacing::expand(value))
+            {
+                styles.insert(format!("{field}_{side}"), (part.to_owned(), "parent"));
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FormatRange {
@@ -159,6 +175,10 @@ impl FormatInspection {
         };
         if table_ratio {
             details.available_groups.insert("table");
+        }
+        // Images use the shared box controls and have no dedicated fields.
+        if !self.protected && self.targets.len() == 1 && self.targets.contains("image") {
+            details.available_groups.insert("image");
         }
         for spec in KMARK_PARAM_SPECS {
             let available = self.params[spec.name].applicable
@@ -968,6 +988,7 @@ impl FormatDocument {
                 });
                 if layout {
                     let mut outer = preset(&preceding).cloned().unwrap_or_default();
+                    expand_box_sides(&mut outer, &preceding);
                     outer.extend(preceding.into_iter().map(|(k, v)| (k, (v, "direct"))));
                     styles.extend(outer.iter().filter(|(key, _)| !layout_local_key(key)).map(
                         |(key, (value, origin))| {
@@ -993,6 +1014,7 @@ impl FormatDocument {
             let definition = direct.remove("define");
             // Expose inherited components as effective values without writing
             // implicit child keys to the document or masking explicit overrides.
+            expand_box_sides(&mut styles, &direct);
             if let Some(value) = direct.get("page_margin") {
                 for side in ["top", "bottom", "left", "right"] {
                     styles.insert(format!("page_margin_{side}"), (value.clone(), "parent"));

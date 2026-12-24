@@ -15,14 +15,23 @@ function item(name: string, description: string, value: string, ja: string, en: 
   return { name, description, value, result: { ja, en } };
 }
 
+function spacingSide(side: string, ja: string, en: string): Record<string, ReferenceCopy> {
+  return {
+    ["margin_" + side]: item(en + " margin", "Set the " + side + " margin. This overrides margin on this side only.", "8px",
+      "枠の" + ja + "側に 8 px の外側余白が付く。", "The outside space at the " + side + " is 8 px."),
+    ["padding_" + side]: item(en + " padding", "Set the " + side + " padding. This overrides padding on this side only.", "8px",
+      "枠の" + ja + "側に 8 px の内側余白が付く。", "The inside space at the " + side + " is 8 px."),
+  };
+}
+
 export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
   dummy_text: item("Sample text", "Repeat a built-in text sample up to the requested length.", "400", "表示言語で400文字の本文が表示される。", "A 400-character sample appears in the interface language."),
   dummy_text_lang: item("Sample text language", "Set the language independently of the interface language.", "en", "表示言語に関係なく英語で400文字表示される。", "The 400-character sample stays in English."),
   dummy_image: item("Sample image", "Insert the built-in lighthouse illustration.", "true", "海辺と灯台の画像が表示される。", "An illustration of the coast and lighthouse appears."),
   dummy_movie: item("Sample video", "Insert a silent clip of a sailboat.", "true", "ヨットが動く無音動画が表示される。", "The sailboat video can be played offline."),
   dummy_3d: item("Sample 3D model", "Insert a pair of gears.", "true", "歯車の3Dモデルを回転できる。", "You can rotate the model of two gears."),
-  align: item("Horizontal alignment inside a block", "Align text within a paragraph, heading, table cell or table of contents.", "right", "Sample が段落の右端に揃う。", "Sample lines up with the right edge of the paragraph."),
-  valign: item("Vertical alignment inside a block", "Place content inside a block with extra height.", "center", "高さ 64 px の枠内で文字が上下中央に揃う。", "The text sits halfway down the 64 px box."),
+  align: item("Horizontal alignment inside a block", "Align text, images or video horizontally within their block.", "right", "Sample が段落の右端に揃う。", "Sample lines up with the right edge of the paragraph."),
+  valign: item("Vertical alignment inside a block", "Align text, images or video vertically. For media, stretch keeps the aspect ratio and centers the picture.", "center", "高さ 64 px の枠内で文字が上下中央に揃う。", "The text sits halfway down the 64 px box."),
   page_valign: item("Vertical placement on paper", "Position the block within the text area of the current sheet.", "bottom", "用紙表示で署名欄が本文領域の下端に置かれる。", "In paper view the signature sits at the bottom of the text area."),
 
   toc: item("Table of contents", "Insert a table of contents built from the headings that follow.", "true", "Overview と Details が目次に並ぶ。", "The contents list includes Overview and Details."),
@@ -38,7 +47,6 @@ export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
 
   width: item("Width", "Set the block width. Use fit for content width, page_fit for space to the right edge of the text area, or page_fit_contain to preserve proportions.", "60%", "枠の幅が親領域の 60% になる。", "The box takes up 60% of its container."),
   height: item("Height", "Set the block height. Use fit for content height, page_fit for space to the bottom of the text area, or page_fit_contain to preserve proportions.", "64px", "Sample の枠の高さが 64 px になる。", "The box around Sample is 64 px high."),
-  object_position: item("Position inside a frame", "Choose the anchor point for an image or video inside its frame.", "top_left", "画像が枠内の左上を基準に配置される。", "The image is anchored to the top left of its frame."),
   border_size: item("Border thickness", "Set the thickness of the line around a block.", "2px", "枠線の太さが 2 px になる。", "A 2 px line surrounds the block."),
   border_color: item("Border color", "Set the color of a block's border.", "#2563eb", "枠線が青になる。", "The border turns blue."),
   border_style: item("Border style", "Choose the line pattern or remove the border.", "dashed", "Sample が破線で囲まれる。", "A dashed line surrounds Sample."),
@@ -49,6 +57,11 @@ export const referenceCopy: Readonly<Record<string, ReferenceCopy>> = {
   shadow: item("Shadow", "Add a preset shadow or specify the offsets, blur and color.", "md", "Sample の枠に中程度の影が付く。", "The box casts a medium shadow."),
   margin: item("Outer spacing", "Leave space outside a block's border.", "8px 16px", "枠の外側に上下 8 px、左右 16 px の余白が設定される。", "The block has 8 px outside the top and bottom and 16 px at each side."),
   padding: item("Inner spacing", "Leave space between a block's content and its border.", "8px 16px", "枠の内側に上下 8 px、左右 16 px の余白が付く。", "The content sits 8 px from the top and bottom and 16 px from either side."),
+
+  ...spacingSide("top", "上", "Top"),
+  ...spacingSide("right", "右", "Right"),
+  ...spacingSide("bottom", "下", "Bottom"),
+  ...spacingSide("left", "左", "Left"),
 
   video_autoplay: item("Autoplay", "Request playback when the video loads.", "true", "ブラウザが許可すれば、動画を消音状態で自動再生する。", "The muted clip starts automatically when the browser allows it."),
   video_muted: item("Mute on start", "Start playback with sound muted.", "true", "動画の再生開始時は音が出ない。", "The clip starts with sound muted."),

@@ -162,7 +162,7 @@ test("align has one meaning in definitions, layouts, paragraphs and tables", () 
   assert.ok(!remaining.includes("layout_align") && !remaining.includes("layout_valign"));
   assert.ok(!remaining.includes("align"));
   assert.equal(labels("<!--k { align¦:left -->\nText\n<!-- } -->")[0], "align");
-  assert.ok(!labels("<!--k ¦ -->\n![](a.png)").includes("align"));
+  assert.ok(labels("<!--k ¦ -->\n![](a.png)").includes("align"));
 });
 
 test("layout and children can set the same box keys independently", () => {
@@ -211,8 +211,38 @@ test("removed layout alignment only warns on the obsolete keys, including nested
   }
 });
 
-test("align excludes inline runs and media, and the former spelling is unknown", () => {
-  for (const source of ["<!--k { align:right -->Text<!-- } -->", "<!--k align:right -->\n![](a.png)"]) {
+test("media accepts block alignment and rejects retired positions", () => {
+  for (const target of ["![](a.png)", "![](a.mp4)"]) {
+    const doc = fields => "<!--k " + fields + " -->\n" + target;
+    assert.deepEqual(validateKmarkDocument(doc("align:right valign:bottom")), []);
+    const options = labels(doc("¦"));
+    for (const field of ["align", "valign", "margin_left", "padding_bottom"]) assert.ok(options.includes(field), field);
+    for (const field of ["object_position","pos"]) {
+      assert.ok(!options.includes(field));
+      assert.deepEqual(validateKmarkDocument(doc(field + ":top_left")).map(w => w.message), ["Unsupported parameter: " + field]);
+    }
+    assert.ok(validateKmarkDocument(doc("object(position:top_right)")).length > 0);
+  }
+});
+
+test("edge completions and diagnostics distinguish shorthand, side lengths, and auto", () => {
+  for (const field of ["padding", "margin"]) {
+    const doc = fields => "<!--k " + fields + " -->\nbody";
+    for (const side of ["top", "right", "bottom", "left"]) {
+      const key = field + "_" + side;
+      assert.deepEqual(validateKmarkDocument(doc(field + ":1px 2px(" + side + ":4mm)")), []);
+      assert.match(validateKmarkDocument(doc(key + ":1px 2px"))[0].message, /Invalid value/u);
+      assert.equal(labels(doc(key + ":¦")).includes("auto"), field === "margin");
+      assert.equal(validateKmarkDocument(doc(key + ":auto")).length, field === "margin" ? 0 : 1);
+    }
+    assert.deepEqual(validateKmarkDocument(doc(field + "(right:2mm) " + field + "_right:4px")).map(w => w.message),
+      ["Duplicate parameter: " + field + "_right"]);
+    assert.deepEqual(validateKmarkDocument("<!--k " + field + "_top:4px -->\n<!--k { layout:row " + field + "_top:2px -->\nA\n<!-- } -->"), []);
+  }
+});
+
+test("align excludes inline runs and models, and the former spelling is unknown", () => {
+  for (const source of ["<!--k { align:right -->Text<!-- } -->", "<!--k align:right -->\n![](a.obj)"]) {
     assert.deepEqual(validateKmarkDocument(source).map(w => w.message), ["Parameter not applicable here: align"]);
   }
   for (const param of ["text_align:right", "text(align:right)"]) {

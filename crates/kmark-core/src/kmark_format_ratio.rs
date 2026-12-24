@@ -54,7 +54,7 @@ impl FormatDocument {
             let params = super::super::kmark_bundle_from_pairs(pairs).1.params;
             if params.page.valign.is_some()
                 || params.layout.has_layout_directives()
-                || params.has_image_directives()
+                || params.block.has_box_directives()
             {
                 self.block_wrappers.insert(layer.marker);
             }

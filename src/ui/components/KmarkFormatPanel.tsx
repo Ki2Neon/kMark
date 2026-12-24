@@ -47,6 +47,7 @@ export function choices(spec: KmarkParamSpec, state: ToolbarState) {
   if (spec.name.endsWith("font_size")) return kmarkFontSizePresets(spec.name);
   if (spec.rule === "physicalLength") return KMARK_PAGE_LENGTH_VALUE_PRESETS;
   if (spec.rule === "size") return KMARK_SIZE_VALUE_PRESETS;
+  if (spec.rule === "margin" || spec.rule === "marginSide") return ["auto", ...KMARK_LENGTH_VALUE_PRESETS];
   return spec.control === "length" ? KMARK_LENGTH_VALUE_PRESETS : [];
 }
 
@@ -64,10 +65,6 @@ export function displayValue(value: string): string {
     case "stretch": return t("引き伸ばす");
     case "row": return t("横並び");
     case "column": return t("縦並び");
-    case "top_left": return t("左上");
-    case "top_right": return t("右上");
-    case "bottom_left": return t("左下");
-    case "bottom_right": return t("右下");
     default: return value;
   }
 }
@@ -76,27 +73,18 @@ const choiceIcons: Record<string, FormatIconName> = {
   true: "true", false: "false", left: "left", center: "center", right: "right", top: "top", bottom: "bottom",
   stretch: "stretch", row: "row", column: "column", vertical: "vertical", horizontal: "horizontal", table: "table",
 };
-const positions = ["top_left", "top", "top_right", "left", "center", "right", "bottom_left", "bottom", "bottom_right"];
-
 function ChoiceButtons({ label, name, options, value, disabled, choose }: {
   label: string; name: string; options: readonly string[]; value: string; disabled?: boolean;
   choose: (next: string) => void;
 }) {
-  const grid = name === "object_position";
-  const source = grid ? positions.filter(option => options.includes(option)) : options;
-  return <div className="kmark-field__choices" role="group" aria-label={label} data-grid={grid || undefined}>
-    {source.map((option, index) => {
+  return <div className="kmark-field__choices" role="group" aria-label={label}>
+    {options.map(option => {
       const icon = option === "center" && name.endsWith("valign") ? "middle" : choiceIcons[option];
       const caption = name === "ratio" ? t(option === "table" ? "表の列幅" : option === "row" ? "横に分割" : "縦に分割") : displayValue(option);
       return <button key={option} type="button" data-value={option} disabled={disabled}
         aria-label={caption} title={caption} aria-pressed={value === option} onClick={() => choose(option)}>
-        {grid ? <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22">
-          <rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" />
-          <circle cx={6.5 + (index % 3) * 5.5} cy={6.5 + Math.floor(index / 3) * 5.5} r="2.4" fill="currentColor" />
-        </svg> : <>
-          {icon && <FormatIcon name={icon} />}
-          {caption}
-        </>}
+        {icon && <FormatIcon name={icon} />}
+        {caption}
       </button>;
     })}
   </div>;
@@ -212,9 +200,8 @@ function FormatField({ base, spec, state, apply, available, draft, update, detai
   const id = useId();
   const options = control === "font" ? fonts : choices(spec, state);
   const select = control === "select" || control === "toggle" || control === "style";
-  const buttons = control === "toggle" || (control === "select" && (
-    name === "object_position" || options.length <= 4 && options.every(option => option in choiceIcons)
-  ));
+  const buttons = control === "toggle"
+    || (control === "select" && options.length <= 4 && options.every(option => option in choiceIcons));
   const optional = rule === "optionalText";
   const isPage = base.group === "page";
   const editable = Boolean(param?.applicable);

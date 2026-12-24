@@ -104,10 +104,15 @@ type DetailOption = { spec: KmarkParamSpec; available: boolean };
 export function detailOptions(details: KmarkFormatInspection["details"], group: KmarkParamGroup | undefined,
     matches?: (spec: KmarkParamSpec) => boolean): DetailOption[] {
   const options: DetailOption[] = [];
+  const media = group === "image" || group === "video";
   for (const available of [true, false]) {
     for (const key of available ? details.available : details.unavailable) {
       const spec = findKmarkParamSpec(key);
-      if (spec && (!group || spec.group === group) && (!matches || matches(spec))) options.push({ spec, available });
+      if (!spec || (matches && !matches(spec))) continue;
+      if (!group || spec.group === group) options.push({ spec, available });
+      else if (media && spec.group === "paragraph" && spec.contexts.includes(group)) {
+        options.push({ spec, available: available && details.availableGroups.includes(group) });
+      }
     }
     if (group === "table" && available === details.tableRatio) {
       const spec = findKmarkParamSpec("ratio")!;

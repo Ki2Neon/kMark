@@ -639,6 +639,41 @@ C
 
 以前の原稿で開始行に全体の寸法や余白を書いていた場合は、その指定を開始行の直前に移す。原稿は自動変更されない。
 
+### 四辺の余白を個別に指定する
+
+`margin` は枠の外側、`padding` は枠の内側の余白。上・右・下・左を個別に指定できる。
+
+| 辺 | 枠の外側 | 枠の内側 |
+| --- | --- | --- |
+| 上 | `margin_top` | `padding_top` |
+| 右 | `margin_right` | `padding_right` |
+| 下 | `margin_bottom` | `padding_bottom` |
+| 左 | `margin_left` | `padding_left` |
+
+```markdown
+<!-- k margin:2mm margin_bottom:6mm padding:3mm(left:8mm) border_size:1px -->
+枠の下だけ外側に6mm、左だけ内側に8mmの余白を取る。
+```
+
+- 一括指定は1個なら全辺、2個なら上下・左右、3個なら上・左右・下、4個なら上・右・下・左の順。辺ごとの指定は長さ1個。外側だけ `auto` も使える。
+- `padding_left:8mm` と `padding(left:8mm)` は同じ指定。同じ階層で一括指定と併記すると、順序にかかわらず辺指定が優先される。
+- 子で一辺だけ変えると、ほかの辺は親の共通書式を引き継ぐ。子で一括指定すると、親から引き継いだ四辺をすべて置き換える。
+- `page_fit`・`page_fit_contain` で外側に余白を残すには `margin_left:5mm` など辺を指定する。従来どおり、数値の一括指定だけでは外側の余白が0になる。
+
+### 画像・動画を枠内で揃える
+
+```markdown
+<!-- k width:80mm height:40mm align:right valign:top padding_right:2mm border_size:1px -->
+![写真](photo.png)
+
+<!-- k width:80mm height:40mm align:center valign:bottom -->
+![動画](clip.mp4)
+```
+
+画像・動画は縦横比を保って枠内に収まる。写真は右上、動画は下中央に寄る。実際に動くのは、余白が残る方向だけ。横位置は `left`・`center`・`right`、縦位置は `top`・`center`・`bottom`。各軸は共通書式を引き継ぎ、指定のない軸は中央になる。画像・動画の `valign:stretch` は縦方向を中央に保つ。
+
+枠そのものを右に寄せるには `margin_left:auto` を使う。旧 `object_position:top_right` と `pos:top_right` は `align:right valign:top` に書き換える。
+
 ### Styleを定義して再利用
 
 ```markdown

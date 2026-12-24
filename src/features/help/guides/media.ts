@@ -7,20 +7,30 @@ export const mediaTopics: readonly HelpTopic[] = [
     body: {
       ja: `デスクトップ版では先に \`.md\` を保存する。画像を編集欄にドロップするか、画像を貼り付ける。手入力なら \`![説明](ファイル名)\`。相対パスは文書のフォルダーが基準。空白を含むパスは \`< >\` で包む。文書を移動するときは画像のフォルダーも一緒に移す。
 
-画像の行を選び、**詳細** で幅と配置を指定する。幅だけを変えると縦横比を保ちやすい。用紙の残り領域内に収める場合は \`page_fit_contain\` を使う。`,
+画像の行を選び、**詳細** で幅と配置を指定する。幅だけを変えると縦横比を保ちやすい。用紙の残り領域内に収める場合は \`page_fit_contain\` を使う。
+
+画像・動画の枠内で右上に揃えるには \`align:right valign:top\`。縦横比を保ち、余白がある方向に移動する。枠自体を右に寄せるには \`margin_left:auto\`。`,
       en: `On desktop, save the \`.md\` file first. Drop an image into the editor, paste one or type \`![description](filename)\`. Relative paths start at the document folder. Wrap paths containing spaces in \`< >\`. When moving the document, take its image folders along.
 
-Select the image line and set width and alignment in **More**. Set just the width to retain proportions. Use \`page_fit_contain\` to fit the remaining paper area.`,
+Select the image line and set width and alignment in **More**. Set just the width to retain proportions. Use \`page_fit_contain\` to fit the remaining paper area.
+
+Use \`align:right valign:top\` inside an image or video frame. The picture keeps its aspect ratio and moves only along an axis with extra space. Use \`margin_left:auto\` to move the frame to the right.`,
       zh: `桌面版先保存 \`.md\`，然后把图片拖入编辑区、粘贴图片或输入 \`![说明](文件名)\`。相对路径从文档目录开始。含空格的路径用 \`< >\` 包住。移动文档时一起移动图片文件夹。
 
-选中图片所在行，在详细中指定宽度和对齐方式。只设置宽度便于保留比例。使用 \`page_fit_contain\` 可按比例缩放至纸张剩余区域。`,
+选中图片所在行，在详细中指定宽度和对齐方式。只设置宽度便于保留比例。使用 \`page_fit_contain\` 可按比例缩放至纸张剩余区域。
+
+用 \`align:right valign:top\` 将图片或视频对齐到框内右上角。保持宽高比，仅沿有空余空间的方向移动。用 \`margin_left:auto\` 将整个框移到右侧。`,
       ko: `데스크톱에서는 \`.md\` 파일부터 저장한다. 이미지를 편집기로 끌어 놓거나 붙여넣거나 \`![설명](파일명)\`을 입력한다. 상대 경로는 문서 폴더 기준이다. 공백이 있는 경로는 \`< >\`로 감싼다. 문서를 옮길 때 이미지 폴더도 함께 옮긴다.
 
-이미지 줄을 선택하고 상세에서 너비와 배치를 정한다. 너비만 지정하면 비율을 유지하기 쉽다. 용지의 남은 공간에 비율을 유지해 맞추려면 \`page_fit_contain\`을 쓴다.`,
-      vi: `Trên máy tính, lưu tệp \`.md\` trước. Kéo hoặc dán ảnh vào trình soạn thảo, hoặc nhập \`![Mô tả](./photos/image.png)\`. Đặt \`width\` ngay phía trên ảnh và kiểm tra đường dẫn tương đối với thư mục tài liệu.`,
+이미지 줄을 선택하고 상세에서 너비와 배치를 정한다. 너비만 지정하면 비율을 유지하기 쉽다. 용지의 남은 공간에 비율을 유지해 맞추려면 \`page_fit_contain\`을 쓴다.
+
+이미지나 동영상을 프레임 안의 오른쪽 위에 두려면 \`align:right valign:top\`을 쓴다. 비율을 유지하고 여유가 있는 방향으로만 이동한다. 프레임을 오른쪽에 두려면 \`margin_left:auto\`를 쓴다.`,
+      vi: `Trên máy tính, lưu tệp \`.md\` trước. Kéo hoặc dán ảnh vào trình soạn thảo, hoặc nhập \`![Mô tả](./photos/image.png)\`. Đặt \`width\` ngay phía trên ảnh và kiểm tra đường dẫn tương đối với thư mục tài liệu.
+
+Dùng \`align:right valign:top\` để căn ảnh hoặc video ở góc trên bên phải trong khung. Hình giữ tỷ lệ và chỉ di chuyển theo hướng còn chỗ trống. Dùng \`margin_left:auto\` để đẩy khung sang phải.`,
     },
     keywords: ["画像", "写真", "挿入", "drop", "paste", "image", "PNG", "JPEG", "SVG", "GIF", "WebP", "BMP", "路径", "이미지"],
-    related: ["writing.insert", "media.samples", "media.video", "media.models", "media.diagrams", "param.width", "paper.portable"],
+    related: ["writing.insert", "media.samples", "media.video", "media.models", "media.diagrams", "param.width", "param.align", "param.valign", "paper.portable"],
     examples: [
       {
         code: `<!-- kmark width:68mm margin:0 auto radius:2mm shadow:sm -->

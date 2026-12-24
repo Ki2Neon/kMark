@@ -1,7 +1,17 @@
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
-pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 29;
+pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 30;
+
+pub(crate) const BOX_SIDES: [&str; 4] = ["top", "right", "bottom", "left"];
+
+pub(crate) fn spacing_side(key: &str) -> Option<(&str, usize)> {
+    let (field, side) = key.split_once('_')?;
+    if !matches!(field, "margin" | "padding") {
+        return None;
+    }
+    Some((field, BOX_SIDES.iter().position(|&name| name == side)?))
+}
 
 /// Common box fields stop at a nested layout. Alignments on an opening
 /// line cascade to content, but can be set independently on the layout.
@@ -20,7 +30,7 @@ pub(crate) fn box_key(key: &str) -> bool {
             | "shadow"
             | "margin"
             | "padding"
-    )
+    ) || spacing_side(key).is_some()
 }
 
 pub(crate) fn layout_local_key(key: &str) -> bool {
@@ -134,11 +144,10 @@ impl KmarkParamSpec {
     pub fn control(&self) -> &'static str {
         match self.rule {
             "boolean" => "toggle",
-            "enum" | "enumIgnoreCase" | "position" => "select",
+            "enum" | "enumIgnoreCase" => "select",
             "number" | "integer" => "number",
-            "physicalLength" | "size" | "length" | "tablePadding" | "margin" | "padding" => {
-                "length"
-            }
+            "physicalLength" | "size" | "length" | "tablePadding" | "margin" | "padding"
+            | "marginSide" => "length",
             "color" => "color",
             "font" => "font",
             "path" => "path",
@@ -151,7 +160,8 @@ impl KmarkParamSpec {
         match self.rule {
             "physicalLength" | "ratio" => &["px", "mm", "cm", "in", "pt", "pc"],
             "angle" => &["deg", "rad", "turn"],
-            "length" | "size" | "tablePadding" | "margin" | "padding" | "lineHeight" => &[
+            "length" | "size" | "tablePadding" | "margin" | "padding" | "marginSide"
+            | "lineHeight" => &[
                 "px", "%", "em", "rem", "vw", "vh", "vmin", "vmax", "mm", "cm", "in", "pt", "pc",
             ],
             _ => &[],
@@ -187,6 +197,44 @@ impl KmarkParamSpec {
     }
 }
 
+const BOX_CONTEXTS: &[&str] = &[
+    "single",
+    "scope",
+    "definition",
+    "text",
+    "heading",
+    "table",
+    "toc",
+    "image",
+    "video",
+    "model",
+    "mermaid",
+    "plantuml",
+];
+
+/// Side keys share the shorthand's targets, but take exactly one value.
+macro_rules! spacing_spec {
+    ($field:literal, $side:literal, $label:literal, $rule:literal) => {
+        KmarkParamSpec {
+            name: concat!($field, "_", $side),
+            aliases: &[],
+            label: $label,
+            group: "paragraph",
+            param_type: "length",
+            rule: $rule,
+            contexts: BOX_CONTEXTS,
+            effects: &["preview", "print"],
+            constraints: "",
+            default_value: None,
+            values: &[],
+            insert_text: concat!($field, "_", $side, ":"),
+            description: concat!($label, "を指定する。同じ階層の ", $field, " より優先する"),
+            examples: &[concat!("<!-- kmark ", $field, "_", $side, ":2mm -->\n本文")],
+            priority: 65,
+        }
+    };
+}
+
 pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
     KmarkParamSpec {
         name: "align",
@@ -195,13 +243,13 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "enum",
         rule: "enum",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc"],
+        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video"],
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
         values: &["left", "center", "right"],
         insert_text: "align:",
-        description: "段落・見出し・表のセル・目次の中で文字を左右または中央に揃える",
+        description: "ブロック内の文字や画像・動画を左右または中央に揃える",
         examples: &["<!-- kmark align:right -->\n本文"],
         priority: 100,
     },
@@ -212,13 +260,13 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "enum",
         rule: "enum",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc"],
+        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video"],
         effects: &["preview", "print"],
         constraints: "ブロック内に高さの余裕がある場合に有効",
         default_value: None,
         values: &["top", "center", "bottom", "stretch"],
         insert_text: "valign:",
-        description: "ブロックの中で内容を縦方向に揃える",
+        description: "ブロック内の文字や画像・動画を縦方向に揃える。画像・動画の stretch は縦横比を保ち中央に置く",
         examples: &["<!-- kmark valign:top -->\n本文"],
         priority: 70,
     },
@@ -229,7 +277,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "enum",
         rule: "enum",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["paper", "print"],
         constraints: "現在の用紙の本文領域内で配置",
         default_value: None,
@@ -501,7 +549,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "length",
         rule: "size",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
@@ -518,7 +566,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "length",
         rule: "size",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
@@ -529,30 +577,13 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         priority: 95,
     },
     KmarkParamSpec {
-        name: "object_position",
-        aliases: &["pos"],
-        label: "画像内の位置",
-        group: "image",
-        param_type: "enum",
-        rule: "position",
-        contexts: &["single", "scope", "definition", "image", "video"],
-        effects: &["preview", "print"],
-        constraints: "",
-        default_value: None,
-        values: &["center", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"],
-        insert_text: "object_position:",
-        description: "画像・動画の枠内でコンテンツの位置を指定する",
-        examples: &["<!-- kmark object_position:top_left -->\n![画像](image.png)"],
-        priority: 70,
-    },
-    KmarkParamSpec {
         name: "border_size",
         aliases: &[],
         label: "枠線の太さ",
         group: "paragraph",
         param_type: "length",
         rule: "length",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
@@ -569,7 +600,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "color",
         rule: "color",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
@@ -586,7 +617,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "enum",
         rule: "enum",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
@@ -603,7 +634,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "length",
         rule: "length",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
@@ -620,7 +651,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "color",
         rule: "color",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
@@ -637,7 +668,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "number",
         rule: "number",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: Some("1"),
@@ -654,7 +685,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "number",
         rule: "angle",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: Some("0"),
@@ -671,7 +702,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "string",
         rule: "shadow",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: Some("none"),
@@ -688,7 +719,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "length",
         rule: "margin",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
@@ -698,6 +729,10 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         examples: &["<!-- kmark margin:2mm -->\n本文"],
         priority: 70,
     },
+    spacing_spec!("margin", "top", "上の外側余白", "marginSide"),
+    spacing_spec!("margin", "right", "右の外側余白", "marginSide"),
+    spacing_spec!("margin", "bottom", "下の外側余白", "marginSide"),
+    spacing_spec!("margin", "left", "左の外側余白", "marginSide"),
     KmarkParamSpec {
         name: "padding",
         aliases: &[],
@@ -705,7 +740,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         group: "paragraph",
         param_type: "length",
         rule: "padding",
-        contexts: &["single", "scope", "definition", "text", "heading", "table", "toc", "image", "video", "model", "mermaid", "plantuml"],
+        contexts: BOX_CONTEXTS,
         effects: &["preview", "print"],
         constraints: "",
         default_value: None,
@@ -715,6 +750,10 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         examples: &["<!-- kmark padding:2mm 4mm -->\n本文"],
         priority: 70,
     },
+    spacing_spec!("padding", "top", "上の内側余白", "length"),
+    spacing_spec!("padding", "right", "右の内側余白", "length"),
+    spacing_spec!("padding", "bottom", "下の内側余白", "length"),
+    spacing_spec!("padding", "left", "左の内側余白", "length"),
     KmarkParamSpec {
         name: "video_autoplay",
         aliases: &[],
@@ -2910,6 +2949,8 @@ mod tests {
         assert!(is_valid_kmark_value("align", "center"));
         assert!(is_valid_kmark_value("valign", "stretch"));
         for name in [
+            "object_position",
+            "pos",
             "block_align",
             "block_valign",
             "layout_align",
@@ -3090,6 +3131,8 @@ mod tests {
             ("video_poster_time", "1:02:03.5"),
             ("width", "page_fit_contain"),
             ("margin", "1px auto"),
+            ("margin_right", "auto"),
+            ("padding_top", "0.5em"),
             ("3d_camera_target", "0, 2, -3"),
         ] {
             assert!(is_valid_kmark_value(name, value), "{name}:{value}");
@@ -3103,6 +3146,10 @@ mod tests {
             ("page_number_start", "0"),
             ("page_number_start", "4294967296"),
             ("page_margin", "2em"),
+            ("padding_left", "auto"),
+            ("padding_right", "2mm 3mm"),
+            ("margin_bottom", "auto 1px"),
+            ("margin_top", "-1mm"),
             ("page_header_left", " -->x"),
             ("table_cell_padding", "1mm 2mm 3mm"),
             ("video_muted", "yes"),

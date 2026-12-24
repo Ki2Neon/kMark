@@ -501,6 +501,23 @@ test("details applies consecutive edits without losing focus or accepting a late
   await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).toBeNull());
 });
 
+test.each(["image", "video"])("the %s category edits shared content alignment and spacing", async category => {
+  const media = category === "image" ? "![pic](a.png)" : "![clip](a.mp4)";
+  const { button, select, handle } = await mount(media);
+  select([0, media.length]);
+  await userEvent.click(button("詳細設定"));
+  selectOption("書式の分類", category);
+  for (const [name, value] of [["align", "right"], ["valign", "bottom"], ["padding_top", "4px"], ["margin_left", "auto"]]) {
+    selectOption("パラメータ", name);
+    if (name.endsWith("align")) pick('[data-value="' + value + '"]');
+    else changeField(document.querySelector<HTMLInputElement>('.kmark-field__value input[type="text"]')!, value);
+    pick(".kmark-field__apply");
+    await vi.waitFor(() => expect(handle.getSnapshot()).toContain(name + ":" + value));
+  }
+  expect(handle.getSnapshot()).toContain(media);
+  expect(handle.getSnapshot()).not.toContain("object_position");
+});
+
 test("image paragraph settings prioritize usable fields without moving the category icons", async () => {
   const image = "![pic](a.png)";
   const { button, select, redraw, handle } = await mount(image);
@@ -516,8 +533,7 @@ test("image paragraph settings prioritize usable fields without moving the categ
     ...original.filter(spec => spec.contexts.includes("image")),
     ...original.filter(spec => !spec.contexts.includes("image")),
   ].map(spec => spec.name));
-  expect(rows[0].dataset.parameter).toBe("page_valign");
-  expect(rows[1].dataset.parameter).toBe("width");
+  expect(rows.slice(0, 4).map(row => row.dataset.parameter)).toEqual(["align", "valign", "page_valign", "width"]);
   expect(rows[0].getAttribute("aria-selected")).toBe("true");
   expect(getComputedStyle(rows[0]).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   selectOption("パラメータ", "page_valign");
@@ -573,7 +589,8 @@ test.each(["vscode-dark", "vscode-light"])("unavailable details remain navigable
     expect(panel.querySelector('[data-parameter="ratio"]')?.hasAttribute("data-unavailable")).toBe(true);
     await userEvent.keyboard("{ArrowRight}");
     expect(groups[6].getAttribute("aria-pressed")).toBe("true");
-    const item = panel.querySelector<HTMLButtonElement>('[data-parameter="object_position"]')!;
+    expect(panel.querySelector('[data-parameter="object_position"]')).toBeNull();
+    const item = panel.querySelector<HTMLButtonElement>('[data-parameter="align"]')!;
     await userEvent.click(item);
     for (const control of [groups[6], item]) {
       expect(control.disabled).toBe(false);
