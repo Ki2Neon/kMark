@@ -41,6 +41,7 @@ impl FormatDocument {
     /// Text-only scopes are transparent in the rendered tree. Count the
     /// renderer's wrappers once per revision, never on every cursor move.
     pub(super) fn index_layout_counts(&mut self) {
+        let mut layouts = Vec::new();
         for layer in &self.layers {
             let m = &self.markers[layer.marker];
             if m.kind != Kind::Open || m.inline || layer.styles.is_empty() {
@@ -52,20 +53,21 @@ impl FormatDocument {
                 .map(|(k, (v, _))| (k.clone(), v.clone()))
                 .collect();
             let params = super::super::kmark_bundle_from_pairs(pairs).1.params;
-            if params.page.valign.is_some()
-                || params.layout.has_layout_directives()
-                || params.block.has_box_directives()
-            {
+            // The renderer also creates a layout for gap or wrap alone.
+            let is_layout = params.is_layout();
+            if is_layout {
+                layouts.push(layer.marker);
+            }
+            if is_layout || params.page.valign.is_some() || params.block.has_box_directives() {
                 self.block_wrappers.insert(layer.marker);
             }
         }
-        for layer in &self.layers {
-            if self.block_wrappers.contains(&layer.marker) && layer.styles.contains_key("layout") {
-                let m = &self.markers[layer.marker];
-                let end = m.pair.map_or(self.lines.len(), |j| self.markers[j].line);
-                self.layout_counts
-                    .insert(layer.marker, self.slot_count(m.last_line + 1, end));
-            }
+        // Count only after all nested wrappers are known.
+        for marker in layouts {
+            let m = &self.markers[marker];
+            let end = m.pair.map_or(self.lines.len(), |j| self.markers[j].line);
+            self.layout_counts
+                .insert(marker, self.slot_count(m.last_line + 1, end));
         }
     }
 

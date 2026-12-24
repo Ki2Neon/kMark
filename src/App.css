@@ -1935,7 +1935,8 @@ input:focus-visible,
 /* Keep the allocation as the percentage basis. Non-stretch alignment lets
    the child fit its content, padding and border. Reset both properties on
    every item so placement cannot leak across a nested layout. */
-.markdown-body .kmark-ratio-content > :first-child {
+.markdown-body .kmark-ratio-content > :first-child,
+.markdown-body .kmark-ratio-content > a > img:only-child {
   --kmark-slot-x: start;
   --kmark-slot-y: start;
   box-sizing: border-box;
@@ -1943,9 +1944,25 @@ input:focus-visible,
   align-self: safe var(--kmark-slot-y);
 }
 
+/* A link around a single image shares the slot's grid tracks. Keep the
+   link focusable, with only the image acting as the pointer target. */
+.markdown-body .kmark-ratio-content > a:has(> img:only-child) {
+  display: grid;
+  grid-template: subgrid / subgrid;
+  place-self: stretch;
+  pointer-events: none;
+}
+
+.markdown-body .kmark-ratio-content > a > img:only-child {
+  pointer-events: auto;
+  min-height: 0;
+  max-height: 100%;
+}
+
 /* Layout-dependent lengths are measured from the allocation's origin.
    A previous bottom/right position would consume the free space twice. */
-.markdown-body[data-kmark-measuring-slots] .kmark-ratio-content > :first-child {
+.markdown-body[data-kmark-measuring-slots] .kmark-ratio-content > :first-child:not(a),
+.markdown-body[data-kmark-measuring-slots] .kmark-ratio-content > a > img:only-child {
   place-self: start;
 }
 
@@ -1990,7 +2007,7 @@ input:focus-visible,
   margin-bottom: 0;
 }
 
-.markdown-body--a4 [data-kmark-ratio="column"] .kmark-ratio-content pre {
+.markdown-body--a4 :is([data-kmark-ratio="column"], [data-kmark-ratio="row"][data-kmark-ratio-height]) .kmark-ratio-content pre {
   width: max-content;
   min-width: 100%;
   max-width: none;
@@ -2286,6 +2303,7 @@ input:focus-visible,
 .markdown-body .kmark-video-frame > video {
   display: block;
   max-width: 100%;
+  margin: 0 !important;
 }
 
 .markdown-body .kmark-video-frame > .kmark-video-poster-image {

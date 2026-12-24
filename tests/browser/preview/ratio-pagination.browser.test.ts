@@ -419,6 +419,33 @@ test("fixed overflow with a fitted diagram has stable positive fractional space 
   }
 });
 
+test("a bounded row fits wide code in both the paper layout and print document", async () => {
+  const rendered = await renderMarkdownPreview([
+    "<!-- k height:240px -->", "<!-- k { layout:row ratio:1:1 -->",
+    "```text", "wide".repeat(60), "```", "", "Other", "<!-- } -->",
+  ].join("\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const pages = paginateA4RenderedPage(page(rendered.pages[0].html));
+  expect(pages).toHaveLength(1);
+  const check = (root: ParentNode) => {
+    const pre = root.querySelector("pre")!;
+    const code = pre.querySelector("code")!.getBoundingClientRect();
+    const slot = pre.closest(".kmark-ratio-slot")!.getBoundingClientRect();
+    expect(pre.scrollWidth).toBeLessThanOrEqual(pre.clientWidth + 1);
+    expect(code.width).toBeGreaterThan(0);
+    expect(code.right).toBeLessThanOrEqual(slot.right + 0.1);
+  };
+  const host = mountMeasured(pages[0].html);
+  try {
+    check(host);
+    await printMarkdownDocument({ displayMode: "a4", title: "Wide code", pages }, {
+      async printWindow(frame) { check(frame.document); },
+    });
+  } finally {
+    host.remove();
+  }
+});
+
 test("fixed tracks account for borders and padding, and wide code fits without horizontal clipping", async () => {
   const rendered = await renderMarkdownPreview(
     "<!-- k padding:8px border_size:2px -->\n<!-- k { layout:col ratio:180px:90px gap:10px -->\n"
@@ -500,6 +527,28 @@ test("page_fit subtracts individual media margins and keeps its alignment in pri
     await printMarkdownDocument({ displayMode: "a4", title: "Image insets", pages: [sheet] }, {
       async printWindow(frame) { check(frame.document); },
     });
+  } finally {
+    host.remove();
+  }
+});
+
+test("nested columns resolve percentage height before applying the margin limit", async () => {
+  const rendered = await renderMarkdownPreview([
+    "<!-- k height:400px -->", "<!-- k { layout:col ratio:1:1 -->",
+    ...[50, 100].flatMap(percent => [
+      `<!-- k height:${percent}% margin_top:20px margin_bottom:20px -->`,
+      "<!-- k { layout:col ratio:1:1 -->", "A", "", "B", "<!-- } -->", "",
+    ]),
+    "<!-- } -->",
+  ].join("\n"), null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected paper mode");
+  const host = mountMeasured(rendered.pages[0].html, 0.75);
+  try {
+    for (let pass = 0; pass < 3; pass++) {
+      expect(syncA4PageLayout(host)).toBe(false);
+      const inner = host.querySelectorAll(".kmark-ratio-content > .kmark-scope");
+      expect(Array.from(inner, grid => Math.round(grid.getBoundingClientRect().height / 0.75))).toEqual([100, 160]);
+    }
   } finally {
     host.remove();
   }

@@ -891,13 +891,11 @@ function ensureKmarkVideoFrame(video: HTMLVideoElement): HTMLElement {
     const position = video.style.getPropertyValue(property);
     if (position) frame.style.setProperty(property, position);
   }
-  // CSSStyleDeclaration.margin is empty when only one edge was set.
+  // Keep the authored edges on the reusable player. CSS suppresses them
+  // only while this frame owns the margins.
   for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
     const key = `margin${side}` as const;
-    if (video.style[key]) {
-      frame.style[key] = video.style[key];
-      video.style[key] = "0";
-    }
+    if (video.style[key]) frame.style[key] = video.style[key];
   }
   if (video.parentElement?.classList.contains("kmark-ratio-content") && !video.hasAttribute("data-kmark-page-fit")) {
     frame.style.width = video.style.width;

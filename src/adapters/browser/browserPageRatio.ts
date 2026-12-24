@@ -23,7 +23,10 @@ function sizeColumn(grid: HTMLElement, bounds: A4PageFitRect, scale: number): bo
   if (available - insets < 1 / 64) return !slot;
 
   const explicit = grid.dataset.kmarkRatioHeight;
-  const limit = explicit?.endsWith("%") ? available * parseFloat(explicit) / 100 : rect.height / scale;
+  // A nested percentage uses the full slot. Its margins limit the result,
+  // whereas a top-level column divides only the remaining page height.
+  const basis = slot ? (area.bottom - area.top) / scale : available;
+  const limit = explicit?.endsWith("%") ? basis * parseFloat(explicit) / 100 : rect.height / scale;
   let height = Math.max(0, (explicit ? Math.min(available, limit) : available) - insets);
   const tracks = grid.dataset.kmarkTracks?.split(/[:,]/u).length ?? grid.childElementCount;
   const gap = (parseFloat(style.rowGap) || 0) * (style.rowGap.endsWith("%") ? height / 100 : 1);
@@ -90,7 +93,9 @@ export function fitPageGridContents(body: HTMLElement, scale: number): void {
     if (factor < 1) {
       // CSS already placed the unscaled wrapper. Translate only the difference
       // between that origin and the scaled box's anchor, in local CSS pixels.
-      const style = (content.firstElementChild as HTMLElement | null)?.style;
+      const item = content.firstElementChild as HTMLElement | null;
+      const linkedImage = item?.matches("a") ? item.querySelector<HTMLImageElement>(":scope > img:only-child") : null;
+      const style = (linkedImage ?? item)?.style;
       const freeX = Math.max(0, box.width - factor * width);
       const freeY = Math.max(0, box.height - factor * height);
       const horizontal = placementShare(style?.getPropertyValue("--kmark-slot-x"), style?.marginLeft, style?.marginRight);

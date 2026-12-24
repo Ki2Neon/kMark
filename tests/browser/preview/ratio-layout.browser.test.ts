@@ -350,6 +350,73 @@ test("fixed tracks pack at the start and internal alignment stays inside the pla
   }
 });
 
+test("a linked image uses the same slot bounds and placement as a bare image", async () => {
+  const slots = await render([
+    "<!-- k width:400px height:180px -->",
+    "<!-- k { layout:row ratio:1:1 width:40% height:60px layout_align:right layout_valign:bottom -->",
+    "![](a.png)", "", "[![](b.png)](https://example.com)", "<!-- } -->",
+  ].join("\n"));
+  expect(slots).toHaveLength(2);
+  const link = body.querySelector("a")!;
+  expect(link.getAttribute("href")).toBe("https://example.com");
+  link.focus();
+  expect(document.activeElement).toBe(link);
+  const images = body.querySelectorAll("img");
+  expect(images).toHaveLength(2);
+  images.forEach((image, i) => {
+    const rect = image.getBoundingClientRect();
+    expect(rect.width).toBeCloseTo(80, 1);
+    expect(rect.height).toBeCloseTo(60, 1);
+    expect(rect.right).toBeCloseTo(slots[i].right, 1);
+    expect(rect.bottom).toBeCloseTo(slots[i].bottom, 1);
+  });
+  const slot = slots[1];
+  expect(document.elementFromPoint(slot.right - 10, slot.bottom - 10)?.closest("a")).toBe(link);
+  expect(document.elementFromPoint(slot.left + 10, slot.top + 10)?.closest("a")).toBeNull();
+});
+
+test("standalone video metadata preserves an authored height and fits an unsized height", async () => {
+  const preview = mountPreview();
+  try {
+    preview.render(await renderMarkdownPreview([
+      "<!-- k dummy_movie:true width:200px height:200px align:center valign:bottom -->", "",
+      "<!-- k dummy_movie:true width:200px -->",
+    ].join("\n"), null, "standard"));
+    const videos = preview.host.querySelectorAll("video");
+    expect(videos).toHaveLength(2);
+    await vi.waitFor(() => {
+      for (const video of videos) {
+        expect(video.videoWidth).toBeGreaterThan(0);
+        expect(video.style.aspectRatio).not.toBe("");
+      }
+    }, { timeout: 5000 });
+    expect(videos[0].getBoundingClientRect().height).toBeCloseTo(200, 1);
+    expect(getComputedStyle(videos[0]).objectPosition).toBe("50% 100%");
+    expect(videos[1].getBoundingClientRect().height).toBeCloseTo(200 * videos[1].videoHeight / videos[1].videoWidth, 1);
+  } finally {
+    preview.dispose();
+  }
+});
+
+test("reusing a poster video after editing text preserves each margin exactly once", async () => {
+  const preview = mountPreview();
+  try {
+    const source = "<!-- k width:120px margin:2px 3px 4px 30px video_poster:poster.png -->\n![](demo.mp4)\n\n";
+    let previous: HTMLVideoElement | undefined;
+    for (const text of ["A", "B", "C"]) {
+      preview.render(await renderMarkdownPreview(source + text, null, "standard"));
+      const video = preview.host.querySelector("video")!;
+      if (previous) expect(video).toBe(previous);
+      previous = video;
+      const frame = video.closest(".kmark-video-frame")!;
+      expect(getComputedStyle(frame).margin).toBe("2px 3px 4px 30px");
+      expect(getComputedStyle(video).margin).toBe("0px");
+    }
+  } finally {
+    preview.dispose();
+  }
+});
+
 test("a poster frame keeps the video's physical position in a natural column", async () => {
   const preview = mountPreview();
   try {

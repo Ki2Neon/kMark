@@ -216,7 +216,7 @@ export function syncA4PageLayout(root: ParentNode): boolean {
     resetPageValignSpacers(body);
     // Resolve percentages and page_fit against the entire allocation before
     // positioning the block. The final fit pass needs the positioned boxes.
-    const placed = body.querySelector('.kmark-ratio-content > [style*="--kmark-slot-"]');
+    const placed = body.querySelector('.kmark-ratio-content [style*="--kmark-slot-"]');
     if (placed) body.setAttribute("data-kmark-measuring-slots", "");
     try {
       syncPageFit(targets, geometry.bounds, geometry.scale, "measure");

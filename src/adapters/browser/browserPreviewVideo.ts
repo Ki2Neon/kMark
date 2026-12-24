@@ -140,9 +140,13 @@ export function applyVideoIntrinsicSize(
     if (root !== box) root.style.aspectRatio = ratio;
     return;
   }
-  box.width = source.videoWidth;
-  box.height = source.videoHeight;
-  box.style.height = "auto";
+  // A fixed-height box can have its own aspect ratio and object-position.
+  // Supply intrinsic dimensions only when the height follows the media.
+  if (!box.style.height || box.style.height === "auto") {
+    box.width = source.videoWidth;
+    box.height = source.videoHeight;
+    box.style.height = "auto";
+  }
 }
 
 /** Use source-free video boxes with the same browser sizing rules as the

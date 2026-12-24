@@ -1456,6 +1456,28 @@ fn spacing_edges_inspect_edit_and_clear_without_changing_the_parent() {
 }
 
 #[test]
+fn implicit_layout_edits_target_the_prelude_or_opener_instead_of_the_first_child() {
+    for directive in ["gap:4px", "wrap:true"] {
+        let source = format!(
+            "<!-- k padding:8px -->\n<!-- k {{ {directive} padding:2px -->\nA\n\nB\n<!-- }} -->"
+        );
+        for field in ["8px", "2px"] {
+            for scope in [FormatScope::Auto, FormatScope::Block] {
+                let (changed, _) = edit(
+                    &source,
+                    selected(&source, field),
+                    FormatAction::Set,
+                    scope,
+                    &[("padding", "10px")],
+                    &[],
+                );
+                assert_eq!(changed, source.replace(field, "10px"));
+            }
+        }
+    }
+}
+
+#[test]
 fn layout_box_and_child_values_stay_independent_during_edits() {
     let source = "<!-- k padding:8mm height:120mm align:right -->\n<!-- k { layout:row ratio:1:1 padding:2mm align:center valign:center -->\nA\n\n<!-- k padding:4mm -->\nB\n<!-- } -->";
     let doc = FormatDocument::new(source.into());
