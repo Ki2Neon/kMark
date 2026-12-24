@@ -232,6 +232,8 @@ mod tests {
                 values: Values::from([
                     ("align".into(), "right".into()),
                     ("valign".into(), "stretch".into()),
+                    ("layout_align".into(), "center".into()),
+                    ("layout_valign".into(), "bottom".into()),
                     ("margin".into(), "auto".into()),
                 ]),
             },
@@ -240,8 +242,6 @@ mod tests {
         let mut list = History::default();
         list.record(entry.clone());
         for key in [
-            "layout_align",
-            "layout_valign",
             "object_position",
             "pos",
             "block_align",

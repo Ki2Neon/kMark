@@ -214,10 +214,18 @@ export function syncA4PageLayout(root: ParentNode): boolean {
 
     const targets = pageFitElements(body);
     resetPageValignSpacers(body);
-    syncPageFit(targets, geometry.bounds, geometry.scale, "measure");
-    if (sizePageGrids(body, geometry.bounds, geometry.scale)) unplaced = true;
-    syncPageValign(body, geometry.bounds, geometry.scale);
-    if (syncPageFit(targets, geometry.bounds, geometry.scale, "place")) unplaced = true;
+    // Resolve percentages and page_fit against the entire allocation before
+    // positioning the block. The final fit pass needs the positioned boxes.
+    const placed = body.querySelector('.kmark-ratio-content > [style*="--kmark-slot-"]');
+    if (placed) body.setAttribute("data-kmark-measuring-slots", "");
+    try {
+      syncPageFit(targets, geometry.bounds, geometry.scale, "measure");
+      if (sizePageGrids(body, geometry.bounds, geometry.scale)) unplaced = true;
+      syncPageValign(body, geometry.bounds, geometry.scale);
+      if (syncPageFit(targets, geometry.bounds, geometry.scale, "place")) unplaced = true;
+    } finally {
+      if (placed) body.removeAttribute("data-kmark-measuring-slots");
+    }
     fitPageGridContents(body, geometry.scale);
   }
   return unplaced;

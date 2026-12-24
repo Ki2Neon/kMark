@@ -6,7 +6,7 @@ import { applicableParam, bindKmarkDirectives, resolveKmarkSpec } from "./kmarkB
 import { collectKmarkScopeDelimiters } from "./kmarkScopeDelimiters";
 import { type KmarkParamContext, type KmarkValidationWarning } from "./types";
 
-const unsupportedParams = new Set(["3d_shadow", "3d_poster", "layout_align", "layout_valign", "block_align", "block_valign", "layout_ratio", "table_ratio", "object_position", "pos"]);
+const unsupportedParams = new Set(["3d_shadow", "3d_poster", "block_align", "block_valign", "layout_ratio", "table_ratio", "object_position", "pos"]);
 
 export function validateKmarkDirective(input: {
   readonly directiveText: string;
@@ -26,8 +26,6 @@ function structuralWarnings({ directiveText, rangeStart }: Pick<KmarkDirectiveOc
   }
   for (const node of body.nodes) {
     if (node.open === undefined || isKmarkGroup(node.key)) continue;
-    // Obsolete layout(...) children get individual diagnostics. Keep layout:row.
-    if (node.key === "layout" && node.close !== undefined && node.close > node.open + 1) continue;
     warnings.push({
       message: `Unknown kmark group: ${node.key}`,
       range: { start: rangeStart + node.nameStart, end: rangeStart + node.nameEnd },

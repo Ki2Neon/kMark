@@ -109,8 +109,10 @@ export function detailOptions(details: KmarkFormatInspection["details"], group: 
     for (const key of available ? details.available : details.unavailable) {
       const spec = findKmarkParamSpec(key);
       if (!spec || (matches && !matches(spec))) continue;
-      if (!group || spec.group === group) options.push({ spec, available });
-      else if (media && spec.group === "paragraph" && spec.contexts.includes(group)) {
+      // Placement edits the selected child, but is also discoverable under Layout.
+      if (!group || spec.group === group || (group === "layout" && (key === "layout_align" || key === "layout_valign"))) {
+        options.push({ spec, available });
+      } else if (media && spec.group === "paragraph" && spec.contexts.includes(group)) {
         options.push({ spec, available: available && details.availableGroups.includes(group) });
       }
     }

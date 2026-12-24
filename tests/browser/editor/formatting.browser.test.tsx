@@ -398,8 +398,13 @@ test.each(["横並び", "縦並び"])("layout insertion follows the active %s tr
   expect([...placement.options].map(option => option.value)).toEqual(["", "top", "center", "bottom", "stretch"]);
   placement.value = "center";
   flushSync(() => placement.dispatchEvent(new Event("change", { bubbles: true })));
+  const slot = form.querySelector<HTMLSelectElement>('select[name="layout_valign"]')!;
+  expect([...slot.options].map(option => option.value)).toEqual(["", "top", "center", "bottom"]);
+  slot.value = "bottom";
+  flushSync(() => slot.dispatchEvent(new Event("change", { bubbles: true })));
   flushSync(() => form.requestSubmit());
   expect(handle.getSnapshot()).toContain("valign:center");
+  expect(handle.getSnapshot().match(/layout_valign:bottom/gu)).toHaveLength(label === "横並び" ? 2 : 3);
 });
 
 test.each([
@@ -499,6 +504,23 @@ test("details applies consecutive edits without losing focus or accepting a late
   expect(document.querySelector(".kmark-format-panel")).not.toBeNull();
   handle.applyRemoteContent("updated");
   await vi.waitFor(() => expect(document.querySelector(".kmark-format-panel")).toBeNull());
+});
+
+test("the layout category can place one paragraph without editing its siblings or content", async () => {
+  const opening = "<!-- k { layout:row(align:center valign:center) ratio:1:1 align:left -->";
+  const source = opening + "\nA\n\nB\n<!-- } -->";
+  const { button, select, handle } = await mount(source);
+  const start = source.indexOf("\nB") + 1;
+  select([start, start + 1]);
+  await userEvent.click(button("詳細設定"));
+  selectOption("書式の分類", "layout");
+  selectOption("パラメータ", "layout_align");
+  pick('[data-value="right"]');
+  pick(".kmark-field__apply");
+  await vi.waitFor(() => expect(handle.getSnapshot()).toBe(source.replace("\nB", "\n<!-- kmark layout_align:right -->\nB")));
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(button("元に戻す"));
+  expect(handle.getSnapshot()).toBe(source);
 });
 
 test.each(["image", "video"])("the %s category edits shared content alignment and spacing", async category => {

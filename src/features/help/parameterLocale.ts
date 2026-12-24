@@ -4,7 +4,15 @@ import { translations } from "./referenceTranslations";
 import type { HelpLanguage } from "./types";
 
 type ParameterText = { readonly label: string; readonly description: string; readonly constraints: string };
+const ratioSlot = {
+  en: "Applies inside a slot created by ratio.",
+  zh: "仅在 ratio 划分的区域内生效。",
+  ko: "ratio로 나눈 칸 안에서 적용된다.",
+  vi: "Áp dụng trong ô chia bằng ratio.",
+};
 const constraintText: Readonly<Record<string, Record<"en" | "zh" | "ko" | "vi", string>>> = {
+  layout_align: ratioSlot,
+  layout_valign: ratioSlot,
   dummy_text: { en: "Use 1–100,000 characters. The default language follows kMark.", zh: "1–100000 个字符。默认采用 kMark 的界面语言。", ko: "1~100000자. 기본 언어는 kMark 표시 언어를 따른다.", vi: "Dùng 1–100.000 ký tự. Mặc định theo ngôn ngữ kMark." },
   dummy_text_lang: { en: "Use together with dummy_text.", zh: "与 dummy_text 搭配使用。", ko: "dummy_text와 함께 사용한다.", vi: "Dùng cùng dummy_text." },
   valign: { en: "The block needs extra height for vertical alignment to be visible.", zh: "仅在块内有额外高度时生效。", ko: "블록 안에 남는 높이가 있어야 한다.", vi: "Khối cần có chiều cao dư để thấy hiệu ứng căn dọc." },

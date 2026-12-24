@@ -242,8 +242,7 @@ impl DirectiveSyntax {
                         None => text[name.clone()].to_owned(),
                     };
                     let value = if b.get(i) == Some(&b':') {
-                        let span =
-                            self.value_at(text, i + 1, is_kmark_group(&key) || key == "layout");
+                        let span = self.value_at(text, i + 1, is_kmark_group(&key));
                         i = span.end;
                         Some(span)
                     } else {
@@ -300,11 +299,7 @@ impl DirectiveSyntax {
             if n.name.start < skip_to {
                 return None;
             }
-            // Keep the axis in legacy layout:row(...) while its retired
-            // child keys remain visible only to diagnostics.
-            if n.open.is_some()
-                && (n.close.is_none() || (!is_kmark_group(&n.key) && n.key != "layout"))
-            {
+            if n.open.is_some() && (n.close.is_none() || !is_kmark_group(&n.key)) {
                 skip_to = n.end;
                 return None;
             }
@@ -393,7 +388,7 @@ mod tests {
     }
 
     #[test]
-    fn obsolete_layout_fields_are_visible_for_diagnostics_but_inactive() {
+    fn layout_placement_works_alongside_retired_ratio_and_block_keys() {
         let source = "layout:row(align:left ratio:1:2 valign:top) block(align:right valign:bottom background:red)";
         let tree = parse_kmark_directive(source);
         for key in [
@@ -405,7 +400,23 @@ mod tests {
         ] {
             assert!(tree.nodes.iter().any(|node| node.key == key));
         }
-        check(source, &[("layout", "row"), ("block_background", "red")]);
+        check(
+            source,
+            &[
+                ("layout", "row"),
+                ("layout_align", "left"),
+                ("layout_valign", "top"),
+                ("block_background", "red"),
+            ],
+        );
+        check(
+            "layout(align:right valign:bottom) ratio:1:2",
+            &[
+                ("layout_align", "right"),
+                ("layout_valign", "bottom"),
+                ("ratio", "1:2"),
+            ],
+        );
     }
 
     #[test]

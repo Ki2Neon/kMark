@@ -61,6 +61,16 @@ export const translations: Readonly<Record<string, Entry>> = {
     "블록 안 세로 정렬", "블록 안에서 내용의 세로 위치를 조절한다. 이미지와 동영상에서 stretch는 비율을 유지하고 가운데 정렬한다.", "높이 64px인 상자의 세로 중앙에 글자가 배치된다.",
     "Căn dọc", "Căn dọc nội dung trong khối. Với ảnh và video, stretch giữ tỷ lệ và căn giữa.", "Chữ nằm giữa khối cao 64 px.",
   ),
+  layout_align: entry(
+    "块的水平位置", "设置整个块在 ratio 分区中的水平位置。可在单个块前覆盖起始行的设置。", "A 和 B 分别位于各自分区的右侧。",
+    "블록의 가로 위치", "ratio로 나눈 칸에서 블록 전체를 가로로 배치한다. 블록 바로 위의 설정이 시작 줄보다 우선한다.", "A와 B가 각각 자기 칸의 오른쪽 끝에 놓인다.",
+    "Vị trí ngang của khối", "Đặt cả khối theo chiều ngang trong ô chia bằng ratio. Thiết lập riêng ưu tiên hơn dòng mở.", "A và B nằm sát cạnh phải của từng ô.",
+  ),
+  layout_valign: entry(
+    "块的垂直位置", "设置整个块在 ratio 分区中的垂直位置。用 valign 对齐块内的内容。", "A 和 B 在各自分区中垂直居中。",
+    "블록의 세로 위치", "ratio로 나눈 칸에서 블록 전체를 세로로 배치한다. 내부 콘텐츠는 valign으로 정렬한다.", "A와 B가 각각 자기 칸의 세로 중앙에 놓인다.",
+    "Vị trí dọc của khối", "Đặt cả khối theo chiều dọc trong ô chia bằng ratio. Dùng valign để căn nội dung bên trong.", "A và B nằm giữa từng ô theo chiều dọc.",
+  ),
   page_valign: entry(
     "页面垂直位置", "将块放在当前页正文区域内指定的高度。", "纸张视图中签名位于正文区底部。",
     "용지 내 세로 위치", "현재 페이지의 본문 영역에서 블록의 세로 위치를 정한다.", "용지 보기에서 서명란이 본문 영역 아래쪽에 놓인다.",

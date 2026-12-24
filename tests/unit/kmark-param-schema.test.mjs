@@ -52,7 +52,7 @@ test("groups cover only canonical paths", () => {
   }
   assert.deepEqual(findKmarkParamSpec("ratio").aliases, []);
   assert.equal(findKmarkParamSpec("layout").name, "layout");
-  assert.ok(!isKmarkGroup("layout"));
+  assert.ok(isKmarkGroup("layout"));
   assert.deepEqual(KMARK_PARAM_GROUPS, [...prefixes].sort());
   for (const name of ["3d", "3d_camera", "page_number_font", "mermaid_gantt_section_font"]) {
     assert.ok(isKmarkGroup(name), name);

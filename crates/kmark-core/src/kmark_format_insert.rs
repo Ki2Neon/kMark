@@ -84,6 +84,14 @@ fn ratio(value: Option<&String>, count: usize) -> Result<String, &'static str> {
     }
 }
 
+fn layout_args(values: &Values) -> Result<String, &'static str> {
+    let mut args = edit::encode_values(values)?;
+    if !args.is_empty() {
+        args.insert(0, ' ');
+    }
+    Ok(args)
+}
+
 fn media(path: &str, alt: &str) -> Result<String, &'static str> {
     let path = path.trim();
     if path.is_empty() || path.contains(['<', '>', '\n', '\r']) || alt.contains(['\n', '\r']) {
@@ -330,10 +338,12 @@ impl FormatDocument {
                 };
                 let grid = LayoutGrid::new(rows, columns, vertical);
                 let custom = ratio(values.remove("ratio").as_ref(), grid.ratio_count())?;
-                let mut args = edit::encode_values(&values)?;
-                if !args.is_empty() {
-                    args.insert(0, ' ');
-                }
+                // A two-dimensional insert creates a layout for each row or
+                // column. Its direct children are the user's blocks. Putting
+                // their box fields on the outer layout would style the rows.
+                let (outer_values, inner_values): (Values, Values) = values
+                    .into_iter()
+                    .partition(|(key, _)| grid.groups > 1 && (!grid.has_inner() || !box_key(key)));
                 let close = "<!-- kmark } -->";
                 if grid.groups > 1 {
                     let outer_ratio = if grid.has_inner() {
@@ -341,11 +351,12 @@ impl FormatDocument {
                     } else {
                         custom.clone()
                     };
+                    let args = layout_args(&outer_values)?;
                     body.push_str(&format!(
                         "<!-- kmark {{ layout:{outer} ratio:{outer_ratio}{args} -->{eol}"
                     ));
-                    args.clear();
                 }
+                let args = layout_args(&inner_values)?;
                 for group in 0..grid.groups {
                     if group > 0 {
                         body.push_str(&delimiter);
@@ -547,6 +558,29 @@ mod tests {
         assert_eq!(FormatDocument::insert_ratio("row", 2, 21, None, None), "");
         assert_eq!(FormatDocument::insert_ratio("table", 0, 1, None, None), "");
         assert_eq!(FormatDocument::insert_ratio("other", 1, 1, None, None), "");
+    }
+
+    #[test]
+    fn a_grid_places_each_inserted_block_in_its_own_slot_in_both_orders() {
+        for vertical in [false, true] {
+            let values = Values::from([
+                ("layout_align".into(), "center".into()),
+                ("layout_valign".into(), "bottom".into()),
+                ("padding".into(), "4px".into()),
+                ("width".into(), "60px".into()),
+            ]);
+            let edit = insert("", 0..0, layout(2, 3, vertical), values).unwrap();
+            let markdown = &edit.changes[0].insert;
+            let html = crate::render_markdown_preview(markdown).html;
+            assert_eq!(html.matches("<p ").count(), 6, "{markdown}");
+            for p in html.split("<p ").skip(1) {
+                let tag = p.split_once('>').unwrap().0;
+                assert!(tag.contains("--kmark-slot-x:center"), "{markdown}");
+                assert!(tag.contains("--kmark-slot-y:end"), "{markdown}");
+                assert!(tag.contains("padding:4px"), "{markdown}");
+                assert!(tag.contains("width:60px"), "{markdown}");
+            }
+        }
     }
 
     #[test]

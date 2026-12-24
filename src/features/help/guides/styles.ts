@@ -56,50 +56,50 @@ FAIL · 2`,
     body: {
       ja: `- **詳細** で複数の段落を囲み、\`layout:row\` で横並び、\`layout:column\` で縦並びにする。間隔は \`gap\` で指定する。
 - 全体の寸法・余白・装飾は開始行の直前に書く。開始行の書式は直下の子に適用され、各ブロックの直前で上書きできる。
-- \`ratio\` で分けた枠ではブロックが幅と高さの両方を使う。文字を縦横中央に揃えるには \`align:center valign:center\`。
+- 寸法を省略した段落は文字と内側余白に合わせる。\`ratio\` で分けた各領域の中央にブロックを置くには \`layout:row(align:center valign:center)\`。\`layout_align\` と \`layout_valign\` でも指定できる。
 - \`margin\` はブロックの外側、\`padding\` は内側の余白。\`width:fit\` や \`height:fit\` で縮めたブロックは \`margin:auto\` で枠の中央に置ける。
 - ブロック内の横揃えは \`align\`、縦揃えは \`valign\`。文字の背景は \`text_background\`、枠は \`block_background\`。用紙の本文領域内での縦位置は \`page_valign\`。
 - 同じ階層では辺の指定を優先する。たとえば \`padding:2mm(left:6mm)\` なら左だけ6mm。\`margin_bottom:4mm\` なら下側の外余白だけを変える。`,
       en: `- In **More**, enclose the paragraphs in a \`layout:row\` or \`layout:column\` scope. Set the spacing with \`gap\`.
 - Set size, spacing and decoration for the whole layout on the line immediately above the opening. The opening line gives defaults to direct children. Override them above individual blocks.
-- Each block fills both dimensions of its \`ratio\` slot. Center the text on both axes with \`align:center valign:center\`.
+- Paragraphs fit their text and padding by default. Use \`layout:row(align:center valign:center)\` to center blocks in their \`ratio\` slots. The same settings are available as \`layout_align\` and \`layout_valign\`.
 - Use \`margin\` outside a block and \`padding\` inside. Center a block sized with \`width:fit\` or \`height:fit\` using \`margin:auto\`.
 - Inside a block, use \`align\` horizontally and \`valign\` vertically. Use \`text_background\` behind letters and \`block_background\` across the box. Use \`page_valign\` for vertical placement in the body of a page.
 - A side overrides its shorthand at the same level. With \`padding:2mm(left:6mm)\`, only the left side gets 6 mm. \`margin_bottom:4mm\` changes just the bottom margin.`,
       zh: `- 在**详细**中将多个段落放入同一范围，用 \`layout:row\` 横排或 \`layout:column\` 竖排。用 \`gap\` 设置间距。
 - 在起始行的上一行设置布局整体的尺寸、边距和装饰。起始行设置直接子块的默认格式，可在各块上方覆盖。
-- 各块占满 \`ratio\` 划分的区域。用 \`align:center valign:center\` 将文字水平和垂直居中。
+- 段落默认按文字和内边距确定大小。使用 \`layout:row(align:center valign:center)\` 将块放在各自 \`ratio\` 分区的中央。也可使用 \`layout_align\` 和 \`layout_valign\`。
 - \`margin\` 设置外边距，\`padding\` 设置内边距。用 \`width:fit\` 或 \`height:fit\` 缩小块后，可用 \`margin:auto\` 将块居中。
 - 块内水平对齐用 \`align\`，垂直对齐用 \`valign\`。文字背景用 \`text_background\`，整块背景用 \`block_background\`。纸张正文区域中的垂直位置用 \`page_valign\`。
 - 同一层级单边设置优先。\`padding:2mm(left:6mm)\` 仅左侧为 6 mm。\`margin_bottom:4mm\` 只更改下外边距。`,
       ko: `- **상세**에서 여러 단락을 묶고 \`layout:row\`로 가로 배치하거나 \`layout:column\`으로 세로 배치한다. 간격은 \`gap\`으로 지정한다.
 - 레이아웃 전체의 크기와 여백, 꾸밈은 시작 줄 바로 위에 쓴다. 시작 줄은 바로 아래 자식 블록의 기본값을 정한다. 개별 블록 위에서 바꿀 수 있다.
-- 각 블록은 \`ratio\`로 나눈 칸의 너비와 높이를 채운다. \`align:center valign:center\`로 글자를 가로와 세로 중앙에 정렬한다.
+- 문단은 기본적으로 글자와 안쪽 여백에 맞춰진다. \`layout:row(align:center valign:center)\`로 각 \`ratio\` 칸의 중앙에 블록을 배치한다. \`layout_align\`과 \`layout_valign\`으로도 지정할 수 있다.
 - \`margin\`은 바깥 여백, \`padding\`은 안쪽 여백이다. \`width:fit\` 또는 \`height:fit\`으로 줄인 블록은 \`margin:auto\`로 가운데에 놓는다.
 - 블록 내부는 \`align\`으로 가로 정렬하고 \`valign\`으로 세로 정렬한다. 글자 배경에는 \`text_background\`, 블록 배경에는 \`block_background\`를 쓴다. 용지 본문 영역의 세로 위치는 \`page_valign\`으로 정한다.
 - 같은 단계에서는 개별 변의 설정이 우선한다. \`padding:2mm(left:6mm)\`는 왼쪽만 6mm로 지정한다. \`margin_bottom:4mm\`는 아래쪽 바깥 여백만 바꾼다.`,
       vi: `- Trong **Thêm**, nhóm các đoạn bằng \`layout:row\` để xếp ngang hoặc \`layout:column\` để xếp dọc. Đặt khoảng cách bằng \`gap\`.
 - Đặt kích thước, lề và trang trí cho cả bố cục ngay trên dòng mở. Đặt mặc định cho các khối con trực tiếp ở dòng mở. Có thể ghi đè ngay trên từng khối.
-- Mỗi khối chiếm cả chiều rộng và chiều cao của ô được chia bằng \`ratio\`. Dùng \`align:center valign:center\` để căn giữa chữ theo cả hai chiều.
+- Đoạn văn mặc định vừa với chữ và lề trong. Dùng \`layout:row(align:center valign:center)\` để đặt khối ở giữa mỗi ô chia bằng \`ratio\`. Có thể viết \`layout_align\` và \`layout_valign\`.
 - Dùng \`margin\` cho lề ngoài và \`padding\` cho lề trong. Dùng \`margin:auto\` để căn giữa khối đã thu nhỏ bằng \`width:fit\` hoặc \`height:fit\`.
 - Trong khối, dùng \`align\` để căn ngang và \`valign\` để căn dọc. Dùng \`text_background\` cho nền chữ, \`block_background\` cho nền khối và \`page_valign\` cho vị trí dọc trong vùng văn bản của trang.
 - Ở cùng cấp, giá trị từng cạnh được ưu tiên. Với \`padding:2mm(left:6mm)\`, chỉ cạnh trái có khoảng đệm 6 mm. \`margin_bottom:4mm\` chỉ đổi lề dưới.`,
     },
-    keywords: ["配置", "揃え", "背景", "縦", "横", "align", "margin", "padding", "layout", "对齐", "정렬"],
-    related: ["formatting.ratio", "param.align", "param.valign", "group.margin", "group.padding", "param.layout", "param.page_valign"],
+    keywords: ["配置", "揃え", "背景", "縦", "横", "align", "margin", "padding", "layout", "layout_align", "layout_valign", "对齐", "정렬"],
+    related: ["formatting.ratio", "group.layout", "param.align", "param.valign", "group.margin", "group.padding", "param.layout", "param.page_valign"],
     examples: [
       {
         code: `<!-- kmark width:80mm margin:0 auto align:right block_background:#e2f0ee color:#18463c padding:2mm -->
 Total   128
 
 <!-- kmark height:32mm -->
-<!-- kmark { layout:row ratio:1:1:1 gap:4mm align:center valign:center -->
-<!-- kmark valign:top -->
+<!-- kmark { layout:row(align:center valign:center) ratio:1:1:1 gap:4mm -->
+<!-- kmark layout_valign:top -->
 A
 
 B
 
-<!-- kmark valign:bottom -->
+<!-- kmark layout_valign:bottom -->
 C
 <!-- kmark } -->`,
         result: {
@@ -113,10 +113,10 @@ C
       {
         code: `<!-- kmark height:60mm -->
 <!-- kmark { layout:col ratio:1:1 -->
-<!-- kmark border_size:1px valign:center -->
+<!-- kmark height:100% border_size:1px valign:center -->
 A
 
-<!-- kmark height:fit margin:auto border_size:1px -->
+<!-- kmark layout_valign:center border_size:1px -->
 B
 <!-- kmark } -->`,
         result: {
@@ -272,29 +272,29 @@ Notes
 
 - \`w\`、\`h\` は \`width\`、\`height\`。\`orientation:landscape\` は \`page_direction:horizontal\`。
 - \`background_color\` は \`text_background\`。\`bg\` などは文字範囲なら \`text_background\`、ブロックなら \`block_background\`。
-- 次の旧指定は警告して無視し、自動変換しない。\`block_align\`・\`block_valign\`・\`layout_align\`・\`layout_valign\` とその括弧記法は [ブロックの配置](#formatting.layout) を参照。\`layout_ratio\`・\`table_ratio\` と括弧内の比率は \`ratio:1:2\` と書き直す。
+- 次の旧指定は警告して無視し、自動変換しない。\`block_align\`・\`block_valign\` とその括弧記法は [ブロックの配置](#formatting.layout) を参照。\`layout_ratio\`・\`table_ratio\` と括弧内の比率は \`ratio:1:2\` と書き直す。
 - 画像・動画の \`object_position:top_right\`・\`pos:top_right\` は \`align:right valign:top\` に書き換える。旧指定は自動変換されない。`,
       en: `Opening a file leaves its source intact. Run **More → Convert legacy syntax**, compare source and preview, then save. Undo reverses the conversion in one step.
 
 - \`w\` and \`h\` become \`width\` and \`height\`. \`orientation:landscape\` becomes \`page_direction:horizontal\`.
 - Replace \`background_color\` with \`text_background\`. For \`bg\`, use \`text_background\` on inline text or \`block_background\` on a block.
-- kMark warns about retired keys and skips them during rendering and migration. For \`block_align\`, \`block_valign\`, \`layout_align\`, \`layout_valign\` and their grouped forms, see [block placement](#formatting.layout). Replace \`layout_ratio\`, \`table_ratio\` and grouped ratios with a plain field such as \`ratio:1:2\`.
+- kMark warns about retired keys and skips them during rendering and migration. For \`block_align\`, \`block_valign\` and their grouped forms, see [block placement](#formatting.layout). Replace \`layout_ratio\`, \`table_ratio\` and grouped ratios with a plain field such as \`ratio:1:2\`.
 - Replace \`object_position:top_right\` or \`pos:top_right\` with \`align:right valign:top\` on images and videos. This change is manual.`,
       zh: `打开文件时原文保持不变。执行 **详细 → 转换旧语法**，对照原文和预览后保存。可一次撤销整次转换。
 
 - \`w\`、\`h\` 改为 \`width\`、\`height\`。\`orientation:landscape\` 改为 \`page_direction:horizontal\`。
 - \`background_color\` 改为 \`text_background\`。\`bg\` 用于文字时选 \`text_background\`，用于块时选 \`block_background\`。
-- 旧参数会触发警告，渲染时忽略，不自动转换。\`block_align\`、\`block_valign\`、\`layout_align\`、\`layout_valign\` 及其括号写法参见[块的位置](#formatting.layout)。将 \`layout_ratio\`、\`table_ratio\` 和括号内的比例改写为 \`ratio:1:2\`。
+- 旧参数会触发警告，渲染时忽略，不自动转换。\`block_align\`、\`block_valign\` 及其括号写法参见[块的位置](#formatting.layout)。将 \`layout_ratio\`、\`table_ratio\` 和括号内的比例改写为 \`ratio:1:2\`。
 - 图片和视频的 \`object_position:top_right\` 或 \`pos:top_right\` 需手动改为 \`align:right valign:top\`。`,
       ko: `파일을 열기만 하면 원문이 유지된다. **상세 → 이전 구문 변환**을 실행하고 원문과 미리 보기를 비교한 후 저장한다. 한 번에 변환 전체를 실행 취소할 수 있다.
 
 - \`w\`와 \`h\`는 \`width\`와 \`height\`로, \`orientation:landscape\`는 \`page_direction:horizontal\`로 바꾼다.
 - \`background_color\`는 \`text_background\`다. \`bg\`는 문자에서는 \`text_background\`, 블록에서는 \`block_background\`를 쓴다.
-- 폐기된 키는 경고 후 무시하며 자동 변환하지 않는다. \`block_align\`, \`block_valign\`, \`layout_align\`, \`layout_valign\`과 괄호 표기는 [블록 배치](#formatting.layout)를 참고한다. \`layout_ratio\`, \`table_ratio\`와 괄호 안의 비율은 \`ratio:1:2\`처럼 쓴다.
+- 폐기된 키는 경고 후 무시하며 자동 변환하지 않는다. \`block_align\`, \`block_valign\`과 괄호 표기는 [블록 배치](#formatting.layout)를 참고한다. \`layout_ratio\`, \`table_ratio\`와 괄호 안의 비율은 \`ratio:1:2\`처럼 쓴다.
 - 이미지와 동영상의 \`object_position:top_right\` 또는 \`pos:top_right\`를 \`align:right valign:top\`으로 직접 바꾼다.`,
       vi: `Khi mở tệp, mã nguồn được giữ nguyên. Chọn **Thêm → Chuyển đổi cú pháp cũ**, so sánh mã nguồn và bản xem trước rồi lưu. Có thể hoàn tác toàn bộ trong một bước.
 
-- kMark cảnh báo, bỏ qua và không tự chuyển đổi các khóa cũ. Xem [vị trí khối](#formatting.layout) cho \`block_align\`, \`block_valign\`, \`layout_align\`, \`layout_valign\` và dạng nhóm. Thay \`layout_ratio\`, \`table_ratio\` và tỷ lệ trong ngoặc bằng \`ratio:1:2\`.
+- kMark cảnh báo, bỏ qua và không tự chuyển đổi các khóa cũ. Xem [vị trí khối](#formatting.layout) cho \`block_align\`, \`block_valign\` và dạng nhóm. Thay \`layout_ratio\`, \`table_ratio\` và tỷ lệ trong ngoặc bằng \`ratio:1:2\`.
 - Với ảnh và video, hãy đổi thủ công \`object_position:top_right\` hoặc \`pos:top_right\` thành \`align:right valign:top\`.`,
     },
     keywords: ["旧記法", "移行", "変換", "互換", "migration", "aliases", "legacy", "迁移", "이전"],

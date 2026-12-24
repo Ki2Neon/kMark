@@ -140,12 +140,12 @@ export function parameterBody(spec: KmarkParamSpec, lang: HelpLanguage): string 
   if (migration[spec.name]) row(pair("移行", "Migration", "迁移", "이전", "Chuyển đổi")[lang], migration[spec.name][lang]);
   const intro = labels.description;
   const notes: string[] = [];
-  if (["layout", "ratio", "width", "height", "margin", "padding", "align", "valign"].includes(spec.name)) notes.push(pair(
-    "ratio で分けた枠は幅と高さの両方を使う。全体の寸法と余白は開始行の直前に、子の共通書式は開始行に書く。% は各枠が基準。width:fit や height:fit で縮めたブロックは margin:auto で中央に置ける。",
-    "Blocks fill both dimensions of a ratio slot. Set the layout size and spacing on the line above the opening, and child defaults on the opening line. Percentages refer to the slot. Use margin:auto to center a block sized with width:fit or height:fit.",
-    "块默认占满 ratio 划分的区域。布局整体的尺寸和边距写在起始行的上一行，子块的默认格式写在起始行。百分比相对于各自区域。使用 width:fit 或 height:fit 缩小块后，可用 margin:auto 居中。",
-    "블록은 ratio로 나눈 칸의 너비와 높이를 채운다. 전체 크기와 여백은 시작 줄 바로 위에, 자식 블록의 기본값은 시작 줄에 쓴다. 백분율은 각 칸을 기준으로 한다. width:fit 또는 height:fit으로 줄인 블록은 margin:auto로 가운데에 놓는다.",
-    "Khối lấp đầy cả chiều rộng và chiều cao của ô do ratio chia. Đặt kích thước và lề của bố cục ngay trên dòng mở, đặt giá trị mặc định của khối con ở dòng mở. Phần trăm tính theo từng ô. Dùng margin:auto để căn giữa khối thu nhỏ bằng width:fit hoặc height:fit.",
+  if (["layout", "layout_align", "layout_valign", "ratio", "width", "height", "margin", "padding", "align", "valign"].includes(spec.name)) notes.push(pair(
+    "ratio は領域を分割する。段落は既定で内容に合わせ、layout_align と layout_valign で各領域内に配置する。全体の寸法と余白は開始行の直前に、子の共通書式は開始行に書く。% は各領域が基準。",
+    "Each paragraph fits its content by default. Use layout_align and layout_valign to place it in its ratio slot. Set the layout size and spacing above the opening, and child defaults on the opening line. Percentages refer to each slot.",
+    "段落默认按内容确定大小。用 layout_align 和 layout_valign 在 ratio 分区内放置段落。整体尺寸和边距写在起始行的上一行，子项的默认格式写在起始行。百分比相对于各自分区。",
+    "문단의 기본 크기는 내용에 맞는다. layout_align과 layout_valign으로 ratio로 나눈 칸에 문단을 배치한다. 전체 크기와 여백은 시작 줄 바로 위에, 자식 블록의 기본값은 시작 줄에 쓴다. 백분율은 각 칸을 기준으로 한다.",
+    "Mặc định, đoạn văn vừa với nội dung. Dùng layout_align và layout_valign để đặt đoạn trong ô chia bằng ratio. Ghi kích thước và lề của bố cục ngay trên dòng mở, định dạng chung của khối con trên dòng mở. Phần trăm tính theo từng ô.",
   )[lang]);
   if (spec.name === "layout" || spec.name === "ratio") notes.push(pair(
     "範囲で ratio だけを指定すると横並び。layout:col と layout:column は同じ縦並び。用紙では縦並びに ratio を加えると現在ページの残りを上下に分ける。縦分割と height を指定した横分割では、枠を超える内容を縮小してから配置する。",

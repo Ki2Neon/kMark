@@ -1554,6 +1554,54 @@ fn nested_layout_consumes_outer_box_without_leaking_it_to_grandchildren() {
 }
 
 #[test]
+fn editing_slot_placement_preserves_content_alignment_and_layout_boundaries() {
+    let source = "<!-- k align:right height:120px -->\n<!-- k { layout:row(align:left valign:bottom) ratio:1:1 align:center -->\nA\n\nB\n<!-- } -->";
+    let (local, selection) = edit(
+        source,
+        selected(source, "B"),
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("layout_align", "right")],
+        &[],
+    );
+    assert!(
+        local.contains("<!-- kmark layout_align:right -->\nB"),
+        "{local}"
+    );
+    let doc = FormatDocument::new(local.clone());
+    let state = doc.inspect(&[selection], 0).unwrap();
+    for (key, expected) in [
+        ("align", "center"),
+        ("layout_align", "right"),
+        ("layout_valign", "bottom"),
+    ] {
+        assert_eq!(
+            state.params[key].value.as_deref(),
+            Some(expected),
+            "{local}"
+        );
+    }
+    let (reset, _) = edit(
+        &local,
+        selection,
+        FormatAction::Clear,
+        FormatScope::Auto,
+        &[],
+        &["layout_align"],
+    );
+    assert_eq!(reset, source);
+    let (common, _) = edit(
+        source,
+        selected(source, "row"),
+        FormatAction::Set,
+        FormatScope::Auto,
+        &[("layout_valign", "center")],
+        &[],
+    );
+    assert_eq!(common, source.replace("valign:bottom", "valign:center"));
+}
+
+#[test]
 fn migration_never_reinterprets_layout_and_content_alignment() {
     let source = "<!-- k { layout:row(align:right valign:center) layout_align:left layout_valign:bottom block_align:center block_valign:top layout_ratio:1:2 table_ratio:1:2 valign:top -->\n本文\n<!-- } -->";
     let (result, _) = edit(

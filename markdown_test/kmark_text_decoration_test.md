@@ -28,25 +28,25 @@ width指定時は明示幅を優先すること。
 3等分した領域で A は上、B は中央、C は下。C の枠は右の領域の左右中央に置き、文字だけを枠内の右端・上下中央に揃える。
 
 <!-- k height:60mm -->
-<!-- k { layout:row ratio:1:1:1 gap:4mm valign:center -->
-<!-- k valign:top -->
+<!-- k { layout:row(align:center valign:center) ratio:1:1:1 gap:4mm -->
+<!-- k layout_valign:top -->
 A
 
 B
 
-<!-- k width:30mm height:20mm margin:auto auto 0 align:right valign:center border_size:1px padding:2mm -->
+<!-- k width:30mm height:20mm layout_valign:bottom align:right valign:center border_size:1px padding:2mm -->
 C
 <!-- } -->
 
 ## ratio and block size
 
-横分割では A の枠線は左枠の全幅。B は右枠の半分の幅で右端に寄る。
+横分割では A の枠線は文字の幅に合う。B は右枠の半分の幅で右端に寄る。
 
 <!-- k { layout:row ratio:1:1 gap:4mm -->
-<!-- k border_size:1px align:center -->
+<!-- k border_size:1px -->
 A
 
-<!-- k width:50% margin:0 0 0 auto border_size:1px -->
+<!-- k width:50% layout_align:right border_size:1px -->
 B
 <!-- } -->
 
@@ -54,10 +54,10 @@ B
 
 <!-- k height:60mm -->
 <!-- k { layout:col ratio:1:1 -->
-<!-- k border_size:1px valign:center -->
+<!-- k height:100% border_size:1px valign:center -->
 A
 
-<!-- k height:fit margin:auto border_size:1px -->
+<!-- k layout(align:center valign:center) border_size:1px -->
 B
 <!-- } -->
 

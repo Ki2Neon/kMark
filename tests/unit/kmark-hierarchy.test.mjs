@@ -143,9 +143,10 @@ test("hierarchy completion uses relative keys, mixed duplicates, local labels an
   assert.equal(completion("<!--k orientation:land¦scape -->").labels[0], "horizontal");
 });
 
-test("ratio is offered on either layout line without a layout group", () => {
+test("ratio is offered on either layout line but never inside the placement group", () => {
   const scope = body => "<!--k { " + body + " -->\nA\n\nB\n<!-- } -->";
-  assert.ok(!completion(scope("lay¦")).labels.includes("layout()"));
+  assert.ok(completion(scope("lay¦")).labels.includes("layout()"));
+  assert.ok(!completion(scope("layout:row(ra¦)")).labels.includes("ratio"));
   assert.ok(completion(scope("layout:row ra¦")).labels.includes("ratio"));
   assert.ok(completion("<!--k ra¦ -->\n" + scope("layout:col")).labels.includes("ratio"));
   assert.ok(!completion("<!--k ratio:1:2 -->\n" + scope("layout:col ra¦")).labels.includes("ratio"));

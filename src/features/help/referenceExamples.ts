@@ -66,6 +66,9 @@ function source(spec: KmarkParamSpec, field: string): string {
   const name = spec.name;
   const args = [setup(name), field].filter(Boolean).join(" ");
   const prefix = directive(args) + "\n";
+  if (name === "layout_align" || name === "layout_valign") {
+    return directive("height:80px") + "\n" + scope("layout:row ratio:1:1 " + field + " border_size:1px padding:4px", "A\n\nB");
+  }
   switch (spec.group) {
     case "dummy": return directive(args);
     case "toc": return prefix + headings;

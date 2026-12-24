@@ -66,11 +66,12 @@ export function sizePageGrids(body: HTMLElement, bounds: A4PageFitRect, scale: n
   return unplaced;
 }
 
-/** The browser has distributed free space to auto margins before scaling.
- * Distribute the new space in the same proportions after scaling. */
-function autoMarginShare(start?: string, end?: string): number {
-  if (start !== "auto") return 0;
-  return end === "auto" ? 0.5 : 1;
+/** CSS assigns free space to auto margins before grid alignment. Keep that
+ * order when shrinking a whole wrapper introduces additional free space. */
+function placementShare(position?: string, start?: string, end?: string): number {
+  if (start === "auto") return end === "auto" ? 0.5 : 1;
+  if (end === "auto") return 0;
+  return position === "center" ? 0.5 : position === "end" ? 1 : 0;
 }
 
 /** Preserve the laid-out content and aspect ratio. Scale the dedicated wrapper
@@ -92,8 +93,10 @@ export function fitPageGridContents(body: HTMLElement, scale: number): void {
       const style = (content.firstElementChild as HTMLElement | null)?.style;
       const freeX = Math.max(0, box.width - factor * width);
       const freeY = Math.max(0, box.height - factor * height);
-      const x = (freeX * autoMarginShare(style?.marginLeft, style?.marginRight) + box.left - rect.left) / scale;
-      const y = (freeY * autoMarginShare(style?.marginTop, style?.marginBottom) + box.top - rect.top) / scale;
+      const horizontal = placementShare(style?.getPropertyValue("--kmark-slot-x"), style?.marginLeft, style?.marginRight);
+      const vertical = placementShare(style?.getPropertyValue("--kmark-slot-y"), style?.marginTop, style?.marginBottom);
+      const x = (freeX * horizontal + box.left - rect.left) / scale;
+      const y = (freeY * vertical + box.top - rect.top) / scale;
       content.style.transformOrigin = "top left";
       content.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
     }

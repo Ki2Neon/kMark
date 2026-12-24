@@ -59,7 +59,7 @@
 
 `ratio` は [表の列幅](kmark-user-manual.md#表の列幅と揃え方を変える) または [レイアウトの各枠の幅・高さ](kmark-user-manual.md#画像や表を比率で並べる) をコロン区切りで指定する。旧文書のカンマ区切りも使える。`ratio` は表の直前、配置範囲の開始行、またはその直前の単独行に書く。範囲に `ratio` だけを書くと横並びになる。`layout:col` は [用紙の残りを上下に分ける](kmark-user-manual.md#用紙の残りを上下に分ける) 場合に使える。
 
-`ratio` で分割すると、直下のブロックは並べる方向にかかわらず枠の幅と高さの両方を使う。[ブロックごとの寸法指定](kmark-user-manual.md#枠ごとにブロックの位置を変える) が優先され、`%` は各枠を基準にする。内容に合わせるには `width:fit`・`height:fit` を使う。
+`ratio` で分けた領域内では、段落の幅と高さは既定で内容に合う。[ブロックごとの寸法指定](kmark-user-manual.md#枠ごとにブロックの位置を変える) が優先され、`%` は各領域を基準にする。ブロックを上下左右の中央に置くには `layout:row(align:center valign:center) ratio:1:1` と書く。`layout_align`・`layout_valign` はブロック全体、`align`・`valign` はその中の内容に作用する。
 
 表の直前や配置範囲の開始行で `ratio` の候補を確定するか、`ratio:` と入力すると、列数や直下の項目数に合わせて `1` が入る。新しい列や項目には `1` を追加し、移動・削除時は対応する比率も更新する。`wrap:true` の繰り返し、共有定義、変更前から個数が合わない指定は維持する。
 
@@ -93,11 +93,10 @@
 次の変更は自動変換の対象外。
 
 - 旧 `text_align` と `text(align:値)` は廃止。ブロック内では横揃えに `align`、縦揃えに `valign` を使う。レイアウト内でも同じ。
-- `layout_align`、`layout_valign` と `layout:row(align:center valign:bottom)` の括弧内の配置指定は廃止。該当する項目だけを警告して無視し、方向や `ratio` などの有効な指定と本文は残す。
 - `object_position`・`pos`・`object(position:…)` は廃止。画像・動画の `pos:top_right` は `align:right valign:top` に書き換える。旧指定は警告して無視し、原稿は自動変更しない。
-- `block_align`、`block_valign` と `block(align:… valign:…)` は廃止。内容を揃えるには `align` と `valign`、小さいブロックの配置には `margin:auto` を使う。用紙内の縦位置は `page_valign` で決める。
+- `block_align`、`block_valign` と `block(align:… valign:…)` は廃止。分割領域内の配置には `layout_align` と `layout_valign` を使う。用紙内の縦位置は `page_valign` で決める。
 - `layout_ratio`、`table_ratio`、`layout(ratio:…)`、`layout:row(ratio:…)`、`table(ratio:…)` は廃止。通常の `ratio:1:2` を使う。旧指定は警告して無視する。
-- レイアウト全体の寸法・余白・装飾は開始行の直前に書く。開始行の書式は直下の子に適用される。`ratio` を指定した枠ではブロックが既定で幅と高さの両方を使う。[配置の指定例](kmark-user-manual.md#枠ごとにブロックの位置を変える) を参照。
+- レイアウト全体の寸法・余白・装飾は開始行の直前に書く。開始行の書式は直下の子に適用される。段落を各領域いっぱいに広げるには `width:100% height:100%` を指定する。[配置の指定例](kmark-user-manual.md#枠ごとにブロックの位置を変える) を参照。
 
 旧キー `3d_poster` と `3d_shadow` には描画機能がない。公開項目から除外し、入力時は警告する。文字色や下線だけの指定では段落幅は変わらない。内容幅に合わせる場合は `width:fit` を指定する。
 
@@ -109,7 +108,7 @@
 
 <!-- generated-parameters -->
 
-定義バージョン 30　公開パラメータ 157 件　グループ 58 件
+定義バージョン 31　公開パラメータ 159 件　グループ 59 件
 
 ### 文字
 
@@ -154,6 +153,8 @@
 | `padding_bottom`<br>`padding(bottom:値)` | 下の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `padding_left`<br>`padding(left:値)` | 左の内側余白 | 長さ | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | — |
 | `line_height`<br>`line(height:値)` | 行間 | `normal`・倍率・長さ | — | 単発・範囲・定義 → 本文・見出し・表・目次 | 表示・印刷 | — |
+| `layout_align`<br>`layout(align:値)` | 分割領域内の横配置 | `left` `center` `right` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | ratio で分割した領域内で有効 |
+| `layout_valign`<br>`layout(valign:値)` | 分割領域内の縦配置 | `top` `center` `bottom` | — | 単発・範囲・定義 → 全ブロック | 表示・印刷 | ratio で分割した領域内で有効 |
 
 ### レイアウト
 

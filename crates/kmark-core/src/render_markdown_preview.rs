@@ -7,7 +7,7 @@ use kmark_box_spacing::BoxSpacing;
 
 #[path = "kmark_ratio_render.rs"]
 mod kmark_ratio_render;
-use kmark_ratio_render::RatioGrid;
+use kmark_ratio_render::{RatioGrid, SlotPlacement};
 
 #[path = "page_flow.rs"]
 mod page_flow;
@@ -790,6 +790,7 @@ struct HtmlRenderOutput {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct KmarkBoxParams {
+    placement: SlotPlacement,
     width: Option<KmarkSizeValue>,
     height: Option<KmarkSizeValue>,
     border_size: Option<String>,
@@ -877,8 +878,7 @@ struct KmarkLayoutParams {
     layout: Option<KmarkLayout>,
     align: Option<KmarkAlign>,
     valign: Option<KmarkValign>,
-    // Filled only while resolving a direct child. CSS applies the two-axis
-    // defaults once the emitted child count has been validated.
+    // Only direct children of a ratio grid have an allocated slot.
     in_ratio_grid: bool,
     gap: Option<String>,
     wrap: Option<bool>,
@@ -4979,6 +4979,10 @@ impl<'a> HtmlEmitter<'a> {
                 paper_text: PageTextRun::at(self.text_runs, start).map(str::to_owned),
                 style: if matches!(dummy, Dummy::Text(_)) {
                     params.to_single_block_root_style()
+                } else if params.layout.in_ratio_grid {
+                    // As with a Markdown image-only paragraph, grid_items
+                    // must see the media, not an anonymous paragraph box.
+                    Some("display:contents".to_owned())
                 } else {
                     params.to_image_paragraph_root_style()
                 },
@@ -5181,6 +5185,9 @@ impl<'a> HtmlEmitter<'a> {
         {
             final_params.merge(&layer.preset);
             final_params.merge(&layer.direct);
+        }
+        if !final_params.layout.in_ratio_grid {
+            final_params.block.placement = SlotPlacement::default();
         }
         final_params
     }
@@ -5401,9 +5408,14 @@ impl<'a> HtmlEmitter<'a> {
             ..Default::default()
         };
         if defaults.is_layout() {
-            root.block = self.resolve_active_scope_block_params().block;
+            let parent = self.resolve_active_scope_block_params();
+            root.layout.in_ratio_grid = parent.layout.in_ratio_grid;
+            root.block = parent.block;
             root.block.reset_inherited_sides(&outer);
             root.block.merge(&outer);
+            if !parent.layout.in_ratio_grid {
+                root.block.placement = SlotPlacement::default();
+            }
         } else if defaults.page.valign.is_some() {
             root.block = defaults.block.clone();
         }
@@ -6114,11 +6126,19 @@ impl KmarkParams {
     }
 
     fn to_mermaid_block_root_style(&self) -> Option<String> {
-        self.layout.to_media_block_style()
+        // The generated SVG is inside a separate block. Place its outer
+        // container in the slot, and keep the engine's style on the SVG.
+        let mut rules = Vec::new();
+        self.block.placement.push_rules(&mut rules);
+        if let Some(style) = self.layout.to_media_block_style() {
+            rules.push(style);
+        }
+        (!rules.is_empty()).then(|| rules.join(";"))
     }
 
     fn to_generated_svg_style(&self, prefer_engine_background: bool) -> Option<String> {
         let mut image = self.block.clone();
+        image.placement = SlotPlacement::default();
         if prefer_engine_background {
             image.background = None;
         }
@@ -6181,7 +6201,8 @@ impl KmarkParams {
 
     fn to_text_block_width_style(&self) -> Option<String> {
         let mut rules = Vec::new();
-        // Explicit fit, lengths and percentages still come from the box.
+        // A grid item fits its content through grid self-alignment. Outside
+        // a grid a decorated paragraph needs an explicit fit-content width.
         let should_fit_content = !self.layout.in_ratio_grid
             && !self.block.has_explicit_width()
             && self.block.has_box_directives();
@@ -7479,6 +7500,7 @@ impl KmarkBoxParams {
     }
 
     fn merge(&mut self, other: &Self) {
+        self.placement.merge(other.placement);
         if let Some(width) = &other.width {
             self.width = Some(width.clone());
         }
@@ -7600,6 +7622,7 @@ impl KmarkBoxParams {
     }
 
     fn push_decoration_style_rules(&self, rules: &mut Vec<String>) {
+        self.placement.push_rules(rules);
         if let Some(border_size) = &self.border_size {
             rules.push(format!("border-width:{border_size}"));
         }
@@ -9023,6 +9046,16 @@ fn kmark_bundle_from_pairs(pairs: Vec<(String, String)>) -> (Option<String>, Kma
             "layout" => {
                 if let Some(layout) = parse_kmark_layout_value(value) {
                     bundle.params.layout.layout = Some(layout);
+                }
+            }
+            "layout_align" => {
+                if let Some(align) = parse_kmark_align_value(value) {
+                    bundle.params.block.placement.align = Some(align);
+                }
+            }
+            "layout_valign" => {
+                if let Some(valign) = parse_kmark_vertical_align_value(value) {
+                    bundle.params.block.placement.valign = Some(valign);
                 }
             }
             "align" => {
@@ -11732,7 +11765,7 @@ mod tests {
     }
 
     #[test]
-    fn a_track_supplies_both_axis_defaults_only_to_its_own_children() {
+    fn only_the_direct_grid_items_get_the_grid_sizing_context() {
         let row = render_markdown_preview(
             "<!-- k { layout:row ratio:1:1:1 -->\n\
              <!-- k border_size:1px -->\nA\n\n\
@@ -11758,7 +11791,7 @@ mod tests {
     }
 
     #[test]
-    fn retired_layout_fields_do_not_discard_the_grid_or_change_its_children() {
+    fn slot_placement_has_no_effect_without_a_split_and_retired_fields_do_not_create_one() {
         let render = |args: &str| {
             render_markdown_preview(&format!("<!-- k {{ {args} -->\nA\n\nB\n<!-- }} -->")).html
         };
@@ -11774,6 +11807,38 @@ mod tests {
             render("layout(ratio:1:2) valign:bottom"),
             render("valign:bottom")
         );
+        assert_eq!(render("layout(align:center valign:bottom)"), render(""));
+        assert_eq!(
+            render_markdown_preview("<!-- k layout_align:right -->\nA").html,
+            render_markdown_preview("<!-- k -->\nA").html
+        );
+    }
+
+    #[test]
+    fn slot_placement_merges_by_axis_and_stops_at_nested_layouts() {
+        let source = "<!-- k define:placement layout(align:center valign:bottom) -->\n\n\
+            <!-- k { layout:row(align:right) ratio:1:1:1 use:placement align:left -->\nA\n\n\
+            <!-- k layout_valign:top -->\nB\n\n\
+            <!-- k layout_align:center -->\n<!-- k { layout:col ratio:1:1 -->\nC\n\nD\n<!-- } -->\n<!-- } -->";
+        let html = render_markdown_preview(source).html;
+        let slots = html
+            .split("class=\"kmark-ratio-slot\"")
+            .skip(1)
+            .collect::<Vec<_>>();
+        assert_eq!(slots.len(), 5, "{html}");
+        for (i, expected) in [
+            "--kmark-slot-x:end;--kmark-slot-y:end;",
+            "--kmark-slot-x:end;--kmark-slot-y:start;",
+            "--kmark-slot-x:center;--kmark-slot-y:end;",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert!(slots[i].contains(expected), "{html}");
+        }
+        assert!(!slots[3].contains("--kmark-slot-"), "{html}");
+        assert!(!slots[4].contains("--kmark-slot-"), "{html}");
+        assert_eq!(html.matches("text-align:left").count(), 4, "{html}");
     }
 
     #[test]
@@ -11784,12 +11849,15 @@ mod tests {
             "![](a.png)",
             "![](a.mp4)",
             "![](gear.obj)",
+            "<!-- k dummy_image:true -->",
+            "<!-- k dummy_movie:true -->",
+            "<!-- k dummy_3d:true -->",
             "~~~mermaid\ngraph TD\n~~~",
             "~~~dot\ndigraph G {}\n~~~",
             "<!-- k toc:true -->",
         ] {
             let html = render_markdown_preview(&format!(
-                "<!-- k {{ layout:row ratio:1:1 padding:7px -->\n{target}\n\n# Next\n<!-- }} -->"
+                "<!-- k {{ layout:row(align:right valign:center) ratio:1:1 padding:7px -->\n{target}\n\n# Next\n<!-- }} -->"
             ))
             .html;
             assert_eq!(
@@ -11798,6 +11866,13 @@ mod tests {
                 "{target}: {html}"
             );
             assert!(html.matches("padding:7px").count() >= 2, "{target}: {html}");
+            for child in html.split("class=\"kmark-ratio-content\">").skip(1) {
+                let tag = child.split_once('>').unwrap().0;
+                assert!(
+                    tag.contains("--kmark-slot-x:end;--kmark-slot-y:center"),
+                    "{target}: {tag}"
+                );
+            }
         }
     }
 

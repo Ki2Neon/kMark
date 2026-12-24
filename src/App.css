@@ -1932,23 +1932,46 @@ input:focus-visible,
   grid-template: 1fr / minmax(0, 1fr);
 }
 
-/* Stretch the margin box. An authored length, percentage, auto or fit
-   overrides only its own axis, including on a nested layout. */
+/* Keep the allocation as the percentage basis. Non-stretch alignment lets
+   the child fit its content, padding and border. Reset both properties on
+   every item so placement cannot leak across a nested layout. */
 .markdown-body .kmark-ratio-content > :first-child {
+  --kmark-slot-x: start;
+  --kmark-slot-y: start;
   box-sizing: border-box;
+  justify-self: safe var(--kmark-slot-x);
+  align-self: safe var(--kmark-slot-y);
+}
+
+/* Layout-dependent lengths are measured from the allocation's origin.
+   A previous bottom/right position would consume the free space twice. */
+.markdown-body[data-kmark-measuring-slots] .kmark-ratio-content > :first-child {
+  place-self: start;
+}
+
+/* A nested layout divides the parent allocation. An authored size wins
+   independently on either axis. */
+.markdown-body .kmark-ratio-content > .kmark-scope {
   width: 100%;
   width: stretch;
   height: 100%;
   height: stretch;
 }
 
+/* Tables with explicit column ratios retain their own width basis. */
+.markdown-body .kmark-ratio-content > table:not(:has(> colgroup)) {
+  width: auto;
+}
+
 /* Intrinsic media must not enlarge an allocated track. Keep the default
    model viewport's aspect ratio as a basis when the grid has auto height. */
 .markdown-body .kmark-ratio-content > :is(img, video, .kmark-video-frame, .kmark-model-viewer) {
   min-height: 0;
+  max-height: 100%;
 }
 
 .markdown-body .kmark-ratio-content > .kmark-model-viewer {
+  height: auto;
   aspect-ratio: 220 / 360;
 }
 

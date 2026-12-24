@@ -1,11 +1,42 @@
 //! Ratio presentation is resolved only once the number of actual targets
 //! is known. Invalid counts leave the normal table or flex markup intact.
 use super::{
-    push_optional_data_attribute, KmarkLayout, KmarkParams, KmarkRootDecoration, KmarkSizeValue,
-    KmarkTableLayout,
+    push_optional_data_attribute, KmarkAlign, KmarkLayout, KmarkParams, KmarkRootDecoration,
+    KmarkSizeValue, KmarkTableLayout, KmarkVerticalAlign,
 };
 use quick_xml::{events::Event, Reader};
 use std::fmt::Write;
+
+/// A direct child's position in its own allocation. This belongs to the
+/// child's box, not to the track list or the text inside the child.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct SlotPlacement {
+    pub(super) align: Option<KmarkAlign>,
+    pub(super) valign: Option<KmarkVerticalAlign>,
+}
+
+impl SlotPlacement {
+    pub(super) fn merge(&mut self, other: Self) {
+        self.align = other.align.or(self.align);
+        self.valign = other.valign.or(self.valign);
+    }
+
+    /// Only completed ratio grids consume these properties. An unfinished
+    /// ratio that falls back to flex must not change a child's align-self.
+    pub(super) fn push_rules(self, rules: &mut Vec<String>) {
+        if let Some(x) = self.align {
+            rules.push(format!("--kmark-slot-x:{}", x.css_position()));
+        }
+        if let Some(y) = self.valign {
+            let position = match y {
+                KmarkVerticalAlign::Top => "start",
+                KmarkVerticalAlign::Center => "center",
+                KmarkVerticalAlign::Bottom => "end",
+            };
+            rules.push(format!("--kmark-slot-y:{position}"));
+        }
+    }
+}
 
 impl KmarkParams {
     /// Column count is from the Markdown delimiter row, independent of merges.
@@ -41,7 +72,17 @@ impl RatioGrid {
         let wrap = params.layout.wrap == Some(true);
         let mut style = String::from("display:grid;--kmark-ratio-shrink:1;");
         let axis = match layout {
-            KmarkLayout::Row => "columns",
+            KmarkLayout::Row => {
+                // In a bounded row, the tallest paragraph must not take
+                // space from other wrapped rows. Unbounded rows keep their
+                // individual content heights in continuous view.
+                if params.layout.in_ratio_grid
+                    || matches!(&params.block.height, Some(KmarkSizeValue::Length(h)) if h != "auto")
+                {
+                    style.push_str("grid-auto-rows:minmax(0,1fr);");
+                }
+                "columns"
+            }
             KmarkLayout::Column => {
                 style.push_str("grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);");
                 "rows"

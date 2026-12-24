@@ -159,7 +159,7 @@ test("align has one meaning in definitions, layouts, paragraphs and tables", () 
     .map(w => w.message), ["Duplicate parameter: align"]);
   const remaining = labels("<!--k define:box align:left ¦ -->");
   assert.ok(!remaining.includes("block_align") && !remaining.includes("block_valign"));
-  assert.ok(!remaining.includes("layout_align") && !remaining.includes("layout_valign"));
+  assert.ok(remaining.includes("layout_align") && remaining.includes("layout_valign"));
   assert.ok(!remaining.includes("align"));
   assert.equal(labels("<!--k { align¦:left -->\nText\n<!-- } -->")[0], "align");
   assert.ok(labels("<!--k ¦ -->\n![](a.png)").includes("align"));
@@ -197,18 +197,23 @@ test("retired placement keys are diagnosed individually without losing block bac
   }
 });
 
-test("removed layout alignment only warns on the obsolete keys, including nested spellings", () => {
-  for (const [body, names] of [
-    ["layout:row layout_align:left ratio:1:2 layout_valign:center", ["layout_align", "layout_valign"]],
-    ["layout:row(align:left valign:center) ratio:1:2", ["align", "valign"]],
+test("slot placement is separate from content alignment, with canonical grouped and flat names", () => {
+  for (const body of [
+    "layout:row layout_align:left ratio:1:2 layout_valign:center",
+    "layout:row(align:left valign:center) ratio:1:2",
+    "layout(align:left valign:center) ratio:1:2",
   ]) {
-    const source = "<!--k { " + body + " valign:bottom align:right -->\nA\n\nB\n<!-- } -->";
-    const warnings = validateKmarkDocument(source);
-    assert.deepEqual(warnings.map(w => w.message), [
-      "Unsupported parameter: layout_align", "Unsupported parameter: layout_valign",
-    ]);
-    assert.deepEqual(warnings.map(w => source.slice(w.range.start, w.range.end)), names);
+    const source = "<!--k { " + body + " valign:bottom align:right -->\nA\n\n<!--k layout_align:center -->\nB\n<!-- } -->";
+    assert.deepEqual(validateKmarkDocument(source), []);
+    assert.deepEqual(validateKmarkDocument(source.replace("valign:bottom", "layout_align:right"))
+      .map(w => w.message), ["Duplicate parameter: layout_align"]);
   }
+  const invalid = "<!--k { layout:col(align:top valign:stretch ratio:1:2) -->\nA\n\nB\n<!-- } -->";
+  assert.deepEqual(validateKmarkDocument(invalid).map(w => invalid.slice(w.range.start, w.range.end)), ["top", "stretch", "ratio"]);
+  const grouped = labels("<!--k { layout:row(¦) ratio:1:1 -->\nA\n\nB\n<!-- } -->");
+  assert.ok(grouped.includes("align") && grouped.includes("valign"));
+  assert.ok(!grouped.includes("ratio"));
+  assert.ok(labels("<!--k layout_a¦ -->\nA").includes("layout_align"));
 });
 
 test("media accepts block alignment and rejects retired positions", () => {

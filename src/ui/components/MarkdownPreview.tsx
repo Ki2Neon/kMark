@@ -887,6 +887,10 @@ function ensureKmarkVideoFrame(video: HTMLVideoElement): HTMLElement {
   const frame = document.createElement("span");
   frame.className = KMARK_VIDEO_FRAME_CLASS_NAME;
   // The poster frame becomes the layout item in place of the video.
+  for (const property of ["--kmark-slot-x", "--kmark-slot-y"]) {
+    const position = video.style.getPropertyValue(property);
+    if (position) frame.style.setProperty(property, position);
+  }
   // CSSStyleDeclaration.margin is empty when only one edge was set.
   for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
     const key = `margin${side}` as const;

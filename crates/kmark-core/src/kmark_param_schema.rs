@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
-pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 30;
+pub const KMARK_PARAM_SCHEMA_VERSION: u32 = 31;
 
 pub(crate) const BOX_SIDES: [&str; 4] = ["top", "right", "bottom", "left"];
 
@@ -28,6 +28,8 @@ pub(crate) fn box_key(key: &str) -> bool {
             | "opacity"
             | "rotate"
             | "shadow"
+            | "layout_align"
+            | "layout_valign"
             | "margin"
             | "padding"
     ) || spacing_side(key).is_some()
@@ -1600,7 +1602,7 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         default_value: None,
         values: &["1:1", "1:1:1", "1:2", "2:1", "80px:1:2"],
         insert_text: "ratio:",
-        description: "表の列幅、横並びの幅、縦並びの高さを比率と固定寸法で指定する。分割した各枠は、寸法を省略したブロックの幅と高さの基準になる",
+        description: "表の列幅やレイアウトの分割領域を比率と固定寸法で指定する。寸法を省略した段落は内容に合わせ、各領域内に配置する",
         examples: &[
             "<!-- kmark ratio:1:2 -->\n| 項目 | 値 |\n| --- | --- |\n| A | B |",
             "<!-- kmark { layout:row ratio:1:2 -->\n左\n\n右\n<!-- kmark } -->",
@@ -1641,6 +1643,42 @@ pub const KMARK_PARAM_SPECS: &[KmarkParamSpec] = &[
         description: "横並び要素の折り返しを有効にする",
         examples: &["<!-- kmark { layout:row wrap:true -->\n本文A\n\n本文B\n<!-- kmark } -->"],
         priority: 80,
+    },
+    KmarkParamSpec {
+        // These are properties of each direct child. The layout group is
+        // reserved for commands that create or edit a whole container.
+        name: "layout_align",
+        aliases: &[],
+        label: "分割領域内の横配置",
+        group: "paragraph",
+        param_type: "enum",
+        rule: "enum",
+        contexts: BOX_CONTEXTS,
+        effects: &["preview", "print"],
+        constraints: "ratio で分割した領域内で有効",
+        default_value: None,
+        values: &["left", "center", "right"],
+        insert_text: "layout_align:",
+        description: "各分割領域でブロック全体を左右または中央に配置する。個別指定は開始行の共通指定より優先する",
+        examples: &["<!-- kmark { layout:row(align:center) ratio:1:1 -->\n左\n\n<!-- kmark layout_align:right -->\n右\n<!-- kmark } -->"],
+        priority: 85,
+    },
+    KmarkParamSpec {
+        name: "layout_valign",
+        aliases: &[],
+        label: "分割領域内の縦配置",
+        group: "paragraph",
+        param_type: "enum",
+        rule: "enum",
+        contexts: BOX_CONTEXTS,
+        effects: &["preview", "print"],
+        constraints: "ratio で分割した領域内で有効",
+        default_value: None,
+        values: &["top", "center", "bottom"],
+        insert_text: "layout_valign:",
+        description: "各分割領域でブロック全体を上端・中央・下端に配置する。ブロック内の縦揃えには valign を使う",
+        examples: &["<!-- kmark height:60mm -->\n<!-- kmark { layout:row ratio:1:1 layout_valign:center -->\n左\n\n右\n<!-- kmark } -->"],
+        priority: 85,
     },
     KmarkParamSpec {
         name: "page_size",
@@ -2945,16 +2983,18 @@ mod tests {
     }
 
     #[test]
-    fn block_and_layout_placement_keys_are_retired() {
+    fn slot_placement_is_distinct_from_content_alignment_and_retired_keys() {
         assert!(is_valid_kmark_value("align", "center"));
         assert!(is_valid_kmark_value("valign", "stretch"));
+        assert!(is_valid_kmark_value("layout_align", "right"));
+        assert!(is_valid_kmark_value("layout_valign", "bottom"));
+        assert!(!is_valid_kmark_value("layout_align", "top"));
+        assert!(!is_valid_kmark_value("layout_valign", "stretch"));
         for name in [
             "object_position",
             "pos",
             "block_align",
             "block_valign",
-            "layout_align",
-            "layout_valign",
             "layout_ratio",
             "table_ratio",
         ] {
@@ -2975,6 +3015,7 @@ mod tests {
         }
         assert_eq!(prefixes.len(), super::PARAM_GROUPS.len());
         for group in [
+            "layout",
             "3d",
             "page_number",
             "page_number_font",
@@ -2983,7 +3024,6 @@ mod tests {
             assert!(super::is_kmark_group(group), "{group}");
         }
         for invalid in [
-            "layout",
             "",
             "3",
             "w",
