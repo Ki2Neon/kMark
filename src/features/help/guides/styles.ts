@@ -55,31 +55,31 @@ FAIL · 2`,
     title: { ja: "ブロックの配置と文字揃え", en: "Position blocks and align text", zh: "块的放置与文字对齐", ko: "블록 배치와 글자 정렬", vi: "Đặt vị trí khối và căn chữ" },
     body: {
       ja: `- **詳細** で複数の段落を囲み、\`layout:row\` で横並び、\`layout:column\` で縦並びにする。間隔は \`gap\` で指定する。
-- 全体の寸法・余白・装飾は開始行の直前に、直下の子のものは開始行に書く。開始行の `layout_align` と `layout_valign` は下位にも引き継がれ、指定した軸だけを上書きできる。
+- 全体の寸法・余白・装飾は開始行の直前に、直下の子のものは開始行に書く。開始行の \`layout_align\` と \`layout_valign\` は下位にも引き継がれ、指定した軸だけを上書きできる。
 - 寸法を省略した段落は文字と内側余白に合わせる。\`ratio\` で分けた各領域の中央にブロックを置くには \`layout:row(align:center valign:center)\`。\`layout_align\` と \`layout_valign\` でも指定できる。
 - \`margin\` はブロックの外側、\`padding\` は内側の余白。\`width:fit\` や \`height:fit\` で縮めたブロックは \`margin:auto\` で枠の中央に置ける。
 - ブロック内の横揃えは \`align\`、縦揃えは \`valign\`。文字の背景は \`text_background\`、枠は \`block_background\`。用紙の本文領域内での縦位置は \`page_valign\`。
 - 同じ階層では辺の指定を優先する。たとえば \`padding:2mm(left:6mm)\` なら左だけ6mm。\`margin_bottom:4mm\` なら下側の外余白だけを変える。`,
       en: `- In **More**, enclose the paragraphs in a \`layout:row\` or \`layout:column\` scope. Set the spacing with \`gap\`.
-- Set size, spacing and decoration above the opening line for the whole layout or on it for direct children. Nested layouts inherit `layout_align` and `layout_valign` from the opening line. Override either axis independently.
+- Set size, spacing and decoration above the opening line for the whole layout or on it for direct children. Nested layouts inherit \`layout_align\` and \`layout_valign\` from the opening line. Override either axis independently.
 - Paragraphs fit their text and padding by default. Use \`layout:row(align:center valign:center)\` to center blocks in their \`ratio\` slots. The same settings are available as \`layout_align\` and \`layout_valign\`.
 - Use \`margin\` outside a block and \`padding\` inside. Center a block sized with \`width:fit\` or \`height:fit\` using \`margin:auto\`.
 - Inside a block, use \`align\` horizontally and \`valign\` vertically. Use \`text_background\` behind letters and \`block_background\` across the box. Use \`page_valign\` for vertical placement in the body of a page.
 - A side overrides its shorthand at the same level. With \`padding:2mm(left:6mm)\`, only the left side gets 6 mm. \`margin_bottom:4mm\` changes just the bottom margin.`,
       zh: `- 在**详细**中将多个段落放入同一范围，用 \`layout:row\` 横排或 \`layout:column\` 竖排。用 \`gap\` 设置间距。
-- 在起始行的上一行设置布局整体的尺寸、边距和装饰，在起始行设置直接子块的这些属性。嵌套布局会继承起始行的 `layout_align` 和 `layout_valign`，可单独覆盖任一方向。
+- 在起始行的上一行设置布局整体的尺寸、边距和装饰，在起始行设置直接子块的这些属性。嵌套布局会继承起始行的 \`layout_align\` 和 \`layout_valign\`，可单独覆盖任一方向。
 - 段落默认按文字和内边距确定大小。使用 \`layout:row(align:center valign:center)\` 将块放在各自 \`ratio\` 分区的中央。也可使用 \`layout_align\` 和 \`layout_valign\`。
 - \`margin\` 设置外边距，\`padding\` 设置内边距。用 \`width:fit\` 或 \`height:fit\` 缩小块后，可用 \`margin:auto\` 将块居中。
 - 块内水平对齐用 \`align\`，垂直对齐用 \`valign\`。文字背景用 \`text_background\`，整块背景用 \`block_background\`。纸张正文区域中的垂直位置用 \`page_valign\`。
 - 同一层级单边设置优先。\`padding:2mm(left:6mm)\` 仅左侧为 6 mm。\`margin_bottom:4mm\` 只更改下外边距。`,
       ko: `- **상세**에서 여러 단락을 묶고 \`layout:row\`로 가로 배치하거나 \`layout:column\`으로 세로 배치한다. 간격은 \`gap\`으로 지정한다.
-- 레이아웃 전체의 크기와 여백, 꾸밈은 시작 줄 바로 위에, 바로 아래 자식 블록의 설정은 시작 줄에 쓴다. 하위 레이아웃은 시작 줄의 `layout_align`과 `layout_valign`을 상속하며 각 축을 따로 바꿀 수 있다.
+- 레이아웃 전체의 크기와 여백, 꾸밈은 시작 줄 바로 위에, 바로 아래 자식 블록의 설정은 시작 줄에 쓴다. 하위 레이아웃은 시작 줄의 \`layout_align\`과 \`layout_valign\`을 상속하며 각 축을 따로 바꿀 수 있다.
 - 문단은 기본적으로 글자와 안쪽 여백에 맞춰진다. \`layout:row(align:center valign:center)\`로 각 \`ratio\` 칸의 중앙에 블록을 배치한다. \`layout_align\`과 \`layout_valign\`으로도 지정할 수 있다.
 - \`margin\`은 바깥 여백, \`padding\`은 안쪽 여백이다. \`width:fit\` 또는 \`height:fit\`으로 줄인 블록은 \`margin:auto\`로 가운데에 놓는다.
 - 블록 내부는 \`align\`으로 가로 정렬하고 \`valign\`으로 세로 정렬한다. 글자 배경에는 \`text_background\`, 블록 배경에는 \`block_background\`를 쓴다. 용지 본문 영역의 세로 위치는 \`page_valign\`으로 정한다.
 - 같은 단계에서는 개별 변의 설정이 우선한다. \`padding:2mm(left:6mm)\`는 왼쪽만 6mm로 지정한다. \`margin_bottom:4mm\`는 아래쪽 바깥 여백만 바꾼다.`,
       vi: `- Trong **Thêm**, nhóm các đoạn bằng \`layout:row\` để xếp ngang hoặc \`layout:column\` để xếp dọc. Đặt khoảng cách bằng \`gap\`.
-- Ghi kích thước, lề và trang trí cho cả bố cục ngay trên dòng mở và cho các khối con trực tiếp ở dòng mở. Bố cục lồng nhau kế thừa `layout_align` và `layout_valign` từ dòng mở. Có thể ghi đè từng trục riêng.
+- Ghi kích thước, lề và trang trí cho cả bố cục ngay trên dòng mở và cho các khối con trực tiếp ở dòng mở. Bố cục lồng nhau kế thừa \`layout_align\` và \`layout_valign\` từ dòng mở. Có thể ghi đè từng trục riêng.
 - Đoạn văn mặc định vừa với chữ và lề trong. Dùng \`layout:row(align:center valign:center)\` để đặt khối ở giữa mỗi ô chia bằng \`ratio\`. Có thể viết \`layout_align\` và \`layout_valign\`.
 - Dùng \`margin\` cho lề ngoài và \`padding\` cho lề trong. Dùng \`margin:auto\` để căn giữa khối đã thu nhỏ bằng \`width:fit\` hoặc \`height:fit\`.
 - Trong khối, dùng \`align\` để căn ngang và \`valign\` để căn dọc. Dùng \`text_background\` cho nền chữ, \`block_background\` cho nền khối và \`page_valign\` cho vị trí dọc trong vùng văn bản của trang.
