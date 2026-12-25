@@ -70,6 +70,7 @@ struct EditorPreferencesInput {
     completion_accept_key: Option<String>,
     show_markdown_toolbar: Option<bool>,
     line_wrapping_enabled: Option<bool>,
+    table_line_wrapping_enabled: Option<bool>,
     underscore_underline: Option<bool>,
     double_underscore_underline: Option<bool>,
     show_line_numbers: Option<bool>,
@@ -125,6 +126,8 @@ struct RecentFileInput {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct WebEditorDocumentInput {
+    #[serde(default)]
+    preview_mirror: bool,
     content: String,
     revision: u64,
     is_dirty: bool,
@@ -153,11 +156,13 @@ impl WebEditorDocument {
         let input = serde_json::from_str::<WebEditorDocumentInput>(&input_json)
             .map_err(|error| JsValue::from_str(&format!("invalid_editor_document:{error}")))?;
         Ok(Self {
-            document: EditorDocument::from_external_text(
-                &input.content,
-                input.revision,
-                input.is_dirty,
-            ),
+            // Mirrors must accept the exact offsets of the source session,
+            // including any transient composition text during recovery.
+            document: if input.preview_mirror {
+                EditorDocument::from_external_text(&input.content, input.revision, input.is_dirty)
+            } else {
+                EditorDocument::open_markdown(&input.content, input.revision, input.is_dirty)
+            },
             preview_cache: None,
             preview_impact: None,
         })
@@ -352,6 +357,7 @@ pub fn normalize_editor_preferences_json(input: Option<String>, mac: Option<bool
             .and_then(|p| p.completion_accept_key.as_deref()),
     )
     .with_markdown_toolbar(payload.as_ref().and_then(|p| p.show_markdown_toolbar))
+    .with_table_line_wrapping(payload.as_ref().and_then(|p| p.table_line_wrapping_enabled))
     .with_underscore_preferences(
         payload
             .as_ref()
@@ -375,6 +381,16 @@ pub fn normalize_editor_preferences_json(input: Option<String>, mac: Option<bool
         mac.unwrap_or(false),
     );
     stringify(&EditorPreferencesPayload::from(&editor_preferences))
+}
+
+#[wasm_bindgen]
+pub fn fixed_ascii_advances(advances: &[u32]) -> bool {
+    kmark_core::fixed_ascii_advances(advances)
+}
+
+#[wasm_bindgen]
+pub fn edit_width_sample() -> String {
+    kmark_core::table_format::edit_width_sample()
 }
 
 #[wasm_bindgen]
@@ -621,11 +637,17 @@ mod tests {
         };
         let defaults = normalize("{}");
         assert_eq!(defaults.edit_font_id, "monospace");
+        assert!(defaults.line_wrapping_enabled);
+        assert!(!defaults.table_line_wrapping_enabled);
         assert!(defaults.underscore_underline);
         assert!(!defaults.double_underscore_underline);
         assert!(defaults.show_markdown_toolbar);
         assert_eq!(defaults.completion_accept_key, "enter");
-        let saved = normalize(r#"{"completionAcceptKey":"tab","showMarkdownToolbar":false}"#);
+        let saved = normalize(
+            r#"{"completionAcceptKey":"tab","showMarkdownToolbar":false,"lineWrappingEnabled":false,"tableLineWrappingEnabled":true}"#,
+        );
+        assert!(!saved.line_wrapping_enabled);
+        assert!(saved.table_line_wrapping_enabled);
         assert_eq!(saved.completion_accept_key, "tab");
         assert!(!saved.show_markdown_toolbar);
         let restored = kmark_core::EditorPreferences::from(saved.clone());

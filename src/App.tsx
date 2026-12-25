@@ -57,8 +57,10 @@ function App() {
     appFontId,
     canControlWindowsStartupTrayResident,
     editFontId,
+    editFontNotice,
     editFontSizePx,
     lineWrappingEnabled,
+    tableLineWrappingEnabled,
     underscoreUnderline,
     doubleUnderscoreUnderline,
     memoSettings,
@@ -77,6 +79,7 @@ function App() {
     onEditFontChange,
     onEditFontSizeChange,
     onLineWrappingEnabledChange,
+    onTableLineWrappingEnabledChange,
     onMarkdownSyntaxChange,
     onCompletionAcceptKeyChange,
     onMultiCursorModifierChange,
@@ -122,6 +125,11 @@ function App() {
 
   return (
     <ShortcutProvider overrides={shortcutOverrides} onChange={onShortcutOverridesChange}>
+      {editFontNotice && <aside className="editor-shell__toast editor-shell__toast--desktop" role="status">
+        {editFontNotice === "invalid"
+          ? t("Edit ではインストール済みの等幅フォントを指定してください。")
+          : t("保存した Edit フォントを使用できないため、monospace に切り替えました。")}
+      </aside>}
       <MarkdownEditorScreen
         appFontId={appFontId}
         appThemeId={appThemeId}
@@ -131,6 +139,7 @@ function App() {
         initialDocumentMode={detectInitialEditorDocumentMode()}
         initialExternalSessionId={detectInitialExternalSessionId()}
         lineWrappingEnabled={lineWrappingEnabled}
+        tableLineWrappingEnabled={tableLineWrappingEnabled}
         underscoreUnderline={underscoreUnderline}
         doubleUnderscoreUnderline={doubleUnderscoreUnderline}
         memoSettings={memoSettings}
@@ -147,6 +156,7 @@ function App() {
         onEditFontChange={onEditFontChange}
         onEditFontSizeChange={onEditFontSizeChange}
         onLineWrappingEnabledChange={onLineWrappingEnabledChange}
+        onTableLineWrappingEnabledChange={onTableLineWrappingEnabledChange}
         onMarkdownSyntaxChange={onMarkdownSyntaxChange}
         onCompletionAcceptKeyChange={onCompletionAcceptKeyChange}
         onMultiCursorModifierChange={onMultiCursorModifierChange}

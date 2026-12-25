@@ -22,6 +22,8 @@ import {
   reduceEditorStateJsonWithWasmSync,
   resolveAppFontFamilyWithWasmSync,
   resolveEditFontFamilyWithWasmSync,
+  syncMarkdownListsWithWasmSync,
+  syncMarkdownTablesWithWasmSync,
   resolveDocumentFileStemWithWasmSync,
   type FormatMarkdownTablesPayload,
   type TableFormatLineRangePayload,
@@ -31,6 +33,16 @@ import {
 export function inspectKmarkFormat(input: KmarkFormatInput): KmarkFormatInspection {
   const { markdown, syntax, ...request } = input;
   return parseJsonPayload<KmarkFormatInspection>(kmarkFormatWithWasmSync(markdown, JSON.stringify(request), syntax));
+}
+
+export function syncMarkdownTables(
+  markdown: string, ranges: readonly TableFormatLineRangePayload[], onInsert: boolean,
+) {
+  return parseJsonPayload<KmarkFormatResult["changes"]>(syncMarkdownTablesWithWasmSync(markdown, ranges, onInsert));
+}
+
+export function syncMarkdownLists(markdown: string) {
+  return parseJsonPayload<KmarkFormatResult["changes"]>(syncMarkdownListsWithWasmSync(markdown));
 }
 
 export function ratioDefaultAt(markdown: string, offset: number): string | null {

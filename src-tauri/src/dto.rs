@@ -34,6 +34,7 @@ mod tests {
         .expect("legacy editor preferences should deserialize");
 
         assert!(payload.line_wrapping_enabled);
+        assert!(!payload.table_line_wrapping_enabled);
         assert!(payload.show_markdown_toolbar);
         assert_eq!(
             kmark_core::EditorPreferences::from(payload.clone()).completion_accept_key(),

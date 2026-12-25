@@ -116,9 +116,31 @@ impl WebKmarkFormat {
         super::stringify(&self.0.emphasis_spans())
     }
 
+    pub fn edit_tables_json(&self) -> String {
+        let tables: Vec<_> = self
+            .0
+            .edit_tables()
+            .into_iter()
+            .map(|table| {
+                let rows: Vec<_> = table
+                    .rows
+                    .into_iter()
+                    .map(|r| (r.line_start, r.first_boundary, r.pipes, r.tabs))
+                    .collect();
+                (table.columns, rows)
+            })
+            .collect();
+        super::stringify(&tables)
+    }
+
     pub fn query(&self, request: &str) -> Result<String, JsValue> {
         self.query_json(request).map_err(|e| JsValue::from_str(&e))
     }
+}
+
+#[wasm_bindgen]
+pub fn edit_table_padding(columns: usize, distances: &mut [f64]) {
+    kmark_core::table_format::table_padding(columns, distances);
 }
 
 impl WebKmarkFormat {
@@ -341,4 +363,30 @@ mod tests {
             assert!(query(action)["applied"].is_null());
         }
     }
+}
+
+/// Marker and indentation edits are relative to the post-input buffer.
+#[wasm_bindgen]
+pub fn sync_markdown_lists_json(markdown: &str) -> String {
+    format_changes_json(kmark_core::sync_markdown_lists(markdown))
+}
+
+#[wasm_bindgen]
+pub fn sync_markdown_tables_json(markdown: &str, ranges: &str, on_insert: bool) -> String {
+    let ranges = serde_json::from_str::<Vec<super::TableFormatLineRangeInput>>(ranges)
+        .unwrap_or_default()
+        .into_iter()
+        .map(kmark_core::TableFormatLineRange::from)
+        .collect::<Vec<_>>();
+    format_changes_json(kmark_core::table_format::sync_markdown_tables(
+        markdown, &ranges, on_insert,
+    ))
+}
+
+fn format_changes_json(changes: Vec<kmark_core::FormatChange>) -> String {
+    let changes: Vec<_> = changes
+        .into_iter()
+        .map(|c| json!({ "from": c.from, "to": c.to, "insert": c.insert }))
+        .collect();
+    super::stringify(&changes)
 }

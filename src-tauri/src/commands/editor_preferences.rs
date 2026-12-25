@@ -47,6 +47,16 @@ pub fn set_editor_preferences<R: Runtime>(
     editor_preferences: EditorPreferencesPayload,
 ) -> Result<EditorPreferencesPayload, CommandErrorPayload> {
     let next_editor_preferences = EditorPreferences::from(editor_preferences);
+    #[cfg(windows)]
+    if next_editor_preferences.edit_font_id() != "monospace"
+        && super::system_fonts::direct_write::available(next_editor_preferences.edit_font_id())
+            == Some(false)
+    {
+        return Err(CommandErrorPayload::new(
+            "invalid_edit_font",
+            "Edit requires an installed monospace font",
+        ));
+    }
     sync_autostart_preference(&app, &next_editor_preferences)?;
 
     {

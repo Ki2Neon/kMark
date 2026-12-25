@@ -4,7 +4,6 @@ import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeE
 import { type LayoutMode } from "../../domain/editor";
 import {
   APP_FONT_OPTIONS,
-  EDIT_FONT_OPTIONS,
   MAX_EDIT_FONT_SIZE_PX,
   MAX_SYSTEM_FONT_SIZE_PX,
   MIN_EDIT_FONT_SIZE_PX,
@@ -41,6 +40,7 @@ import { CodeSettingsPanel } from "./CodeSettingsPanel";
 import { LicenseDialog } from "./LicenseDialog";
 import { ReleaseActions } from "./ReleaseActions";
 import { type MemoSettings } from "../hooks/useEditorPreferences";
+import { editFontFamilies } from "../../adapters/browser/browserEditFonts";
 import {
   type ExternalApiPreferences,
   type ExternalApiStatus,
@@ -67,6 +67,7 @@ type MenuSectionProps = {
   readonly isPreviewVisible: boolean;
   readonly layoutMode: LayoutMode;
   readonly lineWrappingEnabled: boolean;
+  readonly tableLineWrappingEnabled: boolean;
   readonly underscoreUnderline: boolean;
   readonly doubleUnderscoreUnderline: boolean;
   readonly memoSettings?: MemoSettings | null;
@@ -89,6 +90,7 @@ type MenuSectionProps = {
   readonly onSystemFontSizeChange: (systemFontSizePx: SystemFontSizePx) => void;
   readonly onLayoutModeChange: (layoutMode: LayoutMode) => void;
   readonly onLineWrappingEnabledChange: (lineWrappingEnabled: boolean) => void;
+  readonly onTableLineWrappingEnabledChange: (tableLineWrappingEnabled: boolean) => void;
   readonly onMarkdownSyntaxChange: (key: MarkdownSyntaxSetting, enabled: boolean) => void;
   readonly onCompletionAcceptKeyChange: (key: "tab" | "enter") => void;
   readonly onMultiCursorModifierChange: (multiCursorModifier: MultiCursorModifier) => void;
@@ -183,6 +185,7 @@ function MenuSectionComponent({
   isPreviewVisible,
   layoutMode,
   lineWrappingEnabled,
+  tableLineWrappingEnabled,
   underscoreUnderline,
   doubleUnderscoreUnderline,
   memoSettings = null,
@@ -205,6 +208,7 @@ function MenuSectionComponent({
   onSystemFontSizeChange,
   onLayoutModeChange,
   onLineWrappingEnabledChange,
+  onTableLineWrappingEnabledChange,
   onMarkdownSyntaxChange,
   onCompletionAcceptKeyChange,
   onMultiCursorModifierChange,
@@ -243,6 +247,7 @@ function MenuSectionComponent({
   const restoreCodeFocus = useRef(false);
   const [appFontDraft, setAppFontDraft] = useState(appFontId);
   const [editFontDraft, setEditFontDraft] = useState(editFontId);
+  const [editFonts, setEditFonts] = useState<readonly string[]>(["monospace"]);
   const [editFontSizeDraft, setEditFontSizeDraft] = useState(() => String(editFontSizePx));
   const [subWindowBrowserFadeDraft, setSubWindowBrowserFadeDraft] = useState(() => String(subWindowBrowserFadeMs));
   const [subWindowPageTransitionFadeDraft, setSubWindowPageTransitionFadeDraft] = useState(() => String(subWindowPageTransitionFadeMs));
@@ -297,14 +302,16 @@ function MenuSectionComponent({
 
   const editGroup = matches("Edit", "編集", "編集表示");
   const showLineNumbersVisible = editGroup || matches("行番号", "line number");
-  const lineWrappingVisible = editGroup || matches("長い行", "折り返し", "横スクロール", "line wrapping", "horizontal scroll");
+  const lineWrappingVisible = editGroup || matches("折り返し", "横スクロール", "line wrapping", "horizontal scroll");
+  const textWrappingVisible = lineWrappingVisible || matches("本文の長い行", "本文の折り返しを切り替え", label("view.lineWrapping"));
+  const tableWrappingVisible = lineWrappingVisible || matches("表の長い行", "表の折り返しを切り替え", label("view.tableLineWrapping"), "table");
   const completionKeyVisible = editGroup || matches("サジェストの確定キー", "補完", "Tab", "Enter");
   const multiCursorGroupVisible = editGroup || matches("マルチカーソル", "追加カーソル", "modifier");
   const codeVisible = editGroup || matches(
     "コードブロック", "自動インデント", "括弧の自動補完", "コードの入力候補", "言語を検索", "対応言語",
     "色分け", "TextMate 文法を追加", "Shiki", "CodeMirror", "code", "autocomplete", "snippet",
   );
-  const editGroupVisible = showLineNumbersVisible || lineWrappingVisible || completionKeyVisible || multiCursorGroupVisible || codeVisible;
+  const editGroupVisible = showLineNumbersVisible || textWrappingVisible || tableWrappingVisible || completionKeyVisible || multiCursorGroupVisible || codeVisible;
   const toolbarVisible = matches("ツールバー", "Markdownの装飾を表示", "toolbar", "Markdown");
   const markdownSyntaxVisible = matches(
     "Markdown記法", "アンダースコアを下線に使う", "二重アンダースコアも下線にする",
@@ -370,6 +377,15 @@ function MenuSectionComponent({
       setEditFontDraft(editFontId);
     }
   }, [editFontId, focusedFontField]);
+
+  useEffect(() => {
+    if (!showSettings || !editFontVisible) return;
+    let active = true;
+    void editFontFamilies(editFontId).then(names => {
+      if (active) setEditFonts(names);
+    });
+    return () => { active = false; };
+  }, [editFontId, editFontVisible, showSettings]);
 
   useEffect(() => {
     if (focusedNumberField !== "edit-font-size") {
@@ -471,7 +487,13 @@ function MenuSectionComponent({
   };
 
   const handleEditFontInput = (event: ChangeEvent<HTMLInputElement>) => {
-    setEditFontDraft(event.currentTarget.value);
+    const value = event.currentTarget.value;
+    setEditFontDraft(value);
+    // A datalist selection may leave the input focused. Typed names commit on blur/Enter.
+    if (editFonts.includes(value) && (!(event.nativeEvent instanceof InputEvent)
+      || event.nativeEvent.inputType === "insertReplacementText")) {
+      onEditFontChange(value);
+    }
   };
 
   const commitAppFontDraft = () => {
@@ -522,12 +544,14 @@ function MenuSectionComponent({
   };
 
   const handleEditFontKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") {
       event.currentTarget.blur();
       return;
     }
 
     if (event.key === "Escape") {
+      if (editFontDraft !== editFontId) event.preventDefault();
       discardNextFontBlurRef.current = true;
       setEditFontDraft(editFontId);
       event.currentTarget.blur();
@@ -795,8 +819,10 @@ function MenuSectionComponent({
             <h2 className="menu-section__group-title">{t("編集")}</h2>
             {showLineNumbersVisible && <MenuSwitch title="行番号" label="行番号の表示を切り替え"
               choices={["非表示", "表示"]} checked={showLineNumbers} onChange={onShowLineNumbersChange} />}
-            {lineWrappingVisible && <MenuSwitch title="長い行" label="長い行の折り返しを切り替え"
+            {textWrappingVisible && <MenuSwitch title="本文の長い行" label="本文の折り返しを切り替え"
               choices={["横スクロール", "折り返し"]} checked={lineWrappingEnabled} onChange={onLineWrappingEnabledChange} />}
+            {tableWrappingVisible && <MenuSwitch title="表の長い行" label="表の折り返しを切り替え"
+              choices={["横スクロール", "折り返し"]} checked={tableLineWrappingEnabled} onChange={onTableLineWrappingEnabledChange} />}
             {completionKeyVisible && (
               <label className="menu-section__label">
                 <span className="menu-section__field-label">{t("サジェストの確定キー")}</span>
@@ -900,9 +926,7 @@ function MenuSectionComponent({
                   spellCheck={false}
                 />
                 <datalist id={EDIT_FONT_DATALIST_ID}>
-                  {EDIT_FONT_OPTIONS.map((fontOption) => (
-                    <option key={fontOption.value} value={fontOption.value} label={fontOption.label} />
-                  ))}
+                  {editFonts.map(name => <option key={name} value={name} />)}
                 </datalist>
               </label>
             ) : null}

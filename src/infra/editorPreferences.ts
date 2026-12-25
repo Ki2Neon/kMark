@@ -10,6 +10,18 @@ const EDITOR_PREFERENCES_UPDATED_EVENT = "editor-preferences-updated";
 const EDITOR_PREFERENCES_FILE_NAME = "editor-preferences.json";
 const EDITOR_PREFERENCES_STORAGE_KEY = "kmark:state:editor-preferences:v2";
 
+let nativeEditFonts: Promise<readonly string[] | null> | undefined;
+
+export function loadNativeEditFonts(): Promise<readonly string[] | null> {
+  if (!isTauri()) return Promise.resolve(null);
+  return nativeEditFonts ??= invokeTauriCommand<readonly string[] | null>(
+    "list_edit_font_families", {}, "Edit フォント一覧の取得に失敗しました。",
+  ).catch(() => {
+    nativeEditFonts = undefined;
+    return null;
+  });
+}
+
 export function supportsMemoSettings(): boolean {
   return isTauri();
 }

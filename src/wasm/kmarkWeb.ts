@@ -66,6 +66,29 @@ export function emphasisSpansWithWasmSync(source: string, syntax?: MarkdownSynta
   );
 }
 
+export type EditTableLayout = readonly [
+  columns: readonly (readonly [width: number, alignment: "default" | "left" | "center" | "right"])[],
+  rows: readonly (readonly [
+    lineStart: number, firstBoundary: number, pipes: readonly number[], tabs: readonly [position: number, width: number][],
+  ])[],
+];
+
+export function editTablesWithWasmSync(source: string, syntax?: MarkdownSyntaxPayload) {
+  return parseJsonPayload<readonly EditTableLayout[]>(getFormatIndex(source, syntax).edit_tables_json());
+}
+
+export function editTablePaddingWithWasmSync(columns: number, distances: Float64Array) {
+  loadKmarkWebModuleSync().edit_table_padding(columns, distances);
+}
+
+export function fixedAsciiAdvancesWithWasmSync(advances: Uint32Array) {
+  return loadKmarkWebModuleSync().fixed_ascii_advances(advances);
+}
+
+export function editWidthSampleWithWasmSync() {
+  return loadKmarkWebModuleSync().edit_width_sample();
+}
+
 export type RenderedMarkdownPreviewPayload = Readonly<RenderedPreviewPayload>;
 
 export type TableFormatOptionsPayload = {
@@ -91,7 +114,18 @@ export function parseJsonPayload<T>(json: string): T {
 
 export type WebEditorDocumentHandle = InstanceType<KmarkWebModule["WebEditorDocument"]>;
 
+export function syncMarkdownTablesWithWasmSync(
+  markdown: string, ranges: readonly TableFormatLineRangePayload[], onInsert: boolean,
+): string {
+  return loadKmarkWebModuleSync().sync_markdown_tables_json(markdown, JSON.stringify(ranges), onInsert);
+}
+
+export function syncMarkdownListsWithWasmSync(markdown: string): string {
+  return loadKmarkWebModuleSync().sync_markdown_lists_json(markdown);
+}
+
 export async function createWebEditorDocument(input: {
+  readonly previewMirror?: boolean;
   readonly content: string;
   readonly revision: number;
   readonly isDirty: boolean;

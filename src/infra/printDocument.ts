@@ -600,9 +600,9 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
     visibility: hidden;
   }
 
-  .markdown-body :is(ul, ol):has(> li.kmark-task-continuation),
-  .markdown-body :is(ul, ol):has(> li > .markdown-task-checkbox),
-  .markdown-body :is(ul, ol):has(> li > p:first-child > .markdown-task-checkbox) {
+  .markdown-body ul:has(> li.kmark-task-continuation),
+  .markdown-body ul:has(> li > .markdown-task-checkbox),
+  .markdown-body ul:has(> li > p:first-child > .markdown-task-checkbox) {
     padding-left: 0;
   }
 
@@ -611,8 +611,12 @@ const PRINT_DOCUMENT_FALLBACK_STYLE = `
   .markdown-body li:has(> p:first-child > .markdown-task-checkbox) {
     position: relative;
     padding-left: 2.14em;
-    list-style: none;
     min-height: 1.5em;
+  }
+
+  .markdown-body ul > li:has(> .markdown-task-checkbox),
+  .markdown-body ul > li:has(> p:first-child > .markdown-task-checkbox) {
+    list-style: none;
   }
 
   .markdown-body li:has(> p:first-child > .markdown-task-checkbox) > p:first-child {

@@ -25,6 +25,7 @@ type MarkdownInputProps = {
   readonly syntax?: MarkdownSyntax;
   readonly layoutMode: LayoutMode;
   readonly lineWrappingEnabled: boolean;
+  readonly tableLineWrappingEnabled?: boolean;
   readonly completionAcceptKey?: "tab" | "enter";
   readonly showMarkdownToolbar?: boolean;
   readonly multiCursorModifier: MultiCursorModifier;
@@ -57,6 +58,7 @@ function MarkdownInputComponent({
   syntax,
   layoutMode,
   lineWrappingEnabled,
+  tableLineWrappingEnabled = false,
   completionAcceptKey,
   showMarkdownToolbar,
   multiCursorModifier,
@@ -84,6 +86,7 @@ function MarkdownInputComponent({
             editFontId={editFontId}
             syntax={syntax}
             lineWrappingEnabled={lineWrappingEnabled}
+            tableLineWrappingEnabled={tableLineWrappingEnabled}
             completionAcceptKey={completionAcceptKey}
             showMarkdownToolbar={showMarkdownToolbar}
             multiCursorModifier={multiCursorModifier}

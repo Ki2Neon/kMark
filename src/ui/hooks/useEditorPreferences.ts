@@ -14,6 +14,7 @@ import {
   type SystemFontSizePx,
 } from "../../domain/editorPreferences";
 import { type ShortcutOverrides } from "../../domain/shortcuts";
+import { verifiedEditFont } from "../../adapters/browser/browserEditFonts";
 
 type UseEditorPreferencesOptions = {
   readonly syncWindowsStartupTrayResident?: boolean;
@@ -39,6 +40,8 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
   const saveQueueRef = useRef(Promise.resolve());
   const pendingSaveCountRef = useRef(0);
   const changeIdRef = useRef(0);
+  const fontRequestRef = useRef<symbol | null>(null);
+  const [editFontNotice, setEditFontNotice] = useState<"fallback" | "invalid" | null>(null);
   const isChoosingDirectoryRef = useRef(false);
 
   if (controllerRef.current === null) {
@@ -67,36 +70,38 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
   }, []);
 
   useEffect(() => {
+    if (!editFontNotice) return;
+    const timer = window.setTimeout(() => setEditFontNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [editFontNotice]);
+
+  useEffect(() => {
     let isDisposed = false;
     let unlisten: (() => void) | null = null;
 
-    void controller.load().then((nextEditorPreferences) => {
-      if (isDisposed) {
-        return;
-      }
-
+    const receive = async (next: EditorPreferences) => {
+      if (isDisposed || pendingSaveCountRef.current > 0) return;
+      const request = Symbol();
+      fontRequestRef.current = request;
+      const change = changeIdRef.current;
+      const font = await verifiedEditFont(next.editFontId).catch(() => null);
+      if (isDisposed || request !== fontRequestRef.current || change !== changeIdRef.current) return;
+      if (!font) setEditFontNotice("fallback");
       isLoadedRef.current = true;
-      applyPreferences(nextEditorPreferences);
+      applyPreferences(controller.changeEditFont(next, font ?? "monospace"));
       setIsReady(true);
-    }).catch(() => {
+    };
+    void controller.load().then(receive).catch(() => {
       if (isDisposed) {
         return;
       }
 
       applyPreferences(controller.createInitialState());
+      isLoadedRef.current = true;
       setIsReady(true);
     });
 
-    void controller.subscribeToPreferences((nextEditorPreferences) => {
-      if (isDisposed) {
-        return;
-      }
-
-      isLoadedRef.current = true;
-      if (pendingSaveCountRef.current === 0) {
-        applyPreferences(nextEditorPreferences);
-      }
-    }).then((nextUnlisten) => {
+    void controller.subscribeToPreferences(receive).then((nextUnlisten) => {
       if (isDisposed) {
         nextUnlisten();
         return;
@@ -107,6 +112,7 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
 
     return () => {
       isDisposed = true;
+      fontRequestRef.current = null;
       unlisten?.();
     };
   }, [applyPreferences, controller]);
@@ -161,8 +167,9 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
         return;
       }
       const restored = await controller.load().catch(() => null);
+      const font = restored && await verifiedEditFont(restored.editFontId).catch(() => null);
       if (changeId === changeIdRef.current) {
-        applyPreferences(restored ?? persistedPreferencesRef.current);
+        applyPreferences(restored && font ? restored : persistedPreferencesRef.current);
         throw error;
       }
     } finally {
@@ -195,8 +202,20 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
   }, [controller, scheduleChange]);
 
   const handleEditFontChange = useCallback((editFontId: EditFontId) => {
-    scheduleChange((current) => controller.changeEditFont(current, editFontId));
-  }, [controller, scheduleChange]);
+    const request = Symbol();
+    fontRequestRef.current = request;
+    void verifiedEditFont(editFontId).catch(() => null).then(font => {
+      if (request !== fontRequestRef.current) return;
+      if (!font) {
+        setEditFontNotice("invalid");
+        return;
+      }
+      setEditFontNotice(null);
+      void commitChange(current => controller.changeEditFont(current, font)).catch(() => {
+        if (request === fontRequestRef.current) setEditFontNotice("invalid");
+      });
+    });
+  }, [controller, commitChange]);
 
   const handleEditFontSizeChange = useCallback((editFontSizePx: EditFontSizePx) => {
     scheduleChange((current) => controller.changeEditFontSize(current, editFontSizePx));
@@ -212,6 +231,10 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
 
   const handleLineWrappingEnabledChange = useCallback((lineWrappingEnabled: boolean) => {
     scheduleChange((current) => controller.changeLineWrappingEnabled(current, lineWrappingEnabled));
+  }, [controller, scheduleChange]);
+
+  const handleTableLineWrappingEnabledChange = useCallback((tableLineWrappingEnabled: boolean) => {
+    scheduleChange((current) => controller.changeTableLineWrappingEnabled(current, tableLineWrappingEnabled));
   }, [controller, scheduleChange]);
 
   const handleMarkdownSyntaxChange = useCallback((key: MarkdownSyntaxSetting, enabled: boolean) => {
@@ -286,9 +309,11 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     appFontId: editorPreferences.appFontId,
     canControlWindowsStartupTrayResident,
     editFontId: editorPreferences.editFontId,
+    editFontNotice,
     editFontSizePx: editorPreferences.editFontSizePx,
     isReady,
     lineWrappingEnabled: editorPreferences.lineWrappingEnabled,
+    tableLineWrappingEnabled: editorPreferences.tableLineWrappingEnabled,
     underscoreUnderline: editorPreferences.underscoreUnderline,
     doubleUnderscoreUnderline: editorPreferences.doubleUnderscoreUnderline,
     memoSettings,
@@ -306,6 +331,7 @@ export function useEditorPreferences(options: UseEditorPreferencesOptions = {}) 
     onEditFontChange: handleEditFontChange,
     onEditFontSizeChange: handleEditFontSizeChange,
     onLineWrappingEnabledChange: handleLineWrappingEnabledChange,
+    onTableLineWrappingEnabledChange: handleTableLineWrappingEnabledChange,
     onMarkdownSyntaxChange: handleMarkdownSyntaxChange,
     onSystemFontSizeChange: handleSystemFontSizeChange,
     onMultiCursorModifierChange: handleMultiCursorModifierChange,

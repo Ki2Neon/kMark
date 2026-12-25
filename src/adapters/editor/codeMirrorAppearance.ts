@@ -95,6 +95,7 @@ export type CodeMirrorEditorThemeOptions = {
   readonly mode: CodeMirrorThemeMode;
   readonly fontFamily: string;
   readonly lineWrappingEnabled: boolean;
+  readonly tableLineWrappingEnabled?: boolean;
   readonly showMobileInputHelperBar: boolean;
 };
 
@@ -106,6 +107,7 @@ export function createCodeMirrorEditorTheme({
   mode,
   fontFamily,
   lineWrappingEnabled,
+  tableLineWrappingEnabled = false,
   showMobileInputHelperBar,
 }: CodeMirrorEditorThemeOptions): Extension {
   const isDarkTheme = mode === "dark";
@@ -120,6 +122,9 @@ export function createCodeMirrorEditorTheme({
     },
     ".cm-content": {
       caretColor: "var(--text)",
+      fontKerning: "none",
+      fontVariantLigatures: "none",
+      minWidth: "0",
       padding: "0 16px",
     },
     ".cm-kmark-underline": { textDecorationLine: "underline" },
@@ -147,6 +152,12 @@ export function createCodeMirrorEditorTheme({
     },
     ".cm-line": {
       padding: "0",
+    },
+    ".cm-content > .cm-line:not(.cm-edit-table)": lineWrappingEnabled ? {} : {
+      whiteSpace: "pre", overflowWrap: "normal", wordBreak: "normal",
+    },
+    ".cm-content > .cm-edit-table": tableLineWrappingEnabled ? {} : {
+      whiteSpace: "pre", overflowWrap: "normal", wordBreak: "normal",
     },
     ".cm-previewRequestedLine": {
       backgroundColor: "color-mix(in srgb, var(--focus) 15%, transparent)",
@@ -197,7 +208,7 @@ export function createCodeMirrorEditorTheme({
     ".cm-scroller": {
       fontFamily: "inherit",
       lineHeight: "1.7",
-      overflowX: lineWrappingEnabled ? "auto" : "scroll",
+      overflowX: lineWrappingEnabled || tableLineWrappingEnabled ? "auto" : "scroll",
       overflowY: "auto",
       padding: showMobileInputHelperBar
         ? "16px 0 calc(16px + var(--mobile-input-helper-height) + env(safe-area-inset-bottom))"

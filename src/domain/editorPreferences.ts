@@ -47,6 +47,7 @@ export type EditorPreferences = {
   readonly showMarkdownToolbar: boolean;
   readonly multiCursorModifier: MultiCursorModifier;
   readonly lineWrappingEnabled: boolean;
+  readonly tableLineWrappingEnabled: boolean;
   readonly underscoreUnderline: boolean;
   readonly doubleUnderscoreUnderline: boolean;
   readonly memoDirectory: string | null;
@@ -97,9 +98,12 @@ export const EDIT_FONT_OPTIONS: readonly EditFontOption[] = [
   { value: "Consolas", label: "Consolas" },
   { value: "Fira Code", label: "Fira Code" },
   { value: "JetBrains Mono", label: "JetBrains Mono" },
-  { value: "Aptos", label: "Aptos" },
-  { value: "Yu Gothic UI", label: "Yu Gothic UI" },
-  { value: "Meiryo", label: "Meiryo" },
+  { value: "MS Gothic", label: "MS Gothic" },
+  { value: "BIZ UDGothic", label: "BIZ UDGothic" },
+  { value: "Courier New", label: "Courier New" },
+  { value: "Cascadia Mono", label: "Cascadia Mono" },
+  { value: "Menlo", label: "Menlo" },
+  { value: "DejaVu Sans Mono", label: "DejaVu Sans Mono" },
 ] as const;
 
 const MULTI_CURSOR_MODIFIER_SET = new Set<MultiCursorModifier>(

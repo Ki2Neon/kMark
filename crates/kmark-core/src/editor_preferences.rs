@@ -108,6 +108,7 @@ pub struct EditorPreferences {
     show_markdown_toolbar: bool,
     multi_cursor_modifier: MultiCursorModifier,
     line_wrapping_enabled: bool,
+    table_line_wrapping_enabled: bool,
     underscore_underline: bool,
     double_underscore_underline: bool,
     show_line_numbers: bool,
@@ -130,6 +131,7 @@ impl Default for EditorPreferences {
             show_markdown_toolbar: true,
             multi_cursor_modifier: MultiCursorModifier::Alt,
             line_wrapping_enabled: DEFAULT_LINE_WRAPPING_ENABLED,
+            table_line_wrapping_enabled: false,
             underscore_underline: syntax.underscore_underline,
             double_underscore_underline: syntax.double_underscore_underline,
             show_line_numbers: false,
@@ -193,6 +195,7 @@ impl EditorPreferences {
                 .and_then(MultiCursorModifier::from_str)
                 .unwrap_or(defaults.multi_cursor_modifier),
             line_wrapping_enabled: line_wrapping_enabled.unwrap_or(defaults.line_wrapping_enabled),
+            table_line_wrapping_enabled: defaults.table_line_wrapping_enabled,
             underscore_underline: defaults.underscore_underline,
             double_underscore_underline: defaults.double_underscore_underline,
             show_line_numbers: show_line_numbers.unwrap_or(defaults.show_line_numbers),
@@ -253,6 +256,15 @@ impl EditorPreferences {
 
     pub fn line_wrapping_enabled(&self) -> bool {
         self.line_wrapping_enabled
+    }
+
+    pub fn with_table_line_wrapping(mut self, enabled: Option<bool>) -> Self {
+        self.table_line_wrapping_enabled = enabled.unwrap_or(self.table_line_wrapping_enabled);
+        self
+    }
+
+    pub fn table_line_wrapping_enabled(&self) -> bool {
+        self.table_line_wrapping_enabled
     }
 
     /// Keep the user's double-underscore choice when switching to standard Markdown.
@@ -361,26 +373,27 @@ pub fn resolve_app_font_family(app_font_id: &str) -> String {
     )
 }
 
+/// Printable ASCII, including space and pipe. A missing glyph has advance zero.
+/// Fixed-pitch metadata alone can exclude valid dual-width CJK fonts.
+pub fn fixed_ascii_advances(advances: &[u32]) -> bool {
+    advances.len() == 95 && advances[0] > 0 && advances.iter().all(|&v| v == advances[0])
+}
+
 pub fn resolve_edit_font_family(edit_font_id: &str) -> String {
-    resolve_known_font_family(
-        edit_font_id,
-        &[
-            ("iosevka term", IOSEVKA_EDIT_FONT_FAMILY),
-            ("cascadia code", "\"Cascadia Code\", Consolas, monospace"),
-            ("consolas", "\"Consolas\", \"Courier New\", monospace"),
-            ("aptos", DEFAULT_APP_FONT_FAMILY),
-            (
-                "yu gothic ui",
-                "\"Yu Gothic UI\", \"Yu Gothic\", sans-serif",
-            ),
-            ("meiryo", "\"Meiryo\", sans-serif"),
-            ("fira code", "\"Fira Code\", Consolas, monospace"),
-            ("jetbrains mono", "\"JetBrains Mono\", Consolas, monospace"),
-            ("monospace", "monospace"),
-            ("sans-serif", "sans-serif"),
-        ],
-        DEFAULT_EDIT_FONT_ID,
-    )
+    let name = sanitize_font_preference(edit_font_id);
+    // Only a single verified family can precede the generic monospace fallback.
+    if name.is_empty() || name.contains([',', '"', '\'', '\\', '{', '}']) {
+        return DEFAULT_EDIT_FONT_ID.to_owned();
+    }
+    match name.to_ascii_lowercase().as_str() {
+        "iosevka term" => IOSEVKA_EDIT_FONT_FAMILY.to_owned(),
+        "cascadia code" => "\"Cascadia Code\", Consolas, monospace".to_owned(),
+        "consolas" => "\"Consolas\", \"Courier New\", monospace".to_owned(),
+        "fira code" => "\"Fira Code\", Consolas, monospace".to_owned(),
+        "jetbrains mono" => "\"JetBrains Mono\", Consolas, monospace".to_owned(),
+        "monospace" | "sans-serif" | "serif" | "system-ui" => DEFAULT_EDIT_FONT_ID.to_owned(),
+        _ => format!("\"{name}\", monospace"),
+    }
 }
 
 pub fn sanitize_font_preference(value: &str) -> String {
@@ -535,11 +548,33 @@ mod tests {
     #[test]
     fn defaults_to_line_wrapping_and_accepts_horizontal_scrolling() {
         assert!(EditorPreferences::default().line_wrapping_enabled());
+        assert!(!EditorPreferences::default().table_line_wrapping_enabled());
 
         let preferences =
             EditorPreferences::new(None, None, None, None, None, Some(false), None, None, None);
 
         assert!(!preferences.line_wrapping_enabled());
+        let tables = preferences.with_table_line_wrapping(Some(true));
+        assert!(tables.table_line_wrapping_enabled());
+        assert!(!tables.line_wrapping_enabled());
+    }
+
+    #[test]
+    fn edit_font_requires_all_printable_ascii_at_one_positive_advance() {
+        use super::fixed_ascii_advances;
+        let mut widths = [1024; 95];
+        assert!(fixed_ascii_advances(&widths));
+        assert!(!fixed_ascii_advances(&widths[1..]));
+        assert!(!fixed_ascii_advances(&[0; 95]));
+        widths[94] = 1023;
+        assert!(!fixed_ascii_advances(&widths));
+        widths[94] = 0;
+        assert!(!fixed_ascii_advances(&widths));
+        assert_eq!(resolve_edit_font_family("Arial, monospace"), "monospace");
+        assert_eq!(
+            resolve_edit_font_family("MS Gothic"),
+            "\"MS Gothic\", monospace"
+        );
     }
 
     #[test]

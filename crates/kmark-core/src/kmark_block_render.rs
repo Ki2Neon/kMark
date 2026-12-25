@@ -5,7 +5,6 @@ use super::*;
 struct Container {
     tag: Tag<'static>,
     end: usize,
-    items: u64,
     continuation: Continuation,
 }
 
@@ -45,8 +44,8 @@ impl BlockIndex {
     }
 
     /// Split a CommonMark loose list or quote without reparsing fragments.
-    /// Reopen all ancestors of the next item, preserving ordered list offsets
-    /// and continuing an existing item without repeating its marker.
+    /// Each physical block starts at one. A synthetic continuation takes
+    /// the invisible zeroth slot so the next real item still starts at one.
     pub(in super::super) fn split_containers(
         &self,
         emitter: &HtmlEmitter<'_>,
@@ -99,8 +98,7 @@ impl BlockIndex {
                     for (i, c) in stack.iter().enumerate() {
                         let mut tag = c.tag.clone();
                         if let Tag::List(Some(number)) = &mut tag {
-                            let continuing = i + 1 < depth;
-                            *number += c.items.saturating_sub(u64::from(continuing));
+                            *number = u64::from(i + 1 == depth);
                         }
                         let mut range = start..c.end;
                         clip(id, &mut range);
@@ -146,15 +144,9 @@ impl BlockIndex {
                 }
                 Event::Start(tag) => {
                     if depth == stack.len() && splittable(tag) {
-                        if matches!(tag, Tag::Item) {
-                            if let Some(c) = stack.last_mut() {
-                                c.items += 1;
-                            }
-                        }
                         stack.push(Container {
                             tag: tag.clone(),
                             end: event.range.end,
-                            items: 0,
                             continuation: Continuation::Block,
                         });
                         clip(current, &mut event.range);

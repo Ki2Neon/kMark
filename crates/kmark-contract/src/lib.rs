@@ -746,6 +746,8 @@ pub struct EditorPreferencesPayload {
     pub show_markdown_toolbar: bool,
     #[serde(default = "default_line_wrapping_enabled")]
     pub line_wrapping_enabled: bool,
+    #[serde(default)]
+    pub table_line_wrapping_enabled: bool,
     #[serde(default = "default_underscore_underline")]
     pub underscore_underline: bool,
     #[serde(default)]
@@ -1261,6 +1263,7 @@ impl From<EditorPreferencesPayload> for EditorPreferences {
         )
         .with_completion_accept_key(Some(&value.completion_accept_key))
         .with_markdown_toolbar(Some(value.show_markdown_toolbar))
+        .with_table_line_wrapping(Some(value.table_line_wrapping_enabled))
         .with_underscore_preferences(
             Some(value.underscore_underline),
             Some(value.double_underscore_underline),
@@ -1287,6 +1290,7 @@ impl From<&EditorPreferences> for EditorPreferencesPayload {
             show_markdown_toolbar: value.show_markdown_toolbar(),
             multi_cursor_modifier: value.multi_cursor_modifier().as_str().to_owned(),
             line_wrapping_enabled: value.line_wrapping_enabled(),
+            table_line_wrapping_enabled: value.table_line_wrapping_enabled(),
             underscore_underline: value.underscore_underline(),
             double_underscore_underline: value.double_underscore_underline(),
             show_line_numbers: value.show_line_numbers(),

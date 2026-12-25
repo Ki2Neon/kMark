@@ -462,6 +462,7 @@ async function verifyTemplateCapture(before) {
     await $('.template-dialog[open]').waitForDisplayed();
     if (!checkedSamples) {
       await $('.template-list [data-template="proposal"]').click();
+      await $('.template-dialog [data-preview-mode="a4"]').click();
       await waitForDom('The sales pitch did not render as five landscape slides', () => {
         const sheets = document.querySelectorAll('.template-paper [data-kmark-a4-pagination-ready="true"] .preview-section__page-frame');
         return sheets.length === 5 && [...sheets].every(sheet =>
@@ -494,7 +495,7 @@ async function verifyTemplateCapture(before) {
   const bytes = readFileSync(join(before.appConfigDir, 'templates', 'library.zip'));
   assert.equal(bytes.readUInt32LE(0), 0x04034b50);
   await open();
-  await $('.template-preview-title button').click();
+  await $('.template-preview-title button:not([data-preview-mode])').click();
   await waitForDom('Reopened template did not capture the unsaved Rust revision', () =>
     document.querySelector('.template-sheet pre')?.textContent?.startsWith('# Diagram fixture!'));
   await close();
@@ -577,6 +578,31 @@ async function verifyHandbook(before) {
   await browser.keys([Key.Ctrl, 'z']);
   await afterEdit('Undo of manual example did not restore the saved document', changed, false);
   assert.equal(await editorText(), original);
+}
+
+async function verifyListAndTableReload() {
+  const prior = await diagnostic();
+  const saved = readFileSync(documentPath, 'utf8').replace(/\r?\n/gu, '\r\n');
+  const input = [
+    '8. [x] Parent', '   + Child', '   * Next', '- Sibling', '', '5. Restart', '',
+    '|ID|Qty|', '|-|-:|', '|12|3|', '', '|名前|', '|-|', '|東京|', '', saved,
+  ].join('\r\n');
+  const expected = [
+    '1. [x] Parent', '   + Child', '   + Next', '2. [ ] Sibling', '', '1. Restart', '',
+    '| ID  |  Qty |', '| --- | ---: |', '| 12  |    3 |', '', '| 名前 |', '| ---- |', '| 東京 |', '', saved,
+  ].join('\r\n');
+  writeFileSync(documentPath, input, 'utf8');
+  const corrected = await waitForState('Correcting lists and tables on reload did not mark the session dirty', state =>
+    state.sessionId === prior.sessionId && state.documentRevision > prior.documentRevision
+    && state.previewRevision === state.documentRevision && state.dirty);
+  await waitForDom('WebView2 did not receive the corrected numbered tasks and aligned tables', () => {
+    const text = document.querySelector('.cm-content')?.textContent ?? '';
+    return text.includes('2. [ ] Sibling') && text.includes('1. Restart')
+      && text.includes('| --- | ---: |') && text.includes('| 東京 |');
+  });
+  assert.equal(readFileSync(documentPath, 'utf8'), input, 'Opening the document rewrote the file before saving');
+  await focusEditor();
+  await saveRevision(corrected, expected);
 }
 
 describe('real Tauri critical path', () => {
@@ -764,13 +790,14 @@ describe('real Tauri critical path', () => {
     assert.equal(await savedFile.getAttribute('title'), documentPath);
     await savedFile.click();
     await waitForDom('Recent document did not render', () =>
-      document.querySelector('.library-files .template-sheet')?.textContent.includes('OVERWRITE-'));
+      document.querySelector('.library-files .template-preview .markdown-body')?.textContent.includes('OVERWRITE-'));
     assert.equal((await waitForState('Preview changed the editor', state => state.sessionId === closed.sessionId)).activeDocument, null);
     await $('.library-file-actions button.primary').click();
     const reopened = await waitForState('Reopened Tauri session did not reopen saved file', (state) => state.activeDocument === documentPath && state.dirty === false);
     assert.notEqual(reopened.sessionId, closed.sessionId, 'Reopen did not create a Rust document session');
     assert.match(await editorText(), /first!/u);
     await verifyHandbook(reopened);
+    await verifyListAndTableReload();
 
     renameSync(workspaceDir, join(process.env.KMARK_E2E_RUN_ROOT, 'unavailable'));
     await editAtDocumentStart('?');

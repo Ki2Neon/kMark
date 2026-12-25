@@ -153,14 +153,14 @@ Dùng \`Ctrl+S\` để lưu và \`Ctrl+Shift+S\` để lưu thành tệp khác. 
 - **Mobile** は下部の **menu / edit / preview** を切り替える。入力補助の **kmark** で設定を書き始め、\`(\` と \`)\` や **補完** で続ける。
 - **操作** でファイルやライブラリを開き、**設定** で編集や表示を変更する。説明書とキーボードショートカットは **ヘルプ** にある。
 - 上部の検索欄に「メモ」などと入力すると、3タブの一致項目が **すべて** に並ぶ。タブを選ぶと検索語を保ったまま絞り込める。検索欄を空にすると元のタブに戻る。
-- **設定 → 編集** で「行番号」「長い行」を変更する。長い表は横スクロール、文章は折り返しにすると読みやすい。
+- **設定 → 編集** で行番号を切り替える。「本文の長い行」と「表の長い行」はそれぞれ折り返しと横スクロールを選べる。表の初期設定は横スクロール。\`F2\` に続けて \`Z\` を押すと本文だけが切り替わる。表用のキーは「ショートカット」で割り当てる。
 
 ## PC のツールバーで表示を変える
 - **表示** と **非表示** でプレビューを開閉する。**表示形式** は **通常** で連続表示、**用紙** で印刷時の改ページを確認できる。**配色** は **固定色** と **アプリテーマ色** を切り替える。サイドバーのプレビュー設定にも同じ値が反映される。
 - デスクトップ版では標準の右クリックメニューを表示しない。表やプレビューの上で右クリックすると、kMarkの[表編集](#writing.tables)や[表示調整](#paper)メニューを使える。
 
 ## 表示用の設定と文書の設定
-入力欄の初期書体はOSの等幅フォント、サイズは 15 px。専用の書体は同梱しない。**Edit フォント** とエディタフォントサイズは入力欄、アプリフォントとシステムフォントサイズは操作画面に反映される。配布する本文の書体は [書式ツールバー](#formatting) で指定する。
+**Edit フォント** は端末の等幅フォントから選ぶ。名前の手入力も可能。英数字、半角空白、基本記号の幅がそろう書体を使える。初期設定は OS の等幅フォント（monospace）、15 px。保存した書体が使えない場合は monospace に戻る。表の空白は日本語の等幅基準で整え、書体による幅の差は画面上で補正する。書体を切り替えても原稿は変わらない。操作画面の書体はアプリフォント、配布する本文の書体は [書式ツールバー](#formatting) で指定する。
 
 テーマを変えてもプレビューの色を保つには **固定色** を選ぶ。
 
@@ -171,14 +171,14 @@ Dùng \`Ctrl+S\` để lưu và \`Ctrl+Shift+S\` để lưu thành tệp khác. 
 - In **Mobile** mode switch between **menu**, **edit** and **preview** along the bottom. Use **kmark** to start a setting, then use the parentheses and **Suggest** buttons.
 - Open files and the library under **Actions**. Use **Settings** for editing and display options. **Help** contains the guide and keyboard shortcuts.
 - Search from any tab to see matches under **All**. Pick a tab to narrow the results. Clear the search to return to your previous tab.
-- Find **Line numbers** and **Wrap** under **Settings → Edit**. Horizontal scrolling helps with wide tables. Wrapping helps with prose.
+- Under **Settings → Edit**, toggle line numbers and choose wrapping or horizontal scrolling separately for **Long text lines** and **Long table rows**. Tables scroll horizontally by default. Press \`F2\`, then \`Z\` for prose. Assign a separate table key in **Shortcuts**.
 
 ## Preview controls on the PC toolbar
 - **Show** and **Hide** open and close Preview. Under **View mode**, choose **Standard** to scroll continuously or **Paper** to see page breaks. **Colors** switches between **Fixed** and **App theme**. These controls stay in sync with the sidebar.
 - The desktop app suppresses the browser’s default right-click menu. Right-click in a [table](#writing.tables) or the [preview](#paper) for kMark’s editing or zoom controls.
 
 ## Screen and document settings
-The source pane defaults to your system’s monospace font at 15 px. kMark bundles no editor font. The editor font and size affect the source pane. The app font and system size affect the interface. Choose the [formatting toolbar](#formatting) to set the typeface readers see.
+Choose or type the name of an installed monospace **Editor font**. ASCII letters, digits, spaces and punctuation must have equal advances. The default is the system monospace font at 15 px. If the saved face is unavailable, the editor uses monospace. Tables use Japanese fixed-width spacing in the source. The editor compensates for font differences on screen, so changing fonts leaves your text unchanged. Set the interface font separately and use the [formatting toolbar](#formatting) to choose the typeface readers see.
 
 Choose **Fixed** to keep the preview colors stable when changing the app theme.
 
@@ -189,14 +189,14 @@ Choose a start page or blank document under **Startup content**. On Windows, ena
 - 在 **Mobile** 模式下，使用底部按钮切换菜单、编辑区和预览区。点按 **kmark** 开始输入设置，再使用括号和 **补全** 按钮。
 - 在 **操作** 中打开文件和资料库，在 **设置** 中调整编辑和显示选项。**帮助** 提供使用手册和键盘快捷键。
 - 在顶部搜索时，**全部** 会列出三个标签页中的匹配项。选择标签页可缩小范围。清空搜索框即可返回原来的标签页。
-- 在 **设置 → 编辑** 中调整行号和自动换行。宽表格适合水平滚动，长段落适合自动换行。
+- 在 **设置 → 编辑** 中切换行号，分别为正文和表格选择自动换行或横向滚动。表格默认横向滚动。依次按 \`F2\`、\`Z\` 仅切换正文换行。可在快捷键设置中单独指定表格快捷键。
 
 ## 使用 PC 工具栏控制预览
 - 点击 **显示** 或 **隐藏** 可打开或收起预览。在 **显示格式** 中选择 **普通** 可连续滚动，选择 **纸张** 可查看打印分页。**配色** 可在 **固定** 和 **应用主题** 之间切换。这些设置与侧边栏同步。
 - 桌面版会关闭浏览器的默认右键菜单。右键点击[表格](#writing.tables)或[预览](#paper)，仍可使用 kMark 的表格编辑或缩放菜单。
 
 ## 区分界面和文档的设置
-编辑区默认使用系统等宽字体，字号为 15 px。应用不附带专用的编辑器字体。编辑器字体和字号只影响编辑区。应用字体和系统字号影响操作界面。使用 [格式工具栏](#formatting) 设置读者看到的字体。
+**编辑器字体** 仅支持已安装且英文字母、数字、半角空格和基本符号等宽的字体，也可手动输入字体名。默认使用系统等宽字体（monospace），字号为 15 px。已保存的字体不可用时恢复为 monospace。表格源码按日文等宽标准补齐空格，字体差异只在屏幕上补偿，切换字体不会修改原文。应用字体用于操作界面。使用 [格式工具栏](#formatting) 设置读者看到的字体。
 
 选择 **固定** 可在切换应用主题时保持预览颜色不变。
 
@@ -207,14 +207,14 @@ Choose a start page or blank document under **Startup content**. On Windows, ena
 - **Mobile** 모드에서는 화면 아래에서 메뉴, 편집, 미리보기를 전환한다. **kmark**로 설정을 시작하고 괄호와 **완성** 버튼으로 이어 쓴다.
 - **작업**에서 파일과 라이브러리를 열고 **설정**에서 편집과 화면 표시를 변경한다. **도움말**에서 사용 설명서와 키보드 단축키를 확인한다.
 - 상단에서 검색하면 세 탭의 결과가 **전체**에 표시된다. 탭을 선택하면 해당 탭의 결과만 보인다. 검색어를 지우면 이전 탭으로 돌아간다.
-- **설정 → 편집**에서 줄 번호와 줄 바꿈을 변경한다. 넓은 표는 가로 스크롤, 긴 글은 줄 바꿈이 편리하다.
+- **설정 → 편집**에서 줄 번호를 켜고 끄며 본문과 표의 줄 바꿈 또는 가로 스크롤을 따로 선택한다. 표의 기본값은 가로 스크롤이다. \`F2\` 다음에 \`Z\`를 누르면 본문만 전환된다. 표 전용 키는 단축키 설정에서 지정한다.
 
 ## PC 도구 모음에서 미리보기 바꾸기
 - **표시**와 **숨기기**로 미리보기를 열고 닫는다. **보기 모드**에서 **일반**을 선택하면 연속으로 스크롤하고 **용지**를 선택하면 인쇄할 때의 페이지 구분을 확인할 수 있다. **색상**은 **고정**과 **앱 테마**를 전환한다. 사이드바와 도구 모음의 설정은 동기화된다.
 - 데스크톱 앱에서는 브라우저의 기본 오른쪽 클릭 메뉴를 표시하지 않는다. [표](#writing.tables)나 [미리보기](#paper)를 오른쪽 클릭하면 kMark의 표 편집 또는 확대 메뉴를 쓸 수 있다.
 
 ## 화면과 문서 설정 구분하기
-편집 영역의 기본 글꼴은 시스템 고정폭 글꼴이며 크기는 15px이다. 별도의 편집기용 글꼴을 포함하지 않는다. 편집기 글꼴과 크기는 편집 영역에, 앱 글꼴과 시스템 글꼴 크기는 조작 화면에 적용된다. 독자에게 보이는 글꼴은 [서식 도구 모음](#formatting)에서 설정한다.
+**편집기 글꼴**은 설치된 고정폭 글꼴 중 영문자, 숫자, 반각 공백과 기본 기호의 폭이 같은 글꼴을 선택하거나 이름을 직접 입력한다. 기본값은 시스템 고정폭 글꼴(monospace) 15px이다. 저장한 글꼴을 사용할 수 없으면 monospace로 돌아간다. 표의 공백은 일본어 고정폭 기준으로 맞춘다. 글꼴 차이는 화면에서 보정하므로 글꼴을 바꿔도 원문은 유지된다. 앱 글꼴은 조작 화면에 적용된다. 독자에게 보이는 글꼴은 [서식 도구 모음](#formatting)에서 설정한다.
 
 앱 테마를 바꿔도 미리보기 색상을 유지하려면 **고정**을 선택한다.
 
@@ -225,6 +225,10 @@ Mở tệp và thư viện trong **Thao tác**. Dùng **Thiết lập** để ch
 Ô tìm kiếm phía trên tìm trong cả ba thẻ và hiển thị kết quả ở **Tất cả**. Chọn một thẻ để lọc kết quả. Xóa từ khóa để trở về thẻ trước.
 
 Chọn **Thiết lập → Giao diện và phông chữ → Ngôn ngữ → Tiếng Việt**. Giao diện đổi ngay, nội dung tài liệu được giữ nguyên. Trên máy tính, hai khung dùng chung thanh công cụ trải hết chiều rộng cửa sổ. Kéo đường phân cách bên dưới để điều chỉnh độ rộng hai khung. Trên thiết bị di động, chuyển giữa các phần.
+
+Trong **Thiết lập → Chỉnh sửa**, chọn ngắt dòng hoặc cuộn ngang riêng cho văn bản và bảng. Bảng mặc định cuộn ngang. Nhấn \`F2\` rồi \`Z\` để đổi cách ngắt dòng văn bản. Đặt phím riêng cho bảng trong phần phím tắt.
+
+Chọn hoặc nhập tên phông đơn cách đã cài đặt cho trình soạn thảo. Các chữ cái ASCII, chữ số, dấu cách và ký hiệu cơ bản phải rộng bằng nhau. Mặc định là monospace của hệ thống, 15 px. Nếu phông đã lưu không dùng được, trình soạn thảo trở về monospace. Khoảng trắng trong mã nguồn bảng theo chuẩn đơn cách tiếng Nhật. Khi đổi phông, trình soạn thảo bù độ rộng trên màn hình và giữ nguyên văn bản.
 
 ## Xem trước
 Dùng **Hiện** hoặc **Ẩn** để bật và tắt bản xem trước. Trong **Chế độ xem**, chọn **Tiêu chuẩn** để đọc liên tục hoặc **Giấy** để kiểm tra từng trang. Trong **Màu sắc**, chọn **Cố định** hoặc **Giao diện ứng dụng**.

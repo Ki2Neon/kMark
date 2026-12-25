@@ -246,7 +246,45 @@ impl std::fmt::Display for EditorDocumentError {
 
 impl std::error::Error for EditorDocumentError {}
 
+/// Realign only the editable buffer. The disk baseline remains the original
+/// text. Repair list indentation first so nested tables keep their parent.
+fn opening_corrections(source: &str) -> Option<String> {
+    let lists = crate::render_markdown_preview::kmark_list::normalize_source(source);
+    crate::table_format::align_opening_tables(lists.as_deref().unwrap_or(source)).or(lists)
+}
+
 impl EditorDocument {
+    /// Start an editable session from disk or a draft. Preserve the actual
+    /// stored text as the clean baseline even when opening reformats Markdown.
+    pub fn open_markdown(text: &str, revision: u64, is_dirty: bool) -> Self {
+        let normalized = normalize_editor_text(text);
+        let corrected = opening_corrections(&normalized.text);
+        let mut document =
+            Self::from_canonical_text(normalized.text, revision, normalized.line_ending, is_dirty)
+                .expect("line-ending normalization must produce canonical LF text");
+        document.apply_opening_corrections(corrected);
+        document
+    }
+
+    fn apply_opening_corrections(&mut self, corrected: Option<String>) {
+        if let Some(content) = corrected {
+            self.text = Rope::from_str(&content);
+            self.is_dirty = true;
+        }
+    }
+
+    /// A disk reload is one revision, including list and table corrections.
+    pub fn reload_markdown(
+        &mut self,
+        text: String,
+        is_dirty: bool,
+    ) -> Result<(), EditorDocumentError> {
+        let corrected = opening_corrections(&text);
+        self.replace_canonical_text(text, is_dirty)?;
+        self.apply_opening_corrections(corrected);
+        Ok(())
+    }
+
     pub fn from_external_text(text: &str, revision: u64, is_dirty: bool) -> Self {
         let normalized = normalize_editor_text(text);
         Self::from_canonical_text(normalized.text, revision, normalized.line_ending, is_dirty)
@@ -693,6 +731,53 @@ mod tests {
             to_utf16,
             insert: insert.to_owned(),
         }
+    }
+
+    #[test]
+    fn opening_and_reloading_tables_keep_the_disk_baseline_and_normalize_once() {
+        let original = "7. |A|数|\r\n   |-|-|\r\n   |X|10|\r\n";
+        let expected = "1. | A   | 数  |\r\n   | --- | --- |\r\n   | X   | 10  |\r\n";
+        let mut document = EditorDocument::open_markdown(original, 3, false);
+        assert_eq!(document.persisted_text(), expected);
+        assert_eq!(
+            document.saved_text.as_ref().unwrap().to_string(),
+            original.replace('\r', "")
+        );
+        assert!(document.is_dirty());
+        assert_eq!(document.revision(), 3);
+        document.mark_saved();
+        assert!(!document.is_dirty());
+        document
+            .reload_markdown("|Y|\n|-|\n|2|".to_owned(), false)
+            .unwrap();
+        assert_eq!(document.canonical_text(), "| Y   |\n| --- |\n| 2   |");
+        assert!(document.is_dirty());
+        assert_eq!(document.revision(), 4);
+        assert!(!EditorDocument::open_markdown(expected, 1, false).is_dirty());
+    }
+
+    #[test]
+    fn opening_lists_preserves_the_disk_baseline_and_line_endings() {
+        let original = "4. A\r\n9. B\r\n\r\n7. C";
+        let mut document = EditorDocument::open_markdown(original, 1, false);
+        assert_eq!(document.canonical_text(), "1. A\n2. B\n\n1. C");
+        assert_eq!(document.persisted_text(), "1. A\r\n2. B\r\n\r\n1. C");
+        assert!(document.is_dirty());
+        assert_eq!(document.revision(), 1);
+        assert_eq!(
+            document.saved_text.as_ref().unwrap().to_string(),
+            original.replace('\r', "")
+        );
+        document.mark_saved();
+        assert!(!document.is_dirty());
+        document
+            .reload_markdown("- [x] A\n+ B".into(), false)
+            .unwrap();
+        assert_eq!(document.canonical_text(), "- [x] A\n- [ ] B");
+        assert!(document.is_dirty());
+        assert_eq!(document.revision(), 2);
+        assert!(!EditorDocument::open_markdown("1. A\n2. B", 1, false).is_dirty());
+        assert!(EditorDocument::open_markdown("1. A\n2. B", 1, true).is_dirty());
     }
 
     #[test]

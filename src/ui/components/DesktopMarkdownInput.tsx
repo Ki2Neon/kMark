@@ -10,6 +10,7 @@ import { createCodeMirrorEditorTheme, resolveCodeMirrorSyntaxHighlighting } from
 import { CODE_MIRROR_SEARCH_EXTENSION, editorPhrases, openCodeMirrorReplace, openCodeMirrorSearch, preserveSearchPanel } from "../../adapters/editor/codeMirrorSearch";
 import { t, useUiLanguage } from "../../i18n";
 import { KmarkFormatting } from "../../adapters/editor/codeMirrorKmarkFormatting";
+import { tableMeasurements } from "../../adapters/editor/codeMirrorTableDisplay";
 import type { MarkdownSyntax } from "../../domain/markdownSyntax";
 import { insertKmarkInput, kmarkInputExtension, toggleKmarkComment } from "../../adapters/editor/codeMirrorKmarkInput";
 import { MARKDOWN_SNIPPET_DEFINITIONS, getMarkdownEnterAction, getMarkdownSelectionWrapAction, getMarkdownTabAction } from "../../domain/markdownEditing";
@@ -390,6 +391,7 @@ function runMarkdownEnter(view: EditorView): boolean {
   const nextSelection = EditorSelection.cursor(enterAction.rangeStart + enterAction.text.length);
 
   view.dispatch({
+    annotations: isolateHistory.of("full"),
     changes: {
       from: enterAction.rangeStart,
       insert: enterAction.text,
@@ -439,6 +441,7 @@ function runMarkdownTab(view: EditorView, isOutdent: boolean): boolean {
   const nextSelection = EditorSelection.range(tabAction.nextSelectionStart, tabAction.nextSelectionEnd);
 
   view.dispatch({
+    annotations: isolateHistory.of("full"),
     changes: {
       from: tabAction.rangeStart,
       insert: tabAction.text,
@@ -544,6 +547,7 @@ type DesktopMarkdownInputProps = {
   readonly editFontId: EditFontId;
   readonly syntax?: MarkdownSyntax;
   readonly lineWrappingEnabled: boolean;
+  readonly tableLineWrappingEnabled?: boolean;
   readonly completionAcceptKey?: "tab" | "enter";
   readonly showMarkdownToolbar?: boolean;
   readonly multiCursorModifier: MultiCursorModifier;
@@ -582,6 +586,7 @@ function DesktopMarkdownInputComponent({
   editFontId,
   syntax,
   lineWrappingEnabled,
+  tableLineWrappingEnabled = false,
   completionAcceptKey,
   showMarkdownToolbar,
   multiCursorModifier,
@@ -932,8 +937,9 @@ function DesktopMarkdownInputComponent({
     mode: appThemeMode,
     fontFamily: resolveEditFontFamily(editFontId),
     lineWrappingEnabled,
+    tableLineWrappingEnabled,
     showMobileInputHelperBar,
-  }), [appThemeMode, editFontId, lineWrappingEnabled, showMobileInputHelperBar]);
+  }), [appThemeMode, editFontId, lineWrappingEnabled, tableLineWrappingEnabled, showMobileInputHelperBar]);
 
   const extensions = useMemo<Extension[]>(() => {
     const ctrlCmdUsesMetaKey = usesMetaKeyForCtrlCmd();
@@ -1010,7 +1016,8 @@ function DesktopMarkdownInputComponent({
       ...(showLineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
       KMARK_SCOPE_DISPLAY_EXTENSION,
       Prec.highest(assetPasteExtension),
-      ...(lineWrappingEnabled ? [EditorView.lineWrapping] : []),
+      tableMeasurements,
+      ...(lineWrappingEnabled || tableLineWrappingEnabled ? [EditorView.lineWrapping] : []),
       EditorView.contentAttributes.of({ "aria-label": t("Markdown エディター", language), spellcheck: "false" }),
       MARKDOWN_SELECTION_WRAP_EXTENSION,
       formatting.extension,
@@ -1025,7 +1032,7 @@ function DesktopMarkdownInputComponent({
       editorTheme,
       EditorView.updateListener.of(handleEditorUpdate),
     ];
-  }, [assetPasteExtension, blurOnEscapeWhenSelectionEmpty, editorCompletion, editorSyntaxHighlighting, editorTheme, formatting, handleEditorUpdate, language, lineWrappingEnabled, multiCursorModifier, phrases, showLineNumbers]);
+  }, [assetPasteExtension, blurOnEscapeWhenSelectionEmpty, editorCompletion, editorSyntaxHighlighting, editorTheme, formatting, handleEditorUpdate, language, lineWrappingEnabled, tableLineWrappingEnabled, multiCursorModifier, phrases, showLineNumbers]);
 
   const extensionsRef = useRef(extensions);
   extensionsRef.current = extensions;

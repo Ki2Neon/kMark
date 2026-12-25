@@ -181,6 +181,11 @@ export class EditorPreferencesController {
     });
   }
 
+  changeTableLineWrappingEnabled(current: EditorPreferences, tableLineWrappingEnabled: boolean): EditorPreferences {
+    return current.tableLineWrappingEnabled === tableLineWrappingEnabled
+      ? current : this.#preferencesGateway.normalize({ ...current, tableLineWrappingEnabled });
+  }
+
   changeStartupEditMode(currentPreferences: EditorPreferences, startupEditMode: StartupEditMode): EditorPreferences {
     if (currentPreferences.startupEditMode === startupEditMode) {
       return currentPreferences;

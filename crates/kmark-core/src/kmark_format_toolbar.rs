@@ -109,20 +109,32 @@ impl FormatDocument {
             if !remove && old.is_some_and(|(kind, _)| kind == command) && command != Ordered {
                 continue; // Keep checked tasks and existing bullet styles.
             }
-            let insert = if remove {
-                String::new()
-            } else {
-                match command {
-                    Heading(level @ 1..=6) => "#".repeat(level as usize) + " ",
-                    Bullet => "- ".into(),
-                    Ordered => format!("{number}. "),
-                    Task => "- [ ] ".into(),
-                    Quote => "> ".into(),
-                    _ => return Err("未登録の項目"),
-                }
-            };
             let end = start + old.map_or(0, |(_, len)| len);
-            if self.text[start..end] != insert {
+            let original = &self.text[start..end];
+            // Tasks on ordered items keep their number and delimiter.
+            let insert =
+                if command == Task && original.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+                    if remove {
+                        original
+                            .split_once('[')
+                            .map_or(original, |(marker, _)| marker)
+                            .to_owned()
+                    } else {
+                        format!("{original}[ ] ")
+                    }
+                } else if remove {
+                    String::new()
+                } else {
+                    match command {
+                        Heading(level @ 1..=6) => "#".repeat(level as usize) + " ",
+                        Bullet => "- ".into(),
+                        Ordered => format!("{number}. "),
+                        Task => "- [ ] ".into(),
+                        Quote => "> ".into(),
+                        _ => return Err("未登録の項目"),
+                    }
+                };
+            if original != insert {
                 patches.push(Patch::replace(start..end, insert));
             }
         }

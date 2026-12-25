@@ -352,6 +352,7 @@ pub struct FormatDocument {
     text: String,
     syntax: crate::MarkdownSyntax,
     table_columns: BTreeMap<usize, usize>,
+    table_ranges: Vec<Range<usize>>,
     blocks: super::BlockIndex,
     layout_counts: BTreeMap<usize, usize>,
     // Indexed by opening marker. The adjacent single directives describe
@@ -421,6 +422,7 @@ impl FormatDocument {
             text,
             syntax,
             table_columns: BTreeMap::new(),
+            table_ranges: Vec::new(),
             blocks,
             layout_counts: BTreeMap::new(),
             layout_preludes: BTreeMap::new(),
@@ -455,6 +457,16 @@ impl FormatDocument {
         doc.index_layers();
         doc.index_layout_counts();
         doc
+    }
+
+    /// Use the same parsed ranges as formatting, including the original container prefixes.
+    pub fn edit_tables(&self) -> Vec<crate::table_format::EditTable> {
+        self.table_ranges
+            .iter()
+            .filter_map(|range| {
+                crate::table_format::edit_table(&self.text, range.clone(), |at| self.utf16(at))
+            })
+            .collect()
     }
 
     /// Highlight the parsed source, including delimiters, in UTF-16 coordinates.
@@ -765,6 +777,7 @@ impl FormatDocument {
             let target = match &event {
                 Event::Start(Tag::Heading { .. }) => Some("heading"),
                 Event::Start(Tag::Table(alignments)) => {
+                    self.table_ranges.push(start..end);
                     self.table_columns.insert(first, alignments.len());
                     Some("table")
                 }

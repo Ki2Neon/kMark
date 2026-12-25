@@ -1,7 +1,16 @@
 use std::{error::Error, fmt};
 
 use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
+
+mod editor;
+mod layout;
+mod widths;
+
+pub(crate) use editor::align_opening_tables;
+pub use editor::sync_markdown_tables;
+pub(crate) use layout::edit_table;
+pub use layout::{table_padding, EditTable, EditTableRow};
+pub use widths::edit_width_sample;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TableFormatOptions {
@@ -183,7 +192,7 @@ fn format_markdown_tables_with_filter(
                 .map(|table_line| table_line.text)
                 .collect::<Vec<_>>();
 
-            match format_table_lines(&raw_lines, options, table_start_line) {
+            match format_table_lines(&raw_lines, options, table_start_line, 0) {
                 Ok((formatted_lines, mut table_diagnostics)) => {
                     diagnostics.append(&mut table_diagnostics);
                     push_formatted_table_block(
@@ -242,7 +251,7 @@ pub fn format_table_block(
     }
 
     let raw_lines = lines.iter().map(|line| line.text).collect::<Vec<_>>();
-    let (formatted_lines, _) = format_table_lines(&raw_lines, options, 1)?;
+    let (formatted_lines, _) = format_table_lines(&raw_lines, options, 1, 0)?;
     let mut formatted = String::with_capacity(table_source.len());
     push_formatted_table_block(&mut formatted, &lines, &formatted_lines, options);
 
@@ -250,8 +259,12 @@ pub fn format_table_block(
 }
 
 pub fn visual_width(source: &str, options: &TableFormatOptions) -> usize {
+    visual_width_at(source, options, 0)
+}
+
+fn visual_width_at(source: &str, options: &TableFormatOptions, start: usize) -> usize {
     let tab_width = options.tab_width.max(1);
-    let mut width = 0;
+    let mut width = start;
 
     for grapheme in UnicodeSegmentation::graphemes(source, true) {
         if grapheme == "\t" {
@@ -259,21 +272,17 @@ pub fn visual_width(source: &str, options: &TableFormatOptions) -> usize {
             continue;
         }
 
-        if is_emoji_grapheme(grapheme) {
-            width += 2;
-            continue;
-        }
-
-        width += UnicodeWidthStr::width(grapheme);
+        width += widths::grapheme_width(grapheme);
     }
 
-    width
+    width - start
 }
 
 fn format_table_lines(
     lines: &[&str],
     options: TableFormatOptions,
     base_line_number: usize,
+    indent: usize,
 ) -> Result<(Vec<String>, Vec<TableDiagnostic>), TableFormatError> {
     if lines.len() < 2 {
         return Err(TableFormatError::new(
@@ -303,14 +312,20 @@ fn format_table_lines(
         base_line_number,
     );
     let alignments = resolve_alignments(&separator_alignments, &rows, column_count, options);
-    let widths = resolve_column_widths(&header, &rows, &alignments, column_count, options);
+    let widths = resolve_column_widths(&header, &rows, &alignments, options, indent);
 
     let mut formatted = Vec::with_capacity(lines.len());
-    formatted.push(format_data_row(&header, &widths, &alignments, options));
+    formatted.push(format_data_row(
+        &header,
+        &widths,
+        &alignments,
+        options,
+        indent,
+    ));
     formatted.push(format_separator_row(&widths, &alignments, options));
     formatted.extend(
         rows.iter()
-            .map(|row| format_data_row(row, &widths, &alignments, options)),
+            .map(|row| format_data_row(row, &widths, &alignments, options, indent)),
     );
 
     diagnostics.shrink_to_fit();
@@ -515,33 +530,9 @@ pub(crate) fn split_table_cells(line: &str) -> Vec<String> {
 pub(crate) fn table_cell_slices(line: &str) -> Vec<&str> {
     let mut cells = Vec::new();
     let mut cell_start = 0;
-    let mut code_span_ticks: Option<usize> = None;
-    let mut index = 0;
-
-    while index < line.len() {
-        let Some(character) = line[index..].chars().next() else {
-            break;
-        };
-
-        if character == '`' {
-            let tick_count = count_repeated_char_at(line, index, '`');
-            if code_span_ticks == Some(tick_count) {
-                code_span_ticks = None;
-            } else if code_span_ticks.is_none() && !is_escaped_at(line, index) {
-                code_span_ticks = Some(tick_count);
-            }
-            index += tick_count;
-            continue;
-        }
-
-        if character == '|' && code_span_ticks.is_none() && !is_escaped_at(line, index) {
-            cells.push(trim_cell_source(&line[cell_start..index]));
-            index += character.len_utf8();
-            cell_start = index;
-            continue;
-        }
-
-        index += character.len_utf8();
+    for index in table_delimiters(line) {
+        cells.push(trim_cell_source(&line[cell_start..index]));
+        cell_start = index + 1;
     }
 
     cells.push(trim_cell_source(&line[cell_start..]));
@@ -557,33 +548,45 @@ pub(crate) fn table_cell_slices(line: &str) -> Vec<&str> {
 }
 
 pub(crate) fn has_table_delimiter_pipe(line: &str) -> bool {
-    let mut code_span_ticks: Option<usize> = None;
-    let mut index = 0;
+    table_delimiters(line).next().is_some()
+}
 
-    while index < line.len() {
-        let Some(character) = line[index..].chars().next() else {
-            break;
-        };
-
-        if character == '`' {
-            let tick_count = count_repeated_char_at(line, index, '`');
-            if code_span_ticks == Some(tick_count) {
-                code_span_ticks = None;
-            } else if code_span_ticks.is_none() && !is_escaped_at(line, index) {
-                code_span_ticks = Some(tick_count);
+/// A code span starts only if an equally long closing run exists. An
+/// unmatched backtick is ordinary text and must not hide the final pipe.
+fn table_delimiters(line: &str) -> impl Iterator<Item = usize> + '_ {
+    let mut last = std::collections::BTreeMap::new();
+    if line.contains('`') {
+        let mut end = 0;
+        for (at, _) in line.match_indices('`') {
+            if at >= end {
+                let width = count_repeated_char_at(line, at, '`');
+                last.insert(width, at);
+                end = at + width;
             }
-            index += tick_count;
-            continue;
         }
-
-        if character == '|' && code_span_ticks.is_none() && !is_escaped_at(line, index) {
-            return true;
-        }
-
-        index += character.len_utf8();
     }
-
-    false
+    let mut code = None;
+    let mut end = 0;
+    line.match_indices(['`', '|']).filter_map(move |(at, ch)| {
+        if at < end {
+            return None;
+        }
+        if ch == "`" {
+            let width = count_repeated_char_at(line, at, '`');
+            end = at + width;
+            if code == Some(width) {
+                code = None;
+            } else if code.is_none()
+                && !is_escaped_at(line, at)
+                && last.get(&width).is_some_and(|&pos| pos > at)
+            {
+                code = Some(width);
+            }
+        } else if code.is_none() && !is_escaped_at(line, at) {
+            return Some(at);
+        }
+        None
+    })
 }
 
 fn has_leading_boundary_pipe(line: &str) -> bool {
@@ -765,19 +768,25 @@ fn resolve_column_widths(
     header: &[String],
     rows: &[Vec<String>],
     alignments: &[TableAlignment],
-    column_count: usize,
     options: TableFormatOptions,
+    indent: usize,
 ) -> Vec<usize> {
-    (0..column_count)
+    // Tab stops are relative to the physical line, including the initial
+    // "| " and the " | " between columns.
+    let mut start = indent + 2;
+    (0..alignments.len())
         .map(|column| {
             let content_width = std::iter::once(header.get(column))
                 .chain(rows.iter().map(|row| row.get(column)))
                 .flatten()
-                .map(|cell| visual_width(trim_cell_source(cell), &options))
+                .map(|cell| visual_width_at(trim_cell_source(cell), &options, start))
                 .max()
                 .unwrap_or(0);
 
-            content_width.max(separator_visual_width_floor(alignments[column], options))
+            let width =
+                content_width.max(separator_visual_width_floor(alignments[column], options));
+            start += width + 3;
+            width
         })
         .collect()
 }
@@ -796,7 +805,9 @@ fn format_data_row(
     widths: &[usize],
     alignments: &[TableAlignment],
     options: TableFormatOptions,
+    indent: usize,
 ) -> String {
+    let mut start = indent + 2;
     let mut line = String::new();
     line.push('|');
 
@@ -805,7 +816,8 @@ fn format_data_row(
         let cell = trim_cell_source(cell);
 
         line.push(' ');
-        line.push_str(&pad_cell(cell, width, alignments[column], &options));
+        line.push_str(&pad_cell(cell, width, alignments[column], &options, start));
+        start += width + 3;
         line.push(' ');
         line.push('|');
     }
@@ -818,21 +830,19 @@ fn pad_cell(
     width: usize,
     alignment: TableAlignment,
     options: &TableFormatOptions,
+    start: usize,
 ) -> String {
-    let cell_width = visual_width(cell, options);
-    let padding = width.saturating_sub(cell_width);
-
-    match alignment {
-        TableAlignment::Right => format!("{}{}", " ".repeat(padding), cell),
-        TableAlignment::Center => {
-            let left = padding / 2;
-            let right = padding - left;
-            format!("{}{}{}", " ".repeat(left), cell, " ".repeat(right))
-        }
-        TableAlignment::Default | TableAlignment::Left => {
-            format!("{}{}", cell, " ".repeat(padding))
-        }
+    let padding = width.saturating_sub(visual_width_at(cell, options, start));
+    let mut left = match alignment {
+        TableAlignment::Right => padding,
+        TableAlignment::Center => padding / 2,
+        TableAlignment::Default | TableAlignment::Left => 0,
+    };
+    // Move literal tabs only by whole tab stops so their width is stable.
+    if cell.contains('\t') {
+        left -= left % options.tab_width.max(1);
     }
+    format!("{}{}{}", " ".repeat(left), cell, " ".repeat(padding - left))
 }
 
 fn format_separator_row(
@@ -940,29 +950,6 @@ fn is_integer_like(unsigned: &str) -> bool {
         && rest.iter().all(|group| {
             group.len() == 3 && group.chars().all(|character| character.is_ascii_digit())
         })
-}
-
-fn is_emoji_grapheme(grapheme: &str) -> bool {
-    let has_emoji_codepoint = grapheme.chars().any(is_emoji_codepoint);
-    if !has_emoji_codepoint {
-        return false;
-    }
-
-    grapheme.contains('\u{200d}')
-        || grapheme.contains('\u{fe0f}')
-        || grapheme.chars().any(|character| {
-            matches!(
-                character as u32,
-                0x1f000..=0x1faff | 0x2600..=0x27bf
-            )
-        })
-}
-
-fn is_emoji_codepoint(character: char) -> bool {
-    matches!(
-        character as u32,
-        0x1f000..=0x1faff | 0x2600..=0x27bf
-    )
 }
 
 #[cfg(test)]

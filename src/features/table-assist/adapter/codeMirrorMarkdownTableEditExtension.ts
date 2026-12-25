@@ -1,7 +1,7 @@
 import { isolateHistory } from "@codemirror/commands";
 import { Annotation, EditorSelection, Transaction, type EditorState, type Extension, type Text } from "@codemirror/state";
 import { EditorView, ViewPlugin, type Command, type ViewUpdate } from "@codemirror/view";
-import { editKmarkFormat, formatMarkdownTablesInLineRanges } from "../../../adapters/browser/browserRustCore";
+import { editKmarkFormat, formatMarkdownTables, formatMarkdownTablesInLineRanges, syncMarkdownTables } from "../../../adapters/browser/browserRustCore";
 import { commandLabel, COMMANDS } from "../../../domain/shortcuts";
 import type { FormatHistoryItem } from "../../../domain/formatHistory";
 import { getUiLanguage, t } from "../../../i18n";
@@ -1137,7 +1137,7 @@ function replaceTable(
   const result = formatMarkdownTablesInLineRanges(replacedSource, [{
     endLine: table.startLineNumber + lines.length - 1,
     startLine: table.startLineNumber,
-  }]);
+  }], { inferNumericAlignment: false });
   const changes = [...(ratio?.changes ?? []), ...resolveMarkdownTableFormatTextChanges(source, result.text)];
 
   if (changes.length > 0) {
@@ -1171,35 +1171,28 @@ function selectTableCell(view: EditorView, sourceLineNumber: number, columnIndex
 }
 
 function insertMarkdownTable(view: EditorView, rowCount: number, columnCount: number): boolean {
-  const position = view.state.selection.main.head;
-  const line = view.state.doc.lineAt(position);
-  const insertsInsideBlankLine = line.text.trim().length === 0;
-  const from = insertsInsideBlankLine ? line.from : line.to;
-  const to = insertsInsideBlankLine ? line.to : line.to;
+  if (view.state.readOnly) return false;
+  const { doc, selection } = view.state;
+  const line = doc.lineAt(selection.main.head);
+  const blank = !line.text.trim();
   const label = t("列");
-  const table = buildInsertedMarkdownTable(rowCount, columnCount, label);
-  const insert = insertsInsideBlankLine
-    ? table
-    : `\n\n${table}${line.to < view.state.doc.length ? "\n" : ""}`;
-  const tableStartLineNumber = insertsInsideBlankLine ? line.number : line.number + 2;
-  const tableEndLineNumber = tableStartLineNumber + table.split("\n").length - 1;
-  const source = view.state.doc.toString();
-  const insertedSource = `${source.slice(0, from)}${insert}${source.slice(to)}`;
-  const result = formatMarkdownTablesInLineRanges(insertedSource, [{
-    endLine: tableEndLineNumber,
-    startLine: tableStartLineNumber,
-  }]);
-  const changes = resolveMarkdownTableFormatTextChanges(source, result.text);
-
-  if (changes.length > 0) {
-    view.dispatch({
-      changes: [...changes],
-      annotations: [
-        isolateHistory.of("full"),
-        tableFormatApplied.of({ kind: "insert", block: { kind: "table", rows: rowCount, columns: columnCount, label }, values: {} }),
-      ],
-    });
-  }
+  const table = formatMarkdownTables(buildInsertedMarkdownTable(rowCount, columnCount, label), {
+    inferNumericAlignment: false,
+  }).text;
+  // Replacing the only blank between two tables would turn both headers
+  // into ordinary body rows. Preserve their physical block boundaries.
+  const afterTable = blank && line.number > 1 && hasTableDelimiterPipe(doc.line(line.number - 1).text);
+  const beforeContent = line.number < doc.lines && doc.line(line.number + 1).text.trim().length > 0;
+  const prefix = blank ? (afterTable ? "\n" : "") : "\n\n";
+  const suffix = beforeContent ? "\n" : "";
+  const tableStartLineNumber = line.number + prefix.length;
+  view.dispatch({
+    changes: { from: blank ? line.from : line.to, to: line.to, insert: prefix + table + suffix },
+    annotations: [
+      isolateHistory.of("full"),
+      tableFormatApplied.of({ kind: "insert", block: { kind: "table", rows: rowCount, columns: columnCount, label }, values: {} }),
+    ],
+  });
   selectTableCell(view, tableStartLineNumber + (rowCount > 1 ? 2 : 0), 0);
 
   return true;
@@ -1271,17 +1264,7 @@ function formatTableLineRange(view: EditorView, lineRange: MarkdownTableLineRang
 
   const startLine = Math.min(view.state.doc.lines, Math.max(1, lineRange.startLineNumber));
   const endLine = Math.min(view.state.doc.lines, Math.max(startLine, lineRange.endLineNumber));
-  const source = view.state.doc.toString();
-  const result = formatMarkdownTablesInLineRanges(source, [{
-    endLine,
-    startLine,
-  }]);
-
-  if (result.text === source) {
-    return false;
-  }
-
-  const changes = resolveMarkdownTableFormatTextChanges(source, result.text);
+  const changes = syncMarkdownTables(view.state.doc.toString(), [{ startLine, endLine }], false);
 
   if (changes.length === 0) {
     return false;
@@ -1300,23 +1283,7 @@ function formatTableAndSelectCell(
   rowIndex: number,
   columnIndex: number,
 ): boolean {
-  const source = view.state.doc.toString();
-  const result = formatMarkdownTablesInLineRanges(source, [{
-    endLine: table.endLineNumber,
-    startLine: table.startLineNumber,
-  }]);
-
-  if (result.text !== source) {
-    const changes = resolveMarkdownTableFormatTextChanges(source, result.text);
-
-    if (changes.length > 0) {
-      view.dispatch({
-        annotations: Transaction.addToHistory.of(false),
-        changes: [...changes],
-      });
-    }
-  }
-
+  formatTableLineRange(view, tableLineRangeFromTable(table));
   selectTableCell(view, tableRowIndexToLineNumber(table.startLineNumber, rowIndex), columnIndex);
   return true;
 }

@@ -959,6 +959,7 @@ pub fn run() {
             commands::file_open::save_editor_session_markdown_document_as_dialog,
             commands::file_open::save_markdown_document_as_dialog,
             commands::system_fonts::list_system_font_families,
+            commands::system_fonts::list_edit_font_families,
             commands::file_open::take_pending_markdown_open_requests,
             commands::file_open::write_editor_session_markdown_document,
             commands::file_open::write_markdown_document,

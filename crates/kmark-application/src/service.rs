@@ -107,6 +107,7 @@ impl ApplicationService {
                         .and_then(|root| self.file_repository.fingerprint(root, relative_path).ok())
                 });
 
+        let document = EditorDocument::open_markdown(&content, 1, is_dirty);
         let mut state = self.lock_state();
         let session_id = next_id(&self.instance_id, &mut state, "session");
         let (root_id, relative_path) = resolved_location
@@ -114,7 +115,7 @@ impl ApplicationService {
             .unwrap_or((None, None));
         let session = DocumentSession {
             id: session_id.clone(),
-            document: EditorDocument::from_external_text(&content, 1, is_dirty),
+            document,
             file_name: ensure_markdown_file_name(&file_name),
             file_path: file_path.map(PathBuf::from),
             root_id: root_id.clone(),
@@ -185,7 +186,7 @@ impl ApplicationService {
         session.externally_visible = next_root_id.is_some() || session.externally_visible;
         session
             .document
-            .replace_canonical_text(normalized.text, is_dirty)
+            .reload_markdown(normalized.text, is_dirty)
             .map_err(map_editor_document_error)?;
         if content.contains('\r') {
             session.document.set_line_ending(normalized.line_ending);
@@ -688,11 +689,12 @@ impl ApplicationService {
             .file_name()
             .map(|value| value.to_string_lossy().into_owned())
             .unwrap_or_else(|| "untitled.md".to_owned());
+        let document = EditorDocument::open_markdown(&file.content, 1, false);
         let mut state = self.lock_state();
         let session_id = next_id(&self.instance_id, &mut state, "session");
         let session = DocumentSession {
             id: session_id.clone(),
-            document: EditorDocument::from_external_text(&file.content, 1, false),
+            document,
             file_name,
             file_path: Some(file.absolute_path),
             root_id: Some(root.id),
@@ -993,7 +995,7 @@ impl ApplicationService {
         let session_id = next_id(&self.instance_id, &mut state, "session");
         let session = DocumentSession {
             id: session_id.clone(),
-            document: EditorDocument::from_external_text(&proposal.content, 1, true),
+            document: EditorDocument::open_markdown(&proposal.content, 1, true),
             file_name: proposal.suggested_file_name,
             file_path: None,
             root_id: None,

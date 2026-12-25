@@ -6,6 +6,7 @@ import { userEvent } from "vitest/browser";
 import App from "../../../src/App";
 import { resolveTemplateMedia, templateAction } from "../../../src/adapters/browser/browserTemplates";
 import { renderMarkdownPreview } from "../../../src/adapters/browser/browserMarkdownPreviewRenderer";
+import { formatMarkdownTables } from "../../../src/adapters/browser/browserRustCore";
 import { getSampleTemplates } from "../../../src/features/templates/samples";
 import { getUiLanguage, setUiLanguage } from "../../../src/i18n";
 
@@ -154,7 +155,11 @@ test("sample copies remain editable, insertion is one undo step, and replacement
   expect((await load()).entries[0].content).toBe(sample.content);
   await click("挿入");
   await waitClosed();
-  expect(content()).toBe("keep\n" + sample.content + " this");
+  // The library retains the original source. Only the editable copy
+  // should gain the same pipe spacing as explicit source formatting.
+  const aligned = formatMarkdownTables(sample.content, { inferNumericAlignment: false }).text;
+  expect(aligned).toContain("| -------------- | ---: | ------: | ------: |");
+  expect(content()).toBe("keep\n" + aligned + " this");
   editor().focus();
   await userEvent.keyboard("{Control>}z{/Control}");
   await wait(() => expect(content()).toBe("keep this"));
@@ -166,7 +171,7 @@ test("sample copies remain editable, insertion is one undo step, and replacement
   expect(content()).toBe("keep this");
   await click("新規作成");
   await waitClosed();
-  await wait(() => expect(content()).toBe(sample.content));
+  await wait(() => expect(content()).toBe(aligned));
   expect(element(".editor-shell__dirty-indicator").dataset.visible).toBe("true");
 });
 
@@ -224,7 +229,9 @@ test("samples show physical sheets, navigate slides and create the complete docu
   vi.spyOn(window, "confirm").mockReturnValue(true);
   await click("新規作成");
   await waitClosed();
-  await wait(() => expect(content()).toBe(sample.content));
+  const aligned = formatMarkdownTables(sample.content, { inferNumericAlignment: false }).text;
+  expect(aligned).toContain("| -------- | ---: | ------: | ------: |");
+  await wait(() => expect(content()).toBe(aligned));
   expect(!!document.querySelector(".workspace-grid .preview-section__body--a4")).toBe(originalMode);
 });
 

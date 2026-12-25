@@ -140,6 +140,26 @@ async function mount(content: string, mobile = false) {
   return { view, button, select, text };
 }
 
+test("moving between cells, pasting numbers and leaving the table keep its inherited alignment", async () => {
+  const prefix = "<!-- k align:center ratio:2:3 -->\n";
+  const input = prefix + "|SKU|Qty|\n|-|-:|\n|1|2|\n\nBody";
+  const { view, select, text } = await mount(input);
+  const at = input.indexOf("|1|") + 1;
+  select([at, at]);
+  expect(markdownTableCommands["table.next"](view)).toBe(true);
+  expect(text()).toBe(prefix + "| SKU |  Qty |\n| --- | ---: |\n| 1   |    2 |\n\nBody");
+  const cell = text().indexOf("1   |");
+  select([cell, cell]);
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", "1234\t45");
+  view.contentDOM.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  expect(text()).toBe(prefix + "| SKU  |  Qty |\n| ---- | ---: |\n| 1234 |   45 |\n\nBody");
+  const last = text().indexOf("1234") + 4;
+  view.dispatch({ changes: { from: last, insert: "5" }, selection: { anchor: last + 1 }, userEvent: "input.type" });
+  select([text().length, text().length]);
+  await vi.waitFor(() => expect(text()).toBe(prefix + "| SKU   |  Qty |\n| ----- | ---: |\n| 12345 |   45 |\n\nBody"));
+});
+
 test("table alignment edits only the selected column markers and keeps reverse selection through undo", async () => {
   const { view, button, select, text } = await mount(table);
   const from = table.indexOf("Y");

@@ -120,16 +120,15 @@ fn nested_layout_owns_its_internal_breaks_and_preserves_outer_siblings() {
 }
 
 #[test]
-fn blanks_split_loose_lists_and_quotes_with_continuous_order_and_source_lines() {
+fn blanks_reset_loose_lists_and_quotes_while_preserving_source_lines() {
     let html = checked_grid("4. first\n5. second\n\n6. third\n7. fourth", 2);
     assert_eq!(html.matches("<ol").count(), 2);
-    assert!(html.contains("<ol start=\"4\">"));
-    assert!(html.contains("<ol start=\"6\">"), "{html}");
+    assert_eq!(html.matches("<ol>").count(), 2, "{html}");
     checked_grid(">\n> A\n>\n> B", 2);
     checked_grid(">\n\nB", 1);
     let quote = checked_grid("> 3. A\n> \n> 4. B", 2);
     assert_eq!(quote.matches("<blockquote").count(), 2);
-    assert!(quote.contains("<ol start=\"4\">"), "{quote}");
+    assert_eq!(quote.matches("<ol>").count(), 2, "{quote}");
     for n in [1, 3] {
         assert!(
             quote.contains(&format!(
@@ -142,10 +141,7 @@ fn blanks_split_loose_lists_and_quotes_with_continuous_order_and_source_lines() 
     assert_eq!(nested.matches("<ul").count(), 2);
     assert_eq!(nested.matches("class=\"kmark-li-continuation\"").count(), 1);
     let direct = checked_grid("1. first\n\n<!-- k color:red -->\n2. second", 2);
-    assert!(
-        direct.contains("<ol start=\"2\" style=\"color:red;\">"),
-        "{direct}"
-    );
+    assert!(direct.contains("<ol style=\"color:red;\">"), "{direct}");
 }
 
 #[test]

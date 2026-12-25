@@ -389,6 +389,10 @@ fn toolbar_lines_switch_prefixes_without_losing_content_or_direction() {
         assert_eq!(marked, expected);
         assert_eq!(decorate(&marked, selection, command).0, "A");
     }
+    let ordered = "1) A\n2) B";
+    let (tasks, range) = decorate(ordered, selected(ordered, ordered), Task);
+    assert_eq!(tasks, "1) [ ] A\n2) [ ] B");
+    assert_eq!(decorate(&tasks, range, Task).0, ordered);
     assert_eq!(decorate("## A", selected("## A", "A"), Heading(1)).0, "# A");
 }
 

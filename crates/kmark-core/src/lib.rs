@@ -43,10 +43,11 @@ pub use editor_document::{
 pub use editor_draft::StoredEdit;
 pub use editor_draft::{ensure_markdown_file_name, resolve_document_file_stem, DEFAULT_FILE_NAME};
 pub use editor_preferences::{
-    resolve_app_font_family, resolve_edit_font_family, sanitize_font_preference, AppFontId,
-    EditFontId, EditorPreferences, MultiCursorModifier, StartupDocumentMode, StartupEditMode,
-    DEFAULT_EDIT_FONT_SIZE_PX, DEFAULT_LINE_WRAPPING_ENABLED, DEFAULT_SYSTEM_FONT_SIZE_PX,
-    MAX_EDIT_FONT_SIZE_PX, MAX_SYSTEM_FONT_SIZE_PX, MIN_EDIT_FONT_SIZE_PX, MIN_SYSTEM_FONT_SIZE_PX,
+    fixed_ascii_advances, resolve_app_font_family, resolve_edit_font_family,
+    sanitize_font_preference, AppFontId, EditFontId, EditorPreferences, MultiCursorModifier,
+    StartupDocumentMode, StartupEditMode, DEFAULT_EDIT_FONT_SIZE_PX, DEFAULT_LINE_WRAPPING_ENABLED,
+    DEFAULT_SYSTEM_FONT_SIZE_PX, MAX_EDIT_FONT_SIZE_PX, MAX_SYSTEM_FONT_SIZE_PX,
+    MIN_EDIT_FONT_SIZE_PX, MIN_SYSTEM_FONT_SIZE_PX,
 };
 pub use editor_state::{
     create_blank_editor_state, create_initial_editor_state, create_localized_startup_editor_state,
@@ -79,6 +80,7 @@ pub use render_markdown_preview::kmark_format::{
     FormatInspection, FormatParam, FormatRange, FormatScope, MarkdownCommand, RatioSource,
     RatioTarget, RatioWarning,
 };
+pub use render_markdown_preview::kmark_list::sync_markdown_lists;
 pub use render_markdown_preview::{
     index_explicit_source_sections, presenter_comments, render_markdown_preview,
     render_markdown_preview_with_file_path,

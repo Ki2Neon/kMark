@@ -84,6 +84,7 @@ type MarkdownEditorScreenProps = {
   readonly initialDocumentMode: InitialEditorDocumentMode;
   readonly initialExternalSessionId: string | null;
   readonly lineWrappingEnabled: boolean;
+  readonly tableLineWrappingEnabled: boolean;
   readonly underscoreUnderline: boolean;
   readonly doubleUnderscoreUnderline: boolean;
   readonly memoSettings?: MemoSettings | null;
@@ -100,6 +101,7 @@ type MarkdownEditorScreenProps = {
   readonly onEditFontChange: (editFontId: EditFontId) => void;
   readonly onEditFontSizeChange: (editFontSizePx: EditFontSizePx) => void;
   readonly onLineWrappingEnabledChange: (lineWrappingEnabled: boolean) => void;
+  readonly onTableLineWrappingEnabledChange: (tableLineWrappingEnabled: boolean) => void;
   readonly onMarkdownSyntaxChange: (key: MarkdownSyntaxSetting, enabled: boolean) => void;
   readonly onSystemFontSizeChange: (systemFontSizePx: SystemFontSizePx) => void;
   readonly onCompletionAcceptKeyChange: (key: "tab" | "enter") => void;
@@ -142,6 +144,7 @@ export function MarkdownEditorScreen({
   initialDocumentMode,
   initialExternalSessionId,
   lineWrappingEnabled,
+  tableLineWrappingEnabled,
   underscoreUnderline,
   doubleUnderscoreUnderline,
   memoSettings,
@@ -158,6 +161,7 @@ export function MarkdownEditorScreen({
   onEditFontChange,
   onEditFontSizeChange,
   onLineWrappingEnabledChange,
+  onTableLineWrappingEnabledChange,
   onMarkdownSyntaxChange,
   onSystemFontSizeChange,
   onCompletionAcceptKeyChange,
@@ -823,6 +827,7 @@ export function MarkdownEditorScreen({
     "view.paper": () => onPreviewDisplayModeChange(previewDisplayMode === "a4" ? "standard" : "a4"),
     "view.lineNumbers": () => onShowLineNumbersChange(!showLineNumbers),
     "view.lineWrapping": () => onLineWrappingEnabledChange(!lineWrappingEnabled),
+    "view.tableLineWrapping": () => onTableLineWrappingEnabledChange(!tableLineWrappingEnabled),
     "view.colors": () => onPreviewUsesAppThemeColorsChange(!previewUsesAppThemeColors),
     "view.layout": () => handleLayoutModeChange(layoutMode === "desktop" ? "mobile" : "desktop"),
     "view.subwindow": handleRequestOpenSubWindow,
@@ -862,6 +867,7 @@ export function MarkdownEditorScreen({
     isPreviewVisible,
     layoutMode,
     lineWrappingEnabled,
+    tableLineWrappingEnabled,
     underscoreUnderline,
     doubleUnderscoreUnderline,
     memoSettings,
@@ -877,6 +883,7 @@ export function MarkdownEditorScreen({
     onExternalApiEnabledChange: externalApi.setEnabled,
     onExternalApiRemoveRoot: externalApi.removeRoot,
     onLineWrappingEnabledChange,
+    onTableLineWrappingEnabledChange,
     onMarkdownSyntaxChange,
     onSystemFontSizeChange,
     onLayoutModeChange: handleLayoutModeChange,
@@ -962,6 +969,7 @@ export function MarkdownEditorScreen({
                   syntax={syntax}
                   layoutMode={layoutMode}
                   lineWrappingEnabled={lineWrappingEnabled}
+                  tableLineWrappingEnabled={tableLineWrappingEnabled}
                   completionAcceptKey={completionAcceptKey}
                   showMarkdownToolbar={showMarkdownToolbar}
                   multiCursorModifier={multiCursorModifier}
@@ -1061,6 +1069,7 @@ export function MarkdownEditorScreen({
                         syntax={syntax}
                         layoutMode={layoutMode}
                         lineWrappingEnabled={lineWrappingEnabled}
+                        tableLineWrappingEnabled={tableLineWrappingEnabled}
                         completionAcceptKey={completionAcceptKey}
                         showMarkdownToolbar={showMarkdownToolbar}
                         multiCursorModifier={multiCursorModifier}

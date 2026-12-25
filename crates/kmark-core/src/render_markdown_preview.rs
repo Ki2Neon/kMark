@@ -2,6 +2,9 @@
 mod kmark_block;
 use kmark_block::{BlockEvents, BlockIndex};
 
+#[path = "kmark_list.rs"]
+pub(crate) mod kmark_list;
+
 #[path = "kmark_format.rs"]
 pub(crate) mod kmark_format;
 
@@ -1606,6 +1609,23 @@ fn render_markdown_page(
     let blocks = BlockIndex::new(&segment.content, &comments, &segment.inherited);
     let preprocessed = preprocess_indexed_comments(&segment.content, line_offset, &comments);
     let events = collect_preprocessed_markdown_events(&preprocessed);
+    // Standalone previews can receive unedited Markdown. Reparse only when
+    // markers change, keeping every physical source line in place.
+    let (preprocessed, events) = match kmark_list::normalized(
+        &segment.content,
+        line_offset,
+        &blocks,
+        &preprocessed,
+        &events,
+    ) {
+        None => (preprocessed, events),
+        Some(content) => {
+            let comments = markdown_comment_index(&content);
+            let clean = preprocess_indexed_comments(&content, line_offset, &comments);
+            let events = collect_preprocessed_markdown_events(&clean);
+            (clean, events)
+        }
+    };
     let mut emitter = HtmlEmitter::new(
         &preprocessed,
         line_offset,

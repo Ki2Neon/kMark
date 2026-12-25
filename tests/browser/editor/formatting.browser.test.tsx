@@ -66,6 +66,37 @@ async function mount(content: string, mobile = false, syntax?: ComponentProps<ty
   return { host, view, handle, transactions, button, select, shortcut, redraw };
 }
 
+test("list Enter splits, exits and rejoins numbered tasks in a single edit", async () => {
+  const { view, select, shortcut, handle, transactions } = await mount("1. [x] ABC\n2. [ ] D");
+  select([8, 8]);
+  shortcut("Enter", { ctrlKey: false });
+  expect(handle.getSnapshot()).toBe("1. [x] A\n2. [ ] BC\n3. [ ] D");
+  expect(view.state.selection.main.head).toBe("1. [x] A\n2. [ ] ".length);
+  expect(transactions).toHaveLength(1);
+  select([8, 8]);
+  shortcut("Enter", { ctrlKey: false });
+  expect(handle.getSnapshot()).toBe("1. [x] A\n2. [ ] \n3. [ ] BC\n4. [ ] D");
+  shortcut("Enter", { ctrlKey: false });
+  expect(handle.getSnapshot()).toBe("1. [x] A\n\n1. [ ] BC\n2. [ ] D");
+  view.dispatch({ changes: { from: 8, to: 9 }, userEvent: "delete.backward" });
+  expect(handle.getSnapshot()).toBe("1. [x] A\n2. [ ] BC\n3. [ ] D");
+  shortcut("z");
+  expect(handle.getSnapshot()).toBe("1. [x] A\n\n1. [ ] BC\n2. [ ] D");
+  shortcut("z", { shiftKey: true });
+  expect(handle.getSnapshot()).toBe("1. [x] A\n2. [ ] BC\n3. [ ] D");
+});
+
+test("list Tab and Shift+Tab renumber parent and child independently", async () => {
+  const { view, select, shortcut, handle } = await mount("1. A\n2. B\n3. C");
+  select([9, 9]);
+  shortcut("Tab", { ctrlKey: false });
+  expect(handle.getSnapshot()).toBe("1. A\n   1. B\n2. C");
+  expect(view.state.selection.main.head).toBe(12);
+  shortcut("Tab", { ctrlKey: false, shiftKey: true });
+  expect(handle.getSnapshot()).toBe("1. A\n2. B\n3. C");
+  expect(view.state.selection.main.head).toBe(9);
+});
+
 test.each([true, false])("underline completion matches the editor mode (%s)", async (underscoreUnderline) => {
   const { view, select } = await mount("under", false, { underscoreUnderline, doubleUnderscoreUnderline: false });
   select([5, 5]);

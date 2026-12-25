@@ -256,6 +256,28 @@ function createLinePrefix(indent: string, quoteDepth: number): string {
   return `${indent}${"> ".repeat(quoteDepth)}`;
 }
 
+const LIST_LINE = /^((?:[ \t]*>[ \t]?)*)([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/u;
+
+// Align a nested item with the preceding parent's content. Ordered markers
+// take three or more columns. A task checkbox is not part of that width.
+function listIndent(content: string, at: number, match: RegExpExecArray, outdent: boolean) {
+  const [, quote, indent] = match;
+  for (let end = at - 1; end >= 0;) {
+    const start = getLineStartOffset(content, end);
+    const text = content.slice(start, end);
+    if (!text.trim() || !text.startsWith(quote)) break;
+    const previous = LIST_LINE.exec(text);
+    if (previous && previous[1] === quote) {
+      const width = previous[2].length;
+      if (outdent && width < indent.length) return indent.length - width;
+      if (!outdent && width === indent.length) return previous[3].length + previous[4].length;
+      if (!outdent && width < indent.length) break;
+    }
+    end = start - 1;
+  }
+  return outdent ? Math.min(2, indent.length) : 2;
+}
+
 function isMarkdownIndentableLine(lineContent: string): boolean {
   const trimmedLineContent = lineContent.trimStart();
 
@@ -308,6 +330,26 @@ export function getMarkdownTabAction(
   const rangeEnd = getLineEndOffset(content, effectiveSelectionEnd);
   const rangeContent = content.slice(rangeStart, rangeEnd);
   const lineContents = rangeContent.split("\n");
+
+  const list = LIST_LINE.exec(lineContents[0]);
+  if (list) {
+    const quote = list[1];
+    const width = listIndent(content, rangeStart, list, isOutdent);
+    if (!width) return null;
+    const text = lineContents.map(line => {
+      if (!line.startsWith(quote) || !line.trim()) return line;
+      const rest = line.slice(quote.length);
+      return quote + (isOutdent ? rest.replace(/^[ \t]+/u, spaces => spaces.slice(width)) : " ".repeat(width) + rest);
+    }).join("\n");
+    const caret = isOutdent
+      ? normalizedSelectionStart - Math.min(width, Math.max(0, normalizedSelectionStart - rangeStart - quote.length))
+      : normalizedSelectionStart + width;
+    return {
+      rangeStart, rangeEnd, text,
+      nextSelectionStart: hasSelection ? rangeStart : caret,
+      nextSelectionEnd: hasSelection ? rangeStart + text.length : caret,
+    };
+  }
 
   if (hasSelection) {
     if (isOutdent && !lineContents.some((lineContent) => /^[ \t]/u.test(lineContent))) {
@@ -372,11 +414,26 @@ export function getMarkdownEnterAction(content: string, cursorOffset: number): M
   const lineStartOffset = getLineStartOffset(content, normalizedCursorOffset);
   const lineEndOffset = getLineEndOffset(content, normalizedCursorOffset);
 
-  if (normalizedCursorOffset !== lineEndOffset) {
-    return null;
-  }
-
   const lineContent = content.slice(lineStartOffset, lineEndOffset);
+  const list = LIST_LINE.exec(lineContent);
+  if (list) {
+    const [, quote, indent, marker, spacing, body] = list;
+    const task = /^\[[ xX]\](?:[ \t]+|$)/u.exec(body)?.[0] ?? "";
+    const prefix = quote + indent;
+    const item = body.slice(task.length);
+    if (normalizedCursorOffset < lineEndOffset - item.length) return null;
+    if (!item.trim() && normalizedCursorOffset === lineEndOffset) {
+      return { rangeStart: lineStartOffset, rangeEnd: lineEndOffset, text: prefix };
+    }
+    // The Rust synchronizer assigns the final number, including when
+    // splitting a row in the middle of a longer numbered list.
+    return {
+      rangeStart: normalizedCursorOffset, rangeEnd: normalizedCursorOffset,
+      text: `\n${prefix}${marker}${spacing}${task ? "[ ] " : ""}`,
+    };
+  }
+  if (normalizedCursorOffset !== lineEndOffset) return null;
+
   const quoteMatch = /^(\s*)((?:>\s?)*)?(.*)$/u.exec(lineContent);
 
   if (quoteMatch === null) {
@@ -388,70 +445,6 @@ export function getMarkdownEnterAction(content: string, cursorOffset: number): M
   const quoteDepth = (quoteMarkers.match(/>/gu) ?? []).length;
   const lineContentWithoutQuote = quoteMatch[3] ?? "";
   const linePrefix = createLinePrefix(indent, quoteDepth);
-
-  const taskMatch = /^([-+*])\s\[(?: |x|X)\]\s?(.*)$/u.exec(lineContentWithoutQuote);
-
-  if (taskMatch !== null) {
-    const bulletMarker = taskMatch[1];
-    const taskContent = taskMatch[2] ?? "";
-
-    if (taskContent.trim().length === 0) {
-      return {
-        rangeStart: lineStartOffset,
-        rangeEnd: lineEndOffset,
-        text: linePrefix,
-      };
-    }
-
-    return {
-      rangeStart: normalizedCursorOffset,
-      rangeEnd: normalizedCursorOffset,
-      text: `\n${linePrefix}${bulletMarker} [ ] `,
-    };
-  }
-
-  const bulletMatch = /^([-+*])\s(.*)$/u.exec(lineContentWithoutQuote);
-
-  if (bulletMatch !== null) {
-    const bulletMarker = bulletMatch[1];
-    const bulletContent = bulletMatch[2] ?? "";
-
-    if (bulletContent.trim().length === 0) {
-      return {
-        rangeStart: lineStartOffset,
-        rangeEnd: lineEndOffset,
-        text: linePrefix,
-      };
-    }
-
-    return {
-      rangeStart: normalizedCursorOffset,
-      rangeEnd: normalizedCursorOffset,
-      text: `\n${linePrefix}${bulletMarker} `,
-    };
-  }
-
-  const orderedMatch = /^(\d+)([.)])\s(.*)$/u.exec(lineContentWithoutQuote);
-
-  if (orderedMatch !== null) {
-    const nextNumber = Number.parseInt(orderedMatch[1], 10) + 1;
-    const delimiter = orderedMatch[2];
-    const orderedContent = orderedMatch[3] ?? "";
-
-    if (orderedContent.trim().length === 0) {
-      return {
-        rangeStart: lineStartOffset,
-        rangeEnd: lineEndOffset,
-        text: linePrefix,
-      };
-    }
-
-    return {
-      rangeStart: normalizedCursorOffset,
-      rangeEnd: normalizedCursorOffset,
-      text: `\n${linePrefix}${nextNumber}${delimiter} `,
-    };
-  }
 
   if (quoteDepth > 0) {
     if (lineContentWithoutQuote.trim().length === 0) {

@@ -1,5 +1,24 @@
 use std::{collections::HashSet, env, fs, path::PathBuf};
 
+#[cfg(windows)]
+pub(super) mod direct_write;
+
+/// None means the platform cannot supply metrics. An empty list is authoritative.
+#[tauri::command]
+pub async fn list_edit_font_families(
+) -> Result<Option<Vec<String>>, super::error::CommandErrorPayload> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(direct_write::edit_fonts)
+            .await
+            .map_err(|error| {
+                super::error::CommandErrorPayload::new("edit_font_query_failed", error.to_string())
+            })
+    }
+    #[cfg(not(windows))]
+    Ok(None)
+}
+
 #[tauri::command]
 pub fn list_system_font_families() -> Vec<String> {
     let mut font_families = HashSet::new();

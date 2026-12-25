@@ -11,35 +11,45 @@ export const writingTopics: readonly HelpTopic[] = [
 文中では \`**太字**\`、\`*斜体*\`、\`_下線_\`（初期設定）、\`~~取り消し線~~\` が使える。色や大きさは [書式設定](#formatting) で加える。入力中に \`Ctrl+Space\` で見出し、リスト、コード、リンク、表、改ページなどのひな形を探せる。
 
 ## リストを続ける
-行頭の \`- \` は箇条書き、\`1. \` は番号付きリスト。\`- [ ] \` は未完了、\`- [x] \` は完了を表す。項目の末尾で \`Enter\` を押して続け、空の項目でもう一度押すと抜けられる。\`Tab\` と \`Shift+Tab\` で字下げを変える。`,
+行頭の \`- \` は箇条書き、\`1. \` は番号付きリスト。\`- [ ] \` は未完了、\`- [x] \` は完了を表す。項目の末尾で \`Enter\` を押して続け、空の項目でもう一度押すと抜けられる。\`Tab\` と \`Shift+Tab\` で字下げを変える。
+
+同じ階層は先頭の記号とチェック欄の有無にそろう。先頭が通常項目なら、後続のチェック欄も完了状態も消える。先頭がタスクなら、不足分は未チェックになる。別の種類は入れ子にする。\`1. [ ] \` は番号付きタスク。空行で種類と番号をリセットし、結合・分離や入力のたびに1から振り直す。ファイルを開いたときも補正し、原稿が変わると未保存になる。`,
       en: `## Headings and paragraphs
 Start a line with \`# \` for a chapter or \`## \` for a section. Leave a blank line around headings and between paragraphs. Consistent heading levels make it easy to [build a contents list](#paper.toc).
 
 Use \`**bold**\`, \`*italic*\`, \`_underline_\` (default) and \`~~strikethrough~~\` within text. Add size or color through [Formatting](#formatting). Press \`Ctrl+Space\` in ordinary text for snippets such as headings, lists, code fences, links, tables and page breaks.
 
 ## Continue a list
-Begin with \`- \` for a bullet or \`1. \` for a numbered list. Mark a task with \`- [ ] \` and change it to \`- [x] \` when complete. Press \`Enter\` at the end of an item to continue. Press it again on an empty item to leave the list. Use \`Tab\` and \`Shift+Tab\` to indent and outdent.`,
+Begin with \`- \` for a bullet or \`1. \` for a numbered list. Mark a task with \`- [ ] \` and change it to \`- [x] \` when complete. Press \`Enter\` at the end of an item to continue. Press it again on an empty item to leave the list. Use \`Tab\` and \`Shift+Tab\` to indent and outdent.
+
+Siblings follow the first item’s marker and checkbox style. A plain first item removes later checkboxes, including completed ones. A task adds missing boxes as unchecked. Nest a list to use another style. Use \`1. [ ] \` for a numbered task. A blank line resets the style and numbering. Editing, joining or splitting lists renumbers them from 1. Corrections made on opening a file are unsaved changes.`,
       zh: `## 标题和段落
 在行首输入 \`# \` 创建章标题，输入 \`## \` 创建节标题。标题前后和段落之间各留一空行。按层级使用标题，便于 [生成目录](#paper.toc)。
 
 在正文中使用 \`**粗体**\`、\`*斜体*\`、\`_下划线_\`（默认设置）和 \`~~删除线~~\`。通过 [格式设置](#formatting) 调整字号或颜色。编辑普通文本时按 \`Ctrl+Space\`，可以查找标题、列表、代码块、链接、表格、分页符等模板。
 
 ## 继续输入列表
-行首用 \`- \` 创建无序列表，用 \`1. \` 创建有序列表。\`- [ ] \` 表示未完成的任务，\`- [x] \` 表示已完成。在项目末尾按 \`Enter\` 添加下一项，在空白项目中再按一次即可退出列表。用 \`Tab\` 和 \`Shift+Tab\` 增加或减少缩进。`,
+行首用 \`- \` 创建无序列表，用 \`1. \` 创建有序列表。\`- [ ] \` 表示未完成的任务，\`- [x] \` 表示已完成。在项目末尾按 \`Enter\` 添加下一项，在空白项目中再按一次即可退出列表。用 \`Tab\` 和 \`Shift+Tab\` 增加或减少缩进。
+
+同级项目沿用首项的标记和复选框样式。首项为普通项目时，后面的复选框会被移除，包括已勾选的。首项为任务时，缺少的复选框会补为未勾选。可在子列表中使用其他类型。\`1. [ ] \` 表示带编号的任务。空行会重置类型和编号。输入、合并或拆分时会从 1 重新编号。打开文件时的自动更正会标为未保存。`,
       ko: `## 제목과 문단
 줄 맨 앞에 \`# \`를 입력하면 장 제목, \`## \`를 입력하면 절 제목이 된다. 제목 앞뒤와 문단 사이에는 한 줄을 비운다. 제목 단계를 순서대로 사용하면 [목차를 만들기](#paper.toc) 쉽다.
 
 본문에서 \`**굵게**\`, \`*기울임꼴*\`, \`_밑줄_\`(기본 설정), \`~~취소선~~\`을 사용할 수 있다. 크기나 색상은 [서식 설정](#formatting)에서 바꾼다. 일반 텍스트를 입력하다가 \`Ctrl+Space\`를 누르면 제목, 목록, 코드 블록, 링크, 표, 페이지 나누기 등의 예시를 찾을 수 있다.
 
 ## 목록 이어 쓰기
-줄 앞에 \`- \`를 쓰면 글머리 기호 목록, \`1. \`을 쓰면 번호 매기기 목록이 된다. 할 일은 \`- [ ] \`로 표시하고 완료하면 \`- [x] \`로 바꾼다. 항목 끝에서 \`Enter\`를 누르면 다음 항목이 생긴다. 빈 항목에서 한 번 더 누르면 목록을 끝낸다. \`Tab\`과 \`Shift+Tab\`으로 들여쓰기를 조절한다.`,
+줄 앞에 \`- \`를 쓰면 글머리 기호 목록, \`1. \`을 쓰면 번호 매기기 목록이 된다. 할 일은 \`- [ ] \`로 표시하고 완료하면 \`- [x] \`로 바꾼다. 항목 끝에서 \`Enter\`를 누르면 다음 항목이 생긴다. 빈 항목에서 한 번 더 누르면 목록을 끝낸다. \`Tab\`과 \`Shift+Tab\`으로 들여쓰기를 조절한다.
+
+같은 단계에서는 첫 항목의 기호와 체크박스 유무를 따른다. 첫 항목이 일반 항목이면 완료 표시를 포함한 뒤의 체크박스가 사라진다. 할 일로 시작하면 빠진 체크박스를 빈 상태로 추가한다. 다른 종류는 하위 목록에 쓴다. \`1. [ ] \`는 번호가 있는 할 일이다. 빈 줄에서 종류와 번호가 초기화된다. 입력하거나 목록을 합치고 나누면 1부터 다시 번호를 매긴다. 파일을 열 때 자동 수정한 내용은 저장되지 않은 변경으로 표시된다.`,
       vi: `## Tiêu đề và đoạn văn
 Bắt đầu chương bằng \`# \` và mục bằng \`## \`. Để dòng trống giữa các đoạn và quanh tiêu đề. Dùng cấp tiêu đề nhất quán để [tạo mục lục](#paper.toc).
 
 Viết \`**đậm**\`, \`*nghiêng*\` và \`_gạch chân_\`. Chọn [Định dạng](#formatting) để đổi màu và cỡ chữ. Nhấn \`Ctrl+Space\` để xem gợi ý chèn.
 
 ## Danh sách
-Bắt đầu dòng bằng \`- \` hoặc \`1. \`. Dùng \`- [ ] \` cho việc cần làm và \`- [x] \` cho việc đã xong.`,
+Bắt đầu dòng bằng \`- \` hoặc \`1. \`. Dùng \`- [ ] \` cho việc cần làm và \`- [x] \` cho việc đã xong.
+
+Các mục cùng cấp dùng ký hiệu và kiểu hộp kiểm của mục đầu tiên. Nếu mục đầu không có hộp kiểm, các hộp sau sẽ bị xóa, kể cả những hộp đã đánh dấu. Nếu mục đầu là việc cần làm, hộp còn thiếu sẽ được thêm ở trạng thái chưa chọn. Dùng danh sách con để đổi kiểu. \`1. [ ] \` là việc có số thứ tự. Dòng trống đặt lại kiểu và số. Khi nhập, nối hoặc tách danh sách, số được đánh lại từ 1. Các chỉnh sửa tự động khi mở tệp được đánh dấu là chưa lưu.`,
     },
     keywords: ["Markdown", "見出し", "リスト", "task", "checklist", "snippet", "箇条書き", "チェックボックス"],
     related: ["writing.insert", "writing.links", "writing.math", "writing.tables", "writing.code", "formatting.underline", "paper.toc"],
@@ -233,6 +243,8 @@ const mean = (a + b) / 2
 3. セル間の移動は \`Tab\` と \`Shift+Tab\`、下へ進むには \`Enter\` を使う。表の端には \`Ctrl\` と矢印キーで移動できる。
 4. ツールバーの左・中央・右揃えでも現在の列や選択列の区切りを書き換えられる。揃え方が未指定の列は **詳細** にある表全体の \`align\` に従う。幅は [列の比率](#formatting.ratio) で指定する。
 
+文書を開くか表を追加すると、原稿内のすべての表で縦棒がそろう。数値だけの列でも、寄せ方や未指定の状態は変わらない。開いた原稿が変わると未保存になる。
+
 ## 表計算ソフトから取り込む
 貼り付け先の左上になるセルにカーソルを置き、タブ区切りの範囲または複数行のCSVを貼り付ける。必要な行・列は追加され、範囲内の既存値が置き換わる。位置がずれたらすぐに元に戻す。`,
       en: `## Start with the columns
@@ -240,6 +252,8 @@ const mean = (a + b) / 2
 2. In the separator row below the headings use \`:---\`, \`:---:\` or \`---:\` for left, center or right alignment. Type \`\\|\` to include a literal pipe in a cell.
 3. Use \`Tab\` and \`Shift+Tab\` to move between cells, \`Enter\` to go down, and \`Ctrl\` with an arrow to jump to an edge.
 4. The toolbar’s left, center and right buttons also edit the separators for the current or selected columns. Unmarked columns use the table’s \`align\` setting under **More**. Set [column widths with ratios](#formatting.ratio).
+
+Opening a document or adding a table lines up the pipes in every Markdown table. Existing alignment stays in place, and unmarked columns stay unmarked even if they contain only numbers. If opening changes the text, the document shows unsaved changes.
 
 ## Paste a spreadsheet range
 Place the caret in the top-left destination cell. Paste tab-separated cells or multiple lines of CSV. The table grows to fit and replaces existing values within the pasted area. Undo immediately if the range lands in the wrong place.`,
@@ -249,6 +263,8 @@ Place the caret in the top-left destination cell. Paste tab-separated cells or m
 3. 用 \`Tab\` 和 \`Shift+Tab\` 在单元格间移动，按 \`Enter\` 向下移动。按住 \`Ctrl\` 再按方向键可跳到表格边缘。
 4. 工具栏的左对齐、居中、右对齐按钮也能更改当前列或所选列的分隔符。未标记的列沿用 **详细** 中整张表的 \`align\`。可[按比例设置列宽](#formatting.ratio)。
 
+打开文档或添加表格时，会自动对齐原稿中所有表格的竖线。各列原有的对齐设置保持不变，纯数字列也会保留未指定状态。打开时若原稿发生变化，文档会标为未保存。
+
 ## 粘贴电子表格中的区域
 将光标放到目标区域左上角的单元格中，粘贴以制表符分隔的单元格或多行 CSV 数据。表格会自动补齐所需的行和列，并覆盖粘贴区域中的原有内容。如果粘贴位置有误，请立即撤销。`,
       ko: `## 열 설정하기
@@ -257,9 +273,13 @@ Place the caret in the top-left destination cell. Paste tab-separated cells or m
 3. \`Tab\`과 \`Shift+Tab\`으로 셀 사이를 이동하고 \`Enter\`로 아래로 이동한다. \`Ctrl\`과 방향키를 함께 누르면 표 가장자리로 이동한다.
 4. 도구 모음의 왼쪽, 가운데, 오른쪽 정렬로 현재 열이나 선택한 열의 구분 기호를 바꿀 수 있다. 표시가 없는 열은 **상세**에서 지정한 표 전체의 \`align\`을 따른다. [비율로 열 너비를 지정](#formatting.ratio)할 수 있다.
 
+문서를 열거나 표를 추가하면 원고에 있는 모든 표의 세로선이 맞춰진다. 숫자만 있는 열도 기존 정렬을 유지하며 지정하지 않은 열은 그대로 둔다. 문서를 열 때 원고가 바뀌면 저장하지 않은 상태로 표시된다.
+
 ## 스프레드시트 범위 붙여넣기
 붙여 넣을 영역의 왼쪽 위 셀에 커서를 놓는다. 탭으로 구분된 셀이나 여러 줄의 CSV를 붙여 넣으면 필요한 행과 열이 추가되고 해당 영역의 기존 값이 바뀐다. 위치가 잘못되었다면 즉시 실행을 취소한다.`,
       vi: `Nhấp chuột phải ngoài bảng, chọn **Chèn bảng** và chọn kích thước. Dùng \`:---\`, \`:---:\` và \`---:\` trong dòng phân cách để căn trái, giữa và phải.
+
+Khi mở tài liệu hoặc thêm bảng, các dấu gạch đứng trong mọi bảng được căn thẳng hàng. Mỗi cột giữ nguyên cách căn, kể cả cột chỉ có số và cột chưa chỉ định cách căn. Nếu nội dung thay đổi khi mở, tài liệu được đánh dấu là chưa lưu.
 
 Dùng \`Tab\` và \`Shift+Tab\` để đổi ô, \`Enter\` để xuống dưới. Sao chép vùng trong bảng tính, đặt con trỏ tại ô trên trái của vùng đích rồi dán. Xem [Chia cột](#formatting.ratio).`,
     },

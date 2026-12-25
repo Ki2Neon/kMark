@@ -123,6 +123,33 @@ test("relative sizes use the local base and a list keeps its numbering across ch
   });
 });
 
+test("list types follow the first sibling and numbered tasks keep both markers in preview and print", async () => {
+  const source = "8. [x] A\n   * a\n   4. b\n- B\n\n6. C\n7. [x] D\n\n- [ ] E\n9. F";
+  const rendered = await renderMarkdownPreview(source, null, "a4");
+  if (rendered.mode !== "a4") throw new Error("Expected A4 mode");
+  await onPaper(rendered.pages, root => {
+    const body = root.querySelector<HTMLElement>(".markdown-body--a4")!;
+    const lists = [...body.querySelectorAll<HTMLOListElement>(":scope > ol")];
+    expect(lists.map(list => list.start)).toEqual([1, 1]);
+    const tasks = [...lists[0].querySelectorAll<HTMLElement>(":scope > li > .markdown-task-checkbox")];
+    expect(tasks.map(task => task.dataset.checked)).toEqual(["true", "false"]);
+    const style = (element: Element) => element.ownerDocument.defaultView!.getComputedStyle(element);
+    for (const task of tasks) {
+      expect(style(task.parentElement!).listStyleType).toBe("decimal");
+      expect(task.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(parseFloat(style(task.parentElement!).paddingLeft)).toBeGreaterThan(parseFloat(style(task).width));
+    }
+    expect(lists[0].querySelectorAll(":scope > li > ul > li")).toHaveLength(2);
+    expect(lists[1].querySelectorAll(".markdown-task-checkbox")).toHaveLength(0);
+    const bullets = [...body.querySelectorAll(":scope > ul > li")];
+    expect(bullets).toHaveLength(2);
+    for (const bullet of bullets) {
+      expect(style(bullet).listStyleType).toBe("none");
+      expect(bullet.querySelector(":scope > .markdown-task-checkbox")).not.toBeNull();
+    }
+  });
+});
+
 test("a blank line adds space only between list blocks in preview and print", async () => {
   const pairs = [
     ["- A\n- B", "- C\n- D"],

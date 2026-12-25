@@ -3,7 +3,9 @@ import { isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/co
 import { Annotation, EditorSelection, EditorState, StateEffect, StateField, Transaction, type ChangeDesc, type Text, type TransactionSpec } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { editKmarkFormat, emphasisSpans, inspectKmarkFormat, legacyItalicCount } from "../browser/browserRustCore";
-import { ratioPatch, ratioSyncExtension } from "./codeMirrorRatioSync";
+import { markdownPatch, markdownSyncExtension } from "./codeMirrorMarkdownSync";
+import { editTablesWithWasmSync } from "../../wasm/kmarkWeb";
+import { setEditTables, tableDisplay } from "./codeMirrorTableDisplay";
 import type { MarkdownSyntax } from "../../domain/markdownSyntax";
 import type { FormatHistoryEntry, FormatHistoryItem } from "../../domain/formatHistory";
 import type {
@@ -159,9 +161,12 @@ export class KmarkFormatting {
   }
 
   private highlight(doc: Text, selection: EditorSelection) {
-    const spans = emphasisSpans(this.input({ doc, selection }));
+    const input = this.input({ doc, selection });
+    const spans = emphasisSpans(input);
+    const tables = input.markdown.includes("|") ? editTablesWithWasmSync(input.markdown, input.syntax) : [];
     this.highlighted = doc;
-    return Decoration.set(spans.map(([from, to, mark]) => emphasisStyles[mark].range(from, to)), true);
+    const marks = Decoration.set(spans.map(([from, to, mark]) => emphasisStyles[mark].range(from, to)), true);
+    return [setEmphasis.of(marks), setEditTables.of(tables)] as const;
   }
 
   configureSyntax(syntax?: MarkdownSyntax) {
@@ -202,12 +207,13 @@ export class KmarkFormatting {
           ? this.snapshot.inspection
           : inspectKmarkFormat(this.input(state));
         if (this.highlighted !== state.doc && !this.composing) {
-          const marks = this.highlight(state.doc, state.selection);
-          if (marks.size || state.field(emphasisField).size) {
+          const effects = this.highlight(state.doc, state.selection);
+          if (effects[0].value.size || state.field(emphasisField).size ||
+              effects[1].value.length || state.field(tableDisplay).decorations.size) {
             // A refresh can originate in a view update. Never dispatch into it.
             queueMicrotask(() => {
               if (view === this.view && view.state.doc === state.doc && !this.composing) {
-                view.dispatch({ effects: setEmphasis.of(marks) });
+                view.dispatch({ effects });
               }
             });
           }
@@ -463,8 +469,8 @@ export class KmarkFormatting {
         }
       }
       // Compare only the committed text with the pre-composition snapshot.
-      const ratios = ratioPatch(start, finalDoc, mapping, this.syntax);
-      if (ratios) edits.push({ ...ratios, userEvent: "input.type.compose" });
+      const patch = markdownPatch(start, finalDoc, mapping, this.syntax);
+      if (patch) edits.push({ ...patch, userEvent: "input.type.compose" });
       if (edits.length) view.dispatch(...edits);
       if (delta !== 0) this.endPending();
     }
@@ -473,6 +479,7 @@ export class KmarkFormatting {
 
   readonly extension = [
     emphasisField,
+    tableDisplay,
     // Replacing a DOM text node in a second transaction during keydown can
     // collapse a reverse selection. Commit marks together with the edit.
     EditorState.transactionExtender.of(tr => {
@@ -480,18 +487,17 @@ export class KmarkFormatting {
         || (tr.newDoc.length >= LARGE_BUFFER_UTF16 && (tr.isUserEvent("input.type") || tr.isUserEvent("delete")))) {
         return null;
       }
-      return { effects: setEmphasis.of(this.highlight(tr.newDoc, tr.newSelection)) };
+      return { effects: this.highlight(tr.newDoc, tr.newSelection) };
     }),
-    ratioSyncExtension(() => this.syntax, () => this.composing),
+    markdownSyncExtension(() => this.syntax, () => this.composing),
     EditorState.transactionFilter.of(this.formatTyped),
     EditorView.updateListener.of(this.onUpdate),
     EditorView.domEventObservers({
       compositionstart: (_event, view) => {
         if (this.commitFrame !== null) this.finishComposition();
         this.composing = true;
-        if (Object.keys(this.pending).length || view.state.doc.toString().includes("ratio:")) {
-          this.composition = { start: view.state, latest: view.state, changes: view.state.changes([]) };
-        }
+        // Composition can introduce the first list in a document.
+        this.composition = { start: view.state, latest: view.state, changes: view.state.changes([]) };
         this.refresh();
       },
       compositionend: () => {

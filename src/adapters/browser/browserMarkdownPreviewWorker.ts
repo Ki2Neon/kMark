@@ -69,6 +69,7 @@ async function handleRequest(request: BrowserMarkdownPreviewWorkerRequest): Prom
     switch (request.type) {
       case "bootstrap": {
         sessions.set(request.sessionId, await createWebEditorDocument({
+          previewMirror: true,
           content: request.content,
           revision: request.revision,
           isDirty: request.isDirty,
